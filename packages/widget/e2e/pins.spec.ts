@@ -1,0 +1,572 @@
+import { randomUUID } from 'node:crypto'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
+import { personColor } from '../src/people'
+import {
+  apiClient,
+  commentButton,
+  FIXTURES,
+  openAsSecondPerson,
+  openWithReview,
+  type Project,
+  stet,
+} from './helpers'
+
+const composer = (page: Page) => stet(page).getByRole('dialog', { name: 'New comment' })
+const nameField = (page: Page) => stet(page).getByRole('textbox', { name: 'Your name' })
+const bodyField = (page: Page) => stet(page).getByRole('textbox', { name: 'Comment', exact: true })
+const postButton = (page: Page) => stet(page).getByRole('button', { name: 'Post' })
+const pinBy = (page: Page, name: string) =>
+  stet(page).getByRole('button', { name: `Comment by ${name}` })
+const pins = (page: Page) => stet(page).locator('.pin')
+
+const H1 = 'body > main:nth-of-type(1) > h1:nth-of-type(1)'
+
+type Box = { x: number; y: number; width: number; height: number }
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('element has no box')
+  return box
+}
+
+async function ready(page: Page) {
+  await expect(commentButton(page)).toBeVisible()
+}
+
+async function pickAt(page: Page, x: number, y: number) {
+  await page.keyboard.press('c')
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.click(x, y)
+  await expect(composer(page)).toBeVisible()
+}
+
+async function pick(page: Page, selector: string) {
+  const box = await boxOf(page.locator(selector).first())
+  await pickAt(page, box.x + box.width / 2, box.y + box.height / 2)
+}
+
+async function post(page: Page, body: string, name?: string) {
+  if (name) await nameField(page).fill(name)
+  await bodyField(page).fill(body)
+  const response = page.waitForResponse(
+    (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
+  )
+  await postButton(page).click()
+  const res = await response
+  expect(res.status()).toBe(201)
+  await expect(composer(page)).toHaveCount(0)
+  return (await res.json()) as { id: string; createdBy: { id: string; name: string } }
+}
+
+function rgb(hex: string) {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
+}
+
+const faceColor = (pin: Locator) =>
+  pin.locator('.avatar').evaluate((el) => getComputedStyle(el).backgroundColor)
+
+function createThread(
+  request: APIRequestContext,
+  project: Project,
+  options: {
+    path?: string
+    selector: string
+    text?: string
+    offsetX?: number
+    offsetY?: number
+    authorName: string
+    body?: string
+  },
+) {
+  return apiClient(request, project, randomUUID()).post('/threads', {
+    pageUrl: `${FIXTURES}${options.path ?? '/pins.html'}`,
+    anchor: {
+      selector: options.selector,
+      text: options.text ?? '',
+      index: 0,
+      offsetX: options.offsetX ?? 50,
+      offsetY: options.offsetY ?? 50,
+    },
+    element: { text: options.text ?? '', values: {}, markup: '' },
+    viewport: { width: 1280, height: 800 },
+    theme: 'light',
+    userAgent: 'e2e',
+    body: options.body ?? 'From the API',
+    authorName: options.authorName,
+  })
+}
+
+async function created(response: Promise<{ status(): number; json(): Promise<unknown> }>) {
+  const res = await response
+  expect(res.status()).toBe(201)
+  return (await res.json()) as { id: string; createdBy: { id: string } }
+}
+
+test('pin a comment and find it again after reload', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  const card = await boxOf(page.locator('[data-testid=card-garden]'))
+  await pickAt(page, card.x + 20, card.y + 30)
+  await expect(nameField(page)).toBeVisible()
+  await post(page, 'Too tight', 'Rodrigo')
+  const pin = pinBy(page, 'Rodrigo')
+  await expect(pin).toBeVisible()
+  await expect(pin).toHaveText('R')
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+  await page.reload()
+  await expect(pin).toBeVisible()
+  const p = await boxOf(pin)
+  expect(p.width).toBe(28)
+  expect(Math.abs(p.x - (card.x + 20))).toBeLessThanOrEqual(1)
+  expect(Math.abs(p.y + p.height - (card.y + 30))).toBeLessThanOrEqual(1)
+})
+
+test('the pin follows its element on scroll and reflow', async ({ page }) => {
+  const project = await openWithReview(page, 'basic.html')
+  await created(
+    createThread(page.request, project, {
+      path: '/basic.html',
+      selector: '[data-testid="card-garden"]',
+      text: 'Garden kit Seeds and soil for a balcony.',
+      offsetX: 20,
+      offsetY: 80,
+      authorName: 'Nico',
+    }),
+  )
+  await page.reload()
+  const pin = pinBy(page, 'Nico')
+  await expect(pin).toBeVisible()
+  const card = page.locator('[data-testid=card-garden]')
+  const before = { pin: await boxOf(pin), card: await boxOf(card) }
+  await page.evaluate(() => scrollTo(0, 300))
+  await expect
+    .poll(async () => {
+      const [p, c] = [await boxOf(pin), await boxOf(card)]
+      return Math.abs(p.y - before.pin.y - (c.y - before.card.y))
+    })
+    .toBeLessThanOrEqual(1)
+  expect((await boxOf(card)).y).toBeLessThan(before.card.y - 200)
+
+  await page.setViewportSize({ width: 500, height: 800 })
+  await expect
+    .poll(async () => {
+      const [p, c] = [await boxOf(pin), await boxOf(card)]
+      const x = c.x + c.width * 0.2
+      const y = c.y + c.height * 0.8
+      return Math.max(Math.abs(p.x - x), Math.abs(p.y + p.height - y))
+    })
+    .toBeLessThanOrEqual(1)
+  const [p, c] = [await boxOf(pin), await boxOf(card)]
+  expect(p.x).toBeGreaterThanOrEqual(c.x)
+  expect(p.x).toBeLessThanOrEqual(c.x + c.width)
+})
+
+test('the name is asked once', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-coffee] h2')
+  await expect(nameField(page)).toBeVisible()
+  await post(page, 'First', 'Rodrigo')
+  await pick(page, '[data-testid=card-books] h2')
+  await expect(bodyField(page)).toBeFocused()
+  await expect(nameField(page)).toHaveCount(0)
+  await post(page, 'Second')
+  await expect(pinBy(page, 'Rodrigo')).toHaveCount(2)
+  await page.reload()
+  await ready(page)
+  await pick(page, '[data-testid=card-garden] h2')
+  await expect(nameField(page)).toHaveCount(0)
+})
+
+test('a pin hides when its element is hidden and returns when shown', async ({ page }) => {
+  const project = await openWithReview(page, 'basic.html')
+  await created(
+    createThread(page.request, project, {
+      path: '/basic.html',
+      selector: '[data-testid="card-books"]',
+      authorName: 'Nico',
+    }),
+  )
+  await page.reload()
+  const pin = pinBy(page, 'Nico')
+  await expect(pin).toBeVisible()
+  const toggle = (value: string) =>
+    page.evaluate((v) => {
+      const el = document.querySelector('[data-testid="card-books"]') as HTMLElement
+      el.style.display = v
+    }, value)
+  await toggle('none')
+  await expect(pin).toHaveCount(0)
+  await toggle('')
+  await expect(pin).toBeVisible()
+  await page.evaluate(() => {
+    ;(document.querySelector('.cards') as HTMLElement).style.visibility = 'hidden'
+  })
+  await expect(pin).toHaveCount(0)
+})
+
+test('the saved record has no typed values, sheet-hidden or ignored text', async ({ page }) => {
+  await openWithReview(page, 'pins.html')
+  await ready(page)
+  await page.locator('#email-input').fill('typed-secret-123')
+  await page.locator('#email-input').blur()
+  const bodies: Record<string, unknown>[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/v1/threads')) bodies.push(r.postDataJSON())
+  })
+  const form = await boxOf(page.locator('#signup'))
+  await pickAt(page, form.x + form.width - 6, form.y + 6)
+  await post(page, 'Form feedback', 'Rodrigo')
+  expect(bodies).toHaveLength(1)
+  const sent = bodies[0] as {
+    anchor: { selector: string; text: string }
+    element: { text: string; markup: string }
+  }
+  expect(sent.anchor.selector).toContain('signup')
+  const saved = JSON.stringify(sent)
+  expect(sent.element.text).toContain('Visible label')
+  expect(sent.element.markup).toContain('Visible label')
+  expect(saved).not.toContain('typed-secret-123')
+  expect(saved).not.toContain('Sheet hidden')
+  expect(saved).not.toContain('Ignored private')
+})
+
+test('Escape and Cancel discard the draft and post nothing', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') posts.push(r.url())
+  })
+  await pick(page, '[data-testid=card-coffee]')
+  await expect(stet(page).locator('.target')).toBeVisible()
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Half written')
+  await bodyField(page).press('Escape')
+  await expect(composer(page)).toHaveCount(0)
+  await expect(stet(page).locator('.target')).toHaveCount(0)
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+
+  await pick(page, '[data-testid=card-coffee]')
+  await expect(bodyField(page)).toHaveValue('')
+  await bodyField(page).fill('Another')
+  await stet(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(composer(page)).toHaveCount(0)
+  await page.waitForTimeout(200)
+  expect(posts).toEqual([])
+  await expect(pins(page)).toHaveCount(0)
+})
+
+test('a click outside the composer keeps it open with its text', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-coffee]')
+  await bodyField(page).fill('Keep me')
+  await page.locator('#counter-button').click()
+  await expect(page.locator('#counter')).toHaveText('1')
+  await page.mouse.click(8, 400)
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('Keep me')
+})
+
+test('a failed save shows an error, keeps the text, and a retry succeeds', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  const fail = (route: import('@playwright/test').Route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue()
+  await page.route('http://localhost:8787/v1/threads', fail)
+  await pick(page, '[data-testid=card-books]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Retry me')
+  await postButton(page).click()
+  await expect(stet(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('Retry me')
+  await expect(nameField(page)).toHaveValue('Rodrigo')
+  await expect(postButton(page)).toBeEnabled()
+  await page.unroute('http://localhost:8787/v1/threads', fail)
+  await postButton(page).click()
+  await expect(composer(page)).toHaveCount(0)
+  await expect(pinBy(page, 'Rodrigo')).toBeVisible()
+})
+
+test('Post is disabled for an empty, blank or too long body and a missing name', async ({
+  page,
+}) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-books]')
+  await expect(postButton(page)).toBeDisabled()
+  await nameField(page).fill('Rodrigo')
+  await expect(postButton(page)).toBeDisabled()
+  await bodyField(page).fill('   \n  ')
+  await expect(postButton(page)).toBeDisabled()
+  await bodyField(page).fill('x'.repeat(5001))
+  await expect(postButton(page)).toBeDisabled()
+  await bodyField(page).fill('x'.repeat(5000))
+  await expect(postButton(page)).toBeEnabled()
+  await nameField(page).fill('   ')
+  await expect(postButton(page)).toBeDisabled()
+  await nameField(page).fill('n'.repeat(61))
+  await expect(postButton(page)).toBeDisabled()
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('   ')
+  await bodyField(page).press('Meta+Enter')
+  await bodyField(page).press('Control+Enter')
+  await expect(composer(page)).toBeVisible()
+})
+
+test('Cmd or Ctrl with Enter posts', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-books]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Quick')
+  await bodyField(page).press('Control+Enter')
+  await expect(composer(page)).toHaveCount(0)
+  await expect(pinBy(page, 'Rodrigo')).toBeVisible()
+})
+
+test('typing c in the composer types a c and the page sees no keys', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-books]')
+  const before = await page.evaluate(() => (window as unknown as { __keys: string[] }).__keys)
+  await bodyField(page).click()
+  await page.keyboard.type('cCc x')
+  await expect(bodyField(page)).toHaveValue('cCc x')
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+  await nameField(page).click()
+  await page.keyboard.type('ccc')
+  await expect(nameField(page)).toHaveValue('ccc')
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+  expect(await page.evaluate(() => (window as unknown as { __keys: string[] }).__keys)).toEqual(
+    before,
+  )
+  await expect(composer(page)).toBeVisible()
+})
+
+test('posting still works when the element disappears after picking', async ({ page }) => {
+  const project = await openWithReview(page, 'pins.html')
+  await ready(page)
+  await pick(page, '#removable')
+  await page.evaluate(() => document.getElementById('removable')?.remove())
+  await expect(composer(page)).toBeVisible()
+  const thread = await post(page, 'Where did it go', 'Rodrigo')
+  const list = await (await apiClient(page.request, project).get('/threads?status=all')).json()
+  const saved = list.threads.find((t: { id: string }) => t.id === thread.id)
+  expect(saved.anchor.selector).toContain('removable')
+  expect(saved.element.text).toBe('Temporary banner')
+  await expect(pins(page)).toHaveCount(0)
+})
+
+test('two people see each other’s pins in their own colours', async ({ page, browser }) => {
+  const project = await openWithReview(page, 'basic.html')
+  await ready(page)
+  const second = await openAsSecondPerson(browser, project, 'basic.html')
+  await ready(second.page)
+  await pick(page, '[data-testid=card-coffee] h2')
+  const a = await post(page, 'From A', 'Ana Lopez')
+  await expect(pinBy(second.page, 'Ana Lopez')).toHaveCount(0)
+  await second.page.reload()
+  const pinA = pinBy(second.page, 'Ana Lopez')
+  await expect(pinA).toBeVisible()
+  await expect(pinA).toHaveText('AL')
+  expect(await faceColor(pinA)).toBe(rgb(personColor(a.createdBy.id)))
+
+  await pick(second.page, '[data-testid=card-books] h2')
+  const b = await post(second.page, 'From B', 'Ben')
+  expect(b.createdBy.id).not.toBe(a.createdBy.id)
+  expect(await faceColor(pinBy(second.page, 'Ben'))).toBe(rgb(personColor(b.createdBy.id)))
+
+  let other = { id: b.createdBy.id, name: 'Ben' }
+  for (let i = 0; personColor(other.id) === personColor(a.createdBy.id) && i < 20; i++) {
+    const name = `Extra ${i}`
+    const res = await created(
+      createThread(page.request, project, {
+        path: '/basic.html',
+        selector: '[data-testid="card-garden"]',
+        offsetX: 10 + i * 4,
+        authorName: name,
+      }),
+    )
+    other = { id: res.createdBy.id, name }
+  }
+  await second.page.reload()
+  const colorA = await faceColor(pinBy(second.page, 'Ana Lopez'))
+  const colorOther = await faceColor(pinBy(second.page, other.name).first())
+  expect(colorA).not.toBe(colorOther)
+  await second.context.close()
+})
+
+test('pins of two close elements cluster into one with a count', async ({ page }) => {
+  const project = await openWithReview(page, 'pins.html')
+  for (const [selector, authorName] of [
+    ['#near-a', 'Ana'],
+    ['#near-b', 'Ben'],
+  ]) {
+    await created(createThread(page.request, project, { selector, authorName }))
+  }
+  await created(createThread(page.request, project, { selector: H1, authorName: 'Cat' }))
+  await page.reload()
+  await expect(pinBy(page, 'Cat')).toBeVisible()
+  const cluster = stet(page).getByRole('button', { name: '2 comments' })
+  await expect(cluster).toBeVisible()
+  await expect(cluster).toHaveText('2')
+  await expect(pinBy(page, 'Ana')).toHaveCount(0)
+  await expect(pins(page)).toHaveCount(2)
+})
+
+test('a pin inside a scrolling container hides when scrolled out and returns', async ({ page }) => {
+  const project = await openWithReview(page, 'pins.html')
+  await created(
+    createThread(page.request, project, {
+      selector: '#in-scroller',
+      text: 'Inside the scroller',
+      authorName: 'Nico',
+    }),
+  )
+  await page.reload()
+  const pin = pinBy(page, 'Nico')
+  await expect(pin).toBeVisible()
+  const scroller = page.locator('#scroller')
+  await scroller.evaluate((el) => {
+    el.scrollTop = 400
+  })
+  await expect(pin).toHaveCount(0)
+  await scroller.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await expect(pin).toBeVisible()
+  const [p, target] = [await boxOf(pin), await boxOf(page.locator('#in-scroller'))]
+  expect(Math.abs(p.y + p.height - (target.y + target.height / 2))).toBeLessThanOrEqual(1)
+})
+
+test('a thread on another page draws no pin here', async ({ page }) => {
+  const project = await openWithReview(page, 'pins.html')
+  await created(
+    createThread(page.request, project, { path: '/other.html', selector: H1, authorName: 'Ana' }),
+  )
+  await created(createThread(page.request, project, { selector: H1, authorName: 'Ben' }))
+  await page.reload()
+  await expect(pinBy(page, 'Ben')).toBeVisible()
+  await expect(pinBy(page, 'Ana')).toHaveCount(0)
+  await expect(pins(page)).toHaveCount(1)
+})
+
+test('elements whose ids need escaping keep their pins across a reload', async ({ page }) => {
+  await openWithReview(page, 'pins.html')
+  await ready(page)
+  const ids = ['1st-card', 'a"quote', 'sp ace:colon']
+  const sent: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/v1/threads')) {
+      sent.push((r.postDataJSON() as { anchor: { selector: string } }).anchor.selector)
+    }
+  })
+  for (const [i, id] of ids.entries()) {
+    await pick(page, `[id='${id.replace(/'/g, "\\'")}']`)
+    await post(page, `On ${id}`, i === 0 ? 'Rodrigo' : undefined)
+  }
+  expect(sent).toHaveLength(3)
+  for (const selector of sent) expect(selector.startsWith('#')).toBe(true)
+  await page.reload()
+  await expect(pinBy(page, 'Rodrigo')).toHaveCount(3)
+  for (const id of ids) {
+    const el = await boxOf(page.locator(`[id='${id.replace(/'/g, "\\'")}']`))
+    const centre = { x: el.x + el.width / 2, y: el.y + el.height / 2 }
+    const found = await pinBy(page, 'Rodrigo').evaluateAll(
+      (nodes, c) =>
+        nodes.some((n) => {
+          const r = n.getBoundingClientRect()
+          return Math.abs(r.left - c.x) <= 1 && Math.abs(r.bottom - c.y) <= 1
+        }),
+      centre,
+    )
+    expect(found, id).toBe(true)
+  }
+})
+
+test('pins are buttons in the order their threads were created', async ({ page }) => {
+  const project = await openWithReview(page, 'pins.html')
+  for (const [selector, authorName] of [
+    ['#removable', 'Ann'],
+    [H1, 'Ben'],
+    ['#\\31 st-card', 'Cat'],
+  ]) {
+    await created(createThread(page.request, project, { selector, authorName }))
+  }
+  await page.reload()
+  await expect(pins(page)).toHaveCount(3)
+  await pinBy(page, 'Ann').focus()
+  const focused = () =>
+    page.evaluate(
+      () =>
+        document
+          .querySelector('stet-root')
+          ?.shadowRoot?.activeElement?.getAttribute('aria-label') ?? null,
+    )
+  expect(await focused()).toBe('Comment by Ann')
+  await page.keyboard.press('Tab')
+  expect(await focused()).toBe('Comment by Ben')
+  await page.keyboard.press('Tab')
+  expect(await focused()).toBe('Comment by Cat')
+})
+
+test('in comment mode a pin does not block picking the element beneath it', async ({ page }) => {
+  const project = await openWithReview(page, 'pins.html')
+  await created(createThread(page.request, project, { selector: '#removable', authorName: 'Ann' }))
+  await page.reload()
+  const pin = pinBy(page, 'Ann')
+  await expect(pin).toBeVisible()
+  await page.keyboard.press('c')
+  await expect(pin).toBeVisible()
+  const p = await boxOf(pin)
+  await page.mouse.click(p.x + p.width / 2, p.y + p.height / 2)
+  await expect(composer(page)).toBeVisible()
+  const target = await boxOf(stet(page).locator('.target'))
+  const el = await boxOf(page.locator('#removable'))
+  expect(Math.abs(target.x - el.x)).toBeLessThan(2)
+  expect(Math.abs(target.width - el.width)).toBeLessThan(3)
+})
+
+test('the widget is idle on a static page with pins', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __frames: number }
+    w.__frames = 0
+    const raf = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (cb) => {
+      w.__frames++
+      return raf(cb)
+    }
+  })
+  const project = await openWithReview(page, 'pins.html')
+  await created(createThread(page.request, project, { selector: H1, authorName: 'Ann' }))
+  await page.reload()
+  await expect(pinBy(page, 'Ann')).toBeVisible()
+  await page.waitForTimeout(500)
+  const frames = () => page.evaluate(() => (window as unknown as { __frames: number }).__frames)
+  const settled = await frames()
+  await page.waitForTimeout(1000)
+  expect(await frames()).toBe(settled)
+  await page.evaluate(() => document.body.append(document.createElement('div')))
+  await expect.poll(frames).toBeGreaterThan(settled)
+  await page.waitForTimeout(300)
+  const after = await frames()
+  await page.waitForTimeout(1000)
+  expect(await frames()).toBe(after)
+})
+
+test('a failed thread list shows an error line and the widget stays usable', async ({ page }) => {
+  await page.route(
+    (url) => url.origin === 'http://localhost:8787' && url.pathname === '/v1/threads',
+    (route) => (route.request().method() === 'GET' ? route.abort() : route.continue()),
+  )
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await expect(stet(page).getByRole('status')).toHaveText("Comments couldn't load. Try reloading.")
+  await pick(page, '[data-testid=card-books]')
+  await post(page, 'Still works', 'Rodrigo')
+  await expect(pinBy(page, 'Rodrigo')).toBeVisible()
+})

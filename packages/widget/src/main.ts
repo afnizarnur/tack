@@ -41,10 +41,12 @@ async function boot() {
   window.__stet = { version: __STET_VERSION__ }
   const api = createApi(config, code, deviceId())
   state.name.value = name()
+  state.attach(api, config.deployVersion)
   try {
     const res = await api.boot()
     state.project.value = res.project
     state.me.value = res.author
+    state.booted.value = true
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
       clearReviewCode(config.projectKey)
@@ -52,13 +54,20 @@ async function boot() {
     }
     state.error.value = BOOT_ERROR
   }
+  if (state.booted.value) {
+    try {
+      state.threads.value = await api.listThreads('all')
+    } catch {
+      state.error.value = BOOT_ERROR
+    }
+  }
   if (document.querySelector('stet-root')) return
   const { root } = mountHost()
   adoptStyles(root)
   const container = document.createElement('div')
   root.append(container)
   render(h(App, { state, config }), container)
-  if (!state.error.value) installShortcut(state, config.shortcut)
+  if (state.booted.value) installShortcut(state, config.shortcut)
 }
 
 try {

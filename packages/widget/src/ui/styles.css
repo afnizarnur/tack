@@ -60,7 +60,8 @@
   background: transparent;
 }
 
-.outline {
+.outline,
+.target {
   position: absolute;
   pointer-events: none;
   border: 1.5px solid var(--stet-strong);
@@ -179,8 +180,188 @@ svg {
   pointer-events: none;
 }
 
+.error.notice {
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+.pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  background: transparent;
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.pin:hover {
+  background: transparent;
+}
+
+.pin:focus-visible {
+  outline-offset: 3px;
+}
+
+.pins.passive .pin,
+.pin.draft {
+  pointer-events: none;
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--stet-strong);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+.avatar.agent,
+.avatar.count {
+  color: var(--stet-on-strong);
+}
+
+.avatar .spark {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.pin .avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  font-size: 12px;
+  box-shadow:
+    0 0 0 2px var(--stet-surface),
+    var(--stet-shadow);
+  transform-origin: 0 100%;
+  transition: transform 120ms ease;
+}
+
+.pin .avatar .spark {
+  width: 12px;
+  height: 12px;
+}
+
+.pin:hover .avatar,
+.pin:focus-visible .avatar {
+  transform: scale(1.08);
+}
+
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300px;
+  padding: 12px;
+  border: 1px solid var(--stet-line);
+  border-radius: 12px;
+  background: var(--stet-surface);
+  box-shadow: var(--stet-shadow);
+  pointer-events: auto;
+  transform-origin: 0 0;
+  animation: stet-card-in 120ms ease-out;
+}
+
+@keyframes stet-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.composer form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--stet-line);
+  border-radius: 8px;
+  background: var(--stet-surface);
+  color: var(--stet-ink);
+  font: inherit;
+  outline: none;
+  appearance: none;
+}
+
+.field::placeholder {
+  color: var(--stet-ink-2);
+  opacity: 1;
+}
+
+.field:focus {
+  border-color: var(--stet-strong);
+}
+
+textarea.field {
+  min-height: 72px;
+  max-height: 240px;
+  resize: none;
+  field-sizing: content;
+}
+
+.composer-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--stet-ink-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.actions button {
+  width: auto;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.actions .primary,
+.actions .primary:hover {
+  background: var(--stet-strong);
+  color: var(--stet-on-strong);
+}
+
+.actions .primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  button {
+  button,
+  .pin .avatar {
     transition: none;
+  }
+
+  .card {
+    animation: none;
   }
 }

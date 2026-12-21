@@ -108,3 +108,26 @@ describe('raiseHost', () => {
     delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover
   })
 })
+
+describe('keyboard isolation', () => {
+  it('keeps key events from inside the widget away from the page', () => {
+    const { host, root } = mountHost()
+    const field = document.createElement('textarea')
+    root.append(field)
+    const seen: string[] = []
+    const listener = (event: Event) => seen.push(event.type)
+    for (const type of ['keydown', 'keyup', 'keypress']) document.addEventListener(type, listener)
+    let reachedField = 0
+    field.addEventListener('keydown', () => reachedField++)
+    for (const type of ['keydown', 'keyup', 'keypress']) {
+      field.dispatchEvent(new KeyboardEvent(type, { key: 'c', bubbles: true, composed: true }))
+    }
+    expect(reachedField).toBe(1)
+    expect(seen).toEqual([])
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }))
+    expect(seen).toEqual(['keydown'])
+    for (const type of ['keydown', 'keyup', 'keypress'])
+      document.removeEventListener(type, listener)
+    expect(host.isConnected).toBe(true)
+  })
+})
