@@ -1,0 +1,146 @@
+import { env } from 'cloudflare:workers'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { db } from '../src/db/client'
+import { tokens } from '../src/db/schema'
+import { sha256Hex } from '../src/lib/ids'
+import { createToken, revokeToken, verifyToken } from '../src/services/tokens'
+import {
+  buildCreateSql,
+  buildListSql,
+  buildRevokeSql,
+  parseArgs,
+  validateOwnerName,
+} from '../scripts/token-lib'
+import { call } from './helpers'
+
+const rawTokenRow = async (id: string) =>
+  (await db(env).select().from(tokens).where(eq(tokens.id, id)))[0]
+
+const whoami = (auth?: string, extra: Record<string, string> = {}) =>
+  call('/admin/whoami', {
+    headers: { ...(auth ? { Authorization: auth } : {}), 'CF-Connecting-IP': crypto.randomUUID(), ...extra },
+  })
+
+describe('tokens service', () => {
+  it('creates, verifies and revokes a token', async () => {
+    const { id, token } = await createToken(env, 'Afnizar')
+    expect(token).toMatch(/^stet_[A-Za-z0-9_-]{43}$/)
+    const row = await rawTokenRow(id)
+    expect(row.hash).toBe(await sha256Hex(token))
+    expect(row.hash).not.toBe(token)
+    expect(await verifyToken(env, `Bearer ${token}`)).toEqual({ tokenId: id, ownerName: 'Afnizar' })
+    await revokeToken(env, id)
+    expect(await verifyToken(env, `Bearer ${token}`)).toBeNull()
+  })
+
+  it('rejects bad owner names', async () => {
+    await expect(createToken(env, '   ')).rejects.toMatchObject({ code: 'invalid_input', status: 400 })
+    await expect(createToken(env, 'x'.repeat(61))).rejects.toMatchObject({ code: 'invalid_input' })
+    expect((await createToken(env, '  Ana  ')).id).toBeTruthy()
+  })
+
+  it('keeps the first revokedAt when revoked twice, and ignores unknown ids', async () => {
+    const { id } = await createToken(env, 'Twice')
+    await revokeToken(env, id)
+    const first = (await rawTokenRow(id)).revokedAt
+    expect(first).not.toBeNull()
+    await new Promise((r) => setTimeout(r, 5))
+    await revokeToken(env, id)
+    expect((await rawTokenRow(id)).revokedAt).toBe(first)
+    await expect(revokeToken(env, crypto.randomUUID())).resolves.toBeUndefined()
+  })
+
+  it('returns null for non-stet values', async () => {
+    expect(await verifyToken(env, 'Bearer nope')).toBeNull()
+    expect(await verifyToken(env, 'Basic abc')).toBeNull()
+  })
+})
+
+describe('token middleware', () => {
+  it('guards /admin/whoami', async () => {
+    const { id, token } = await createToken(env, 'Afnizar')
+    const ok = await whoami(`Bearer ${token}`)
+    expect(ok.status).toBe(200)
+    expect(await ok.json()).toEqual({ ownerName: 'Afnizar' })
+    expect((await whoami()).status).toBe(401)
+    expect(await (await whoami()).json()).toEqual({ error: 'invalid_token' })
+    expect((await whoami('Bearer stet_wrong')).status).toBe(401)
+    await revokeToken(env, id)
+    expect((await whoami(`Bearer ${token}`)).status).toBe(401)
+    const mcp = await call('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: '{}' })
+    expect(mcp.status).toBe(401)
+  })
+
+  it('accepts a lowercase scheme', async () => {
+    const { token } = await createToken(env, 'Lower')
+    expect((await whoami(`bearer ${token}`)).status).toBe(200)
+  })
+
+  it('rejects other schemes and non-stet tokens', async () => {
+    const { token } = await createToken(env, 'Scheme')
+    expect((await whoami(`Basic ${btoa('a:b')}`)).status).toBe(401)
+    expect((await whoami(`Basic ${token}`)).status).toBe(401)
+    expect((await whoami('Bearer abc123')).status).toBe(401)
+  })
+
+  it('sends no CORS headers', async () => {
+    const { token } = await createToken(env, 'Cors')
+    const res = await whoami(`Bearer ${token}`, { Origin: 'https://evil.example' })
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull()
+    const denied = await whoami(undefined, { Origin: 'https://evil.example' })
+    expect(denied.headers.get('Access-Control-Allow-Origin')).toBeNull()
+  })
+
+  it('answers /mcp with 501 after a valid token', async () => {
+    const { token } = await createToken(env, 'Mcp')
+    const headers = { Authorization: `Bearer ${token}`, 'CF-Connecting-IP': crypto.randomUUID() }
+    for (const method of ['POST', 'GET']) {
+      const res = await call('/mcp', { method, headers, body: method === 'POST' ? '{}' : undefined })
+      expect(res.status).toBe(501)
+      expect(await res.json()).toEqual({ error: 'not_implemented' })
+    }
+    expect((await call('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
+  })
+})
+
+describe('token script helpers', () => {
+  it('validates owner names', () => {
+    expect(validateOwnerName('  Afnizar Nur ')).toBe('Afnizar Nur')
+    for (const bad of ["O'Brien", 'a\\b', 'a;b', 'a\nb', 'a\u0000b', '', '   ', 'x'.repeat(61)]) {
+      expect(() => validateOwnerName(bad)).toThrow()
+    }
+  })
+
+  it('parses arguments', () => {
+    expect(parseArgs(['create', 'Ana'])).toEqual({ command: 'create', ownerName: 'Ana', remote: false })
+    expect(parseArgs(['create', 'Ana', '--remote'])).toEqual({ command: 'create', ownerName: 'Ana', remote: true })
+    expect(parseArgs(['list'])).toEqual({ command: 'list', remote: false })
+    const id = crypto.randomUUID()
+    expect(parseArgs(['revoke', id, '--remote'])).toEqual({ command: 'revoke', id, remote: true })
+    expect(() => parseArgs([])).toThrow()
+    expect(() => parseArgs(['revoke', 'not-a-uuid'])).toThrow()
+    expect(() => parseArgs(['create'])).toThrow()
+    expect(() => parseArgs(['create', "x'y"])).toThrow()
+    expect(() => parseArgs(['list', 'extra'])).toThrow()
+    expect(() => parseArgs(['nuke'])).toThrow()
+    expect(() => parseArgs(['list', '--bogus'])).toThrow()
+  })
+
+  it('builds SQL with the hash and never the token', async () => {
+    const token = 'stet_secretsecretsecretsecretsecretsecretsecret1'
+    const hash = await sha256Hex(token)
+    const id = crypto.randomUUID()
+    const sql = buildCreateSql({ id, ownerName: 'Ana', hash, createdAt: 123 })
+    expect(sql).toContain(hash)
+    expect(sql).not.toContain(token)
+    expect(sql).toContain(`'${id}'`)
+    expect(() => buildCreateSql({ id: "x'; DROP", ownerName: 'Ana', hash, createdAt: 1 })).toThrow()
+    expect(() => buildCreateSql({ id, ownerName: "a'b", hash, createdAt: 1 })).toThrow()
+    expect(() => buildCreateSql({ id, ownerName: 'Ana', hash: 'zz', createdAt: 1 })).toThrow()
+    expect(buildRevokeSql(id, 5)).toContain(`'${id}'`)
+    expect(buildRevokeSql(id, 5)).toContain('revoked_at IS NULL')
+    expect(() => buildRevokeSql('nope', 5)).toThrow()
+    expect(buildListSql()).not.toContain('hash')
+  })
+})
