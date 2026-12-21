@@ -32,7 +32,7 @@ export const Change = z.object({ property: z.string(), before: z.string(), after
 export type Change = z.infer<typeof Change>
 
 export const NewThreadInput = z.object({
-  pageUrl: z.string(),
+  pageUrl: z.url(),
   anchor: Anchor,
   element: ElementRecord,
   viewport: Viewport,
@@ -40,8 +40,8 @@ export const NewThreadInput = z.object({
   userAgent: z.string(),
   deployVersion: z.string().optional(),
   kind: Kind.optional(),
-  body: z.string().min(1).max(5000),
-  authorName: z.string().min(1).max(60),
+  body: z.string().trim().min(1).max(5000),
+  authorName: z.string().trim().min(1).max(60),
 })
 export type NewThreadInput = z.infer<typeof NewThreadInput>
 

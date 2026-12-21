@@ -21,7 +21,7 @@ describe('gate', () => {
     const { p, h } = await setup()
     const res = await call('/v1/boot', { headers: h })
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ project: { id: p.id, name: 'Test project' } })
+    expect(await res.json()).toEqual({ project: { id: p.id, name: 'Test project' }, author: null })
   })
 
   it('rejects an unknown project key', async () => {
