@@ -12,7 +12,7 @@ import { type State, validBody, validName } from '../state'
 import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
 import { relativeTime } from '../time'
 import { type Cluster, pinPoint } from '../track'
-import { KeyHint, sendKeys } from './Keys'
+import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
 import { Tip } from './Tooltip'
@@ -238,6 +238,7 @@ export function ThreadCard({
           now={now}
           focusCard={focusCard}
           cancelRef={cancelRef}
+          tag={own?.localName}
         />
       ) : (
         <ListView state={state} ids={cluster ?? NO_IDS} now={now} />
@@ -305,13 +306,15 @@ const ListView = memo(function ListView({
 
 export function ElementTitle({
   thread,
+  tag: liveTag,
   class: extra,
 }: {
   thread: Pick<ThreadSummary, 'element' | 'anchor'>
+  tag?: string
   class?: string
 }) {
   const quote = quoteFor(thread)
-  const tag = elementTag(thread.anchor.selector)
+  const tag = liveTag || elementTag(thread.anchor.selector)
   return (
     <span class={extra ? `head-title ${extra}` : 'head-title'}>
       {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{tag}</span>}
@@ -339,6 +342,7 @@ export const ThreadView = memo(function ThreadView({
   onBack,
   lead,
   titleClass,
+  tag,
 }: {
   state: State
   threadId: string
@@ -348,6 +352,7 @@ export const ThreadView = memo(function ThreadView({
   onBack?: () => void
   lead?: ComponentChildren
   titleClass?: string
+  tag?: string
 }) {
   const detail = state.openDetail.value?.id === threadId ? state.openDetail.value : null
   const summary = state.threads.value.find((t) => t.id === threadId)
@@ -368,6 +373,7 @@ export const ThreadView = memo(function ThreadView({
   const [historyOpen, setHistoryOpen] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
+  const replyBoxRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const shown = useRef<string[] | null>(null)
   const confirm = rawConfirm?.kind === 'comment' && !ids.includes(rawConfirm.id) ? null : rawConfirm
@@ -450,6 +456,17 @@ export const ThreadView = memo(function ThreadView({
     withName({ kind: 'react', commentId: comment.id, emoji })
   }
 
+  useEffect(() => {
+    const box = replyBoxRef.current
+    if (!box) return
+    const onClick = (event: MouseEvent) => {
+      if ((event.target as Element).closest('button, textarea')) return
+      replyRef.current?.focus({ preventScroll: true })
+    }
+    box.addEventListener('click', onClick)
+    return () => box.removeEventListener('click', onClick)
+  }, [])
+
   const menuId = `more-${threadId}`
   const statusLabel = resolved ? 'Reopen' : 'Resolve'
 
@@ -468,7 +485,7 @@ export const ThreadView = memo(function ThreadView({
             </button>
           </Tip>
         )}
-        {head && <ElementTitle thread={head} class={titleClass} />}
+        {head && <ElementTitle thread={head} tag={tag} class={titleClass} />}
         <span class="head-actions">
           <Tip label={statusLabel} side="bottom">
             <button
@@ -634,12 +651,12 @@ export const ThreadView = memo(function ThreadView({
             </button>
           </p>
         )}
-        <label class="reply-box">
+        <div class="reply-box" ref={replyBoxRef}>
           <textarea
             ref={replyRef}
             class="field reply-field"
             aria-label="Reply"
-            aria-keyshortcuts="Enter Meta+Enter Control+Enter"
+            aria-keyshortcuts="Enter"
             placeholder="Reply"
             rows={1}
             value={reply}
@@ -651,7 +668,7 @@ export const ThreadView = memo(function ThreadView({
             }}
           />
           <div class="reply-row">
-            <KeyHint keys={sendKeys()} text="to send" />
+            <KeyHint keys={[ENTER_KEY]} text="to send" />
             {reply.trim() !== '' && (
               <Tip label="Send">
                 <button
@@ -666,7 +683,7 @@ export const ThreadView = memo(function ThreadView({
               </Tip>
             )}
           </div>
-        </label>
+        </div>
         {error && (
           <p class="card-error" role="alert">
             {error}
@@ -762,6 +779,7 @@ export function CommentRow({
   onReact = noop,
 }: CommentRowProps) {
   const editRef = useRef<HTMLTextAreaElement>(null)
+  const pickedByKeyboard = useRef(false)
   const isEditing = editing !== null
   const canChange = comment.mine && !isEditing && !confirming && !locked
   useLayoutEffect(() => {
@@ -807,6 +825,7 @@ export function CommentRow({
               }}
             />
             <div class="actions">
+              <KeyHint keys={sendKeys()} text="to save" />
               <button type="button" class="text" onClick={onCancelEdit}>
                 Cancel
               </button>
@@ -826,7 +845,7 @@ export function CommentRow({
             onConfirm={onConfirmDelete}
           />
         )}
-        <Reactions comment={comment} pickerOpen={pickerOpen} onReact={onReact} />
+        <Reactions comment={comment} onReact={onReact} />
       </div>
       <div class="comment-tools">
         <Tip label="Add reaction">
@@ -835,7 +854,10 @@ export function CommentRow({
             class="tool-btn add-reaction"
             aria-label="Add reaction"
             aria-expanded={pickerOpen}
-            onClick={onTogglePicker}
+            onClick={(event) => {
+              pickedByKeyboard.current = event.detail === 0
+              onTogglePicker()
+            }}
           >
             <Icon>{ICONS.smile}</Icon>
           </button>
@@ -855,6 +877,7 @@ export function CommentRow({
           </>
         )}
       </div>
+      {pickerOpen && <EmojiPicker focusFirst={pickedByKeyboard.current} onReact={onReact} />}
     </article>
   )
 }
@@ -869,47 +892,67 @@ function revealPicker(picker: HTMLElement) {
 
 function Reactions({
   comment,
-  pickerOpen,
   onReact,
 }: {
   comment: Comment
-  pickerOpen: boolean
   onReact: (emoji: ReactionEmoji) => void
 }) {
-  const pickerRef = useRef<HTMLSpanElement>(null)
-  useLayoutEffect(() => {
-    if (pickerOpen && pickerRef.current) revealPicker(pickerRef.current)
-  }, [pickerOpen])
+  if (comment.reactions.length === 0) return null
   return (
-    <>
-      {comment.reactions.length > 0 && (
-        <div class="reactions">
-          {comment.reactions.map((reaction) => (
-            <Chip
-              key={reaction.emoji}
-              id={`tip-${comment.id}-${REACTIONS.indexOf(reaction.emoji)}`}
-              reaction={reaction}
-              onClick={() => onReact(reaction.emoji)}
-            />
-          ))}
-        </div>
-      )}
-      {pickerOpen && (
-        <span class="picker" role="toolbar" aria-label="Reactions" ref={pickerRef}>
-          {REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              class="emoji"
-              aria-label={emoji}
-              onClick={() => onReact(emoji)}
-            >
-              {emoji}
-            </button>
-          ))}
-        </span>
-      )}
-    </>
+    <div class="reactions">
+      {comment.reactions.map((reaction) => (
+        <Chip
+          key={reaction.emoji}
+          id={`tip-${comment.id}-${REACTIONS.indexOf(reaction.emoji)}`}
+          reaction={reaction}
+          onClick={() => onReact(reaction.emoji)}
+        />
+      ))}
+    </div>
+  )
+}
+
+const STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 }
+
+function EmojiPicker({
+  focusFirst,
+  onReact,
+}: {
+  focusFirst: boolean
+  onReact: (emoji: ReactionEmoji) => void
+}) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const picker = ref.current
+    if (!picker) return
+    revealPicker(picker)
+    if (focusFirst) picker.querySelector<HTMLElement>('.emoji')?.focus({ preventScroll: true })
+  }, [])
+
+  function onKeyDown(event: KeyboardEvent) {
+    const step = STEP[event.key]
+    if (!step) return
+    const buttons = Array.from(ref.current?.querySelectorAll<HTMLElement>('.emoji') ?? [])
+    const at = buttons.indexOf(event.target as HTMLElement)
+    if (at < 0) return
+    event.preventDefault()
+    buttons[(at + step + buttons.length) % buttons.length].focus({ preventScroll: true })
+  }
+
+  return (
+    <span class="picker" role="toolbar" aria-label="Reactions" ref={ref} onKeyDown={onKeyDown}>
+      {REACTIONS.map((emoji) => (
+        <button
+          key={emoji}
+          type="button"
+          class="emoji"
+          aria-label={emoji}
+          onClick={() => onReact(emoji)}
+        >
+          {emoji}
+        </button>
+      ))}
+    </span>
   )
 }
 

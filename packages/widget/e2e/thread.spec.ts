@@ -7,6 +7,7 @@ import {
   type Page,
   test,
 } from '@playwright/test'
+import { personColor } from '../src/people'
 import {
   apiClient,
   commentButton,
@@ -93,6 +94,7 @@ async function seedThread(
   return (await res.json()) as {
     id: string
     lastActivityAt: number
+    createdBy: { id: string }
     comments: { id: string }[]
   }
 }
@@ -134,6 +136,35 @@ async function sendReply(page: Page, body: string) {
 }
 
 const unmarked = 'rgba(0, 0, 0, 0)'
+
+function channels(colour: string): number[] {
+  const srgb = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(colour)
+  if (srgb) return srgb.slice(1, 4).map((v) => Math.round(Number(v) * 255))
+  const rgb = /rgba?\((\d+), (\d+), (\d+)/.exec(colour)
+  if (rgb) return rgb.slice(1, 4).map(Number)
+  return [Number.NaN, Number.NaN, Number.NaN]
+}
+
+async function expectViewerTint(chip: Locator, viewerId: string) {
+  const n = Number.parseInt(personColor(viewerId).slice(1), 16)
+  const want = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  await chip.page().mouse.move(1, 1)
+  for (const property of ['border-top-color', 'background-color']) {
+    await expect
+      .poll(
+        async () => {
+          const value = await chip.evaluate(
+            (el, p) => getComputedStyle(el).getPropertyValue(p),
+            property,
+          )
+          const off = channels(value).map((c, i) => Math.abs(c - want[i]))
+          return Math.max(...off)
+        },
+        { message: property },
+      )
+      .toBeLessThanOrEqual(1)
+  }
+}
 
 test('reply, edit, delete, resolve and reopen', async ({ browser, page }) => {
   const project = await newProject(page.request)
@@ -215,6 +246,7 @@ test("react, see someone else's reaction, and take yours back", async ({ browser
   const annChip = card(page).getByRole('button', { name: '👍 1, you reacted' })
   await expect(annChip).toBeVisible()
   await expect(annChip).not.toHaveCSS('border-top-color', unmarked)
+  await expectViewerTint(annChip, thread.createdBy.id)
   const seenBefore = await page.evaluate(
     (key) => localStorage.getItem(`stet:seen:${key}`),
     project.key,
@@ -268,7 +300,11 @@ test('a failed reaction rolls back, and focus shows who reacted', async ({ page 
   await openAs(page, project, person('Cat'))
   await pinBy(page, 'Ann').click()
   const party = card(page).getByRole('button', { name: '🎉 2', exact: true })
-  await party.focus()
+  await expect(party).toBeVisible()
+  for (let i = 0; i < 10 && (await focusedLabel(page)) !== '🎉 2'; i++) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(party).toBeFocused()
   await expect(card(page).getByRole('tooltip')).toBeVisible()
   await expect(card(page).getByRole('tooltip')).toHaveText('Ann, Ben')
 
@@ -885,4 +921,125 @@ test('the comment actions show for keyboard focus and are always shown on touch'
   } finally {
     await context.close()
   }
+})
+
+test('Enter on Add reaction moves focus into the emoji row, and Escape brings it back', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await settled(page)
+  for (let i = 0; i < 10 && (await focusedLabel(page)) !== 'Add reaction'; i++) {
+    await page.keyboard.press('Tab')
+  }
+  expect(await focusedLabel(page)).toBe('Add reaction')
+  await page.keyboard.press('Enter')
+  await expect(card(page).getByRole('toolbar', { name: 'Reactions' })).toBeVisible()
+  expect(await focusedLabel(page)).toBe('👍')
+  await page.keyboard.press('Tab')
+  expect(await focusedLabel(page)).toBe('❤️')
+  await page.keyboard.press('ArrowRight')
+  expect(await focusedLabel(page)).toBe('😂')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  expect(await focusedLabel(page)).toBe('🔥')
+  await page.keyboard.press('Escape')
+  await expect(card(page).getByRole('toolbar', { name: 'Reactions' })).toHaveCount(0)
+  expect(await focusedLabel(page)).toBe('Add reaction')
+  await expect(card(page)).toBeVisible()
+})
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the comment actions clear the text and the name, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    const project = await newProject(page.request)
+    const long = person('Maximiliana Alessandra Ottaviani-Rosenkrantz de la Fontaines')
+    expect(long.name?.length).toBe(60)
+    await seedThread(page.request, project, long, {
+      body: 'Long name, long text that fills the row',
+    })
+    await openAs(page, project, long)
+    await stet(page).locator('.pin').first().click()
+    await settled(page)
+    const row = comments(page).first()
+    await row.hover()
+    const tools = row.locator('.comment-tools')
+    await expect(tools).toHaveCSS('opacity', '1')
+    const [t, body, name, time] = await Promise.all([
+      boxOf(tools),
+      boxOf(row.locator('.comment-body')),
+      boxOf(row.locator('.name')),
+      boxOf(row.locator('.comment-head .meta').first()),
+    ])
+    const shadowReach = 3
+    expect(t.y + t.height + shadowReach).toBeLessThanOrEqual(body.y)
+    expect(name.x + name.width).toBeLessThanOrEqual(t.x)
+    expect(time.x + time.width).toBeLessThanOrEqual(t.x)
+    expect(await row.locator('.name').evaluate((el) => getComputedStyle(el).textOverflow)).toBe(
+      'ellipsis',
+    )
+    await row.getByRole('button', { name: 'Edit' }).click()
+    const field = await boxOf(card(page).getByRole('textbox', { name: 'Edit comment' }))
+    await row.hover()
+    const after = await boxOf(tools)
+    expect(after.y + after.height + shadowReach).toBeLessThanOrEqual(field.y)
+  })
+}
+
+test('the card header shows the tag and one truncated line of element text', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  const text = 'Garden kit '.repeat(19).slice(0, 200)
+  await apiClient(page.request, project, ann.device).post('/threads', {
+    pageUrl: `${FIXTURES}/basic.html`,
+    anchor: {
+      selector: '[data-testid="card-garden"]',
+      text: '',
+      index: 0,
+      offsetX: 10,
+      offsetY: 30,
+    },
+    element: { text, values: {}, markup: '' },
+    viewport: { width: 1280, height: 800 },
+    theme: 'light',
+    userAgent: 'e2e',
+    body: 'About the title',
+    authorName: 'Ann',
+  })
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await settled(page)
+  const title = card(page).locator('.head-title')
+  await expect(title.locator('.tag')).toHaveText('li')
+  const quote = title.locator('.quote')
+  await expect(quote).toHaveCSS('text-overflow', 'ellipsis')
+  await expect(quote).toHaveCSS('white-space', 'nowrap')
+  await expect(quote).toHaveCSS('font-weight', '500')
+  expect(await quote.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  const line = Number.parseFloat(await quote.evaluate((el) => getComputedStyle(el).lineHeight))
+  expect((await boxOf(title)).height).toBeLessThanOrEqual(line + 1)
+})
+
+test('a tooltip shows for keyboard focus but not for focus moved by script after a click', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await settled(page)
+  await page.mouse.move(1, 1)
+  await card(page)
+    .getByRole('button', { name: 'Resolve' })
+    .evaluate((el) => (el as HTMLElement).focus())
+  await page.waitForTimeout(600)
+  await expect(card(page).getByRole('tooltip')).toHaveCount(0)
+  await page.keyboard.press('Tab')
+  expect(await focusedLabel(page)).toBe('More')
+  await expect(card(page).getByRole('tooltip')).toHaveText('More')
 })

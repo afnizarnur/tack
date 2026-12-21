@@ -7,8 +7,6 @@ import { Avatar, PersonName } from '../people'
 import { type Docked, type ListStatus, pageUrlFor, type State } from '../state'
 import { quoteFor, safeHref } from '../thread'
 
-export { elementTag, quoteFor } from '../thread'
-
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
 import { currentPath } from './Pins'
@@ -474,6 +472,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           cancelRef={cancelRef}
           onBack={() => state.backToList()}
           titleClass="list-lead"
+          tag={cache.element(detailId)?.localName}
           lead={
             docked === 'hidden' ? (
               <p class="meta note">This element is hidden right now.</p>

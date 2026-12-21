@@ -8,6 +8,14 @@ const INSTANT_WITHIN_MS = 300
 
 let lastHidden = 0
 
+function focusVisible(target: EventTarget | null): boolean {
+  try {
+    return target instanceof Element && target.matches(':focus-visible')
+  } catch {
+    return false
+  }
+}
+
 export type TipSide = 'top' | 'bottom'
 
 function place(wrap: HTMLElement, tip: HTMLElement, side: TipSide) {
@@ -43,7 +51,6 @@ export function Tip({
   const wrapRef = useRef<HTMLSpanElement>(null)
   const tipRef = useRef<HTMLSpanElement>(null)
   const timer = useRef(0)
-  const pointerFocus = useRef(false)
 
   function clear() {
     clearTimeout(timer.current)
@@ -101,25 +108,15 @@ export function Tip({
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') show(false)
       }}
-      onPointerLeave={() => {
-        pointerFocus.current = false
-        hide()
-      }}
-      onPointerDown={() => {
-        pointerFocus.current = true
-        hide()
-      }}
+      onPointerLeave={hide}
+      onPointerDown={hide}
       onPointerUp={(event) => {
         if (event.pointerType === 'mouse') show(false)
       }}
-      onFocusIn={() => {
-        if (pointerFocus.current) pointerFocus.current = false
-        else show(true)
+      onFocusIn={(event) => {
+        if (focusVisible(event.target)) show(true)
       }}
-      onFocusOut={() => {
-        pointerFocus.current = false
-        hide()
-      }}
+      onFocusOut={hide}
     >
       {children}
       <span

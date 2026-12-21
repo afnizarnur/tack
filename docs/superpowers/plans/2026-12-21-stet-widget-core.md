@@ -45,7 +45,7 @@ Light, quiet surfaces with black for controls, so the widget reads as a tool lay
 
 **People: an avatar and a colour each.**
 - There are no accounts yet, so an avatar is the person's initials on their colour: the first letter of the first two words of their name, uppercase, white, weight 600.
-- `personColor(id: string): string` picks one of eight colours from a stable hash of the author id (FNV-1a, modulo 8), so a person keeps the same colour on every device and visit: `#2563EB`, `#7C3AED`, `#DB2777`, `#DC2626`, `#EA580C`, `#B45309`, `#0369A1`, `#4F46E5`. All eight pass contrast with white text. There is no green.
+- `personColor(id: string): string` picks one of eight colours from a stable hash of the author id (FNV-1a, modulo 8), so a person keeps the same colour on every device and visit: `#2563EB`, `#7C3AED`, `#DB2777`, `#DC2626`, `#C2410C`, `#B45309`, `#0369A1`, `#4F46E5`. The orange was darkened from `#EA580C` (3.6:1 with white) to `#C2410C` so that all eight pass 4.5:1 with white initials. There is no green.
 - An agent (`isAgent`) is always `--stet-strong` with a small four-point spark in place of initials.
 - `initials(name: string): string` and `personColor` live in `packages/widget/src/people.ts` with unit tests: same id gives the same colour; `"rodrigo n"` gives `RN`; `"Nico"` gives `N`; an emoji-only name gives its first character.
 - Avatar sizes: 20 px in thread cards and list rows, 28 px as a pin.

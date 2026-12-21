@@ -216,4 +216,51 @@ describe('the stylesheet', () => {
       expect(source, file).not.toMatch(/style=\{\{\s*(color|background|font|margin|padding)/)
     }
   })
+
+  it('uses only the regular and medium weight tokens', () => {
+    expect(light['--stet-weight-regular']).toBe('400')
+    expect(light['--stet-weight-medium']).toBe('500')
+    expect(
+      Object.keys(light)
+        .filter((name) => name.startsWith('--stet-weight-'))
+        .sort(),
+    ).toEqual(['--stet-weight-medium', '--stet-weight-regular'])
+    const weights = [...css.matchAll(/font-weight:\s*([^;]+);/g)].map((m) => m[1].trim())
+    expect(weights.length).toBeGreaterThan(10)
+    for (const weight of weights) {
+      expect(['var(--stet-weight-regular)', 'var(--stet-weight-medium)']).toContain(weight)
+    }
+  })
+
+  it('gives every color-mix() a plain fallback just before it in the same rule', () => {
+    const bodies = [...css.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1])
+    let mixes = 0
+    for (const body of bodies) {
+      const declarations = body
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split(';')
+        .map((d) => d.trim())
+        .filter(Boolean)
+      declarations.forEach((declaration, i) => {
+        if (!declaration.includes('color-mix(')) return
+        mixes++
+        const property = declaration.split(':')[0].trim()
+        const before = declarations[i - 1] ?? ''
+        expect(before.split(':')[0].trim(), declaration).toBe(property)
+        expect(before, declaration).not.toContain('color-mix(')
+      })
+    }
+    expect(mixes).toBeGreaterThanOrEqual(4)
+  })
+
+  it('draws an avatar with no person colour on the ink surface with its own text colour', () => {
+    const base = block(css, css.search(/^\.avatar \{/m))
+    expect(props(base)['--stet-avatar-color']).toBeUndefined()
+    expect(base).toContain('background: var(--stet-avatar-color, var(--stet-cluster));')
+    const neutral = block(css, css.indexOf('.avatar:not([data-color]) {'))
+    expect(neutral).toContain('color: var(--stet-cluster-text);')
+    for (const theme of [light, dark]) {
+      expect(ratio(theme, '--stet-cluster-text', '--stet-cluster')).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
 })

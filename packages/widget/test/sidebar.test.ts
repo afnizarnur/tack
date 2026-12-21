@@ -4,15 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sheetBelow } from '../src/layout'
 import { createState, type ThreadApi } from '../src/state'
 import { markSeen, pruneSeen, seen } from '../src/storage'
+import { elementTag, quoteFor } from '../src/thread'
 import {
-  elementTag,
   filterThreads,
   groupThreads,
   isUnread,
   MAX_ROWS,
   newestRows,
   pageLabel,
-  quoteFor,
   rowAction,
   rowLabel,
   ThreadRow,

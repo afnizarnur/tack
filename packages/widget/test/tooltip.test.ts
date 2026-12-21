@@ -1,15 +1,25 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { h, render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createState } from '../src/state'
+import { Composer } from '../src/ui/Composer'
 import { isApple, sendKeys } from '../src/ui/Keys'
 import { Launcher } from '../src/ui/Launcher'
-import { CommentRow } from '../src/ui/ThreadCard'
+import { CommentRow, ThreadView } from '../src/ui/ThreadCard'
 import { Tip, TOOLTIP_DELAY_MS } from '../src/ui/Tooltip'
 
 let root: HTMLElement
+let keyboard = true
+const matches = Element.prototype.matches
 
 beforeEach(() => {
+  keyboard = true
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+    if (selector === ':focus-visible') return keyboard && this === document.activeElement
+    return matches.call(this, selector)
+  })
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 21, 12))
   root = document.createElement('div')
@@ -19,7 +29,10 @@ beforeEach(() => {
 afterEach(() => {
   act(() => render(null, root))
   vi.useRealTimers()
+  vi.restoreAllMocks()
+  Reflect.deleteProperty(navigator, 'platform')
   document.body.innerHTML = ''
+  document.head.innerHTML = ''
 })
 
 function mountTip(keys?: string[]) {
@@ -69,9 +82,17 @@ describe('Tip', () => {
   })
 
   it('never takes pointer events, so it cannot block a click', () => {
-    const { tip } = mountTip()
-    expect(tip.classList.contains('tooltip')).toBe(true)
-    expect(tip.getAttribute('role')).toBe('tooltip')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(
+      join(import.meta.dirname, '..', 'src', 'ui', 'styles.css'),
+      'utf8',
+    )
+    document.head.append(style)
+    const { button, tip } = mountTip()
+    act(() => button.focus())
+    expect(tip.hidden).toBe(false)
+    expect(getComputedStyle(tip).pointerEvents).toBe('none')
+    expect(getComputedStyle(tip).position).toBe('fixed')
   })
 
   it('hides when the pointer leaves, and a leave before the delay cancels it', () => {
@@ -97,11 +118,16 @@ describe('Tip', () => {
     expect(tip.hidden).toBe(true)
   })
 
-  it('does not pop up when a click puts focus on the control', () => {
+  it('does not pop up when focus arrives without the keyboard', () => {
     const { button, tip } = mountTip()
+    keyboard = false
     pointer(button, 'pointerdown')
     act(() => button.focus())
     expect(tip.hidden).toBe(true)
+    act(() => button.blur())
+    keyboard = true
+    act(() => button.focus())
+    expect(tip.hidden).toBe(false)
   })
 
   it('hides on Escape without swallowing the key', () => {
@@ -207,5 +233,74 @@ describe('comment actions', () => {
         b.getAttribute('aria-label'),
       ),
     ).toEqual(['Add reaction'])
+  })
+})
+
+function onPlatform(platform: string) {
+  Object.defineProperty(navigator, 'platform', { value: platform, configurable: true })
+}
+
+function hintOf(el: Element): string {
+  return (el.querySelector('.keys')?.textContent ?? '').trim()
+}
+
+describe('send hints match the keys that send', () => {
+  const comment = {
+    id: 'c1',
+    threadId: 't1',
+    author: { id: 'p1', name: 'Ann', isAgent: false },
+    body: 'Hello',
+    createdAt: Date.now(),
+    editedAt: null,
+    mine: true,
+    reactions: [],
+  }
+
+  for (const [platform, keys] of [
+    ['MacIntel', '⌘↵'],
+    ['Win32', 'Ctrl↵'],
+  ] as const) {
+    it(`uses ${keys} on ${platform} where Cmd or Ctrl plus Enter sends`, () => {
+      onPlatform(platform)
+      act(() => render(h(CommentRow, { comment, now: Date.now(), editing: 'Hello again' }), root))
+      expect(hintOf(root)).toBe(`${keys}to save`)
+      const state = createState()
+      const el = document.createElement('p')
+      document.body.append(el)
+      const draft = {
+        el,
+        x: 10,
+        y: 10,
+        anchor: { selector: 'p', text: '', offsetX: 0, offsetY: 0 },
+        record: { text: '', values: {}, markup: '' },
+        pageUrl: 'http://localhost/',
+        viewport: { width: 1, height: 1 },
+        theme: 'light' as const,
+      }
+      act(() => render(h(Composer, { state, draft }), root))
+      expect(hintOf(root)).toBe(`${keys}to post`)
+    })
+  }
+
+  it('says Enter sends in the reply field, on every platform', () => {
+    for (const platform of ['MacIntel', 'Win32']) {
+      onPlatform(platform)
+      const state = createState()
+      act(() =>
+        render(
+          h(ThreadView, {
+            state,
+            threadId: 't1',
+            now: Date.now(),
+            focusCard: () => {},
+            cancelRef: { current: null },
+          }),
+          root,
+        ),
+      )
+      const reply = root.querySelector('.reply') as HTMLElement
+      expect(hintOf(reply)).toBe('↵to send')
+      act(() => render(null, root))
+    }
   })
 })
