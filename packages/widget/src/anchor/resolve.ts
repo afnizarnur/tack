@@ -21,8 +21,12 @@ function byStableId(stableId: string, root: ParentNode): Element | null {
   return null
 }
 
+export function identifies(text: string): boolean {
+  return (text.match(/\p{L}/gu)?.length ?? 0) >= 3
+}
+
 function movedSibling(match: Element, anchor: Anchor): Element | null {
-  if (!anchor.text || elementText(match) === anchor.text) return null
+  if (!identifies(anchor.text) || elementText(match) === anchor.text) return null
   const loose = anchor.selector.replace(/:nth-of-type\(\d+\)\s*$/, '')
   if (loose === anchor.selector) return null
   const sameText = queryAll(match.ownerDocument, loose).filter(

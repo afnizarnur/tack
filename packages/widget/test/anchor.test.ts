@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { buildAnchor } from '../src/anchor/build'
-import { resolveAnchor } from '../src/anchor/resolve'
+import { identifies, resolveAnchor } from '../src/anchor/resolve'
 import { selectorFor, stableIdFor } from '../src/anchor/selector'
 import { elementText } from '../src/anchor/text'
 
@@ -333,6 +333,45 @@ describe('resolveAnchor', () => {
       offsetY: 0,
     }
     expect(resolveAnchor(anchor, document)?.textContent).toBe('Alpha')
+  })
+
+  test.each([
+    ['10', '20', '30', '20', '25', '30'],
+    ['$1,204.50', '$2,000.00', '$3,100.25', '$2,000.00', '$2,050.75', '$3,100.25'],
+  ])('a changed number keeps its pin: %s', (a1, a2, a3, b1, b2, b3) => {
+    document.body.innerHTML = `<div><span>${a1}</span><span>${a2}</span><span>${a3}</span></div>`
+    const second = document.querySelectorAll('span')[1]
+    const anchor = buildAnchor(second, 0, 0)
+    const cells = document.querySelectorAll('span')
+    cells[0].textContent = b1
+    cells[1].textContent = b2
+    cells[2].textContent = b3
+    expect(resolveAnchor(anchor, document)).toBe(second)
+    expect(second.textContent).toBe(b2)
+  })
+
+  test('three reordered cards: the anchor for Beta still finds Beta', () => {
+    document.body.innerHTML = '<div><p>Alpha</p><p>Beta</p><p>Gamma</p></div>'
+    const anchor = buildAnchor(document.querySelectorAll('p')[1], 0, 0)
+    const div = document.querySelector('div') as Element
+    div.prepend(div.lastElementChild as Element)
+    expect(resolveAnchor(anchor, document)?.textContent).toBe('Beta')
+  })
+
+  test('a single match whose text changed, with no sibling carrying the old text, is returned', () => {
+    document.body.innerHTML = '<div><p>Alpha</p><p>Beta</p><p>Gamma</p></div>'
+    const second = document.querySelectorAll('p')[1]
+    const anchor = buildAnchor(second, 0, 0)
+    second.textContent = 'Delta'
+    expect(resolveAnchor(anchor, document)).toBe(second)
+  })
+
+  test('identifies needs three letters', () => {
+    expect(identifies('ab1')).toBe(false)
+    expect(identifies('abc')).toBe(true)
+    expect(identifies('€12')).toBe(false)
+    expect(identifies('Añadir')).toBe(true)
+    expect(identifies('')).toBe(false)
   })
 
   test('a single match is returned even when its text is completely different', () => {
