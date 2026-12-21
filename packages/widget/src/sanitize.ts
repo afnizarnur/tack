@@ -90,10 +90,15 @@ function attributeMap(el: Element): Map<string, Attr> {
 function safeUrl(value: string, base: string): string | null {
   const trimmed = value.trim()
   try {
+    if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('?')) return null
     const url = new URL(trimmed, base)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
     const absolute = SCHEME.test(trimmed) || trimmed.startsWith('//')
-    return absolute ? url.origin + url.pathname : url.pathname
+    const path = url.pathname
+      .split('/')
+      .map((segment) => segment.split(';')[0])
+      .join('/')
+    return absolute ? url.origin + path : path
   } catch {
     return null
   }
@@ -172,11 +177,28 @@ function frame(live: Element, clone: Element, depth: number): Frame {
   return { live, clone, index: 0, depth, summarySeen: false }
 }
 
+function inspectAncestors(el: Element): 'ignored' | 'editable' | 'plain' {
+  let editable = false
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    const attrs = attributeMap(node)
+    if (attrs.has('data-stet-ignore')) return 'ignored'
+    if (node === el) continue
+    const tag = node.localName.toLowerCase()
+    const value = attrs.get('contenteditable')?.value.trim().toLowerCase()
+    if (tag === 'output' || tag === 'textarea' || (value !== undefined && value !== 'false')) {
+      editable = true
+    }
+  }
+  return editable ? 'editable' : 'plain'
+}
+
 export function sanitizedClone(el: Element): Element | null {
-  if (el.closest('[data-stet-ignore]')) return null
+  const context = inspectAncestors(el)
+  if (context === 'ignored') return null
   const doc = el.ownerDocument.implementation.createHTMLDocument('')
   const root = make(el, doc, null)
   if (!root) return null
+  if (context === 'editable') root.descend = false
   let count = 1
   const stack: Frame[] = root.descend ? [frame(el, root.clone, 0)] : []
   while (stack.length > 0 && count < MAX_ELEMENTS) {

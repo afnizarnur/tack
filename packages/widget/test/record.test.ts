@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { buildAnchor } from '../src/anchor/build'
 import { buildRecord } from '../src/record'
-import { sanitizedClone } from '../src/sanitize'
+import { safeText, sanitizedClone } from '../src/sanitize'
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = `<div id="root">${html}</div>`
@@ -485,5 +486,72 @@ describe('buildRecord limits', () => {
     top.firstElementChild?.setAttribute('id', 'level1')
     const r = buildRecord(top)
     expect(r.markup.startsWith('<div><div id="level1">')).toBe(true)
+  })
+})
+
+describe('buildRecord editable regions and urls', () => {
+  const nested = (open: string, close: string) =>
+    mount(`${open}<div><b id="t" class="k">TYPEDSECRET</b></div>${close}`).querySelector(
+      '#t',
+    ) as Element
+
+  test.each([
+    ['contenteditable', '<div contenteditable>', '</div>'],
+    ['plaintext-only', '<div contenteditable="plaintext-only">', '</div>'],
+    ['uppercase attribute', '<div CONTENTEDITABLE="true">', '</div>'],
+    ['output', '<output>', '</output>'],
+  ])('an element inside %s is empty', (_name, open, close) => {
+    const t = nested(open, close)
+    const r = buildRecord(t)
+    expect(r).toEqual({ text: '', values: {}, markup: '<b id="t" class="k"></b>' })
+    expect(safeText(t)).toBe('')
+    for (const el of [t]) {
+      vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        top: 0,
+        width: 10,
+        height: 10,
+      } as DOMRect)
+      expect(buildAnchor(el, 0, 0).text).toBe('')
+    }
+  })
+
+  test('an editable ancestor wins over a contenteditable=false in between', () => {
+    const el = mount(
+      '<div contenteditable><div contenteditable="false"><p id="t">TYPEDSECRET</p></div></div>',
+    )
+    const t = el.querySelector('#t') as Element
+    expect(buildRecord(t).text).toBe('')
+    expect(buildRecord(t).markup).not.toContain('TYPEDSECRET')
+  })
+
+  test('an element beside an editable sibling is unaffected', () => {
+    const el = mount('<div contenteditable>draft</div><p id="t">plain text</p>')
+    expect(buildRecord(el.querySelector('#t') as Element).text).toBe('plain text')
+  })
+
+  test('an ancestor with an odd-cased data-stet-ignore gives the ignore record', () => {
+    const el = mount('<section id="s"><p id="t">0xABCDEF</p></section>')
+    el.querySelector('#s')?.setAttributeNS(null, 'DATA-STET-IGNORE', '')
+    expect(buildRecord(el.querySelector('#t') as Element)).toEqual({
+      text: '',
+      values: {},
+      markup: '<p></p>',
+    })
+  })
+
+  test('drops empty, fragment-only and query-only hrefs, strips query and fragment otherwise', () => {
+    const el = mount(
+      '<a id="a" href="#x">a</a><a id="b" href="?q=1">b</a><a id="c" href="">c</a><a id="d" href="/a?b#c">d</a>',
+    )
+    const m = buildRecord(el).markup
+    expect(m).toContain('<a id="d" href="/a">')
+    for (const id of ['a', 'b', 'c']) expect(m).toContain(`<a id="${id}">`)
+  })
+
+  test('strips matrix parameters from url paths', () => {
+    const el = mount('<a href="/app;jsessionid=ABC/page;x=1?y=2">m</a>')
+    expect(buildRecord(el).markup).toContain('href="/app/page"')
+    expect(buildRecord(el).markup).not.toContain('jsessionid')
   })
 })
