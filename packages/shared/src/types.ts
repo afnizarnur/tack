@@ -7,24 +7,32 @@ export const Theme = z.enum(['light', 'dark'])
 export type Theme = z.infer<typeof Theme>
 
 const Person = z.object({ id: z.string(), name: z.string() })
-const Viewport = z.object({ width: z.number(), height: z.number() })
+const Viewport = z.object({
+  width: z.number().int().min(1).max(20000),
+  height: z.number().int().min(1).max(20000),
+})
 const Size = z.enum(['phone', 'tablet', 'desktop'])
 const percent = z.number().min(0).max(100)
 
 export const Anchor = z.object({
-  selector: z.string(),
-  stableId: z.string().optional(),
-  text: z.string(),
-  index: z.number().int().optional(),
+  selector: z.string().max(2000),
+  stableId: z.string().max(200).optional(),
+  text: z.string().max(500),
+  index: z.number().int().min(0).optional(),
   offsetX: percent,
   offsetY: percent,
 })
 export type Anchor = z.infer<typeof Anchor>
 
 export const ElementRecord = z.object({
-  text: z.string(),
-  values: z.record(z.string(), z.object({ value: z.string(), token: z.string().optional() })),
-  markup: z.string(),
+  text: z.string().max(20000),
+  values: z
+    .record(
+      z.string().max(60),
+      z.object({ value: z.string().max(300), token: z.string().max(120).optional() }),
+    )
+    .refine((values) => Object.keys(values).length <= 60),
+  markup: z.string().max(20000),
 })
 export type ElementRecord = z.infer<typeof ElementRecord>
 
@@ -32,14 +40,14 @@ export const Change = z.object({ property: z.string(), before: z.string(), after
 export type Change = z.infer<typeof Change>
 
 export const NewThreadInput = z.object({
-  pageUrl: z.url(),
+  pageUrl: z.url({ protocol: /^https?$/ }).max(2000),
   anchor: Anchor,
   element: ElementRecord,
   viewport: Viewport,
   theme: Theme,
-  userAgent: z.string(),
-  deployVersion: z.string().optional(),
-  kind: Kind.optional(),
+  userAgent: z.string().max(512),
+  deployVersion: z.string().max(200).optional(),
+  kind: Kind.nullish(),
   body: z.string().trim().min(1).max(5000),
   authorName: z.string().trim().min(1).max(60),
 })
@@ -101,6 +109,9 @@ export const Thread = z.object({
   lastActivityAt: z.number(),
 })
 export type Thread = z.infer<typeof Thread>
+
+export const ThreadSummary = Thread.extend({ element: ElementRecord.omit({ markup: true }) })
+export type ThreadSummary = z.infer<typeof ThreadSummary>
 
 export const Comment = z.object({
   id: z.string(),

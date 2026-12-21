@@ -2,6 +2,7 @@
   "name": "stet",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",

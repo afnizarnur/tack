@@ -8,6 +8,14 @@ function patternToRegExp(pattern: string): RegExp {
   return new RegExp(`^${source}$`)
 }
 
+export function validOriginPattern(pattern: string): boolean {
+  if (pattern.includes('**')) return false
+  const host = pattern.replace(/^https?:\/\//, '').replace(/:\d+$/, '')
+  const labels = host.split('.')
+  if (labels.length < 2) return !host.includes('*')
+  return !labels.slice(-2).some((label) => label.includes('*'))
+}
+
 export function originAllowed(origin: string, patterns: string[]): boolean {
   let parsed: URL
   try {

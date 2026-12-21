@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { call, seedProject } from './helpers'
+import { call, countAuthors, seedProject, validInput } from './helpers'
 
 async function setup() {
   const p = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
@@ -55,6 +55,20 @@ describe('gate', () => {
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'device_required' })
     expect((await call('/v1/boot', { headers: { ...h, 'X-Stet-Device': '' } })).status).toBe(400)
+  })
+
+  it('treats a device id in two cases as one author', async () => {
+    const { p, h } = await setup()
+    const device = crypto.randomUUID()
+    const post = (id: string, name: string) =>
+      call('/v1/threads', {
+        method: 'POST',
+        headers: { ...h, 'X-Stet-Device': id, 'Content-Type': 'application/json' },
+        body: JSON.stringify(validInput({ authorName: name })),
+      })
+    expect((await post(device.toLowerCase(), 'Ana')).status).toBe(201)
+    expect((await post(device.toUpperCase(), 'Ana')).status).toBe(201)
+    expect(await countAuthors(p.id)).toBe(1)
   })
 
   it('checks origin on writes only', async () => {

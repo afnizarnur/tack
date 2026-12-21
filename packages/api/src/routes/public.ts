@@ -3,11 +3,13 @@ import {
   Kind,
   NewCommentInput,
   NewThreadInput,
+  originAllowed,
   ReopenThreadInput,
   ResolveThreadInput,
   SaveChangesInput,
 } from '@stet/shared'
 import { type Context, Hono } from 'hono'
+import { z } from 'zod'
 import type { Env } from '../env'
 import { ServiceError } from '../lib/errors'
 import { type GateVariables, gate } from '../middleware/gate'
@@ -24,6 +26,12 @@ import {
   type ThreadFilter,
 } from '../services/threads'
 
+const ListLimit = z
+  .string()
+  .regex(/^\d{1,3}$/)
+  .transform(Number)
+  .pipe(z.number().int().min(1).max(500))
+
 export const publicRoutes = new Hono<{ Bindings: Env; Variables: GateVariables }>()
 
 publicRoutes.use('*', gate)
@@ -39,9 +47,14 @@ publicRoutes.post('/threads', async (c) => {
   const parsed = NewThreadInput.safeParse(body)
   if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
 
+  const project = c.get('project')
+  if (!originAllowed(new URL(parsed.data.pageUrl).origin, project.allowedOrigins)) {
+    return c.json({ error: 'invalid_input' }, 400)
+  }
+
   const thread = await createThread(
     c.env,
-    c.get('project'),
+    project,
     { kind: 'device', deviceId: c.get('deviceId'), name: parsed.data.authorName },
     parsed.data,
   )
@@ -49,7 +62,7 @@ publicRoutes.post('/threads', async (c) => {
 })
 
 publicRoutes.get('/threads', async (c) => {
-  const { status, path, kind } = c.req.query()
+  const { status, path, kind, limit } = c.req.query()
   const filter: ThreadFilter = {}
   if (status !== undefined) {
     if (status !== 'open' && status !== 'resolved' && status !== 'all') {
@@ -61,6 +74,11 @@ publicRoutes.get('/threads', async (c) => {
     const parsed = Kind.safeParse(kind)
     if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
     filter.kind = parsed.data
+  }
+  if (limit !== undefined) {
+    const parsed = ListLimit.safeParse(limit)
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
+    filter.limit = parsed.data
   }
   if (path) filter.pagePath = path
   return c.json({ threads: await listThreads(c.env, c.get('project').id, filter) })

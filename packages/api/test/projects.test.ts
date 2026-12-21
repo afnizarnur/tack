@@ -71,6 +71,11 @@ describe('project services', () => {
       'https://a.com?x=1',
       'https://',
       `https://${'a'.repeat(200)}.com`,
+      'https://*.com',
+      'https://*.*',
+      'https://a.*.dev',
+      'https://**.pages.dev',
+      'https://*',
     ]) {
       await expect(
         createProject(env, { name: 'Ok', allowedOrigins: [origin] }),
@@ -90,6 +95,11 @@ describe('project services', () => {
         createProject(env, { name: 'Ok', allowedOrigins: [origin] }),
       ).resolves.toBeTruthy()
     }
+    const lowered = await createProject(env, {
+      name: 'Case',
+      allowedOrigins: ['HTTPS://Proto-*.Vercel.App'],
+    })
+    expect(lowered.allowedOrigins).toEqual(['https://proto-*.vercel.app'])
     await expect(updateProject(env, crypto.randomUUID(), { name: 'Nope' })).rejects.toMatchObject({
       code: 'not_found',
       status: 404,

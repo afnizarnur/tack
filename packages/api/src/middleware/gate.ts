@@ -34,7 +34,7 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
     return c.json({ error: 'review_code_required' }, 401)
   }
 
-  const deviceId = c.req.header('X-Stet-Device') ?? ''
+  const deviceId = (c.req.header('X-Stet-Device') ?? '').toLowerCase()
   if (!UUID.test(deviceId)) return c.json({ error: 'device_required' }, 400)
 
   if (c.req.method !== 'GET') {

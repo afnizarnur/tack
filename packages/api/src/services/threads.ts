@@ -6,6 +6,7 @@ import {
   sizeLabel,
   type Thread,
   type ThreadDetail,
+  type ThreadSummary,
 } from '@stet/shared'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
@@ -28,11 +29,13 @@ import type { ProjectRow } from './projects'
 
 const TEXT_CAP = 500
 const MARKUP_CAP = 4096
+const DEFAULT_LIST_LIMIT = 200
 
 export type ThreadFilter = {
   status?: 'open' | 'resolved' | 'all'
   pagePath?: string
   kind?: Kind
+  limit?: number
 }
 
 const creator = alias(authors, 'creator')
@@ -145,7 +148,7 @@ export async function listThreads(
   env: Env,
   projectId: string,
   filter: ThreadFilter = {},
-): Promise<Thread[]> {
+): Promise<ThreadSummary[]> {
   const status = filter.status ?? 'open'
   const rows = await baseQuery(env)
     .where(
@@ -158,7 +161,12 @@ export async function listThreads(
       ),
     )
     .orderBy(desc(threads.lastActivityAt), sql`threads.rowid desc`)
-  return rows.map(toThread)
+    .limit(filter.limit ?? DEFAULT_LIST_LIMIT)
+  return rows.map((row) => {
+    const thread = toThread(row)
+    const { markup: _markup, ...element } = thread.element
+    return { ...thread, element }
+  })
 }
 
 export async function getThread(

@@ -1,3 +1,4 @@
+import { validOriginPattern } from '@stet/shared'
 import { eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { projects } from '../db/schema'
@@ -30,10 +31,17 @@ function cleanName(name: string): string {
 
 function cleanOrigins(origins: string[]): string[] {
   if (origins.length > ORIGINS_MAX) throw invalidInput()
-  for (const origin of origins) {
-    if (origin.length > ORIGIN_MAX_LENGTH || !ORIGIN_PATTERN.test(origin)) throw invalidInput()
-  }
-  return origins
+  return origins.map((origin) => {
+    const pattern = origin.toLowerCase()
+    if (
+      pattern.length > ORIGIN_MAX_LENGTH ||
+      !ORIGIN_PATTERN.test(pattern) ||
+      !validOriginPattern(pattern)
+    ) {
+      throw invalidInput()
+    }
+    return pattern
+  })
 }
 
 export async function createProject(
