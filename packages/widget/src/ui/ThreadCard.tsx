@@ -319,7 +319,7 @@ export const ListView = memo(function ListView({
           <CloseButton onClose={onClose} />
         </span>
       </div>
-      <ul class="thread-list" ref={viewRef}>
+      <ul class="thread-list" ref={viewRef} data-stet-scroll>
         {summaries.map((thread) => {
           const first = details[thread.id]?.comments[0]
           const failedHere = failed.includes(thread.id)
@@ -618,7 +618,7 @@ export const ThreadView = memo(function ThreadView({
         />
       )}
       {lead}
-      <div class="thread-scroll" ref={scrollRef} aria-busy={!detail}>
+      <div class="thread-scroll" ref={scrollRef} aria-busy={!detail} data-stet-scroll>
         {detail?.comments.map((comment) => (
           <CommentRow
             key={comment.id}

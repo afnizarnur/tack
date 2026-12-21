@@ -565,7 +565,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
               <CloseButton onClose={closeList} />
             </span>
           </div>
-          <div class="list-scroll" ref={scrollRef}>
+          <div class="list-scroll" ref={scrollRef} data-stet-scroll>
             {body}
           </div>
         </>

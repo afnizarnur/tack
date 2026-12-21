@@ -81,6 +81,7 @@ For local work, `bunx wrangler d1 migrations apply stet --local` prepares the lo
 - The widget follows the system light or dark setting, not the prototype's.
 - Right-to-left layouts are not mirrored (comment text itself follows its own direction).
 - Hover-only states cannot be commented on.
+- With the mouse wheel over the picker in comment mode, the page scrolls as usual, but an inner scrolling panel under the pointer does not.
 - A typed letter `c` on a focused non-text control of the prototype, such as a custom select, toggles comment mode; use `data-stet-shortcut="off"` if that gets in the way.
 - Design values, feedback kinds and before and after comparison are not built yet.
 

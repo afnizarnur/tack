@@ -48,7 +48,6 @@ export const CONTAINED_EVENTS = [
   'touchmove',
   'touchend',
   'touchcancel',
-  'wheel',
   'mousedown',
   'mouseup',
   'click',
@@ -61,8 +60,17 @@ export const CONTAINED_EVENTS = [
 const RELAYED_FOCUS = ['focusin', 'focusout', 'focus', 'blur'] as const
 const DIALOGS = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
 
+export const SCROLL_AREA = 'data-stet-scroll'
+
 function stopAtHost(event: Event) {
   event.stopPropagation()
+}
+
+function stopWheelInScrollArea(event: Event) {
+  const inArea = event
+    .composedPath()
+    .some((node) => node instanceof Element && node.hasAttribute(SCROLL_AREA))
+  if (inArea) event.stopPropagation()
 }
 
 export function currentHost(): HTMLElement | null {
@@ -124,6 +132,7 @@ export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
   for (const [name, value] of LAYOUT) host.style.setProperty(name, value, 'important')
   const root = host.attachShadow({ mode: 'open' })
   for (const type of CONTAINED_EVENTS) host.addEventListener(type, stopAtHost, { passive: true })
+  host.addEventListener('wheel', stopWheelInScrollArea, { passive: true })
   for (const type of RELAYED_FOCUS) window.addEventListener(type, relayFocus, true)
   document.addEventListener('focusout', hideLeavingDialog)
   document.documentElement.appendChild(host)

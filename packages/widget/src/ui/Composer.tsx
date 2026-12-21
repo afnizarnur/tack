@@ -151,6 +151,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         onKeyDown={onKeyDown}
       >
         <form
+          data-stet-scroll={sheet ? '' : undefined}
           onSubmit={(event) => {
             event.preventDefault()
             submit()

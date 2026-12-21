@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Script scroll fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  #track { max-width: 640px; margin: 0 auto; padding: 32px 24px; will-change: transform; }
+  .section { height: 600px; border-bottom: 1px solid #ddd; }
+</style>
+<script>
+  window.__offset = 0
+  document.addEventListener('wheel', (e) => {
+    e.preventDefault()
+    window.__offset = Math.max(0, window.__offset + e.deltaY)
+    document.getElementById('track').style.transform = `translateY(${-window.__offset}px)`
+  }, { passive: false })
+</script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<div id="track">
+  <section class="section" data-testid="one"><h1>Scrolled by script</h1></section>
+  <section class="section" data-testid="two">Two</section>
+  <section class="section" data-testid="three">Three</section>
+</div>
+</body>
+</html>

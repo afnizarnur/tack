@@ -210,6 +210,25 @@ test('the wheel still scrolls the page in comment mode', async ({ page }) => {
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('a page that scrolls in script still gets the wheel in comment mode, also over the toolbar', async ({
+  page,
+}) => {
+  await openWithReview(page, 'jsscroll.html')
+  await expect(commentButton(page)).toBeVisible()
+  await page.keyboard.press('c')
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
+  const offset = () => page.evaluate(() => (window as unknown as { __offset: number }).__offset)
+  await page.mouse.move(640, 300)
+  await page.mouse.wheel(0, 300)
+  await expect.poll(offset).toBe(300)
+  const bar = await boxOf(stet(page).getByRole('toolbar', { name: 'Stet' }))
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(offset).toBe(500)
+  const track = await page.locator('#track').evaluate((el) => getComputedStyle(el).transform)
+  expect(track).toContain('-500')
+})
+
 test('printing the page hides the widget', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await expect(commentButton(page)).toBeVisible()

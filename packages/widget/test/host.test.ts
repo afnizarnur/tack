@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CONTAINED_EVENTS, mountHost, raiseHost } from '../src/host'
+import { CONTAINED_EVENTS, mountHost, raiseHost, SCROLL_AREA } from '../src/host'
 
 afterEach(() => {
   document.querySelector('stet-root')?.remove()
@@ -155,8 +155,30 @@ describe('event containment', () => {
         'click',
         'focusin',
         'focusout',
-        'wheel',
       ]),
     )
+  })
+})
+
+describe('wheel containment', () => {
+  it('keeps the wheel inside only for Stet scroll areas', () => {
+    const { root } = mountHost()
+    const area = document.createElement('div')
+    area.setAttribute(SCROLL_AREA, '')
+    const row = document.createElement('button')
+    area.append(row)
+    const layer = document.createElement('div')
+    root.append(area, layer)
+    const seen: EventTarget[] = []
+    const listener = (event: Event) => seen.push(event.composedPath()[0])
+    document.addEventListener('wheel', listener)
+    for (const target of [row, area, layer]) {
+      const event = new Event('wheel', { bubbles: true, composed: true, cancelable: true })
+      target.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    document.removeEventListener('wheel', listener)
+    expect(seen).toEqual([layer])
+    expect(CONTAINED_EVENTS).not.toContain('wheel')
   })
 })
