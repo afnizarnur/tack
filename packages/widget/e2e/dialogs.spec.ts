@@ -245,6 +245,30 @@ test('the widget survives its dialog being removed from the page', async ({ page
   await expect(composer(page)).toBeVisible()
 })
 
+test('the widget comes back when the page replaces the children of <html>', async ({ page }) => {
+  await ready(page)
+  await pickIn(page, '#intro')
+  await post(page, 'Pinned first')
+  await stet(page).getByRole('button', { name: 'Close' }).first().click()
+  await expect(threadCard(page)).toHaveCount(0)
+  await page.evaluate(() => document.documentElement.replaceChildren(document.head, document.body))
+  await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'html', last: true })
+  expect(await pinOnTop(page, 'Rodrigo')).toBe(true)
+  await pinBy(page, 'Rodrigo').click()
+  await expect(threadCard(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(threadCard(page)).toHaveCount(0)
+
+  await pickIn(page, '#intro')
+  await bodyField(page).click()
+  await page.keyboard.type('Still here')
+  await page.evaluate(() => document.documentElement.replaceChildren(document.head, document.body))
+  await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'html', last: true })
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('Still here')
+  expect(await pinOnTop(page, 'Rodrigo')).toBe(true)
+})
+
 test.describe('Escape while a page dialog is open', () => {
   test('goes to a native dialog when Stet has nothing open', async ({ page }) => {
     await ready(page)
