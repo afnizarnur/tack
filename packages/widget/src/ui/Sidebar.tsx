@@ -1,18 +1,20 @@
 import type { ThreadSummary } from '@stet/shared'
 import type { ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
-import { Avatar } from '../people'
+import { Avatar, PersonName } from '../people'
 import { type Docked, type ListStatus, pageUrlFor, type State } from '../state'
-import { safeHref } from '../thread'
+import { quoteFor, safeHref } from '../thread'
+
+export { elementTag, quoteFor } from '../thread'
+
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
 import { currentPath } from './Pins'
 import { composing, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
-const QUOTE_MAX = 120
 const SCROLL_WAIT_MS = 1000
 
 type ListCache = { element(id: string): Element | null; status(id: string): AnchorStatus }
@@ -73,22 +75,6 @@ export function newestRows(
   return { rows: [...threads].sort(byNewest).slice(0, max), more: true }
 }
 
-export function elementTag(selector: string): string {
-  const steps = selector.trim().split(/\s*>\s*|\s+/)
-  const last = steps[steps.length - 1] ?? ''
-  return /^[a-z][a-z0-9-]*/i.exec(last)?.[0].toLowerCase() ?? 'element'
-}
-
-export function quoteFor(t: ThreadSummary): { text: string; isTag: boolean } {
-  const line = t.element.text.replace(/\s+/g, ' ').trim()
-  if (!line) return { text: elementTag(t.anchor.selector), isTag: true }
-  const chars = Array.from(line)
-  return {
-    text: chars.length > QUOTE_MAX ? `${chars.slice(0, QUOTE_MAX).join('')}…` : line,
-    isTag: false,
-  }
-}
-
 export function pageLabel(t: ThreadSummary, origin: string): string {
   try {
     const url = new URL(t.pageUrl)
@@ -144,8 +130,33 @@ export function rowLabel(
 
 function CountIcon() {
   return (
-    <svg class="count-icon" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M4.5 14.5 3 17V5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5v6.5a2.5 2.5 0 0 1-2.5 2.5h-10Z" />
+    <svg class="count-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.5 2.75h9a1.25 1.25 0 0 1 1.25 1.25v6a1.25 1.25 0 0 1-1.25 1.25H8.25L5 13.25v-2H3.5A1.25 1.25 0 0 1 2.25 10V4A1.25 1.25 0 0 1 3.5 2.75Z" />
+    </svg>
+  )
+}
+
+const SIZE_ICONS: Record<ThreadSummary['size'], string> = {
+  phone:
+    'M6.25 2h3.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-3.5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 6.25 2ZM7.25 11.75h1.5',
+  tablet:
+    'M4.5 2h7A1.5 1.5 0 0 1 13 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 12.5v-9A1.5 1.5 0 0 1 4.5 2ZM7.25 11.75h1.5',
+  desktop:
+    'M3.25 3h9.5A1.25 1.25 0 0 1 14 4.25v5.5A1.25 1.25 0 0 1 12.75 11h-9.5A1.25 1.25 0 0 1 2 9.75v-5.5A1.25 1.25 0 0 1 3.25 3ZM6 13.5h4M8 11v2.5',
+}
+
+function SizeIcon({ size }: { size: ThreadSummary['size'] }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d={SIZE_ICONS[size]} />
+    </svg>
+  )
+}
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M11.75 7.25a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM10.5 10.5l3 3" />
     </svg>
   )
 }
@@ -172,10 +183,16 @@ export function ThreadRow({
   const content = (
     <>
       {unread && <span class="dot" aria-hidden="true" />}
-      <span class="row-top">
-        <Avatar person={thread.createdBy} />
-        <span class="name">{thread.createdBy.name}</span>
-        <span class="meta">{relativeTime(thread.lastActivityAt, now)}</span>
+      <Avatar person={thread.createdBy} />
+      <span class="row-body">
+        <span class="row-top">
+          <PersonName person={thread.createdBy} />
+          <span class="meta">{relativeTime(thread.lastActivityAt, now)}</span>
+        </span>
+        <span class="row-quote">
+          {other && <span class="row-path meta">{pageLabel(thread, origin)}</span>}
+          <span class={quote.isTag ? 'quote tag' : 'quote'}>{quote.text}</span>
+        </span>
         <span class="row-side meta">
           {thread.commentCount > 1 && (
             <span class="row-count">
@@ -183,11 +200,12 @@ export function ThreadRow({
               {thread.commentCount}
             </span>
           )}
-          <span>{thread.size}</span>
+          <span class="row-size">
+            <SizeIcon size={thread.size} />
+            {thread.size}
+          </span>
         </span>
       </span>
-      <span class={quote.isTag ? 'quote tag' : 'quote'}>{quote.text}</span>
-      {other && <span class="row-path meta">{pageLabel(thread, origin)}</span>}
     </>
   )
   if (other) {
@@ -249,7 +267,7 @@ const STATUSES: { value: ListStatus; label: string }[] = [
   { value: 'resolved', label: 'Resolved' },
 ]
 
-function StatusControl({ state }: { state: State }) {
+function StatusControl({ state, counts }: { state: State; counts: Record<ListStatus, number> }) {
   const current = state.listStatus.value
   return (
     <div class="segmented" role="radiogroup" aria-label="Status">
@@ -263,6 +281,9 @@ function StatusControl({ state }: { state: State }) {
             onChange={() => state.setListStatus(s.value)}
           />
           {s.label}
+          <span class="n" aria-hidden="true">
+            {counts[s.value]}
+          </span>
         </label>
       ))}
     </div>
@@ -296,7 +317,6 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const status = state.listStatus.value
   const docked = state.docked.value
   const detailId = docked ? state.openThreadId.value : null
-  const detail = detailId ? state.threads.value.find((t) => t.id === detailId) : undefined
   const myId = state.me.value?.id ?? null
   const seen = state.seenMap.value
 
@@ -365,11 +385,33 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
     if (state.escape()) event.preventDefault()
   }
 
-  const filtered = filterThreads(state.threads.value, { query, status, onlyMine, myId })
-  const { rows, more } = newestRows(filtered)
-  const groups = groupThreads(rows, { path: currentPath(), resolved: (t) => cache.status(t.id) })
+  const threads = state.threads.value
+  const places = threads.map((t) => cache.status(t.id))
+  const placeKey = places.join(' ')
+  const path = currentPath()
+  const view = useMemo(() => {
+    const options = { query, onlyMine, myId }
+    const filtered = filterThreads(threads, { ...options, status })
+    const { rows, more } = newestRows(filtered)
+    const placeOf = new Map(threads.map((t, i) => [t.id, places[i]]))
+    const groups = groupThreads(rows, {
+      path,
+      resolved: (t) => placeOf.get(t.id) ?? cache.status(t.id),
+    })
+    const counts: Record<ListStatus, number> = {
+      open:
+        status === 'open'
+          ? filtered.length
+          : filterThreads(threads, { ...options, status: 'open' }).length,
+      resolved:
+        status === 'resolved'
+          ? filtered.length
+          : filterThreads(threads, { ...options, status: 'resolved' }).length,
+    }
+    return { rows, more, groups, counts, placeOf }
+  }, [threads, query, status, onlyMine, myId, placeKey, path])
+  const { rows, more, groups, counts, placeOf } = view
   const empty = rows.length === 0
-  const detailQuote = detail ? quoteFor(detail) : null
 
   const here = pageUrlFor(location.href)
   const row = (thread: ThreadSummary, place: RowPlace) => {
@@ -392,6 +434,27 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
     )
   }
 
+  const body = useMemo(
+    () =>
+      empty ? (
+        <p class="empty">{emptyText(query, onlyMine, status)}</p>
+      ) : (
+        <>
+          {groups.here.length > 0 && (
+            <Group>{groups.here.map((t) => row(t, placeOf.get(t.id) ?? cache.status(t.id)))}</Group>
+          )}
+          {groups.notOnScreen.length > 0 && (
+            <Group title="Not on screen">{groups.notOnScreen.map((t) => row(t, 'missing'))}</Group>
+          )}
+          {groups.otherPages.length > 0 && (
+            <Group title="Other pages">{groups.otherPages.map((t) => row(t, 'other'))}</Group>
+          )}
+          {more && <p class="meta cap">{`Showing the newest ${MAX_ROWS}`}</p>}
+        </>
+      ),
+    [view, seen, now, here],
+  )
+
   return (
     <div
       ref={listRef}
@@ -410,29 +473,33 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           focusCard={focusList}
           cancelRef={cancelRef}
           onBack={() => state.backToList()}
+          titleClass="list-lead"
           lead={
-            <div class="list-lead">
-              {detailQuote && (
-                <span class={detailQuote.isTag ? 'quote tag' : 'quote'}>{detailQuote.text}</span>
-              )}
-              {docked === 'hidden' && <p class="meta note">This element is hidden right now.</p>}
-            </div>
+            docked === 'hidden' ? (
+              <p class="meta note">This element is hidden right now.</p>
+            ) : undefined
           }
         />
       ) : (
         <>
           <div class="list-head">
-            <input
-              class="field search"
-              type="text"
-              aria-label="Search comments"
-              placeholder="Search"
-              autocomplete="off"
-              value={query}
-              onInput={(event) => setQuery(event.currentTarget.value)}
-            />
+            <div class="list-title-row">
+              <span class="list-title">Comments</span>
+            </div>
+            <div class="search-wrap">
+              <SearchIcon />
+              <input
+                class="field search"
+                type="text"
+                aria-label="Search comments"
+                placeholder="Search comments"
+                autocomplete="off"
+                value={query}
+                onInput={(event) => setQuery(event.currentTarget.value)}
+              />
+            </div>
             <div class="list-controls">
-              <StatusControl state={state} />
+              <StatusControl state={state} counts={counts} />
               <button
                 type="button"
                 class="switch"
@@ -448,24 +515,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
             </div>
           </div>
           <div class="list-scroll" ref={scrollRef}>
-            {empty ? (
-              <p class="empty">{emptyText(query, onlyMine, status)}</p>
-            ) : (
-              <>
-                {groups.here.length > 0 && (
-                  <Group>{groups.here.map((t) => row(t, cache.status(t.id)))}</Group>
-                )}
-                {groups.notOnScreen.length > 0 && (
-                  <Group title="Not on screen">
-                    {groups.notOnScreen.map((t) => row(t, 'missing'))}
-                  </Group>
-                )}
-                {groups.otherPages.length > 0 && (
-                  <Group title="Other pages">{groups.otherPages.map((t) => row(t, 'other'))}</Group>
-                )}
-                {more && <p class="meta cap">{`Showing the newest ${MAX_ROWS}`}</p>}
-              </>
-            )}
+            {body}
           </div>
         </>
       )}
