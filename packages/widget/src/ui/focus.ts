@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 
 type Resolve = (view: HTMLElement) => HTMLElement | null | undefined
 type Held = {
@@ -8,9 +8,28 @@ type Held = {
   emoji: string | null
   row: Element | null
 }
-export type Pick = { emoji: string; keyboard: boolean; on: boolean }
+type Pending = { resolve: Resolve; wait: boolean; until: number }
+export type ReactionPick = { emoji: string; keyboard: boolean; on: boolean }
 
+export const PENDING_FOCUS_MS = 1000
 const STILL = { preventScroll: true }
+const HOST = 'stet-root'
+
+type FocusDocument = Pick<Document, 'activeElement' | 'body' | 'documentElement'>
+
+export function canFocus(within?: Node | null, doc: FocusDocument = document): boolean {
+  const active = doc.activeElement
+  if (!active || active === doc.body || active === doc.documentElement) return true
+  if (active.localName !== HOST) return false
+  const inner = active.shadowRoot?.activeElement
+  if (!inner) return true
+  return !!within && within.getRootNode() === active.shadowRoot
+}
+
+function onHostPage(): boolean {
+  const active = document.activeElement
+  return !canFocus() && active?.localName !== HOST
+}
 
 function rootOf(view: HTMLElement): Document | ShadowRoot {
   return view.getRootNode() as Document | ShadowRoot
@@ -29,16 +48,24 @@ function held(view: HTMLElement | null): Held | null {
   }
 }
 
-export function focusLost(view: HTMLElement): boolean {
+function dialogOf(view: HTMLElement): HTMLElement | null {
+  return view.closest<HTMLElement>('[role="dialog"]')
+}
+
+function focusInside(view: HTMLElement): boolean {
   const active = rootOf(view).activeElement
-  return !active?.isConnected || active === view.ownerDocument.body
+  return !!active && !!dialogOf(view)?.contains(active)
+}
+
+export function focusLost(view: HTMLElement): boolean {
+  return !rootOf(view).activeElement?.isConnected && canFocus()
 }
 
 export function inComment(view: HTMLElement, id: string, selector: string): HTMLElement | null {
   return view.querySelector<HTMLElement>(`[data-comment="${CSS.escape(id)}"] ${selector}`)
 }
 
-function rescue(view: HTMLElement, was: Held, pick: Pick | null): HTMLElement | null {
+function rescue(view: HTMLElement, was: Held, pick: ReactionPick | null): HTMLElement | null {
   if (was.row?.isConnected) return was.row as HTMLElement
   if (was.comment) {
     if (was.emoji && pick?.keyboard && pick.on && pick.emoji === was.emoji) {
@@ -57,35 +84,62 @@ function rescue(view: HTMLElement, was: Held, pick: Pick | null): HTMLElement | 
 }
 
 export function useFocusKeeper(viewRef: { current: HTMLElement | null }) {
-  const pending = useRef<{ resolve: Resolve; wait: boolean } | null>(null)
+  const pending = useRef<Pending | null>(null)
+  const timer = useRef(0)
   const last = useRef<Held | null>(null)
-  const pick = useRef<Pick | null>(null)
+  const pick = useRef<ReactionPick | null>(null)
   last.current = held(viewRef.current)
+
+  function drop() {
+    pending.current = null
+    clearTimeout(timer.current)
+  }
 
   function apply(view: HTMLElement): boolean {
     const next = pending.current
-    if (!next || !focusLost(view)) return false
+    if (!next) return false
+    if (Date.now() > next.until || onHostPage()) {
+      drop()
+      return false
+    }
+    if (!focusLost(view)) return false
     const el = next.resolve(view)
     if (!el) return false
-    pending.current = null
+    drop()
     el.focus(STILL)
     return true
   }
 
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target
+      if (pending.current && !(target instanceof Element && target.localName === HOST)) drop()
+    }
+    document.addEventListener('focusin', onFocusIn, true)
+    return () => {
+      document.removeEventListener('focusin', onFocusIn, true)
+      clearTimeout(timer.current)
+    }
+  }, [])
+
   useLayoutEffect(() => {
     const view = viewRef.current
     if (!view || apply(view)) return
-    if (pending.current && !pending.current.wait) pending.current = null
+    if (pending.current && !pending.current.wait) drop()
     const was = last.current
     if (!was || was.el.isConnected || !focusLost(view)) return
-    const target = rescue(view, was, pick.current) ?? view.closest<HTMLElement>('[role="dialog"]')
+    const target = rescue(view, was, pick.current) ?? dialogOf(view)
     target?.focus(STILL)
   })
 
   function focusSoon(resolve: Resolve, wait = false) {
-    pending.current = { resolve, wait }
-    if (viewRef.current) apply(viewRef.current)
+    drop()
+    const view = viewRef.current
+    if (!view || !focusInside(view)) return
+    pending.current = { resolve, wait, until: Date.now() + PENDING_FOCUS_MS }
+    timer.current = window.setTimeout(drop, PENDING_FOCUS_MS)
+    apply(view)
   }
 
-  return { focusSoon, pick }
+  return { focusSoon, dropFocus: drop, pick }
 }

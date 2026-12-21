@@ -329,3 +329,35 @@ test("the page's own history methods stay native", async ({ page }) => {
   })
   expect(same).toEqual({ push: true, replace: true, own: false, native: true })
 })
+
+const pageFocus = (page: Page) => page.evaluate(() => document.activeElement?.id ?? null)
+
+for (const change of ['resolved', 'deleted'] as const) {
+  test(`a thread ${change} by someone else leaves focus in the page`, async ({ page }) => {
+    await page.clock.install()
+    const project = await newProject(page.request)
+    const ben = person('Ben')
+    const thread = await seedThread(page.request, project, ben)
+    await openAs(page, project, person('Ann'))
+    await pinBy(page, 'Ben').click()
+    await expect(comments(page)).toHaveCount(1)
+    await page.locator('#name-input').click()
+    await page.keyboard.type('ab')
+    const res =
+      change === 'resolved'
+        ? await apiClient(page.request, project, ben.device).post(`/threads/${thread.id}/resolve`, {
+            authorName: 'Ben',
+          })
+        : await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+    expect(res.ok()).toBe(true)
+    await refreshOnFocus(page)
+    if (change === 'resolved') {
+      await expect(card(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
+    } else {
+      await expect(card(page)).toHaveCount(0)
+    }
+    expect(await pageFocus(page)).toBe('name-input')
+    await page.keyboard.type('cd')
+    await expect(page.locator('#name-input')).toHaveValue('abcd')
+  })
+}

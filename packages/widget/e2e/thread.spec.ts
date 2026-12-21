@@ -1227,3 +1227,51 @@ test('clicking the empty part of the reply box focuses the field, clicking Send 
   expect(order[0]).toBe('Send')
   expect(order.indexOf('Reply')).not.toBe(0)
 })
+
+test('typing in the page while a reply is sending keeps focus in the page', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/v1/threads/*/comments', async (route) => {
+    await held
+    await route.continue()
+  })
+  await pinBy(page, 'Ann').click()
+  await replyField(page).fill('Sent while typing')
+  const response = page.waitForResponse(
+    (r) => r.url().endsWith('/comments') && r.request().method() === 'POST',
+  )
+  await sendButton(page).click()
+  await page.locator('#name-input').click()
+  await page.keyboard.type('hello')
+  release()
+  expect((await response).status()).toBe(201)
+  await expect(comments(page)).toHaveCount(2)
+  await page.keyboard.type(' world')
+  await expect(page.locator('#name-input')).toHaveValue('hello world')
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('name-input')
+})
+
+test('a failed send never pulls focus back from the page later', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await page.route('**/v1/threads/*/comments', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await pinBy(page, 'Ann').click()
+  await replyField(page).fill('Will fail')
+  await sendButton(page).click()
+  await expect(errorLine(page)).toHaveText("Couldn't save. Try again.")
+  await page.locator('#name-input').click()
+  await page.keyboard.type('x')
+  await page.clock.runFor(61_000)
+  await page.keyboard.type('y')
+  await expect(page.locator('#name-input')).toHaveValue('xy')
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('name-input')
+})

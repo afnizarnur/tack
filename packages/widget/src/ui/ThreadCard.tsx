@@ -12,7 +12,7 @@ import { type State, validBody, validName } from '../state'
 import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
 import { relativeTime } from '../time'
 import { type Cluster, pinPoint } from '../track'
-import { inComment, useFocusKeeper } from './focus'
+import { canFocus, inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
@@ -190,7 +190,7 @@ export function ThreadCard({
 
   useLayoutEffect(() => {
     raiseHost()
-    cardRef.current?.focus({ preventScroll: true })
+    if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
   }, [view])
 
   useLayoutEffect(() => {
@@ -220,7 +220,9 @@ export function ThreadCard({
     state.close()
   }
 
-  const focusCard = useRef(() => cardRef.current?.focus({ preventScroll: true })).current
+  const focusCard = useRef(() => {
+    if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
+  }).current
 
   return (
     <div
@@ -378,7 +380,7 @@ export const ThreadView = memo(function ThreadView({
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const replyBoxRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<HTMLDivElement>(null)
-  const { focusSoon, pick } = useFocusKeeper(viewRef)
+  const { focusSoon, dropFocus, pick } = useFocusKeeper(viewRef)
   const replyField = (view: HTMLElement) => view.querySelector<HTMLElement>('.reply-field')
   const moreButton = (view: HTMLElement) => view.querySelector<HTMLElement>('[aria-label="More"]')
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -426,7 +428,11 @@ export const ThreadView = memo(function ThreadView({
   function run(action: Pending, name: string) {
     if (action.kind === 'reply') {
       const text = draftFor(state.drafts.value, threadId).reply
-      if (validBody(text)) void state.reply(text, name)
+      if (validBody(text)) {
+        void state.reply(text, name).then((ok) => {
+          if (!ok) dropFocus()
+        })
+      }
     } else if (action.kind === 'status') {
       void (resolved ? state.reopen(name) : state.resolve(name))
     } else {
@@ -579,7 +585,7 @@ export const ThreadView = memo(function ThreadView({
               const editButton = (view: HTMLElement) =>
                 inComment(view, comment.id, '[aria-label="Edit"]')
               focusSoon(editButton, true)
-              await state.editComment(comment.id, editing.text)
+              if (!(await state.editComment(comment.id, editing.text))) dropFocus()
             }}
             onCancelEdit={() => {
               state.setEditing(threadId, null)
@@ -597,6 +603,7 @@ export const ThreadView = memo(function ThreadView({
             onConfirmDelete={async () => {
               focusSoon(replyField, true)
               if (await state.deleteComment(comment.id)) setConfirm(null)
+              else dropFocus()
             }}
             onTogglePicker={() => setPickerFor(pickerFor === comment.id ? null : comment.id)}
             onReact={(emoji, keyboard) => react(comment, emoji, keyboard)}
@@ -800,7 +807,7 @@ export function CommentRow({
   const isEditing = editing !== null
   const canChange = comment.mine && !isEditing && !confirming && !locked
   useLayoutEffect(() => {
-    if (isEditing) editRef.current?.focus({ preventScroll: true })
+    if (isEditing && canFocus(editRef.current)) editRef.current?.focus({ preventScroll: true })
   }, [isEditing])
 
   return (
@@ -943,7 +950,9 @@ function EmojiPicker({
     const picker = ref.current
     if (!picker) return
     revealPicker(picker)
-    if (focusFirst) picker.querySelector<HTMLElement>('.emoji')?.focus({ preventScroll: true })
+    if (focusFirst && canFocus(picker)) {
+      picker.querySelector<HTMLElement>('.emoji')?.focus({ preventScroll: true })
+    }
   }, [])
 
   function onKeyDown(event: KeyboardEvent) {
