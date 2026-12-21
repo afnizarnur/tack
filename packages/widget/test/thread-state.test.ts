@@ -169,6 +169,35 @@ describe('opening and closing', () => {
 })
 
 describe('actions', () => {
+  it('maps every card action failure through saveErrorText', async () => {
+    const refused = () =>
+      vi.fn(async () => {
+        throw new ApiError(429, 'rate_limited')
+      })
+    const { state } = setup({
+      reply: refused(),
+      editComment: refused(),
+      deleteComment: refused(),
+      deleteThread: refused(),
+      resolve: refused(),
+      reopen: refused(),
+    })
+    state.pinClick(['t1'])
+    await flush()
+    const runs = [
+      () => state.reply('Agree', 'Ben'),
+      () => state.editComment('c1', 'Changed'),
+      () => state.deleteComment('c1'),
+      () => state.deleteThread(),
+      () => state.resolve('Ben'),
+      () => state.reopen('Ben'),
+    ]
+    for (const run of runs) {
+      expect(await run()).toBe(false)
+      expect(state.threadError.value).toBe('Too many changes at once. Try again in a minute.')
+    }
+  })
+
   it('replies, updates the summary and saves the name after success', async () => {
     const { state, api } = setup()
     state.pinClick(['t1'])
@@ -305,6 +334,19 @@ describe('reactions', () => {
     slow.resolve(comment({ reactions: [thumbs(2, true, ['Ann', 'Ben'])] }))
     expect(await pending).toBe(true)
     expect(state.openDetail.value?.comments[0].reactions).toEqual([thumbs(2, true, ['Ann', 'Ben'])])
+  })
+
+  it('names the address when a reaction is refused for its origin', async () => {
+    const { state } = setup({
+      react: vi.fn(async () => {
+        throw new ApiError(403, 'origin_not_allowed')
+      }),
+    })
+    state.name.value = 'Ben'
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(state.threadError.value).toContain(`add ${location.origin} to the project`)
   })
 
   it('rolls back and shows the error line when the request fails', async () => {

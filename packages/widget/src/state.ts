@@ -78,6 +78,23 @@ const MAX_NAME = 60
 const MAX_URL = 2000
 const MAX_USER_AGENT = 512
 
+export function saveErrorText(error: unknown): string {
+  if (!(error instanceof ApiError)) return SAVE_ERROR
+  if (error.status === 403 && error.code === 'origin_not_allowed') {
+    return `Comments can't be saved from this address. Ask the project owner to add ${location.origin} to the project.`
+  }
+  if (
+    error.status === 400 &&
+    error.code === 'invalid_input' &&
+    location.protocol !== 'http:' &&
+    location.protocol !== 'https:'
+  ) {
+    return "Comments can't be saved from a page opened as a file."
+  }
+  if (error.status === 429) return 'Too many changes at once. Try again in a minute.'
+  return SAVE_ERROR
+}
+
 export function currentPath(): string {
   return pathOf(location.href)
 }
@@ -420,7 +437,7 @@ export function createState() {
 
   async function recover(error: unknown, id: string, gen: number) {
     if (!api || (!isMissing(error) && !isRace(error))) {
-      threadError.value = SAVE_ERROR
+      threadError.value = saveErrorText(error)
       return
     }
     try {
@@ -434,7 +451,7 @@ export function createState() {
         removeThread(id)
         if (gen === generation) reset(null)
       } else if (gen === generation) {
-        threadError.value = SAVE_ERROR
+        threadError.value = saveErrorText(e)
       }
     }
   }
@@ -919,8 +936,8 @@ export function createState() {
         openCluster.value = null
         open(thread.id, thread)
         return true
-      } catch {
-        if (!stopped && draft.value === current) saveError.value = SAVE_ERROR
+      } catch (e) {
+        if (!stopped && draft.value === current) saveError.value = saveErrorText(e)
         return false
       } finally {
         if (!stopped) saving.value = false

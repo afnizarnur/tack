@@ -1,7 +1,7 @@
 import type { ThreadDetail } from '@stet/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, pageUrlFor, type ThreadApi } from '../src/state'
+import { createState, pageUrlFor, saveErrorText, type ThreadApi } from '../src/state'
 import { name as storedName } from '../src/storage'
 
 afterEach(() => {
@@ -169,6 +169,18 @@ describe('drafts', () => {
     expect(state.openThreadId.value).toBeNull()
   })
 
+  it('names the address when the project does not allow it', async () => {
+    const createThread = vi.fn(async () => {
+      throw new ApiError(403, 'origin_not_allowed')
+    })
+    const { state, el } = setup(createThread as never)
+    state.pick(el, 25, 10)
+    expect(await state.submitDraft('Body', 'Nico')).toBe(false)
+    expect(state.saveError.value).toBe(
+      `Comments can't be saved from this address. Ask the project owner to add ${location.origin} to the project.`,
+    )
+  })
+
   it('sends nothing for an empty or too long body or name', async () => {
     const { state, el, createThread } = setup()
     state.pick(el, 25, 10)
@@ -306,5 +318,47 @@ describe('pageUrlFor', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+declare global {
+  interface Window {
+    happyDOM: { setURL(url: string): void }
+  }
+}
+
+describe('saveErrorText', () => {
+  afterEach(() => window.happyDOM.setURL('http://localhost:3000/'))
+
+  it('names the current origin when it is not allowed', () => {
+    window.happyDOM.setURL('https://proto-7.example.dev/pricing')
+    expect(saveErrorText(new ApiError(403, 'origin_not_allowed'))).toBe(
+      "Comments can't be saved from this address. Ask the project owner to add https://proto-7.example.dev to the project.",
+    )
+  })
+
+  it('explains a page opened as a file', () => {
+    window.happyDOM.setURL('file:///Users/me/proto/index.html')
+    expect(saveErrorText(new ApiError(400, 'invalid_input'))).toBe(
+      "Comments can't be saved from a page opened as a file.",
+    )
+  })
+
+  it('keeps the plain message for invalid input over http', () => {
+    window.happyDOM.setURL('https://proto.example.dev/')
+    expect(saveErrorText(new ApiError(400, 'invalid_input'))).toBe("Couldn't save. Try again.")
+  })
+
+  it('asks to wait when rate limited', () => {
+    expect(saveErrorText(new ApiError(429, 'rate_limited'))).toBe(
+      'Too many changes at once. Try again in a minute.',
+    )
+  })
+
+  it('falls back to the plain message', () => {
+    expect(saveErrorText(new ApiError(403, 'forbidden'))).toBe("Couldn't save. Try again.")
+    expect(saveErrorText(new ApiError(0, 'network'))).toBe("Couldn't save. Try again.")
+    expect(saveErrorText(new Error('boom'))).toBe("Couldn't save. Try again.")
+    expect(saveErrorText(undefined)).toBe("Couldn't save. Try again.")
   })
 })

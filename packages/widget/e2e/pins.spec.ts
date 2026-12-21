@@ -272,6 +272,24 @@ test('a click outside the composer keeps it open with its text', async ({ page }
   await expect(bodyField(page)).toHaveValue('Keep me')
 })
 
+test('a save refused for the address names the origin', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await page.route('http://localhost:8787/v1/threads', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 403, json: { error: 'origin_not_allowed' } })
+      : route.continue(),
+  )
+  await pick(page, '[data-testid=card-books]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Blocked')
+  await postButton(page).click()
+  await expect(stet(page).getByRole('alert')).toHaveText(
+    "Comments can't be saved from this address. Ask the project owner to add http://localhost:4173 to the project.",
+  )
+  await expect(bodyField(page)).toHaveValue('Blocked')
+})
+
 test('a failed save shows an error, keeps the text, and a retry succeeds', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)

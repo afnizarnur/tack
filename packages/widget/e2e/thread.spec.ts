@@ -321,6 +321,25 @@ test('a failed reaction rolls back, and focus shows who reacted', async ({ page 
   await expect(errorLine(page)).toHaveText("Couldn't save. Try again.")
 })
 
+test('a reply refused for the address names the origin', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await page.route('**/v1/threads/*/comments', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 403, json: { error: 'origin_not_allowed' } })
+      : route.continue(),
+  )
+  await pinBy(page, 'Ann').click()
+  await replyField(page).fill('Blocked')
+  await sendButton(page).click()
+  await expect(errorLine(page)).toHaveText(
+    "Comments can't be saved from this address. Ask the project owner to add http://localhost:4173 to the project.",
+  )
+  await expect(replyField(page)).toHaveValue('Blocked')
+})
+
 test('a failed save keeps the typed text', async ({ page }) => {
   const project = await newProject(page.request)
   const ann = person('Ann')
