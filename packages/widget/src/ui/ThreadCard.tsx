@@ -322,7 +322,8 @@ export const ListView = memo(function ListView({
       <ul class="thread-list" ref={viewRef}>
         {summaries.map((thread) => {
           const first = details[thread.id]?.comments[0]
-          const broken = !first && failed.includes(thread.id)
+          const failedHere = failed.includes(thread.id)
+          const broken = !first && failedHere
           return (
             <li key={thread.id} class="thread-item">
               <button type="button" class="thread-row" onClick={() => onOpen(thread.id)}>
@@ -337,7 +338,7 @@ export const ListView = memo(function ListView({
                   </span>
                 </span>
               </button>
-              {broken && (
+              {failedHere && (
                 <button
                   type="button"
                   class="text small retry"

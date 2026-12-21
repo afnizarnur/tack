@@ -227,7 +227,7 @@ describe('startSync', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('treats a bug inside a refresh as no failure: no status line, normal 30 second schedule', async () => {
+  it('keeps the 30 second schedule through bug-class refreshes and shows the line on the third', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const status = vi.fn()
     const starts: number[] = []
@@ -238,9 +238,15 @@ describe('startSync', () => {
     const t0 = Date.now()
     const stop = startSync(createRefresher(run, { end: vi.fn(), status }))
     await vi.advanceTimersByTimeAsync(60_000)
-    stop()
     expect(starts.map((at, i) => at - (i === 0 ? t0 : starts[i - 1]))).toEqual([30_000, 30_000])
     expect(status).not.toHaveBeenCalledWith(UNREACHABLE)
+    await vi.advanceTimersByTimeAsync(30_000)
+    stop()
+    expect(starts.map((at, i) => at - (i === 0 ? t0 : starts[i - 1]))).toEqual([
+      30_000, 30_000, 30_000,
+    ])
+    expect(status).toHaveBeenCalledTimes(1)
+    expect(status).toHaveBeenLastCalledWith(UNREACHABLE)
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith('[stet]', expect.any(TypeError))
   })
@@ -329,6 +335,17 @@ describe('createRefresher', () => {
     await refresh()
     await refresh()
     expect(status).toHaveBeenLastCalledWith(null)
+  })
+
+  it('resets the bug count on an ApiError failure', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const sequence = ['bug', 'api', 'bug', 'bug']
+    const { refresh, status } = setup(async () => {
+      if (sequence.shift() === 'bug') throw new TypeError('sync-test bug then api')
+      throw new ApiError(0, 'network')
+    })
+    for (let i = 0; i < 4; i++) await refresh().catch(() => {})
+    expect(status).not.toHaveBeenCalledWith(UNREACHABLE)
   })
 
   it('reports a non-ApiError and resolves without touching the status line', async () => {
@@ -619,6 +636,99 @@ describe('state.refresh', () => {
     await flush()
     expect(api.getThread).not.toHaveBeenCalled()
     expect(state.listDetails.value).toBe(details)
+  })
+
+  it('keeps a stale detail after a failed refetch and tries again on the next refresh', async () => {
+    const { state, server, api } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    const oldT2 = state.listDetails.value.t2
+    const changed = detail('t2', { commentCount: 2, lastActivityAt: 80 })
+    server.set('t2', changed)
+    api.getThread.mockClear()
+    api.getThread.mockImplementationOnce(async () => {
+      throw new ApiError(0, 'network')
+    })
+    await state.refresh()
+    await flush()
+    expect(api.getThread.mock.calls).toEqual([['t2']])
+    expect(state.isStale('t2')).toBe(true)
+    expect(state.listDetails.value.t2).toBe(oldT2)
+    expect(state.listFailed.value).toEqual(['t2'])
+    await state.refresh()
+    await flush()
+    expect(api.getThread.mock.calls).toEqual([['t2'], ['t2']])
+    expect(state.isStale('t2')).toBe(false)
+    expect(state.listDetails.value.t2).toBe(changed)
+    expect(state.listFailed.value).toEqual([])
+    await state.refresh()
+    await flush()
+    expect(api.getThread).toHaveBeenCalledTimes(2)
+  })
+
+  it('refetches a member that changed while a card was open inside the cluster on Back', async () => {
+    const { state, server, api } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.open('t1')
+    await flush()
+    const changed = detail('t2', { commentCount: 3, lastActivityAt: 85 })
+    server.set('t2', changed)
+    api.getThread.mockClear()
+    await state.refresh()
+    await flush()
+    expect(api.getThread.mock.calls).toEqual([['t1']])
+    expect(state.isStale('t2')).toBe(true)
+    state.back()
+    await flush()
+    expect(api.getThread.mock.calls).toEqual([['t1'], ['t2']])
+    expect(state.listDetails.value.t2).toBe(changed)
+    expect(state.isStale('t2')).toBe(false)
+  })
+
+  it('sends one request per stale member while a refetch is in flight', async () => {
+    const { state, server, api } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    const changed = detail('t2', { commentCount: 2, lastActivityAt: 80 })
+    server.set('t2', changed)
+    const pending = deferred<ThreadDetail>()
+    api.getThread.mockClear()
+    api.getThread.mockImplementationOnce(() => pending.promise)
+    await state.refresh()
+    await state.refresh()
+    expect(api.getThread).toHaveBeenCalledTimes(1)
+    pending.resolve(changed)
+    await flush()
+    expect(state.listDetails.value.t2).toBe(changed)
+  })
+
+  it('drops a removed thread from the stale set', async () => {
+    const { state, server } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.open('t1')
+    await flush()
+    server.set('t2', detail('t2', { commentCount: 2, lastActivityAt: 80 }))
+    await state.refresh()
+    expect(state.isStale('t2')).toBe(true)
+    server.delete('t2')
+    await state.refresh()
+    expect(state.isStale('t2')).toBe(false)
+    expect(state.listDetails.value.t2).toBeUndefined()
+  })
+
+  it('clears the stale set on stop', async () => {
+    const { state, server } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.open('t1')
+    await flush()
+    server.set('t2', detail('t2', { commentCount: 2, lastActivityAt: 80 }))
+    await state.refresh()
+    expect(state.isStale('t2')).toBe(true)
+    state.stop()
+    expect(state.isStale('t2')).toBe(false)
   })
 
   it('keeps a changed cluster detail on screen until its refetch replaces it', async () => {

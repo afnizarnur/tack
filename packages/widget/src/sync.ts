@@ -159,6 +159,7 @@ export function createRefresher(
         if (++bugs >= BUGS_BEFORE_STATUS) on.status(UNREACHABLE)
         return
       }
+      bugs = 0
       if (kind === 'forget') {
         on.end()
         return

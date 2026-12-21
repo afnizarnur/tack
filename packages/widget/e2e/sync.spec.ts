@@ -72,7 +72,7 @@ async function seedThread(
     authorName: who.name,
   })
   expect(res.status()).toBe(201)
-  return (await res.json()) as { id: string }
+  return (await res.json()) as { id: string; comments: { id: string }[] }
 }
 
 async function refreshOnFocus(page: Page) {
@@ -595,4 +595,83 @@ test('a background change to an open cluster never takes focus from a list row',
 
   await pinBy(page, 'Eve').click()
   await expect(card(page)).toBeFocused()
+})
+
+async function watchBlankRows(page: Page) {
+  await page.evaluate(() => {
+    const root = document.querySelector('stet-root')?.shadowRoot as ShadowRoot
+    const w = window as unknown as { __blank: number }
+    w.__blank = 0
+    new MutationObserver(() => {
+      for (const el of root.querySelectorAll('.row-excerpt')) {
+        if (el.textContent === '…') w.__blank++
+      }
+    }).observe(root, { subtree: true, childList: true, characterData: true })
+  })
+  return () => page.evaluate(() => (window as unknown as { __blank: number }).__blank)
+}
+
+async function timedRefresh(page: Page) {
+  const listed = page.waitForResponse(
+    (r) => r.url().startsWith('http://localhost:8787/v1/threads?') && r.status() === 200,
+  )
+  await page.clock.runFor(31_000)
+  await listed
+}
+
+test('a failed refetch keeps the old row with Retry, and the next refresh brings the change', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  await seedThread(page.request, project, ben, { body: 'First note' })
+  const second = await seedThread(page.request, project, ben, { body: 'Second note' })
+  await openAs(page, project, person('Ann'))
+  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  const excerpts = card(page).locator('.row-excerpt')
+  await expect(excerpts).toHaveText(['First note', 'Second note'])
+  const blanks = await watchBlankRows(page)
+  let attempts = 0
+  await page.route(`**/v1/threads/${second.id}`, (route) => {
+    attempts++
+    return attempts === 1 ? route.abort() : route.continue()
+  })
+  const res = await apiClient(page.request, project, ben.device).patch(
+    `/comments/${second.comments[0].id}`,
+    { body: 'Second note, edited' },
+  )
+  expect(res.ok()).toBe(true)
+  await timedRefresh(page)
+  await expect.poll(() => attempts).toBe(1)
+  const retry = card(page).getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  await expect(excerpts).toHaveText(['First note', 'Second note'])
+  await timedRefresh(page)
+  await expect(excerpts).toHaveText(['First note', 'Second note, edited'])
+  await expect(retry).toHaveCount(0)
+  expect(attempts).toBe(2)
+  expect(await blanks()).toBe(0)
+})
+
+test('Back from a thread in a cluster shows a member that changed meanwhile', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  await seedThread(page.request, project, ben, { body: 'First note' })
+  const second = await seedThread(page.request, project, ben, { body: 'Second note' })
+  await openAs(page, project, person('Ann'))
+  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  const excerpts = card(page).locator('.row-excerpt')
+  await expect(excerpts).toHaveText(['First note', 'Second note'])
+  await card(page).locator('.thread-row').first().click()
+  await expect(comments(page)).toHaveCount(1)
+  const res = await apiClient(page.request, project, ben.device).patch(
+    `/comments/${second.comments[0].id}`,
+    { body: 'Second note, edited' },
+  )
+  expect(res.ok()).toBe(true)
+  await timedRefresh(page)
+  await card(page).getByRole('button', { name: 'Back' }).click()
+  await expect(excerpts).toHaveText(['First note', 'Second note, edited'])
 })

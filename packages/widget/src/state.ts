@@ -168,6 +168,8 @@ export function createState() {
   const openDetail = signal<ThreadDetail | null>(null)
   const listDetails = signal<Record<string, ThreadDetail>>({})
   const listFailed = signal<string[]>([])
+  const staleIds = new Set<string>()
+  const fetching = new Set<string>()
   const drafts = signal<Drafts>({})
   const threadBusy = signal(false)
   const threadError = signal<string | null>(null)
@@ -224,6 +226,7 @@ export function createState() {
   }
 
   function removeThread(id: string) {
+    staleIds.delete(id)
     threads.value = threads.value.filter((t) => t.id !== id)
     drafts.value = withoutThread(drafts.value, id)
     if (listDetails.value[id]) {
@@ -248,6 +251,10 @@ export function createState() {
 
   function show(thread: ThreadDetail) {
     openDetail.value = thread
+    staleIds.delete(thread.id)
+    if (listDetails.value[thread.id]) {
+      listDetails.value = { ...listDetails.value, [thread.id]: thread }
+    }
     drafts.value = pruneEditing(
       drafts.value,
       thread.id,
@@ -382,15 +389,19 @@ export function createState() {
   }
 
   function fetchListItem(id: string, gen: number) {
-    if (!api) return
+    if (!api || fetching.has(id)) return
+    fetching.add(id)
     listFailed.value = listFailed.value.filter((other) => other !== id)
     api
       .getThread(id)
       .then(
         (thread) => {
           if (stopped) return
+          staleIds.delete(id)
           upsertSummary(thread)
-          if (gen === generation) listDetails.value = { ...listDetails.value, [id]: thread }
+          if (gen === generation || listDetails.value[id]) {
+            listDetails.value = { ...listDetails.value, [id]: thread }
+          }
         },
         (e) => {
           if (stopped) return
@@ -399,6 +410,12 @@ export function createState() {
         },
       )
       .catch(report)
+      .finally(() => fetching.delete(id))
+  }
+
+  function refetchStaleShown() {
+    if (openThreadId.value) return
+    for (const id of openCluster.value ?? []) if (staleIds.has(id)) fetchListItem(id, generation)
   }
 
   async function recover(error: unknown, id: string, gen: number) {
@@ -572,25 +589,20 @@ export function createState() {
       const next = mergeThreads(before, list, newer, capped)
       const live = new Set(next.map((t) => t.id))
       const previous = new Map(before.map((t) => [t.id, t]))
-      const stale = new Set(
-        next
-          .filter((t) => {
-            const old = previous.get(t.id)
-            return !old || summaryKey(old) !== summaryKey(t)
-          })
-          .map((t) => t.id),
-      )
+      const changed = next
+        .filter((t) => {
+          const old = previous.get(t.id)
+          return !!old && summaryKey(old) !== summaryKey(t)
+        })
+        .map((t) => t.id)
       const gone = new Set(before.filter((t) => !live.has(t.id)).map((t) => t.id))
       let nextDrafts = drafts.value
       for (const id of Object.keys(nextDrafts)) {
         if (gone.has(id) || (!capped && !live.has(id))) nextDrafts = withoutThread(nextDrafts, id)
       }
       const cluster = openCluster.value?.filter((id) => live.has(id)) ?? null
-      const shown = new Set(cluster ?? [])
       const nextDetails = Object.fromEntries(
-        Object.entries(listDetails.value).filter(
-          ([id]) => live.has(id) && (!stale.has(id) || shown.has(id)),
-        ),
+        Object.entries(listDetails.value).filter(([id]) => live.has(id)),
       )
       const openId = openThreadId.value
       const openGone = !!openId && gone.has(openId)
@@ -603,12 +615,14 @@ export function createState() {
         if (openCluster.value) openCluster.value = cluster?.length ? cluster : null
         if (!capped) keepSeen(live)
       })
+      for (const id of gone) staleIds.delete(id)
+      for (const id of changed) if (nextDetails[id]) staleIds.add(id)
       if (openGone) {
         closeGone(lostDraft)
         return
       }
       if (!openId) {
-        for (const id of openCluster.value ?? []) if (stale.has(id)) fetchListItem(id, generation)
+        refetchStaleShown()
         return
       }
       if (newer(openId)) return
@@ -638,6 +652,11 @@ export function createState() {
       api = null
       clearTimeout(noticeTimer)
       noticeTimer = undefined
+      staleIds.clear()
+      fetching.clear()
+    },
+    isStale(id: string): boolean {
+      return staleIds.has(id)
     },
     pick(el: Element, x: number, y: number) {
       if (saving.value) return
@@ -677,6 +696,7 @@ export function createState() {
       openDetail.value = null
       threadBusy.value = false
       threadError.value = null
+      refetchStaleShown()
     },
     pinClick(ids: string[]) {
       if (mode.value === 'comment' || ids.length === 0) return
