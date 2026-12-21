@@ -26,6 +26,7 @@ const pinBy = (page: Page, name: string) =>
   stet(page).getByRole('button', { name: `Comment by ${name}` })
 const statusLine = (page: Page) => stet(page).getByRole('status')
 const UNREACHABLE = "Can't reach Stet. Retrying."
+const DELETED = 'That comment was deleted.'
 
 const GARDEN = '[data-testid="card-garden"]'
 const PANEL = '[data-testid="panel"]'
@@ -149,7 +150,8 @@ test('a thread deleted by someone else closes the open card quietly', async ({ p
   const ben = person('Ben')
   const thread = await seedThread(page.request, project, ben)
   await openAs(page, project, person('Ann'))
-  await openCardWithDraft(page, 'Ben', 'About to reply')
+  await pinBy(page, 'Ben').click()
+  await expect(comments(page)).toHaveCount(1)
   const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
   expect(res.ok()).toBe(true)
   await refreshOnFocus(page)
@@ -157,6 +159,77 @@ test('a thread deleted by someone else closes the open card quietly', async ({ p
   await expect(pins(page)).toHaveCount(0)
   await expect(stet(page).getByRole('alert')).toHaveCount(0)
   await expect(statusLine(page)).toHaveCount(0)
+})
+
+test('a deleted thread with a typed reply says so and moves focus to the toolbar', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const thread = await seedThread(page.request, project, ben)
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Ben').click()
+  await replyField(page).click()
+  await page.keyboard.type('About to reply')
+  await expect(replyField(page)).toBeFocused()
+  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+  expect(res.ok()).toBe(true)
+  await refreshOnFocus(page)
+  await expect(card(page)).toHaveCount(0)
+  await expect(statusLine(page)).toHaveText(DELETED)
+  await expect(commentButton(page)).toBeFocused()
+  await page.clock.runFor(5_900)
+  await expect(statusLine(page)).toHaveText(DELETED)
+  await page.clock.runFor(200)
+  await expect(statusLine(page)).toHaveCount(0)
+})
+
+test('a deleted thread with a typed reply leaves focus in the page input', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const thread = await seedThread(page.request, project, ben)
+  await openAs(page, project, person('Ann'))
+  await openCardWithDraft(page, 'Ben', 'Typed but not sent')
+  await page.locator('#name-input').click()
+  await page.keyboard.type('ab')
+  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+  expect(res.ok()).toBe(true)
+  await refreshOnFocus(page)
+  await expect(card(page)).toHaveCount(0)
+  await expect(statusLine(page)).toHaveText(DELETED)
+  await expect(page.locator('#name-input')).toBeFocused()
+  await page.keyboard.type('cd')
+  await expect(page.locator('#name-input')).toHaveValue('abcd')
+})
+
+test('a background change to an open card never takes focus from the list search', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  await seedThread(page.request, project, ben, { body: 'First' })
+  const second = await seedThread(page.request, project, ben, { body: 'Second' })
+  await seedThread(page.request, project, ben, { body: 'Third' })
+  await openAs(page, project, person('Ann'))
+  await stet(page).getByRole('button', { name: '3 comments' }).click()
+  await expect(card(page).locator('.thread-item')).toHaveCount(3)
+  await stet(page)
+    .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+    .click()
+  const search = list(page).getByRole('textbox', { name: 'Search comments' })
+  await search.click()
+  await page.keyboard.type('ab')
+  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${second.id}`)
+  expect(res.ok()).toBe(true)
+  await refreshOnFocus(page)
+  await expect(card(page).locator('.thread-item')).toHaveCount(2)
+  await expect(search).toBeFocused()
+  await page.keyboard.type('cd')
+  await expect(search).toHaveValue('abcd')
+  await expect(search).toBeFocused()
 })
 
 test('a draft composer survives a refresh', async ({ page }) => {
@@ -245,7 +318,7 @@ test('an unreachable api shows one quiet line only after two failures, and clear
   await page.clock.runFor(6_000)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect.poll(() => aborted).toBe(1)
-  await page.waitForTimeout(200)
+  await page.clock.runFor(200)
   await expect(statusLine(page)).toHaveCount(0)
   await expect(commentButton(page)).toBeEnabled()
 
@@ -296,12 +369,12 @@ test('a replaced review code removes the widget and forgets the code', async ({ 
   expect(requests).toHaveLength(1)
   await page.clock.runFor(60_000)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await page.waitForTimeout(200)
+  await page.clock.runFor(200)
   expect(requests).toHaveLength(1)
 
   await page.goto(`${FIXTURES}/basic.html?stet-key=${project.key}`)
   await page.waitForLoadState('load')
-  await page.waitForTimeout(500)
+  await page.clock.runFor(500)
   await expect(stet(page)).toHaveCount(0)
   expect(requests).toHaveLength(1)
   expect(await page.evaluate(() => (window as unknown as { __errors: string[] }).__errors)).toEqual(
@@ -361,3 +434,85 @@ for (const change of ['resolved', 'deleted'] as const) {
     await expect(page.locator('#name-input')).toHaveValue('abcd')
   })
 }
+
+test('a render crash removes the widget and leaves the page as it was', async ({ page }) => {
+  const errors: string[] = []
+  const warnings: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'warning' && m.text().startsWith('[stet]')) warnings.push(m.text())
+  })
+  await page.clock.install()
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'))
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Ben').click()
+  await expect(card(page)).toBeVisible()
+  await page.mouse.click(5, 5)
+  const client = apiClient(page.request, project)
+  const listed = await (await client.get('/threads?status=all&limit=500')).json()
+  const broken = (thread: { createdBy: unknown }) => ({ ...thread, createdBy: null })
+  const badList = { threads: listed.threads.map(broken) }
+  const badDetail = broken(await (await client.get(`/threads/${listed.threads[0].id}`)).json())
+  await page.route('**/v1/threads**', (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const isList = new URL(route.request().url()).pathname === '/v1/threads'
+    return route.fulfill({ json: isList ? badList : badDetail })
+  })
+  await refreshOnFocus(page)
+  await expect(stet(page)).toHaveCount(0)
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/v1/')) requests.push(r.url())
+  })
+  await page.keyboard.press('Escape')
+  expect(await page.evaluate(() => (window as unknown as { __keys: string[] }).__keys)).toContain(
+    'Escape',
+  )
+  await page.clock.runFor(60_000)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.clock.runFor(200)
+  expect(requests).toEqual([])
+  expect(warnings).toHaveLength(1)
+  expect(errors).toEqual([])
+  expect(
+    await page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key),
+  ).toBe(project.reviewCode)
+})
+
+test('a route change made while boot is in flight is the page the pins follow', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), {
+    selector: PANEL,
+    path: '/spa/dashboard',
+  })
+  await seedThread(page.request, project, person('Cleo'), { selector: PANEL, path: '/spa.html' })
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let requested = () => {}
+  const bootRequested = new Promise<void>((resolve) => {
+    requested = resolve
+  })
+  await page.route('**/v1/boot', async (route) => {
+    requested()
+    await gate
+    await route.continue()
+  })
+  await page.addInitScript(() => localStorage.setItem('stet:name', 'Ann'))
+  await page.goto(fixtureUrl('spa.html', project))
+  await bootRequested
+  await page.evaluate(() => history.replaceState({}, '', '/spa/dashboard'))
+  release()
+  await expect(commentButton(page)).toBeVisible()
+  await expect(pinBy(page, 'Ben')).toBeVisible()
+  await expect(pins(page)).toHaveCount(1)
+  await stet(page)
+    .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+    .click()
+  await expect(list(page).getByRole('heading', { name: 'Other pages' })).toBeVisible()
+  await expect(list(page).getByRole('link', { name: /^Cleo,/ })).toContainText('/spa.html')
+})

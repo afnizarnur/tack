@@ -6,6 +6,7 @@ import type { FocusRequest, State } from '../state'
 import { safe } from '../sync'
 import { clusterPins, startTracking } from '../track'
 import { Composer } from './Composer'
+import { canFocus } from './focus'
 import { Launcher } from './Launcher'
 import { Picker } from './Picker'
 import { type Layout, Pins, threadsHere, usePinPoints } from './Pins'
@@ -69,6 +70,13 @@ function useSheetYieldsToCard(state: State, both: boolean) {
   })
 }
 
+function focusToolbar(root: HTMLElement, listOpen: boolean) {
+  const button = root.querySelector<HTMLElement>(
+    listOpen ? '[data-launcher="comments"]' : '[data-launcher="comment"]',
+  )
+  if (button && canFocus(button)) button.focus({ preventScroll: true })
+}
+
 function useFocusRequests(state: State) {
   const ref = useRef<HTMLDivElement>(null)
   const request = state.focusRequest.value
@@ -77,6 +85,10 @@ function useFocusRequests(state: State) {
     state.focusRequest.value = null
     const root = ref.current
     if (!root) return
+    if (request.kind === 'toolbar') {
+      focusToolbar(root, state.listOpen.value)
+      return
+    }
     const target = focusTarget(root, request)
     const fallback = root.querySelector<HTMLElement>('[data-launcher="comment"]')
     ;(target ?? fallback)?.focus({ preventScroll: true })

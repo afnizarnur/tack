@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
+import { safe } from '../sync'
 
 type Resolve = (view: HTMLElement) => HTMLElement | null | undefined
 type Held = {
@@ -17,12 +18,20 @@ const HOST = 'stet-root'
 
 type FocusDocument = Pick<Document, 'activeElement' | 'body' | 'documentElement'>
 
+const TEXT_FIELDS = new Set(['input', 'textarea', 'select'])
+
+function isTextField(el: Element): boolean {
+  if (TEXT_FIELDS.has(el.localName)) return true
+  return el instanceof HTMLElement && el.isContentEditable
+}
+
 export function canFocus(within?: Node | null, doc: FocusDocument = document): boolean {
   const active = doc.activeElement
   if (!active || active === doc.body || active === doc.documentElement) return true
   if (active.localName !== HOST) return false
   const inner = active.shadowRoot?.activeElement
   if (!inner) return true
+  if (inner !== within && isTextField(inner)) return false
   return !!within && within.getRootNode() === active.shadowRoot
 }
 
@@ -111,10 +120,10 @@ export function useFocusKeeper(viewRef: { current: HTMLElement | null }) {
   }
 
   useEffect(() => {
-    const onFocusIn = (event: FocusEvent) => {
+    const onFocusIn = safe((event: FocusEvent) => {
       const target = event.target
       if (pending.current && !(target instanceof Element && target.localName === HOST)) drop()
-    }
+    })
     document.addEventListener('focusin', onFocusIn, true)
     return () => {
       document.removeEventListener('focusin', onFocusIn, true)
@@ -137,7 +146,7 @@ export function useFocusKeeper(viewRef: { current: HTMLElement | null }) {
     const view = viewRef.current
     if (!view || !focusInside(view)) return
     pending.current = { resolve, wait, until: Date.now() + PENDING_FOCUS_MS }
-    timer.current = window.setTimeout(drop, PENDING_FOCUS_MS)
+    timer.current = window.setTimeout(safe(drop), PENDING_FOCUS_MS)
     apply(view)
   }
 

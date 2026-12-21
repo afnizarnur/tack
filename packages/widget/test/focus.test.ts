@@ -64,4 +64,34 @@ describe('canFocus', () => {
     expect(canFocus(null, doc)).toBe(false)
     expect(canFocus(button, doc)).toBe(false)
   })
+
+  it('refuses while a text field inside Stet has focus, unless that field is the target', () => {
+    const { root, button } = host()
+    const other = document.createElement('div')
+    other.tabIndex = -1
+    root.append(other)
+    for (const make of [
+      () => document.createElement('input'),
+      () => document.createElement('textarea'),
+      () => document.createElement('select'),
+      () => {
+        const el = document.createElement('div')
+        el.contentEditable = 'true'
+        return el
+      },
+    ]) {
+      const field = make()
+      field.tabIndex = 0
+      root.append(field)
+      field.focus()
+      expect(root.activeElement).toBe(field)
+      expect(canFocus(other)).toBe(false)
+      expect(canFocus(button)).toBe(false)
+      expect(canFocus()).toBe(false)
+      expect(canFocus(field)).toBe(true)
+      field.remove()
+    }
+    button.focus()
+    expect(canFocus(other)).toBe(true)
+  })
 })

@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals'
+import { batch, signal } from '@preact/signals'
 import type {
   Anchor,
   Comment,
@@ -8,7 +8,6 @@ import type {
   ThreadDetail,
   ThreadSummary,
 } from '@stet/shared'
-import { pagePath } from '@stet/shared/page-path'
 import { anchorTarget, buildAnchor } from './anchor/build'
 import { ApiError, type BootResponse, type createApi, LIST_LIMIT } from './api'
 import {
@@ -24,7 +23,7 @@ import {
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
 import { markSeen, pruneSeen, seen as readSeen, setName } from './storage'
-import { mergeThreads } from './sync'
+import { mergeThreads, pathOf, report, safe } from './sync'
 import { mergeReaction, toggleReaction } from './thread'
 
 export type Mode = 'idle' | 'comment'
@@ -41,7 +40,11 @@ export type Draft = {
 }
 
 export type FocusRequest =
-  { kind: 'launcher' } | { kind: 'comments' } | { kind: 'pin'; id: string } | null
+  | { kind: 'launcher' }
+  | { kind: 'comments' }
+  | { kind: 'toolbar' }
+  | { kind: 'pin'; id: string }
+  | null
 
 export type ListStatus = 'open' | 'resolved'
 export type Docked = 'hidden' | 'missing' | 'sheet' | null
@@ -63,6 +66,8 @@ export type ThreadApi = Pick<
 export const SAVE_ERROR = "Couldn't save. Try again."
 export const LOAD_ERROR = "Couldn't load this thread. Try again."
 export const TOO_LARGE = 'This element is too large to comment on. Try a smaller one inside it.'
+export const DELETED_NOTICE = 'That comment was deleted.'
+export const NOTICE_MS = 6000
 export const MAX_REQUEST = 60000
 const MAX_BODY = 5000
 const MAX_NAME = 60
@@ -70,11 +75,7 @@ const MAX_URL = 2000
 const MAX_USER_AGENT = 512
 
 export function currentPath(): string {
-  try {
-    return pagePath(location.href)
-  } catch {
-    return ''
-  }
+  return pathOf(location.href)
 }
 
 export function validBody(body: string): boolean {
@@ -120,6 +121,19 @@ function isRace(error: unknown): boolean {
   )
 }
 
+function sameSummary(a: ThreadSummary, b: ThreadSummary): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+function hasDraft(draft: ThreadDraft | undefined): boolean {
+  return !!draft && (draft.reply.trim() !== '' || draft.editing !== null)
+}
+
+function focusInCard(): boolean {
+  const active = document.querySelector('stet-root')?.shadowRoot?.activeElement
+  return !!active?.closest('.card')
+}
+
 function prefersDark(): boolean {
   try {
     return matchMedia('(prefers-color-scheme: dark)').matches
@@ -150,6 +164,9 @@ export function createState() {
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
   const path = signal(currentPath())
+  const error = signal<string | null>(null)
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined
+  let stopped = false
   let api: ThreadApi | null = null
   let deployVersion: string | null = null
   let projectKey = ''
@@ -205,10 +222,11 @@ export function createState() {
   }
 
   function keepSeen(ids: Set<string>) {
-    if (projectKey) seenMap.value = pruneSeen(projectKey, ids)
+    if (projectKey && !stopped) seenMap.value = pruneSeen(projectKey, ids)
   }
 
   function seen(id: string, lastActivityAt: number) {
+    if (stopped) return
     if (projectKey) markSeen(projectKey, id, lastActivityAt)
     seenMap.value = { ...seenMap.value, [id]: lastActivityAt }
   }
@@ -225,7 +243,7 @@ export function createState() {
   }
 
   function rememberName(authorName: string | null | undefined) {
-    if (!authorName || name.value !== null) return
+    if (stopped || !authorName || name.value !== null) return
     setName(authorName)
     name.value = authorName.trim()
   }
@@ -239,6 +257,29 @@ export function createState() {
     threadBusy.value = false
     threadError.value = null
     if (focusId) focusRequest.value = { kind: 'pin', id: focusId }
+  }
+
+  function notice(text: string) {
+    clearTimeout(noticeTimer)
+    error.value = text
+    noticeTimer = setTimeout(
+      safe(() => {
+        noticeTimer = undefined
+        if (error.value === text) error.value = null
+      }),
+      NOTICE_MS,
+    )
+  }
+
+  function closeInBackground() {
+    const hadFocus = focusInCard()
+    reset(null)
+    if (hadFocus) focusRequest.value = { kind: 'toolbar' }
+  }
+
+  function closeGone(lostDraft: boolean) {
+    closeInBackground()
+    if (lostDraft) notice(DELETED_NOTICE)
   }
 
   function dropResolvedCard(): boolean {
@@ -278,12 +319,14 @@ export function createState() {
     if (!api) return
     try {
       const thread = await api.getThread(id)
+      if (stopped) return
       if (gen !== generation) {
         upsertSummary(thread)
         return
       }
       show(thread)
     } catch (e) {
+      if (stopped) return
       if (isMissing(e)) {
         removeThread(id)
         if (gen === generation && openThreadId.value === id) reset(null)
@@ -305,7 +348,7 @@ export function createState() {
       show(preloaded)
       return
     }
-    void load(id, generation)
+    load(id, generation).catch(report)
   }
 
   function openList(ids: string[]) {
@@ -324,16 +367,21 @@ export function createState() {
   function fetchListItem(id: string, gen: number) {
     if (!api) return
     listFailed.value = listFailed.value.filter((other) => other !== id)
-    api.getThread(id).then(
-      (thread) => {
-        upsertSummary(thread)
-        if (gen === generation) listDetails.value = { ...listDetails.value, [id]: thread }
-      },
-      (e) => {
-        if (isMissing(e)) removeThread(id)
-        else if (gen === generation) listFailed.value = [...listFailed.value, id]
-      },
-    )
+    api
+      .getThread(id)
+      .then(
+        (thread) => {
+          if (stopped) return
+          upsertSummary(thread)
+          if (gen === generation) listDetails.value = { ...listDetails.value, [id]: thread }
+        },
+        (e) => {
+          if (stopped) return
+          if (isMissing(e)) removeThread(id)
+          else if (gen === generation) listFailed.value = [...listFailed.value, id]
+        },
+      )
+      .catch(report)
   }
 
   async function recover(error: unknown, id: string, gen: number) {
@@ -343,9 +391,11 @@ export function createState() {
     }
     try {
       const thread = await api.getThread(id)
+      if (stopped) return
       if (gen === generation) show(thread)
       else upsertSummary(thread)
     } catch (e) {
+      if (stopped) return
       if (isMissing(e)) {
         removeThread(id)
         if (gen === generation) reset(null)
@@ -367,14 +417,15 @@ export function createState() {
     begin(id)
     try {
       const result = await run(api, id)
+      if (stopped) return false
       apply(result, id, gen === generation && openThreadId.value === id)
       return true
     } catch (e) {
-      if (gen === generation) await recover(e, id, gen)
+      if (!stopped && gen === generation) await recover(e, id, gen).catch(report)
       return false
     } finally {
       end(id)
-      if (gen === generation) threadBusy.value = false
+      if (!stopped && gen === generation) threadBusy.value = false
     }
   }
 
@@ -412,7 +463,7 @@ export function createState() {
     focusRequest,
     path,
     booted: signal(false),
-    error: signal<string | null>(null),
+    error,
     project: signal<BootResponse['project'] | null>(null),
     openCluster,
     openDetail,
@@ -482,43 +533,79 @@ export function createState() {
       keepSeen(new Set(threads.value.map((t) => t.id)))
     },
     async refresh(): Promise<void> {
-      if (!api) return
+      const client = api
+      if (!client || stopped) return
       const started = ++clock
       const newer = newerThan(started)
-      const list = await api.listThreads('all')
+      const list = await client.listThreads('all')
+      if (stopped) return
+      const capped = list.length >= LIST_LIMIT
       const before = threads.value
-      threads.value = mergeThreads(before, list, newer)
-      const live = new Set(threads.value.map((t) => t.id))
-      for (const t of before) if (!live.has(t.id)) removeThread(t.id)
-      if (list.length < LIST_LIMIT) {
-        for (const id of Object.keys(drafts.value)) {
-          if (!live.has(id)) drafts.value = withoutThread(drafts.value, id)
-        }
-        keepSeen(live)
+      const next = mergeThreads(before, list, newer, capped)
+      const live = new Set(next.map((t) => t.id))
+      const previous = new Map(before.map((t) => [t.id, t]))
+      const stale = new Set(
+        next
+          .filter((t) => {
+            const old = previous.get(t.id)
+            return !old || !sameSummary(old, t)
+          })
+          .map((t) => t.id),
+      )
+      const gone = new Set(before.filter((t) => !live.has(t.id)).map((t) => t.id))
+      let nextDrafts = drafts.value
+      for (const id of Object.keys(nextDrafts)) {
+        if (gone.has(id) || (!capped && !live.has(id))) nextDrafts = withoutThread(nextDrafts, id)
       }
-      const id = openThreadId.value
-      if (!id) return
-      if (!live.has(id)) {
-        reset(null)
+      const nextDetails = Object.fromEntries(
+        Object.entries(listDetails.value).filter(([id]) => live.has(id) && !stale.has(id)),
+      )
+      const cluster = openCluster.value?.filter((id) => live.has(id)) ?? null
+      const openId = openThreadId.value
+      const openGone = !!openId && gone.has(openId)
+      const lostDraft = openGone && hasDraft(drafts.value[openId])
+      batch(() => {
+        threads.value = next
+        drafts.value = nextDrafts
+        listDetails.value = nextDetails
+        if (openCluster.value) openCluster.value = cluster?.length ? cluster : null
+        if (!capped) keepSeen(live)
+      })
+      if (openGone) {
+        closeGone(lostDraft)
         return
       }
-      if (newer(id)) return
+      if (!openId) {
+        for (const id of openCluster.value ?? []) if (stale.has(id)) fetchListItem(id, generation)
+        return
+      }
+      if (newer(openId)) return
       const gen = generation
+      const draftBefore = hasDraft(drafts.value[openId])
       let thread: ThreadDetail
       try {
-        thread = await api.getThread(id)
+        thread = await client.getThread(openId)
       } catch (e) {
+        if (stopped) return
         if (!isMissing(e)) throw e
-        removeThread(id)
-        if (gen === generation && openThreadId.value === id) reset(null)
+        const current = gen === generation && openThreadId.value === openId
+        const lost = current && (draftBefore || hasDraft(drafts.value[openId]))
+        removeThread(openId)
+        if (current) closeGone(lost)
         return
       }
-      if (gen !== generation || openThreadId.value !== id || newer(id)) return
+      if (stopped || gen !== generation || openThreadId.value !== openId || newer(openId)) return
       show(thread)
     },
     routeChanged() {
       path.value = currentPath()
-      if (openThreadId.value || openCluster.value) reset(null)
+      if (openThreadId.value || openCluster.value) closeInBackground()
+    },
+    stop() {
+      stopped = true
+      api = null
+      clearTimeout(noticeTimer)
+      noticeTimer = undefined
     },
     pick(el: Element, x: number, y: number) {
       if (saving.value) return
@@ -719,6 +806,7 @@ export function createState() {
       setReactions(id, commentId, (list) => toggleReaction(list, emoji, on, label))
       try {
         const result = await api.react(commentId, emoji, on, on ? label : undefined)
+        if (stopped) return false
         rememberName(authorName)
         if (gen === generation) {
           setReactions(id, commentId, (list) => mergeReaction(list, result.reactions, emoji))
@@ -727,9 +815,9 @@ export function createState() {
         }
         return true
       } catch (e) {
-        if (gen === generation) {
+        if (!stopped && gen === generation) {
           setReactions(id, commentId, (list) => mergeReaction(list, before, emoji))
-          await recover(e, id, gen)
+          await recover(e, id, gen).catch(report)
         }
         return false
       } finally {
@@ -762,6 +850,7 @@ export function createState() {
       saveError.value = null
       try {
         const thread = await api.createThread(input)
+        if (stopped) return false
         setName(input.authorName)
         name.value = input.authorName
         me.value = { id: thread.createdBy.id, name: thread.createdBy.name }
@@ -774,10 +863,10 @@ export function createState() {
         open(thread.id, thread)
         return true
       } catch {
-        if (draft.value === current) saveError.value = SAVE_ERROR
+        if (!stopped && draft.value === current) saveError.value = SAVE_ERROR
         return false
       } finally {
-        saving.value = false
+        if (!stopped) saving.value = false
       }
     },
   }

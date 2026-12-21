@@ -3,10 +3,19 @@ import { ApiError, createApi } from './api'
 import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
-import { state } from './state'
+import { currentPath, state } from './state'
 import { clearReviewCode, deviceId, name } from './storage'
-import { createRefresher, createTeardown, report, startSync, UNREACHABLE, watchRoute } from './sync'
+import {
+  createRefresher,
+  createTeardown,
+  report,
+  safe,
+  startSync,
+  UNREACHABLE,
+  watchRoute,
+} from './sync'
 import { App } from './ui/App'
+import { guardHandlers } from './ui/handlers'
 import styles from './ui/styles.css?inline'
 
 declare const __STET_VERSION__: string
@@ -34,10 +43,13 @@ function adoptStyles(root: ShadowRoot) {
   }
 }
 
-class Guard extends Component<{ children: ComponentChildren }, { failed: boolean }> {
+type GuardProps = { children?: ComponentChildren; onCrash: () => void }
+
+class Guard extends Component<GuardProps, { failed: boolean }> {
   componentDidCatch(error: unknown) {
     report(error)
     this.setState({ failed: true })
+    this.props.onCrash()
   }
 
   render() {
@@ -69,24 +81,28 @@ async function boot() {
   if (state.booted.value) {
     try {
       await state.refresh()
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
       state.error.value = BOOT_ERROR
     }
   }
   if (document.querySelector('stet-root')) return
   const teardown = createTeardown()
+  teardown.add(() => state.stop())
   const { root } = mountHost()
   teardown.add(unmountHost)
   adoptStyles(root)
   const container = document.createElement('div')
   root.append(container)
-  render(h(Guard, null, h(App, { state, config })), container)
+  const onCrash = () => queueMicrotask(safe(() => teardown.run()))
+  guardHandlers()
+  render(h(Guard, { onCrash }, h(App, { state, config })), container)
   teardown.add(() => render(null, container))
   if (!state.booted.value) return
   teardown.add(installShortcut(state, config.shortcut))
   const refresh = createRefresher(() => state.refresh(), {
-    end(forget) {
-      if (forget) clearReviewCode(config.projectKey)
+    end() {
+      clearReviewCode(config.projectKey)
       teardown.run()
     },
     status(text) {
@@ -96,6 +112,7 @@ async function boot() {
     },
   })
   teardown.add(startSync(refresh))
+  state.path.value = currentPath()
   teardown.add(watchRoute(() => state.routeChanged()))
 }
 

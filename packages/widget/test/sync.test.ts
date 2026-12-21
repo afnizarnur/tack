@@ -1,8 +1,8 @@
 import type { Comment, ThreadDetail, ThreadSummary } from '@stet/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, type ThreadApi } from '../src/state'
-import { markSeen, seen } from '../src/storage'
+import { createState, DELETED_NOTICE, NOTICE_MS, type ThreadApi } from '../src/state'
+import { markSeen, seen, name as storedName } from '../src/storage'
 import {
   checkRoute,
   createRefresher,
@@ -208,16 +208,43 @@ describe('startSync', () => {
     stop()
   })
 
-  it('removes its listeners and timers when stopped', async () => {
-    const added = vi.spyOn(window, 'addEventListener')
-    const removed = vi.spyOn(window, 'removeEventListener')
+  it('removes its window and document listeners and its timers when stopped', async () => {
+    const targets = [window, document] as const
+    const spies = targets.map((target) => ({
+      added: vi.spyOn(target, 'addEventListener'),
+      removed: vi.spyOn(target, 'removeEventListener'),
+    }))
     const refresh = vi.fn(async () => {})
     const stop = startSync(refresh)
+    expect(spies[0].added.mock.calls.map((c) => c[0])).toEqual(['focus'])
+    expect(spies[1].added.mock.calls.map((c) => c[0])).toEqual(['visibilitychange'])
     stop()
-    expect(removed.mock.calls.map((c) => c.slice(0, 2))).toEqual(
-      added.mock.calls.map((c) => c.slice(0, 2)),
-    )
+    for (const { added, removed } of spies) {
+      expect(removed.mock.calls.map((c) => c.slice(0, 2))).toEqual(
+        added.mock.calls.map((c) => c.slice(0, 2)),
+      )
+    }
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('treats a bug inside a refresh as no failure: no status line, normal 30 second schedule', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const status = vi.fn()
+    const starts: number[] = []
+    const run = vi.fn(async () => {
+      starts.push(Date.now())
+      throw new TypeError('sync-test bug in refresh')
+    })
+    const t0 = Date.now()
+    const stop = startSync(createRefresher(run, { end: vi.fn(), status }))
+    await vi.advanceTimersByTimeAsync(90_000)
+    expect(starts.map((at, i) => at - (i === 0 ? t0 : starts[i - 1]))).toEqual([
+      30_000, 30_000, 30_000,
+    ])
+    expect(status).not.toHaveBeenCalledWith(UNREACHABLE)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith('[stet]', expect.any(TypeError))
+    stop()
   })
 })
 
@@ -262,7 +289,7 @@ describe('createRefresher', () => {
     expect(status).not.toHaveBeenCalledWith(UNREACHABLE)
   })
 
-  it('ends and forgets the code on 401 and on an unknown project', async () => {
+  it('ends on 401 and on an unknown project', async () => {
     for (const error of [
       new ApiError(401, 'review_code_required'),
       new ApiError(404, 'unknown_project'),
@@ -271,17 +298,31 @@ describe('createRefresher', () => {
         throw error
       })
       await refresh()
-      expect(end).toHaveBeenCalledWith(true)
+      expect(end).toHaveBeenCalledTimes(1)
       expect(status).not.toHaveBeenCalled()
     }
   })
 
-  it('ends without forgetting the code on 403', async () => {
-    const { refresh, end } = setup(async () => {
-      throw new ApiError(403, 'origin_not_allowed')
+  it('treats other 4xx answers as ordinary failures', async () => {
+    const { refresh, end, status } = setup(async () => {
+      throw new ApiError(403, 'forbidden')
     })
-    await refresh()
-    expect(end).toHaveBeenCalledWith(false)
+    await expect(refresh()).rejects.toBeInstanceOf(ApiError)
+    await expect(refresh()).rejects.toBeInstanceOf(ApiError)
+    expect(end).not.toHaveBeenCalled()
+    expect(status).toHaveBeenLastCalledWith(UNREACHABLE)
+  })
+
+  it('reports a non-ApiError and resolves without touching the status line', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { refresh, end, status } = setup(async () => {
+      throw new TypeError('sync-test refresher bug')
+    })
+    await expect(refresh()).resolves.toBeUndefined()
+    await expect(refresh()).resolves.toBeUndefined()
+    expect(status).not.toHaveBeenCalled()
+    expect(end).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -320,6 +361,17 @@ describe('mergeThreads', () => {
       ['t2', 'resolved', 1],
       ['t4', 'open', 1],
     ])
+  })
+
+  it('keeps local threads missing from a capped list', () => {
+    const local = [summary('mine'), summary('t1'), summary('old')]
+    const server = [summary('t1', { commentCount: 4 })]
+    expect(mergeThreads(local, server, () => false, true).map((t) => t.id)).toEqual([
+      't1',
+      'mine',
+      'old',
+    ])
+    expect(mergeThreads(local, server, () => false, false).map((t) => t.id)).toEqual(['t1'])
   })
 
   it('keeps a thread made locally during the refresh and drops one deleted locally', () => {
@@ -444,15 +496,84 @@ describe('state.refresh', () => {
     const { state, server } = serverWith([detail('t1'), detail('t2')])
     state.open('t1')
     await flush()
-    state.setReply('t1', 'never sent')
     server.delete('t1')
     await state.refresh()
     expect(state.openThreadId.value).toBeNull()
     expect(state.openDetail.value).toBeNull()
     expect(state.threadError.value).toBeNull()
     expect(state.error.value).toBeNull()
-    expect(state.drafts.value.t1).toBeUndefined()
     expect(state.threads.value.map((t) => t.id)).toEqual(['t2'])
+  })
+
+  it('says the comment was deleted for 6 seconds when a typed reply went with it', async () => {
+    const { state, server } = serverWith([detail('t1'), detail('t2')])
+    state.open('t1')
+    await flush()
+    state.setReply('t1', 'never sent')
+    server.delete('t1')
+    vi.useFakeTimers()
+    await state.refresh()
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.drafts.value.t1).toBeUndefined()
+    expect(state.error.value).toBe(DELETED_NOTICE)
+    vi.advanceTimersByTime(NOTICE_MS - 1)
+    expect(state.error.value).toBe(DELETED_NOTICE)
+    vi.advanceTimersByTime(1)
+    expect(state.error.value).toBeNull()
+  })
+
+  it('at the 500 cap keeps missing local threads, refetches the open one, and only a 404 closes it', async () => {
+    const { state, server, setList, api } = serverWith([detail('t1'), detail('t2')])
+    state.open('t1')
+    await flush()
+    state.setReply('t2', 'kept beyond the cap')
+    const full = Array.from({ length: 500 }, (_, i) => summary(`s${i}`))
+    setList(async () => full)
+    server.set('t1', detail('t1', { commentCount: 2 }))
+    api.getThread.mockClear()
+    await state.refresh()
+    expect(state.threads.value.map((t) => t.id)).toEqual(expect.arrayContaining(['t1', 't2']))
+    expect(state.threads.value).toHaveLength(502)
+    expect(api.getThread).toHaveBeenCalledWith('t1')
+    expect(state.openThreadId.value).toBe('t1')
+    expect(state.openDetail.value?.commentCount).toBe(2)
+    expect(state.drafts.value.t2?.reply).toBe('kept beyond the cap')
+    server.delete('t1')
+    await state.refresh()
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.threads.value.some((t) => t.id === 't1')).toBe(false)
+  })
+
+  it('applies the merge atomically: a throw midway leaves state unchanged', async () => {
+    const { state, server, setList } = serverWith([detail('t1'), detail('t2')])
+    state.setReply('t2', 'draft')
+    const before = state.threads.value
+    server.delete('t2')
+    setList(async () => [summary('t1', { commentCount: 9 }), null as unknown as ThreadSummary])
+    await expect(state.refresh()).rejects.toBeInstanceOf(TypeError)
+    expect(state.threads.value).toBe(before)
+    expect(state.drafts.value.t2?.reply).toBe('draft')
+  })
+
+  it('drops cached list details whose summary changed and refetches the visible ones', async () => {
+    const { state, server, api } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    expect(Object.keys(state.listDetails.value).sort()).toEqual(['t1', 't2'])
+    server.set(
+      't2',
+      detail('t2', {
+        commentCount: 2,
+        lastActivityAt: 90,
+        comments: [comment({ threadId: 't2' }), comment({ id: 'c9', threadId: 't2', body: 'New' })],
+      }),
+    )
+    api.getThread.mockClear()
+    await state.refresh()
+    expect(api.getThread.mock.calls).toEqual([['t2']])
+    await flush()
+    expect(state.listDetails.value.t2?.comments.map((c) => c.body)).toEqual(['First', 'New'])
+    expect(state.listDetails.value.t1).toBeDefined()
   })
 
   it('prunes drafts of threads that no longer exist and leaves the new comment draft alone', async () => {
@@ -514,6 +635,36 @@ describe('state.refresh', () => {
     expect(seen('pk_test')).toEqual({ t1: 10 })
   })
 
+  it('writes nothing to storage or state after stop', async () => {
+    const { state, server, api, setList } = serverWith([detail('t1')])
+    state.attach(api as unknown as ThreadApi, null, 'pk_stop')
+    const thread = deferred<ThreadDetail>()
+    api.getThread.mockImplementationOnce(() => thread.promise)
+    state.open('t1')
+    const listed = deferred<ThreadSummary[]>()
+    setList(() => listed.promise)
+    const refreshing = state.refresh()
+    const replied = deferred<Comment>()
+    api.reply.mockImplementationOnce(() => replied.promise)
+    const replying = state.reply('Late reply', 'Zed')
+    server.set('t1', detail('t1'))
+    state.stop()
+    thread.resolve(detail('t1', { lastActivityAt: 99 }))
+    listed.resolve([])
+    replied.resolve(
+      comment({ id: 'c5', mine: true, author: { id: 'z1', name: 'Zed', isAgent: false } }),
+    )
+    await refreshing
+    expect(await replying).toBe(false)
+    await flush()
+    expect(api.reply).toHaveBeenCalledTimes(1)
+    expect(seen('pk_stop')).toEqual({})
+    expect(storedName()).not.toBe('Zed')
+    expect(state.name.value).toBeNull()
+    expect(state.threads.value.map((t) => t.id)).toEqual(['t1'])
+    expect(state.openDetail.value).toBeNull()
+  })
+
   it('rethrows a list failure and leaves the threads as they were', async () => {
     const { state, setList } = serverWith([detail('t1')])
     setList(async () => {
@@ -545,10 +696,17 @@ describe('state.routeChanged', () => {
   })
 })
 
+async function withHashChange(change: () => void) {
+  const fired = new Promise<void>((resolve) =>
+    window.addEventListener('hashchange', () => resolve(), { once: true }),
+  )
+  change()
+  await fired
+}
+
 describe('watchRoute', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     history.replaceState({}, '', '/start')
-    await new Promise((resolve) => setTimeout(resolve, 10))
     vi.useFakeTimers()
   })
 
@@ -561,11 +719,12 @@ describe('watchRoute', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(seenHrefs).toEqual(['/next'])
     history.pushState({}, '', '/next?tab=2')
-    history.pushState({}, '', '/next?tab=2#section')
+    await withHashChange(() => history.pushState({}, '', '/next?tab=2#section'))
     await vi.advanceTimersByTimeAsync(1_000)
     window.dispatchEvent(new Event('popstate'))
     expect(seenHrefs).toEqual(['/next'])
-    history.replaceState({}, '', '/again')
+    await withHashChange(() => history.replaceState({}, '', '/again'))
+    expect(seenHrefs).toEqual(['/next', '/again'])
     checkRoute()
     expect(seenHrefs).toEqual(['/next', '/again'])
     await vi.advanceTimersByTimeAsync(1_000)
@@ -582,9 +741,10 @@ describe('watchRoute', () => {
   it('treats a hash route as a path change', async () => {
     const seenHrefs: string[] = []
     const stop = watchRoute((href) => seenHrefs.push(href))
-    history.pushState({}, '', '/start#/settings')
-    window.dispatchEvent(new Event('hashchange'))
-    expect(seenHrefs).toHaveLength(1)
+    await withHashChange(() => history.pushState({}, '', '/start#/settings'))
+    expect(seenHrefs).toEqual([`${location.origin}/start#/settings`])
+    await withHashChange(() => history.replaceState({}, '', '/start'))
+    expect(seenHrefs).toHaveLength(2)
     stop()
   })
 
@@ -648,6 +808,18 @@ describe('safe', () => {
     const seenArgs: unknown[] = []
     safe((a: number, b: string) => seenArgs.push(a, b))(1, 'x')
     expect(seenArgs).toEqual([1, 'x'])
+  })
+})
+
+describe('report', () => {
+  it('stops logging after 50 different messages', async () => {
+    vi.resetModules()
+    const fresh = await import('../src/sync')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    for (let i = 0; i < 60; i++) fresh.report(new Error(`cap-test ${i}`))
+    fresh.report(new Error('cap-test 0'))
+    expect(warn).toHaveBeenCalledTimes(fresh.MAX_LOGGED)
+    expect(fresh.MAX_LOGGED).toBe(50)
   })
 })
 

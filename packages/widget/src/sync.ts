@@ -8,6 +8,7 @@ export const FAILING_FOCUS_MS = 30_000
 export const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000]
 export const ROUTE_POLL_MS = 500
 export const UNREACHABLE = "Can't reach Stet. Retrying."
+export const MAX_LOGGED = 50
 
 const logged = new Set<string>()
 
@@ -21,7 +22,7 @@ function messageOf(error: unknown): string {
 
 export function report(error: unknown): void {
   const message = messageOf(error)
-  if (logged.has(message)) return
+  if (logged.size >= MAX_LOGGED || logged.has(message)) return
   logged.add(message)
   try {
     console.warn('[stet]', error)
@@ -131,20 +132,19 @@ export function startSync(
   }
 }
 
-type FailureKind = 'forget' | 'end' | 'rate' | 'retry'
+type FailureKind = 'bug' | 'forget' | 'rate' | 'retry'
 
 function failureKind(error: unknown): FailureKind {
-  if (!(error instanceof ApiError)) return 'retry'
+  if (!(error instanceof ApiError)) return 'bug'
   if (error.status === 401) return 'forget'
   if (error.status === 404 && error.code === 'unknown_project') return 'forget'
-  if (error.status === 403) return 'end'
   if (error.status === 429) return 'rate'
   return 'retry'
 }
 
 export function createRefresher(
   run: () => Promise<unknown>,
-  on: { end(forget: boolean): void; status(text: string | null): void },
+  on: { end(): void; status(text: string | null): void },
 ): () => Promise<void> {
   let failures = 0
   return async () => {
@@ -152,8 +152,12 @@ export function createRefresher(
       await run()
     } catch (e) {
       const kind = failureKind(e)
-      if (kind === 'forget' || kind === 'end') {
-        on.end(kind === 'forget')
+      if (kind === 'bug') {
+        report(e)
+        return
+      }
+      if (kind === 'forget') {
+        on.end()
         return
       }
       if (kind === 'retry' && ++failures >= 2) on.status(UNREACHABLE)
@@ -170,11 +174,11 @@ export function checkRoute(): void {
   for (const check of routeChecks) check()
 }
 
-function pathOf(href: string): string {
+export function pathOf(href: string): string {
   try {
     return pagePath(href)
   } catch {
-    return href
+    return ''
   }
 }
 
@@ -226,14 +230,17 @@ export function mergeThreads(
   local: ThreadSummary[],
   server: ThreadSummary[],
   localIsNewer: (id: string) => boolean,
+  capped = false,
 ): ThreadSummary[] {
   const byId = new Map(local.map((t) => [t.id, t]))
   const listed = new Set(server.map((t) => t.id))
-  const added = local.filter((t) => !listed.has(t.id) && localIsNewer(t.id))
+  const unlisted = local.filter((t) => !listed.has(t.id))
+  const added = unlisted.filter((t) => localIsNewer(t.id))
+  const beyond = capped ? unlisted.filter((t) => !localIsNewer(t.id)) : []
   const merged = server.flatMap((t) => {
     if (!localIsNewer(t.id)) return [t]
     const kept = byId.get(t.id)
     return kept ? [kept] : []
   })
-  return [...added, ...merged]
+  return [...added, ...merged, ...beyond]
 }

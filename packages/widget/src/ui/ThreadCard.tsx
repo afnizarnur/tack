@@ -9,6 +9,7 @@ import { isSheet } from '../layout'
 import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
+import { safe } from '../sync'
 import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
 import { relativeTime } from '../time'
 import { type Cluster, pinPoint } from '../track'
@@ -148,12 +149,14 @@ function useResized(ref: { current: HTMLElement | null }) {
     const el = ref.current
     if (!el || typeof ResizeObserver !== 'function') return
     let last = -1
-    const observer = new ResizeObserver(() => {
-      const height = el.offsetHeight
-      if (height === last) return
-      last = height
-      setSize(height)
-    })
+    const observer = new ResizeObserver(
+      safe(() => {
+        const height = el.offsetHeight
+        if (height === last) return
+        last = height
+        setSize(height)
+      }),
+    )
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -184,7 +187,10 @@ export function ThreadCard({
   useResized(cardRef)
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
+    const timer = setInterval(
+      safe(() => setNow(Date.now())),
+      TICK_MS,
+    )
     return () => clearInterval(timer)
   }, [])
 
@@ -429,9 +435,11 @@ export const ThreadView = memo(function ThreadView({
     if (action.kind === 'reply') {
       const text = draftFor(state.drafts.value, threadId).reply
       if (validBody(text)) {
-        void state.reply(text, name).then((ok) => {
-          if (!ok) dropFocus()
-        })
+        void state.reply(text, name).then(
+          safe((ok: boolean) => {
+            if (!ok) dropFocus()
+          }),
+        )
       }
     } else if (action.kind === 'status') {
       void (resolved ? state.reopen(name) : state.resolve(name))
@@ -477,10 +485,10 @@ export const ThreadView = memo(function ThreadView({
   useEffect(() => {
     const box = replyBoxRef.current
     if (!box) return
-    const onClick = (event: MouseEvent) => {
+    const onClick = safe((event: MouseEvent) => {
       if ((event.target as Element).closest('button, textarea')) return
       replyRef.current?.focus({ preventScroll: true })
-    }
+    })
     box.addEventListener('click', onClick)
     return () => box.removeEventListener('click', onClick)
   }, [])
