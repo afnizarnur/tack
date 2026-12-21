@@ -166,6 +166,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
                 id="stet-composer-name"
                 class="field"
                 type="text"
+                dir="auto"
                 aria-label="Your name"
                 aria-describedby="stet-composer-name-help"
                 placeholder="Your name"
@@ -181,6 +182,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
           <textarea
             ref={bodyRef}
             class="field body"
+            dir="auto"
             aria-label="Comment"
             aria-keyshortcuts="Meta+Enter Control+Enter"
             placeholder="Add a comment"

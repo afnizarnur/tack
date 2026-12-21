@@ -207,7 +207,9 @@ export function ThreadRow({
         </span>
         <span class="row-quote">
           {other && <span class="row-path meta">{pageLabel(thread, origin)}</span>}
-          <span class={quote.isTag ? 'quote tag' : 'quote'}>{quote.text}</span>
+          <span class={quote.isTag ? 'quote tag' : 'quote'} dir="auto">
+            {quote.text}
+          </span>
         </span>
         <span class="row-side meta">
           {thread.commentCount > 1 && (

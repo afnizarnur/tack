@@ -210,6 +210,16 @@ test('the wheel still scrolls the page in comment mode', async ({ page }) => {
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('printing the page hides the widget', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await expect(commentButton(page)).toBeVisible()
+  await page.emulateMedia({ media: 'print' })
+  await expect(commentButton(page)).toBeHidden()
+  expect(await stet(page).evaluate((host) => getComputedStyle(host).display)).toBe('none')
+  await page.emulateMedia({ media: 'screen' })
+  await expect(commentButton(page)).toBeVisible()
+})
+
 test('hostile page styles do not affect the widget', async ({ page }) => {
   await openWithReview(page, 'hostile.html')
   const button = commentButton(page)

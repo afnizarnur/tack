@@ -333,7 +333,7 @@ export const ListView = memo(function ListView({
                     <PersonName person={thread.createdBy} />
                     <span class="meta">{relativeTime(thread.createdAt, now)}</span>
                   </span>
-                  <span class={broken ? 'row-excerpt meta' : 'row-excerpt'}>
+                  <span class={broken ? 'row-excerpt meta' : 'row-excerpt'} dir="auto">
                     {first ? excerpt(first.body) : broken ? "Couldn't load" : '…'}
                   </span>
                 </span>
@@ -369,7 +369,11 @@ export function ElementTitle({
   return (
     <span class={extra ? `head-title ${extra}` : 'head-title'}>
       {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{tag}</span>}
-      {!quote.isTag && <span class="quote">{quote.text}</span>}
+      {!quote.isTag && (
+        <span class="quote" dir="auto">
+          {quote.text}
+        </span>
+      )}
     </span>
   )
 }
@@ -700,6 +704,7 @@ export const ThreadView = memo(function ThreadView({
             ref={nameRef}
             class="field"
             type="text"
+            dir="auto"
             aria-label="Your name"
             placeholder="Your name"
             autocomplete="name"
@@ -730,6 +735,7 @@ export const ThreadView = memo(function ThreadView({
           <textarea
             ref={replyRef}
             class="field reply-field"
+            dir="auto"
             aria-label="Reply"
             aria-keyshortcuts="Enter"
             placeholder="Reply"
@@ -798,7 +804,7 @@ function ConfirmRow({
 function Body({ text }: { text: string }) {
   const parts = useMemo(() => bodyParts(text), [text])
   return (
-    <p class="comment-body">
+    <p class="comment-body" dir="auto">
       {parts.map((part, i) =>
         part.href ? (
           <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
@@ -884,6 +890,7 @@ export function CommentRow({
             <textarea
               ref={editRef}
               class="field"
+              dir="auto"
               aria-label="Edit comment"
               rows={2}
               value={editing}

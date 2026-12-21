@@ -311,3 +311,14 @@ describe('touch hit areas', () => {
     expect(block(css, css.search(/^\.field \{/m))).toContain('font-size: var(--stet-text-field);')
   })
 })
+
+describe('printing', () => {
+  it('hides the whole widget with a print rule that outranks the host reset', () => {
+    const at = css.indexOf('@media print')
+    expect(at).toBeGreaterThan(-1)
+    const print = block(css, at)
+    expect(block(print, print.indexOf(':host')).replace(/\s+/g, ' ').trim()).toBe(
+      'display: none !important;',
+    )
+  })
+})

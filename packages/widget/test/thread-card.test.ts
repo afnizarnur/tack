@@ -107,3 +107,13 @@ describe('comment row', () => {
     expect(tip.hidden).toBe(true)
   })
 })
+
+describe('text direction', () => {
+  it('lets the body, the name and the edit field follow their own text', () => {
+    const shown = mount(h(CommentRow, { comment: comment({ body: 'مرحبا' }), now }))
+    expect(shown.querySelector('.comment-body')?.getAttribute('dir')).toBe('auto')
+    expect(shown.querySelector('.name')?.getAttribute('dir')).toBe('auto')
+    const editing = mount(h(CommentRow, { comment: comment({ mine: true }), now, editing: 'שלום' }))
+    expect(editing.querySelector('textarea')?.getAttribute('dir')).toBe('auto')
+  })
+})

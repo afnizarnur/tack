@@ -2111,3 +2111,9 @@ a.list-row:focus-visible {
     --stet-pop-scale: 1;
   }
 }
+
+@media print {
+  :host {
+    display: none !important;
+  }
+}

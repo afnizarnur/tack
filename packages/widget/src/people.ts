@@ -85,10 +85,10 @@ const AGENT_FOR = ', for '
 
 export function PersonName({ person }: { person: PersonLike }) {
   const at = person.isAgent ? person.name.indexOf(AGENT_FOR) : -1
-  if (at <= 0) return h('span', { class: 'name' }, person.name)
+  if (at <= 0) return h('span', { class: 'name', dir: 'auto' }, person.name)
   return h(
     'span',
-    { class: 'name' },
+    { class: 'name', dir: 'auto' },
     person.name.slice(0, at),
     h('span', { class: 'name-sub' }, person.name.slice(at)),
   )
