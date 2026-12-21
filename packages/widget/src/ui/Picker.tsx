@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { anchorTarget } from '../anchor/build'
 import { isInsideStetRoot, selectorFor } from '../anchor/selector'
+import { raiseHost } from '../host'
 import { clipCodePoints, safeText } from '../sanitize'
 import type { State } from '../state'
 
@@ -66,6 +67,7 @@ export function Picker({ state }: { state: State }) {
   }
 
   useLayoutEffect(() => {
+    raiseHost()
     const layer = layerRef.current
     if (!layer) return
     const onMove = (event: PointerEvent) => {

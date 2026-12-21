@@ -1,5 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { commentButton, openWithReview, PROJECT_KEY, stet } from './helpers'
+import {
+  apiClient,
+  commentButton,
+  newProject,
+  openAsSecondPerson,
+  openWithReview,
+  stet,
+} from './helpers'
 
 const outline = (page: Page) => stet(page).locator('.outline')
 const label = (page: Page) => stet(page).locator('.label')
@@ -24,9 +31,9 @@ test('plain url loads nothing', async ({ page }) => {
 })
 
 test('review link turns comments on and cleans the url', async ({ page }) => {
-  await openWithReview(page, 'basic.html?tab=2')
+  const project = await openWithReview(page, 'basic.html?tab=2')
   await expect(commentButton(page)).toBeVisible()
-  expect(page.url()).toBe('http://localhost:4173/basic.html?tab=2')
+  expect(page.url()).toBe(`http://localhost:4173/basic.html?tab=2&stet-key=${project.key}`)
   await page.reload()
   await expect(commentButton(page)).toBeVisible()
 })
@@ -78,10 +85,12 @@ test('the shortcut is ignored with a modifier held or on key repeat', async ({ p
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', repeat: true, bubbles: true })),
   )
   await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('c')
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('data-stet-shortcut="off" disables the shortcut but the button works', async ({ page }) => {
-  await openWithReview(page, 'shortcut-off.html')
+  await openWithReview(page, 'basic.html', { shortcut: 'off' })
   const button = commentButton(page)
   await expect(button).toBeVisible()
   await page.keyboard.press('c')
@@ -112,9 +121,8 @@ test('picking an element leaves comment mode and the page sees no pointer events
     const card = document.querySelector('[data-testid="card-coffee"]')
     for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click', 'contextmenu']) {
       card?.addEventListener(type, () => seen.push(type))
-      document.addEventListener(type, (e) => {
-        if (e.target !== document.querySelector('stet-root')) seen.push(`document:${type}`)
-      })
+      document.addEventListener(type, () => seen.push(`document:${type}`))
+      window.addEventListener(type, () => seen.push(`window:${type}`))
     }
   })
   await page.keyboard.press('c')
@@ -208,24 +216,41 @@ test('hostile page styles do not affect the widget', async ({ page }) => {
   await expect(button).toBeVisible()
   const pill = await boxOf(stet(page).getByRole('toolbar', { name: 'Stet' }))
   expect(pill.height).toBe(40)
+  const viewport = page.viewportSize()
+  if (!viewport) throw new Error('no viewport')
+  expect(Math.abs(pill.x + pill.width / 2 - viewport.width / 2)).toBeLessThan(1)
+  expect(pill.y + pill.height).toBe(viewport.height - 16)
   expect(
     await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight - 36)?.tagName),
   ).toBe('STET-ROOT')
 })
 
 test('the widget changes nothing in the page', async ({ page }) => {
-  await page.goto('http://localhost:4173/basic.html')
-  const plain = await page.evaluate(() => document.body.outerHTML)
-  await openWithReview(page, 'basic.html')
+  const snapshot = () =>
+    page.evaluate(() => {
+      const copy = document.documentElement.cloneNode(true) as Element
+      for (const el of copy.querySelectorAll('stet-root, script[data-stet-review]')) el.remove()
+      return copy.outerHTML
+    })
+  const project = await newProject(page.request)
+  await page.goto(`http://localhost:4173/basic.html?stet-key=${project.key}`)
+  const plain = await snapshot()
+  await openWithReview(page, 'basic.html', { project })
   await expect(commentButton(page)).toBeVisible()
+  expect(await snapshot()).toBe(plain)
   await page.keyboard.press('c')
-  await page.mouse.move(200, 200)
-  expect(await page.evaluate(() => document.body.outerHTML)).toBe(plain)
+  const card = await center(page, '[data-testid="card-coffee"]')
+  await page.mouse.move(card.x, card.y)
+  await expect(outline(page)).toBeVisible()
+  await page.mouse.click(card.x, card.y)
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+  expect(await snapshot()).toBe(plain)
 })
 
 test('including the loader twice mounts one widget', async ({ page }) => {
-  await openWithReview(page, 'twice.html')
+  await openWithReview(page, 'basic.html', { loaders: 2 })
   await expect(commentButton(page)).toBeVisible()
+  expect(await page.locator('script[src="http://localhost:8787/loader.js"]').count()).toBe(2)
   await expect(page.locator('stet-root')).toHaveCount(1)
 })
 
@@ -267,19 +292,100 @@ test('a rejected review code mounts nothing and is forgotten', async ({ page }) 
   const boot = page.waitForResponse(
     (r) => r.url() === 'http://localhost:8787/v1/boot' && r.request().method() === 'GET',
   )
-  await openWithReview(page, 'basic.html')
+  const project = await openWithReview(page, 'basic.html')
   await boot
   await expect
-    .poll(() => page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), PROJECT_KEY))
+    .poll(() => page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key))
     .toBeNull()
   await expect(page.locator('stet-root')).toHaveCount(0)
 })
 
 test('any other boot failure shows an error line', async ({ page }) => {
   await fulfillBoot(page, 500, { error: 'internal_error' })
-  await openWithReview(page, 'basic.html')
+  const project = await openWithReview(page, 'basic.html')
   await expect(stet(page).getByRole('status')).toHaveText("Comments couldn't load. Try reloading.")
   expect(
-    await page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), PROJECT_KEY),
-  ).toBe('e2e-review-code1')
+    await page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key),
+  ).toBe(project.reviewCode)
+})
+
+type PopoverPage = { __clicks: string[]; __toggles: string[] }
+
+const isOpen = (page: Page, id: string) =>
+  page.evaluate((id) => document.getElementById(id)?.matches(':popover-open') ?? false, id)
+
+test('a manual page popover opened after mount is pickable and never clicked through', async ({
+  page,
+}) => {
+  await openWithReview(page, 'popover.html')
+  const button = commentButton(page)
+  await expect(button).toBeVisible()
+  await page.evaluate(() => document.getElementById('manual-menu')?.showPopover())
+  expect(await isOpen(page, 'manual-menu')).toBe(true)
+  await page.keyboard.press('c')
+  const item = await center(page, '#manual-rename')
+  await page.mouse.move(item.x, item.y)
+  await expect(label(page)).toHaveText('button  Rename')
+  const box = await boxOf(outline(page))
+  expect(Math.abs(box.x - item.box.x)).toBeLessThan(2)
+  expect(Math.abs(box.y - item.box.y)).toBeLessThan(2)
+  await page.mouse.click(item.x, item.y)
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+  expect(await page.evaluate(() => (window as unknown as PopoverPage).__clicks)).toEqual([])
+  expect(await isOpen(page, 'manual-menu')).toBe(true)
+})
+
+test('an auto page popover is light-dismissed by a comment-mode click but its items never run', async ({
+  page,
+}) => {
+  await openWithReview(page, 'popover.html')
+  const button = commentButton(page)
+  await expect(button).toBeVisible()
+  await page.evaluate(() => document.getElementById('auto-menu')?.showPopover())
+  await page.keyboard.press('c')
+  expect(await isOpen(page, 'auto-menu')).toBe(true)
+  const item = await center(page, '#auto-rename')
+  await page.mouse.move(item.x, item.y)
+  await expect(label(page)).toHaveText('button  Rename')
+  await page.mouse.click(item.x, item.y)
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+  expect(await page.evaluate(() => (window as unknown as PopoverPage).__clicks)).toEqual([])
+  expect(await isOpen(page, 'auto-menu')).toBe(false)
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as PopoverPage).__toggles))
+    .toEqual(['auto-menu:open', 'auto-menu:closed'])
+})
+
+const threadInput = {
+  pageUrl: 'http://localhost:4173/basic.html',
+  anchor: { selector: 'h1', text: 'Ideas for brands', index: 0, offsetX: 50, offsetY: 50 },
+  element: { text: 'Ideas for brands', values: {}, markup: '<h1>Ideas for brands</h1>' },
+  viewport: { width: 1280, height: 800 },
+  theme: 'light',
+  userAgent: 'e2e',
+  body: 'Only on this project',
+  authorName: 'E2E',
+}
+
+test('each test project sees only its own threads', async ({ request }) => {
+  const [a, b] = await Promise.all([newProject(request), newProject(request)])
+  expect(a.key).not.toBe(b.key)
+  const created = await apiClient(request, a).post('/threads', threadInput)
+  expect(created.status()).toBe(201)
+  const onA = await (await apiClient(request, a).get('/threads?status=all')).json()
+  const onB = await (await apiClient(request, b).get('/threads?status=all')).json()
+  expect(onA.threads).toHaveLength(1)
+  expect(onB.threads).toEqual([])
+})
+
+test('two people can open the same project', async ({ page, browser }) => {
+  const project = await openWithReview(page, 'basic.html')
+  await expect(commentButton(page)).toBeVisible()
+  const second = await openAsSecondPerson(browser, project, 'basic.html')
+  await expect(commentButton(second.page)).toBeVisible()
+  const devices = await Promise.all(
+    [page, second.page].map((p) => p.evaluate(() => localStorage.getItem('stet:device'))),
+  )
+  expect(devices[0]).not.toBe(devices[1])
+  await second.context.close()
 })

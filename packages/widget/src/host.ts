@@ -25,6 +25,21 @@ const LAYOUT: [string, string][] = [
 
 export const hostRule = `:host{all:initial!important;${LAYOUT.map(([name, value]) => `${name}:${value}!important`).join(';')}}`
 
+let mounted: HTMLElement | null = null
+
+export function raiseHost(): void {
+  const host = mounted
+  if (!host || typeof host.hidePopover !== 'function' || !host.hasAttribute('popover')) return
+  const focused = host.shadowRoot?.activeElement
+  try {
+    host.hidePopover()
+  } catch {}
+  try {
+    host.showPopover()
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
+  } catch {}
+}
+
 export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
   const host = document.createElement('stet-root')
   const popover = typeof host.showPopover === 'function'
@@ -37,5 +52,6 @@ export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
       host.showPopover()
     } catch {}
   }
+  mounted = host
   return { host, root }
 }

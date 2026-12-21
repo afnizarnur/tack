@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountHost } from '../src/host'
+import { mountHost, raiseHost } from '../src/host'
 
 afterEach(() => {
   document.querySelector('stet-root')?.remove()
@@ -50,5 +50,61 @@ describe('mountHost', () => {
     expect(host.style.getPropertyValue('z-index')).toBe('2147483647')
     expect(host.style.getPropertyPriority('z-index')).toBe('important')
     if (original) Object.defineProperty(HTMLElement.prototype, 'showPopover', original)
+  })
+})
+
+describe('raiseHost', () => {
+  it('hides and shows the popover again and keeps focus inside the widget', () => {
+    const calls: string[] = []
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      value: () => calls.push('show'),
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+      value: () => calls.push('hide'),
+      configurable: true,
+      writable: true,
+    })
+    const { root } = mountHost()
+    const button = document.createElement('button')
+    root.append(button)
+    button.focus()
+    raiseHost()
+    expect(calls).toEqual(['show', 'hide', 'show'])
+    expect(root.activeElement).toBe(button)
+    delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover
+    delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover
+  })
+
+  it('is a no-op without the popover API and never throws', () => {
+    const show = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover')
+    const hide = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidePopover')
+    delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover
+    delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover
+    const { host } = mountHost()
+    expect(host.hasAttribute('popover')).toBe(false)
+    expect(() => raiseHost()).not.toThrow()
+    if (show) Object.defineProperty(HTMLElement.prototype, 'showPopover', show)
+    if (hide) Object.defineProperty(HTMLElement.prototype, 'hidePopover', hide)
+  })
+
+  it('swallows errors from the popover API', () => {
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      value: () => {},
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+      value: () => {
+        throw new DOMException('nope', 'InvalidStateError')
+      },
+      configurable: true,
+      writable: true,
+    })
+    mountHost()
+    expect(() => raiseHost()).not.toThrow()
+    delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover
+    delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover
   })
 })

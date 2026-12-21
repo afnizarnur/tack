@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Popover fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+  main { padding: 32px; }
+  [popover] { margin: 0; inset: 120px auto auto 120px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; background: #fff; }
+  [popover] button { display: block; width: 200px; padding: 8px; margin: 4px 0; }
+</style>
+<script>
+  window.__clicks = []
+  window.__toggles = []
+</script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main><h1>Menus</h1></main>
+<div id="manual-menu" popover="manual">
+  <button id="manual-rename" type="button">Rename</button>
+  <button id="manual-delete" type="button">Delete</button>
+</div>
+<div id="auto-menu" popover="auto">
+  <button id="auto-rename" type="button">Rename</button>
+  <button id="auto-delete" type="button">Delete</button>
+</div>
+<script>
+  for (const button of document.querySelectorAll('[popover] button')) {
+    button.addEventListener('click', () => window.__clicks.push(button.id))
+  }
+  for (const menu of document.querySelectorAll('[popover]')) {
+    menu.addEventListener('toggle', (e) => window.__toggles.push(`${menu.id}:${e.newState}`))
+  }
+</script>
+</body>
+</html>
