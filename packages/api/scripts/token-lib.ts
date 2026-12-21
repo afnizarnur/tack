@@ -57,9 +57,28 @@ export function buildCreateSql(row: { id: string; ownerName: string; hash: strin
 
 export function buildRevokeSql(id: string, revokedAt: number): string {
   if (!Number.isSafeInteger(revokedAt)) throw new Error('Invalid timestamp')
-  return `UPDATE tokens SET revoked_at = ${revokedAt} WHERE id = '${validateId(id)}' AND revoked_at IS NULL`
+  return `UPDATE tokens SET revoked_at = ${revokedAt} WHERE id = '${validateId(id)}' AND revoked_at IS NULL RETURNING id`
 }
 
 export function buildListSql(): string {
   return 'SELECT id, owner_name, created_at, revoked_at FROM tokens ORDER BY created_at'
+}
+
+export function countReturnedRows(output: string): number {
+  const start = output.indexOf('[')
+  let statements: unknown
+  try {
+    statements = JSON.parse(start < 0 ? output : output.slice(start))
+  } catch {
+    throw new Error('Could not read wrangler output')
+  }
+  if (!Array.isArray(statements)) throw new Error('Could not read wrangler output')
+  let rows = 0
+  for (const statement of statements) {
+    if (statement?.success === false || !Array.isArray(statement?.results)) {
+      throw new Error('Could not read wrangler output')
+    }
+    rows += statement.results.length
+  }
+  return rows
 }

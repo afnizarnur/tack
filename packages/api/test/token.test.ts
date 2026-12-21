@@ -5,6 +5,7 @@ import {
   buildCreateSql,
   buildListSql,
   buildRevokeSql,
+  countReturnedRows,
   parseArgs,
   validateOwnerName,
 } from '../scripts/token-lib'
@@ -157,5 +158,16 @@ describe('token script helpers', () => {
     expect(buildRevokeSql(id, 5)).toContain('revoked_at IS NULL')
     expect(() => buildRevokeSql('nope', 5)).toThrow()
     expect(buildListSql()).not.toContain('hash')
+  })
+
+  it('counts the rows a revoke changed from wrangler output', () => {
+    const changed = JSON.stringify([
+      { results: [{ id: 'x' }], success: true, meta: { duration: 0 } },
+    ])
+    const unchanged = JSON.stringify([{ results: [], success: true, meta: { duration: 0 } }])
+    expect(countReturnedRows(changed)).toBe(1)
+    expect(countReturnedRows(`⛅️ wrangler\n${unchanged}`)).toBe(0)
+    expect(() => countReturnedRows('not json')).toThrow()
+    expect(() => countReturnedRows('[{"success":false}]')).toThrow()
   })
 })
