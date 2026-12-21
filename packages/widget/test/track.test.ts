@@ -111,7 +111,7 @@ describe('pinPoint', () => {
     document.body.append(scroller)
     box(scroller, 0, 0, 300, 200)
     box(el, 20, 250, 100, 40)
-    expect(pinPoint(anchor(50, 50), el)).toEqual({ x: 70, y: 270, visible: false })
+    expect(pinPoint(anchor(50, 50), el)).toEqual({ x: 70, y: 270, visible: false, clipped: true })
     box(el, 20, 150, 100, 40)
     expect(pinPoint(anchor(50, 50), el)).toEqual({ x: 70, y: 170, visible: true })
   })
@@ -398,6 +398,24 @@ describe('createAnchorCache', () => {
     expect(cache.status('never-tracked')).toBe('missing')
     ;(els.get('a') as Element).remove()
     expect(cache.status('t-a')).toBe('missing')
+  })
+
+  it('reports an element clipped by a scrolling ancestor as clipped, not hidden', () => {
+    const scroller = document.createElement('div')
+    scroller.style.overflow = 'auto'
+    const el = document.createElement('p')
+    el.id = 'inner'
+    scroller.append(el)
+    document.body.append(scroller)
+    box(scroller, 0, 0, 300, 200)
+    box(el, 20, 250, 100, 40)
+    const cache = createAnchorCache(() => el)
+    const threads = [{ id: 't', anchor: { ...anchor(50, 50), selector: '#inner' } }]
+    expect(cache.points(threads, false)).toEqual([])
+    expect(cache.status('t')).toBe('clipped')
+    box(el, 20, 50, 100, 40)
+    cache.points(threads, false)
+    expect(cache.status('t')).toBe('pinned')
   })
 
   it('prunes threads that left the list', () => {

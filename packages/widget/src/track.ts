@@ -1,7 +1,7 @@
 import type { Anchor } from '@stet/shared'
 import { isInsideStetRoot } from './anchor/selector'
 
-export type PinPoint = { x: number; y: number; visible: boolean }
+export type PinPoint = { x: number; y: number; visible: boolean; clipped?: true }
 
 const EDGE = 0.5
 
@@ -27,7 +27,7 @@ export function pinPoint(anchor: Anchor, el: Element): PinPoint {
   const doc = el.ownerDocument
   for (let node = el.parentElement; node; node = node.parentElement) {
     if (node === doc.body || node === doc.documentElement) break
-    if (clippedBy(node, x, y)) return hidden
+    if (clippedBy(node, x, y)) return { ...hidden, clipped: true }
   }
   return { x, y, visible: true }
 }
@@ -179,11 +179,12 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
 
 export type Tracked = { id: string; anchor: Anchor }
 
-export type AnchorStatus = 'pinned' | 'hidden' | 'missing'
+export type AnchorStatus = 'pinned' | 'clipped' | 'hidden' | 'missing'
 
 export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const cache = new Map<string, Element | null>()
   const visible = new Set<string>()
+  const clipped = new Set<string>()
   return {
     element(id: string): Element | null {
       const el = cache.get(id)
@@ -191,11 +192,13 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
     },
     status(id: string): AnchorStatus {
       if (!cache.get(id)?.isConnected) return 'missing'
-      return visible.has(id) ? 'pinned' : 'hidden'
+      if (visible.has(id)) return 'pinned'
+      return clipped.has(id) ? 'clipped' : 'hidden'
     },
     points(threads: Tracked[], full: boolean): { id: string; x: number; y: number }[] {
       if (full) cache.clear()
       visible.clear()
+      clipped.clear()
       const live = new Set<string>()
       const points: { id: string; x: number; y: number }[] = []
       for (const thread of threads) {
@@ -208,6 +211,7 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
           }
           if (!el) continue
           const point = pinPoint(thread.anchor, el)
+          if (point.clipped) clipped.add(thread.id)
           if (!point.visible) continue
           visible.add(thread.id)
           points.push({ id: thread.id, x: point.x, y: point.y })

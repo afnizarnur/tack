@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Config } from '../config'
+import { isSheet } from '../layout'
 import type { FocusRequest, State } from '../state'
 import { clusterPins, startTracking } from '../track'
 import { Composer } from './Composer'
@@ -7,7 +8,7 @@ import { Launcher } from './Launcher'
 import { Picker } from './Picker'
 import { currentPath, type Layout, Pins, threadsHere, usePinPoints } from './Pins'
 import { Sidebar } from './Sidebar'
-import { ThreadCard } from './ThreadCard'
+import { composing, ThreadCard } from './ThreadCard'
 
 function useLayout(active: boolean): Layout {
   const [layout, setLayout] = useState<Layout>({ tick: 0, structure: 0 })
@@ -45,6 +46,27 @@ function focusTarget(root: HTMLElement, request: NonNullable<FocusRequest>): HTM
   return pinFor(root, request.id) ?? null
 }
 
+function useEscape(ref: { current: HTMLDivElement | null }, state: State) {
+  const booted = state.booted.value
+  useEffect(() => {
+    const root = ref.current?.getRootNode()
+    if (!root) return
+    const onKeyDown = (event: Event) => {
+      if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') return
+      if (event.defaultPrevented || composing(event)) return
+      if (state.escape()) event.preventDefault()
+    }
+    root.addEventListener('keydown', onKeyDown)
+    return () => root.removeEventListener('keydown', onKeyDown)
+  }, [booted, state])
+}
+
+function useSheetYieldsToCard(state: State, both: boolean) {
+  useEffect(() => {
+    if (both && isSheet(innerWidth)) state.closeList(false)
+  })
+}
+
 function useFocusRequests(state: State) {
   const ref = useRef<HTMLDivElement>(null)
   const request = state.focusRequest.value
@@ -75,6 +97,8 @@ export function App({ state, config }: { state: State; config: Config }) {
   const cardOpen = (!!state.openThreadId.value && !state.docked.value) || !!state.openCluster.value
   const layout = useLayout(booted && (!!draft || cardOpen || listOpen || threads.length > 0))
   const { points, cache } = usePinPoints(booted ? threads : [], layout.structure)
+  useEscape(appRef, state)
+  useSheetYieldsToCard(state, cardOpen && listOpen)
   const faded = new Set(fadedHere.map((t) => t.id))
   const clusters = [
     ...clusterPins(points.filter((p) => !faded.has(p.id))),

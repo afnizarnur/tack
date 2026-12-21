@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { installShortcut, shortcutAction } from '../src/keys'
+import { installShortcut, pageEscape, shortcutAction } from '../src/keys'
 import { createState } from '../src/state'
 
 function press(target: EventTarget, init: KeyboardEventInit) {
@@ -88,5 +88,37 @@ describe('installShortcut', () => {
     expect(state.mode.value).toBe('idle')
     document.removeEventListener('keydown', pageListener)
     expect(seen).toEqual(['x', 'c'])
+  })
+})
+
+describe('Escape from the page', () => {
+  it('counts only plain Escape from outside the widget and outside text fields', () => {
+    expect(pageEscape(press(document.body, { key: 'Escape' }))).toBe(true)
+    expect(pageEscape(press(document.body, { key: 'Escape', shiftKey: true }))).toBe(false)
+    const input = document.createElement('input')
+    document.body.append(input)
+    expect(pageEscape(press(input, { key: 'Escape' }))).toBe(false)
+    const host = document.createElement('stet-root')
+    const inner = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('button'))
+    document.body.append(host)
+    expect(pageEscape(press(inner, { key: 'Escape' }))).toBe(false)
+  })
+
+  it('closes the open card first and the list second', () => {
+    const state = createState()
+    state.booted.value = true
+    state.threads.value = []
+    const stop = installShortcut(state, true)
+    state.toggleList()
+    state.openThreadId.value = 't1'
+    const first = press(document.body, { key: 'Escape', cancelable: true })
+    expect(first.defaultPrevented).toBe(true)
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.listOpen.value).toBe(true)
+    press(document.body, { key: 'Escape', cancelable: true })
+    expect(state.listOpen.value).toBe(false)
+    const idle = press(document.body, { key: 'Escape', cancelable: true })
+    expect(idle.defaultPrevented).toBe(false)
+    stop()
   })
 })

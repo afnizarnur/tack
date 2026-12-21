@@ -23,11 +23,25 @@ export function shortcutAction(
   return null
 }
 
+export function pageEscape(event: KeyboardEvent): boolean {
+  if (event.key !== 'Escape' || event.repeat || event.isComposing) return false
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false
+  const path = event.composedPath()
+  if (path.some((node) => node instanceof Element && node.localName === 'stet-root')) return false
+  return !isTextTarget(path[0])
+}
+
 export function installShortcut(state: State, enabled: boolean): () => void {
   function onKeyDown(event: KeyboardEvent) {
     try {
       const action = shortcutAction(event, state.mode.value, enabled)
-      if (!action) return
+      if (!action) {
+        if (pageEscape(event) && state.escape()) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        return
+      }
       event.preventDefault()
       event.stopPropagation()
       if (action === 'toggle') state.toggleMode()

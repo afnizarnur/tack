@@ -460,3 +460,190 @@ test.describe('phone', () => {
     await expect(card(page)).toBeVisible()
   })
 })
+
+test('a row whose element is scrolled out of an inner container scrolls it into view and floats the card', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'), 'scroller.html')
+  const item = page.locator('[data-testid="item-25"]')
+  await item.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await postComment(page, '[data-testid="item-25"]', 'Wrong label here')
+  await page.reload()
+  await expect(commentButton(page)).toBeVisible()
+  const pane = page.locator('#pane')
+  expect(await pane.evaluate((el) => el.scrollTop)).toBe(0)
+  await expect(pins(page)).toHaveCount(0)
+
+  await openList(page)
+  await expect(list(page).getByRole('heading', { name: 'Not on screen' })).toHaveCount(0)
+  await rowBy(page, 'Ann').click()
+  await expect(card(page)).toBeVisible()
+  await expect(list(page).getByRole('textbox', { name: 'Search comments' })).toBeVisible()
+  await expect(list(page)).not.toContainText('hidden right now')
+  expect(await pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  const [p, i] = await Promise.all([boxOf(pane), boxOf(item)])
+  expect(i.y).toBeGreaterThanOrEqual(p.y - 1)
+  expect(i.y + i.height).toBeLessThanOrEqual(p.y + p.height + 1)
+  await expect(pins(page)).toHaveCount(1)
+  await settled(card(page))
+  const [c, l, pin] = await Promise.all([
+    boxOf(card(page)),
+    boxOf(list(page)),
+    boxOf(pins(page).first()),
+  ])
+  expect(overlaps(c, l)).toBe(false)
+  expect(Math.abs(c.y - pin.y)).toBeLessThan(120)
+})
+
+test('a missing thread made on another variant of the page links to where it was made', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const url = `${FIXTURES}/basic.html?variant=b`
+  await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="card-gone"]',
+    text: 'Only on variant b',
+    pageUrl: url,
+  })
+  await openAs(page, project, person('Ann'))
+  await openList(page)
+  await expect(list(page).getByRole('heading', { name: 'Not on screen' })).toBeVisible()
+  await expect(list(page).getByRole('link', { name: 'Open where it was made' })).toHaveAttribute(
+    'href',
+    url,
+  )
+})
+
+test('going back to Open closes a resolved thread’s card; reopening keeps it', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const done = await seedThread(page.request, project, ben, { selector: GARDEN })
+  const res = await apiClient(page.request, project, ben.device).post(
+    `/threads/${done.id}/resolve`,
+    {},
+  )
+  expect(res.status()).toBe(200)
+  await openAs(page, project, person('Ann'))
+  await openList(page)
+  await status(page, 'Resolved').click()
+  const faded = stet(page).locator('.pin.resolved')
+  await faded.click()
+  await expect(card(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
+  await status(page, 'Open').click()
+  await expect(card(page)).toHaveCount(0)
+  await expect(commentsButton(page)).toBeFocused()
+  await expect(list(page)).toBeVisible()
+
+  await status(page, 'Resolved').click()
+  await faded.click()
+  await card(page).getByRole('button', { name: 'Reopen' }).click()
+  await expect(card(page).getByRole('button', { name: 'Resolve' })).toBeVisible()
+  await status(page, 'Open').click()
+  await expect(card(page)).toBeVisible()
+  await expect(rowBy(page, 'Ben')).toBeVisible()
+})
+
+test('Escape closes the card before the list when focus is on a pin or on the page', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), { selector: COFFEE })
+  await openAs(page, project, person('Ann'))
+  await openList(page)
+  await rowBy(page, 'Ben').click()
+  await expect(card(page)).toBeVisible()
+  await pinBy(page, 'Ben').focus()
+  await page.keyboard.press('Escape')
+  await expect(card(page)).toHaveCount(0)
+  await expect(list(page)).toBeVisible()
+  await pinBy(page, 'Ben').focus()
+  await page.keyboard.press('Escape')
+  await expect(list(page)).toHaveCount(0)
+
+  await openList(page)
+  await rowBy(page, 'Ben').click()
+  await expect(card(page)).toBeVisible()
+  await page.locator('h1').click()
+  await expect(card(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card(page)).toHaveCount(0)
+  await expect(list(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(list(page)).toHaveCount(0)
+  expect(
+    await page.evaluate(() => (window as unknown as { __keys: string[] }).__keys),
+  ).not.toContain('Escape')
+})
+
+test('your own reply after someone else’s leaves no unread dot', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), { selector: COFFEE })
+  await openAs(page, project, person('Ann'))
+  await openList(page)
+  const row = rowBy(page, 'Ben')
+  await expect(row.locator('.dot')).toHaveCount(1)
+  await row.click()
+  await card(page).getByRole('textbox', { name: 'Reply' }).fill('On it')
+  await card(page).getByRole('button', { name: 'Send' }).click()
+  await expect(card(page).locator('article.comment')).toHaveCount(2)
+  await expect(row.locator('.dot')).toHaveCount(0)
+  await page.reload()
+  await openList(page)
+  await expect(rowBy(page, 'Ben')).toContainText('2')
+  await expect(rowBy(page, 'Ben').locator('.dot')).toHaveCount(0)
+})
+
+test('the list restores its scroll position after Back from a docked thread', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  for (let i = 0; i < 10; i++) {
+    await seedThread(page.request, project, ben, { selector: COFFEE, body: `Note ${i}` })
+  }
+  await seedThread(page.request, project, person('Cam'), {
+    selector: '[data-testid="card-gone"]',
+    text: 'Gone card',
+  })
+  await openAs(page, project, person('Ann'))
+  await openList(page)
+  const scroller = list(page).locator('.list-scroll')
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  const before = await scroller.evaluate((el) => el.scrollTop)
+  expect(before).toBeGreaterThan(0)
+  await rowBy(page, 'Cam').click()
+  await expect(list(page).locator('.list-lead .quote')).toHaveText('Gone card')
+  await list(page).getByRole('button', { name: 'Back' }).click()
+  await expect(rowBy(page, 'Cam')).toBeFocused()
+  expect(
+    await list(page)
+      .locator('.list-scroll')
+      .evaluate((el) => el.scrollTop),
+  ).toBe(before)
+})
+
+test.describe('between phone and wide', () => {
+  test.use({ viewport: { width: 660, height: 800 } })
+
+  test('at 660 px the list is a bottom sheet and no card overlaps it', async ({ page }) => {
+    const project = await newProject(page.request)
+    await seedThread(page.request, project, person('Ben'), { selector: COFFEE })
+    await openAs(page, project, person('Ann'))
+    await openList(page)
+    await settled(list(page))
+    const box = await boxOf(list(page))
+    expect(box.x).toBe(0)
+    expect(box.width).toBe(660)
+    expect(Math.round(box.y + box.height)).toBe(800)
+    await pinBy(page, 'Ben').click()
+    await expect(card(page)).toBeVisible()
+    await expect(list(page)).toHaveCount(0)
+
+    await page.keyboard.press('Escape')
+    await openList(page)
+    await rowBy(page, 'Ben').click()
+    await expect(card(page)).toBeVisible()
+    await expect(list(page)).toHaveCount(0)
+  })
+})

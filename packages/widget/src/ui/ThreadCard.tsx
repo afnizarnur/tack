@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { resolveAnchor } from '../anchor/resolve'
 import { draftFor } from '../drafts'
 import { raiseHost } from '../host'
+import { isSheet } from '../layout'
 import { Avatar } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
@@ -17,7 +18,6 @@ import type { AnchorCache } from './Pins'
 type Target = { point: { x: number; y: number }; rect: Rect }
 
 export const TICK_MS = 60_000
-export const SHEET_BELOW = 640
 const NO_IDS: string[] = []
 
 export function composing(event: KeyboardEvent): boolean {
@@ -44,7 +44,7 @@ const ICONS = {
 
 function widthBeside(card: HTMLElement): number {
   const list = (card.getRootNode() as ParentNode).querySelector?.('.list')
-  if (!list || innerWidth < SHEET_BELOW) return innerWidth
+  if (!list || isSheet(innerWidth)) return innerWidth
   return Math.min(innerWidth, list.getBoundingClientRect().left)
 }
 

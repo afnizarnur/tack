@@ -2,16 +2,18 @@ import type { ThreadSummary } from '@stet/shared'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
+import { isSheet } from '../layout'
 import { Avatar } from '../people'
-import type { ListStatus, State } from '../state'
+import { type Docked, type ListStatus, pageUrlFor, type State } from '../state'
 import { safeHref } from '../thread'
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
 import { currentPath } from './Pins'
-import { composing, SHEET_BELOW, ThreadView, TICK_MS } from './ThreadCard'
+import { composing, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
 const QUOTE_MAX = 120
+const SCROLL_WAIT_MS = 1000
 
 type ListCache = { element(id: string): Element | null; status(id: string): AnchorStatus }
 
@@ -87,10 +89,44 @@ export function quoteFor(t: ThreadSummary): { text: string; isTag: boolean } {
   }
 }
 
+export function pageLabel(t: ThreadSummary, origin: string): string {
+  try {
+    const url = new URL(t.pageUrl)
+    return url.origin === origin ? t.pagePath : `${url.host}${t.pagePath}`
+  } catch {
+    return t.pagePath
+  }
+}
+
+export function variantHref(pageUrl: string, currentHref: string): string | null {
+  const href = safeHref(pageUrl)
+  if (!href) return null
+  try {
+    const saved = new URL(href)
+    const here = new URL(currentHref)
+    const samePage =
+      saved.origin === here.origin && saved.pathname === here.pathname && saved.hash === here.hash
+    return samePage && saved.search !== here.search ? href : null
+  } catch {
+    return null
+  }
+}
+
+export type RowOpen = 'page' | Exclude<Docked, null>
+
+export function rowAction(
+  place: AnchorStatus,
+  opts: { resolved: boolean; sheet: boolean },
+): RowOpen {
+  if (place === 'hidden' || place === 'missing') return place
+  if (opts.resolved && opts.sheet) return 'sheet'
+  return 'page'
+}
+
 export function rowLabel(
   t: ThreadSummary,
   now: number,
-  opts: { unread: boolean; otherPage: boolean },
+  opts: { unread: boolean; otherPage: boolean; origin: string },
 ): string {
   const quote = quoteFor(t)
   return [
@@ -99,7 +135,7 @@ export function rowLabel(
     quote.isTag ? quote.text : `"${quote.text}"`,
     t.commentCount > 1 ? `${t.commentCount} comments` : null,
     t.size,
-    opts.otherPage ? t.pagePath : null,
+    opts.otherPage ? pageLabel(t, opts.origin) : null,
     opts.unread ? 'unread' : null,
   ]
     .filter((part) => part !== null)
@@ -121,12 +157,14 @@ export function ThreadRow({
   now,
   unread,
   place,
+  origin = location.origin,
   onChoose,
 }: {
   thread: ThreadSummary
   now: number
   unread: boolean
   place: RowPlace
+  origin?: string
   onChoose?: () => void
 }) {
   const other = place === 'other'
@@ -149,7 +187,7 @@ export function ThreadRow({
         </span>
       </span>
       <span class={quote.isTag ? 'quote tag' : 'quote'}>{quote.text}</span>
-      {other && <span class="row-path meta">{thread.pagePath}</span>}
+      {other && <span class="row-path meta">{pageLabel(thread, origin)}</span>}
     </>
   )
   if (other) {
@@ -166,7 +204,7 @@ export function ThreadRow({
         class="list-row"
         href={href}
         data-thread={thread.id}
-        aria-label={rowLabel(thread, now, { unread, otherPage: true })}
+        aria-label={rowLabel(thread, now, { unread, otherPage: true, origin })}
       >
         {content}
       </a>
@@ -177,7 +215,7 @@ export function ThreadRow({
       type="button"
       class="list-row"
       data-thread={thread.id}
-      aria-label={rowLabel(thread, now, { unread, otherPage: false })}
+      aria-label={rowLabel(thread, now, { unread, otherPage: false, origin })}
       onClick={onChoose}
     >
       {content}
@@ -250,6 +288,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const [query, setQuery] = useState('')
   const [onlyMine, setOnlyMine] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  const [waiting, setWaiting] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const savedScroll = useRef(0)
@@ -281,23 +320,31 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
 
   const focusList = useRef(() => listRef.current?.focus({ preventScroll: true })).current
 
+  function openOnPage(id: string) {
+    setWaiting(null)
+    if (isSheet(innerWidth)) state.closeList(false)
+    state.openFromList(id, 'page')
+  }
+
   useEffect(() => {
-    const root = listRef.current?.getRootNode()
-    if (!root) return
-    const onRootKeyDown = (event: Event) => {
-      if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') return
-      if (event.defaultPrevented || composing(event) || state.mode.value === 'comment') return
-      event.preventDefault()
-      state.closeList()
-    }
-    root.addEventListener('keydown', onRootKeyDown)
-    return () => root.removeEventListener('keydown', onRootKeyDown)
-  }, [state])
+    if (waiting && cache.status(waiting) === 'pinned') openOnPage(waiting)
+  })
+
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => openOnPage(waiting), SCROLL_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [waiting])
 
   function choose(thread: ThreadSummary, place: AnchorStatus) {
     savedScroll.current = scrollRef.current?.scrollTop ?? 0
-    if (place !== 'pinned') {
-      state.openFromList(thread.id, place)
+    const where = rowAction(place, {
+      resolved: thread.status === 'resolved',
+      sheet: isSheet(innerWidth),
+    })
+    if (where !== 'page') {
+      setWaiting(null)
+      state.openFromList(thread.id, where)
       return
     }
     cache.element(thread.id)?.scrollIntoView({
@@ -305,23 +352,17 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
       inline: 'nearest',
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     })
-    if (innerWidth < SHEET_BELOW) state.closeList(false)
-    state.openFromList(thread.id, 'page')
+    if (place === 'clipped') setWaiting(thread.id)
+    else openOnPage(thread.id)
   }
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || composing(event)) return
-    event.preventDefault()
-    if (detailId) {
-      if (cancelRef.current?.()) return
-      state.backToList()
+    if (detailId && cancelRef.current?.()) {
+      event.preventDefault()
       return
     }
-    if (state.openThreadId.value || state.openCluster.value) {
-      state.close()
-      return
-    }
-    state.closeList()
+    if (state.escape()) event.preventDefault()
   }
 
   const filtered = filterThreads(state.threads.value, { query, status, onlyMine, myId })
@@ -330,22 +371,31 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const empty = rows.length === 0
   const detailQuote = detail ? quoteFor(detail) : null
 
-  const row = (thread: ThreadSummary, place: RowPlace) => (
-    <li key={thread.id}>
-      <ThreadRow
-        thread={thread}
-        now={now}
-        unread={isUnread(thread, seen, myId)}
-        place={place}
-        onChoose={place === 'other' ? undefined : () => choose(thread, place)}
-      />
-    </li>
-  )
+  const here = pageUrlFor(location.href)
+  const row = (thread: ThreadSummary, place: RowPlace) => {
+    const variant = place === 'missing' ? variantHref(thread.pageUrl, here) : null
+    return (
+      <li key={thread.id}>
+        <ThreadRow
+          thread={thread}
+          now={now}
+          unread={isUnread(thread, seen, myId)}
+          place={place}
+          onChoose={place === 'other' ? undefined : () => choose(thread, place)}
+        />
+        {variant && (
+          <a class="variant-link" href={variant}>
+            Open where it was made
+          </a>
+        )}
+      </li>
+    )
+  }
 
   return (
     <div
       ref={listRef}
-      class="list"
+      class={isSheet(innerWidth) ? 'list sheet' : 'list'}
       role="dialog"
       aria-label="Comments"
       tabIndex={-1}

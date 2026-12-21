@@ -3,7 +3,7 @@ export type Side = 'right' | 'left' | 'below' | 'above' | 'point'
 export type Placement = { x: number; y: number; side: Side }
 
 const GAP = 12
-const MARGIN = 8
+export const MARGIN = 8
 const PIN = 28
 const POINT_GAP = 8
 

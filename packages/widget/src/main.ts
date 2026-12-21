@@ -57,6 +57,7 @@ async function boot() {
   if (state.booted.value) {
     try {
       state.threads.value = await api.listThreads('all')
+      state.pruneSeen()
     } catch {
       state.error.value = BOOT_ERROR
     }

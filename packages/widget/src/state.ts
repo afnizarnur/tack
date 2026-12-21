@@ -22,7 +22,7 @@ import {
 } from './drafts'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
-import { markSeen, seen as readSeen, setName } from './storage'
+import { markSeen, pruneSeen, seen as readSeen, setName } from './storage'
 import { mergeReaction, toggleReaction } from './thread'
 
 export type Mode = 'idle' | 'comment'
@@ -42,7 +42,7 @@ export type FocusRequest =
   { kind: 'launcher' } | { kind: 'comments' } | { kind: 'pin'; id: string } | null
 
 export type ListStatus = 'open' | 'resolved'
-export type Docked = 'hidden' | 'missing' | null
+export type Docked = 'hidden' | 'missing' | 'sheet' | null
 
 export type ThreadApi = Pick<
   ReturnType<typeof createApi>,
@@ -202,12 +202,31 @@ export function createState() {
     if (focusId) focusRequest.value = { kind: 'pin', id: focusId }
   }
 
+  function dropResolvedCard(): boolean {
+    if (docked.value) return false
+    const ids = openThreadId.value ? [openThreadId.value] : (openCluster.value ?? [])
+    if (ids.length === 0) return false
+    const resolved = ids.every(
+      (id) => threads.value.find((t) => t.id === id)?.status === 'resolved',
+    )
+    if (!resolved) return false
+    reset(null)
+    return true
+  }
+
   function closeList(returnFocus: boolean) {
     if (!listOpen.value) return
     listOpen.value = false
     listStatus.value = 'open'
     if (docked.value) reset(null)
+    else dropResolvedCard()
     if (returnFocus) focusRequest.value = { kind: 'comments' }
+  }
+
+  function backToList() {
+    const id = openThreadId.value
+    if (!id || !docked.value) return
+    reset(id)
   }
 
   function close() {
@@ -395,16 +414,30 @@ export function createState() {
     },
     setListStatus(status: ListStatus) {
       listStatus.value = status
+      if (status === 'open' && dropResolvedCard()) focusRequest.value = { kind: 'comments' }
     },
-    openFromList(id: string, where: 'page' | 'hidden' | 'missing') {
+    openFromList(id: string, where: 'page' | Exclude<Docked, null>) {
       if (mode.value === 'comment') return
       openCluster.value = null
       open(id, undefined, where === 'page' ? null : where)
     },
-    backToList() {
-      const id = openThreadId.value
-      if (!id || !docked.value) return
-      reset(id)
+    backToList,
+    escape(): boolean {
+      if (mode.value === 'comment') return false
+      if (docked.value) {
+        backToList()
+        return true
+      }
+      if (openThreadId.value || openCluster.value) {
+        close()
+        return true
+      }
+      if (!listOpen.value) return false
+      closeList(true)
+      return true
+    },
+    pruneSeen() {
+      if (projectKey) seenMap.value = pruneSeen(projectKey, new Set(threads.value.map((t) => t.id)))
     },
     pick(el: Element, x: number, y: number) {
       if (saving.value) return

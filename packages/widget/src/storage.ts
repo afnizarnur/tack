@@ -72,6 +72,15 @@ export function seen(key: string): Record<string, number> {
   }
 }
 
+export function pruneSeen(key: string, keep: Set<string>): Record<string, number> {
+  const current = seen(key)
+  const kept = Object.fromEntries(Object.entries(current).filter(([id]) => keep.has(id)))
+  if (Object.keys(kept).length < Object.keys(current).length) {
+    write(`stet:seen:${key}`, JSON.stringify(kept))
+  }
+  return kept
+}
+
 export function markSeen(key: string, threadId: string, lastActivityAt: number): void {
   write(`stet:seen:${key}`, JSON.stringify({ ...seen(key), [threadId]: lastActivityAt }))
 }

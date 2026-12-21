@@ -1071,18 +1071,32 @@ button.list-row:focus-visible {
   flex: 1 1 auto;
 }
 
-@media (max-width: 639px) {
-  .list {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    border-bottom: 0;
-    border-radius: 12px 12px 0 0;
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-    transform-origin: 50% 100%;
-  }
+.list.sheet {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  transform-origin: 50% 100%;
+}
+
+.variant-link {
+  display: inline-block;
+  margin: -4px 0 4px 50px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--stet-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.variant-link:focus-visible {
+  outline: 2px solid var(--stet-strong);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 @media (hover: none) {
