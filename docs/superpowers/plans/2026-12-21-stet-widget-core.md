@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-21-stet-design.md`
 
-This is plan 2 of 3. Plan 1 (backend) is live at `https://stet.afnizarnur.workers.dev`. Plan 3 adds the three designer features on top of this one: design values and tokens on a comment, the kind picker with "keep this", and the before and after comparison with size and theme awareness. This plan sends `element.values` as `{}` and `kind` as null, and leaves `resolved-changes` uncalled.
+This is plan 2. Plan 1 (backend) is live at `https://stet.afnizarnur.workers.dev`. The three designer features (design values and tokens on a comment, the kind picker with "keep this", and before and after) are set aside for now and are not planned. This plan sends `element.values` as `{}` and `kind` as null, and leaves `resolved-changes` uncalled.
 
 ## Global Constraints
 
@@ -22,11 +22,58 @@ This is plan 2 of 3. Plan 1 (backend) is live at `https://stet.afnizarnur.worker
 - Limits the API enforces, which the widget must respect before sending: body 1 to 5000 characters, name 1 to 60, `anchor.selector` 2000, `anchor.stableId` 200, `anchor.text` 500, `element.text` cut to 500, `element.markup` cut to 4096, `userAgent` 512, `pageUrl` 2000, request body 64 KB.
 - Request headers on every API call: `X-Stet-Key`, `X-Stet-Review`, `X-Stet-Device` (a lowercase UUID). The API base URL is the origin of the loader's own `src`.
 - Storage keys, all in `localStorage`: `stet:device` (UUID), `stet:name`, `stet:review:<projectKey>`, `stet:seen:<projectKey>` (JSON map of thread id to last seen `lastActivityAt`).
-- The look is neutral black and white with its own small set of CSS custom properties inside the shadow root. Not Umia DS. Numbers use the sans font with `tabular-nums`. No green.
+- The look follows the "Look" section below. Not Umia DS. Numbers use the sans font with `tabular-nums`. No green, and no accent colour at all.
 - Size labels by width: `phone` below 640, `tablet` 640 to 1023, `desktop` 1024 and above (`sizeLabel` from `@stet/shared`).
 - `loader.js` stays under 2 KB minified. `widget.js` stays under 60 KB gzip.
 - Code comments: default to none.
 - Deploying the Worker and pushing to GitHub are outward actions. Ask the user before each.
+
+## Look
+
+Light, quiet surfaces with black as the only strong colour, so the widget reads as a tool layer on top of any prototype. Each detail below is borrowed from one reference; the structure is Stet's own.
+
+**Tokens** (CSS custom properties on the shadow root's `:host`, with a dark set under `@media (prefers-color-scheme: dark)`):
+- `--stet-surface` `#FFFFFF` (dark `#1C1C1C`), `--stet-surface-2` `#F5F5F5` (dark `#262626`)
+- `--stet-ink` `#111111` (dark `#F5F5F5`), `--stet-ink-2` `#6B6B6B` (dark `#A3A3A3`)
+- `--stet-line` `rgba(0,0,0,0.08)` (dark `rgba(255,255,255,0.12)`)
+- `--stet-strong` `#111111` with `--stet-on-strong` `#FFFFFF` (dark: swapped)
+- `--stet-shadow` `0 1px 2px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.12)`
+- Radius: 8 px controls, 12 px cards, full for pills and pins
+- Type: `-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif`; 13 px / 18 px body, 12 px / 16 px meta in `--stet-ink-2`, 13 px / 18 px weight 600 for names. `font-variant-numeric: tabular-nums` everywhere.
+- Spacing steps: 4, 8, 12, 16 px
+- Every surface has a 1 px `--stet-line` border as well as the shadow, so it holds its edge on both light and dark prototypes.
+
+**Launcher: a floating pill at the bottom centre** (from Framer's canvas toolbar).
+- One pill, 40 px tall, `--stet-surface`, 16 px from the bottom edge, centred. Two icon buttons inside, 32 px each: "Comment" (speech bubble) and "Comments" (list) with the open count beside it as plain text.
+- The active button gets a `--stet-strong` fill with `--stet-on-strong` icon.
+- This replaces the bottom-right round button described in Tasks 5 and 8. Where those tasks say "40 px round button, bottom right", build this pill, and adjust the "hostile page" test to check the pill's 40 px height and that the bottom-centre point belongs to `<stet-root>`.
+
+**Pins: a solid teardrop with an initial** (from Figma and Sketch).
+- 28 px circle, `--stet-strong` fill, `--stet-on-strong` initial at 12 px weight 600, a 2 px `--stet-surface` ring and the shadow. The bottom-left corner is square (`border-radius: 50% 50% 50% 0`), and that corner sits on the anchor point.
+- A cluster shows its count in place of the initial.
+- Resolved pins, when shown, are 40% opacity with a `--stet-surface` fill and `--stet-ink` text.
+- On hover or focus a pin scales to 1.08 over 120 ms.
+
+**Picker outline with a label** (from Claude's artifact comment mode).
+- The hovered element gets a 1.5 px `--stet-strong` outline box with 4 px radius, drawn by the widget, not on the element.
+- A small chip sits on the top-left of the outline: `--stet-strong` fill, 11 px text, showing the tag name and the first 24 characters of the element's text, for example `h1  Ideas for brands…`.
+
+**Thread card and composer: one soft card** (from Framer and Sketch).
+- 300 px wide card, 12 px radius, opening beside the pin. Header row: author name, time in meta style, then a "Resolve" check icon button and a "More" menu on the right.
+- Each comment: name and time on one line, body below. No avatars beyond the pin's initial.
+- The reply field is a single line that grows, at the bottom of the card, with a round 28 px send button in `--stet-strong` that appears once there is text.
+- The composer is the same card with only the field. "Cancel" is a text button, "Comment" a `--stet-strong` button.
+- Cards open with opacity 0 to 1 and scale 0.98 to 1 over 120 ms, from the pin's corner. No motion under `prefers-reduced-motion`.
+
+**Comments list: a floating card, not a full-height panel** (from Magnific and Sketch).
+- A 340 px card anchored 16 px from the top-right corner, at most 70% of the viewport height, scrolling inside. It leaves the prototype visible around it. On viewports under 640 px it is a bottom sheet, full width, at most 70% of the height.
+- Top: a search field, then a two-part segmented control "Open" and "Resolved" (this is the "Show resolved" switch from Task 8, in a clearer form), and an "Only mine" switch on the same row.
+- Each row quotes the element it's about, the way Notion and Confluence quote the commented text: a 2 px `--stet-line` bar on the left with the element text in meta style, one line, truncated. Above it the author and time, below it the first line of the latest comment. Count and size label sit on the right in meta style. Unread is a 6 px `--stet-strong` dot before the author name.
+- Group headings "Not on screen" and "Other pages" are 12 px meta text with a top divider.
+
+**Icons.** Inline SVG, 20 px, 1.5 px stroke, drawn in the widget's own bundle. No icon font, no external requests.
+
+References, for whoever restyles this later: Framer comments, Sketch comments, Jitter comments, Magnific comments, Notion and Confluence comment panels, Claude artifact comment mode, all on Mobbin.
 
 ## Review Focus
 
@@ -296,7 +343,7 @@ expect(buildRecord(big).text.length).toBe(500)
   - `state.mode: Signal<'idle' | 'comment'>`, `state.error: Signal<string | null>`, `state.project`, `state.me` (author or null), `state.name`.
   - `state.pick(el: Element, clientX: number, clientY: number): void`. In this task it only leaves comment mode. Task 6 makes it open the composer.
   - `main.ts` boot order: read config, device id, review code; `api.boot()`; on success mount and render `App`; on `ApiError` 401 clear the stored review code and stop without mounting; on any other error mount and show the error line.
-  - Launcher: a 40 px round button, bottom right, 16 px inset, label "Comment", `aria-pressed` reflecting the mode.
+  - Launcher: the bottom-centre pill from the Look section, with a button labelled "Comment" whose `aria-pressed` reflects the mode.
   - Shortcut: `C` toggles the mode and `Escape` leaves it. Ignored when `config.shortcut` is false, when a modifier key is held, or when the event target (using `composedPath()[0]`) is an `input`, `textarea`, `select` or inside `[contenteditable]`.
   - Picker: in comment mode, a full-viewport transparent layer captures `pointermove` and `click`. It finds the element under the pointer with `document.elementsFromPoint`, skipping `<stet-root>`, and draws a 2 px outline box over its bounding rect. The page cursor is a crosshair through the layer's own style only. A click calls `state.pick(el, clientX, clientY)` and never reaches the page.
   - `seed-local.ts` applies local migrations and inserts a project with fixed values: key `pk_e2e_000000000000000000000`, review code `e2e-review-code1`, allowed origins `[]`.
@@ -349,9 +396,9 @@ test('hostile page styles do not affect the widget', async ({ page }) => {
   await openWithReview(page, 'hostile.html')
   const button = stet(page).getByRole('button', { name: 'Comment' })
   await expect(button).toBeVisible()
-  const box = await button.boundingBox()
-  expect(box!.width).toBe(40)
-  expect(await page.evaluate(() => document.elementFromPoint(innerWidth - 36, innerHeight - 36)?.tagName)).toBe('STET-ROOT')
+  const pill = await stet(page).getByRole('toolbar', { name: 'Stet' }).boundingBox()
+  expect(pill!.height).toBe(40)
+  expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight - 36)?.tagName)).toBe('STET-ROOT')
 })
 
 test('the widget changes nothing in the page', async ({ page }) => {
@@ -487,11 +534,11 @@ Write each out as real assertions.
 
 **Interfaces:**
 - Produces:
-  - A second launcher button, "Comments", with the count of open threads. It opens a 340 px panel on the right edge. On a viewport narrower than 640 px the panel is full width.
+  - The pill's second button, "Comments", with the count of open threads. It opens the floating comments card from the Look section (340 px, top right; a bottom sheet under 640 px).
   - `groupThreads(threads: ThreadSummary[], ctx: { path: string; resolved: (t) => 'pinned' | 'hidden' | 'missing' }): { here: ThreadSummary[]; notOnScreen: ThreadSummary[]; otherPages: ThreadSummary[] }`. `here` are threads on this page whose element resolves (pinned or hidden). `notOnScreen` are threads on this page whose anchor does not resolve. `otherPages` are the rest. Each group keeps newest `lastActivityAt` first.
   - `filterThreads(threads, opts: { query: string; showResolved: boolean; onlyMine: boolean; myId: string | null })`. `query` matches the element text and the author name, case-insensitive. Resolved threads are dropped unless `showResolved`. `onlyMine` keeps `createdBy.id === myId`.
   - `isUnread(t: ThreadSummary, seen: Record<string, number>, myId: string | null): boolean`. True when `seen[t.id]` is missing or lower than `lastActivityAt`, except for a thread the viewer created that has one comment.
-  - The panel shows a search field, "Show resolved" and "Only mine" switches, then the groups with plain headings: no heading for `here`, "Not on screen" and "Other pages". Each row has the author, relative time, the first 120 characters of the element text in quotes, the comment count, a size label (phone, tablet or desktop), and a dot when unread.
+  - The card shows a search field, the "Open" and "Resolved" segmented control (which sets `showResolved`) and an "Only mine" switch, then the groups with plain headings: no heading for `here`, "Not on screen" and "Other pages". Each row has the author, relative time, the first 120 characters of the element text in quotes, the comment count, a size label (phone, tablet or desktop), and a dot when unread.
   - Clicking a row in `here` scrolls its element into view and opens its card. In `notOnScreen` it opens the card docked in the panel with the saved element text. In `otherPages` it is a link to `thread.pageUrl`.
   - With "Show resolved" on, resolved threads on this page also draw pins at 40% opacity.
   - The list is fetched with status `all`, once, and filtered in the widget.
@@ -622,9 +669,11 @@ Write each out as real assertions.
 
 ---
 
-## What this plan leaves for plan 3
+## Set aside for now, not planned
 
 - Design values and token names on a comment (`element.values`).
 - The kind picker, the "keep this" pin and filtering by kind.
 - Before and after: the live comparison, saving `resolved-changes`, and running it only when size and theme match.
-- The size filter in the sidebar and the "Made at phone size" message for elements hidden at the current width.
+- The size filter in the list and the "Made at phone size" message for elements hidden at the current width.
+
+The backend already supports all of these, so they can be added later without changing it.
