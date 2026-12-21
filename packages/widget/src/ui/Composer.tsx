@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
-import { initials, personColor } from '../people'
+import { initials, personIndex } from '../people'
 import { cardOrigin, placeCard } from '../place'
 import { type Draft, type State, validBody, validName } from '../state'
 import { pinPoint } from '../track'
+import { KeyHint, sendKeys } from './Keys'
 import { pinTransform } from './Pins'
 
 function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null } {
@@ -28,6 +29,7 @@ function place(card: HTMLElement, point: { x: number; y: number; rect: DOMRect |
   card.style.top = `${placement.y}px`
   card.style.transformOrigin = cardOrigin(placement, point)
   card.dataset.side = placement.side
+  card.dataset.enter ??= placement.side
 }
 
 function composing(event: KeyboardEvent): boolean {
@@ -99,11 +101,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         style={{ transform: pinTransform(point.x, point.y) }}
         aria-hidden="true"
       >
-        <span
-          class="avatar"
-          data-size="28"
-          style={me ? { background: personColor(me.id) } : undefined}
-        >
+        <span class="avatar" data-size="28" data-color={me ? personIndex(me.id) : undefined}>
           {initials(authorName)}
         </span>
       </span>
@@ -121,21 +119,32 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
           }}
         >
           {askName && (
-            <input
-              ref={nameRef}
-              class="field"
-              type="text"
-              aria-label="Your name"
-              placeholder="Your name"
-              autocomplete="name"
-              value={nameText}
-              onInput={(event) => setNameText(event.currentTarget.value)}
-            />
+            <div class="composer-name">
+              <label class="field-label" for="stet-composer-name">
+                Your name
+              </label>
+              <input
+                ref={nameRef}
+                id="stet-composer-name"
+                class="field"
+                type="text"
+                aria-label="Your name"
+                aria-describedby="stet-composer-name-help"
+                placeholder="Your name"
+                autocomplete="name"
+                value={nameText}
+                onInput={(event) => setNameText(event.currentTarget.value)}
+              />
+              <p class="help" id="stet-composer-name-help">
+                Shown with your comments. We only ask once.
+              </p>
+            </div>
           )}
           <textarea
             ref={bodyRef}
             class="field body"
             aria-label="Comment"
+            aria-keyshortcuts="Meta+Enter Control+Enter"
             placeholder="Add a comment"
             rows={3}
             value={body}
@@ -147,6 +156,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             </p>
           )}
           <div class="actions">
+            <KeyHint keys={sendKeys()} text="to post" />
             <button
               type="button"
               class="text"

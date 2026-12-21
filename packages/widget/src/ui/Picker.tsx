@@ -4,9 +4,9 @@ import { isInsideStetRoot, selectorFor } from '../anchor/selector'
 import { raiseHost } from '../host'
 import { clipCodePoints, safeText } from '../sanitize'
 import type { State } from '../state'
+import { LABEL_ROOM } from './metrics'
 
 const LABEL_TEXT = 24
-const LABEL_ROOM = 24
 const SWALLOWED = [
   'pointerdown',
   'pointerup',

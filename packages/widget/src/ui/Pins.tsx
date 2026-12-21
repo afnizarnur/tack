@@ -5,8 +5,7 @@ import { resolveAnchor } from '../anchor/resolve'
 import { Avatar } from '../people'
 import type { State } from '../state'
 import { type Cluster, createAnchorCache } from '../track'
-
-export const PIN_SIZE = 28
+import { PIN_SIZE } from './metrics'
 
 export type Layout = { tick: number; structure: number }
 
@@ -41,6 +40,16 @@ export function usePinPoints(threads: ThreadSummary[], structure: number) {
   const full = generation.current !== structure
   generation.current = structure
   return { points: cache.current.points(threads, full), cache: cache.current }
+}
+
+function ResolvedBadge() {
+  return (
+    <span class="badge" aria-hidden="true">
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M3.5 6.1 5.1 7.7 8.5 4.1" />
+      </svg>
+    </span>
+  )
 }
 
 function isActive(state: State, ids: string[]): boolean {
@@ -88,6 +97,7 @@ export function Pins({
                 {cluster.ids.length}
               </span>
             )}
+            {resolved && <ResolvedBadge />}
           </button>
         )
       })}

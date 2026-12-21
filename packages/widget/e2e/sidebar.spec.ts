@@ -368,8 +368,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   const faded = stet(page).locator('.pin.resolved')
   await expect(faded).toHaveCount(1)
   await expect(faded.locator('.avatar')).toHaveCSS('opacity', '0.4')
-  await expect(faded.locator('.avatar')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-  await expect(faded.locator('.avatar')).toHaveCSS('color', 'rgb(17, 17, 17)')
+  await expect(faded.locator('.badge')).toBeVisible()
 
   await status(page, 'Open').click()
   await expect(pins(page)).toHaveCount(1)
