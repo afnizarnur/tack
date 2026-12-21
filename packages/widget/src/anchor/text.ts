@@ -7,8 +7,12 @@ export function elementText(el: Element): string {
 
 const MAX_TEXT = 500
 
+export function clipCodePoints(text: string, max: number): string {
+  return text.length <= max ? text : Array.from(text).slice(0, max).join('')
+}
+
 export function clipText(text: string): string {
-  return text.length <= MAX_TEXT ? text : Array.from(text).slice(0, MAX_TEXT).join('')
+  return clipCodePoints(text, MAX_TEXT)
 }
 
 export function anchorText(el: Element): string {
