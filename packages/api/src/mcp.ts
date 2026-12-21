@@ -155,7 +155,12 @@ export function createServer(ctx: McpContext): McpServer {
         const project = await projectOrThrow(id as string)
         return {
           project: { id: project.id, name: project.name },
-          threads: await listThreads(env, project.id, { status, pagePath: page, kind, limit: limit ?? 50 }),
+          threads: await listThreads(env, project.id, {
+            status,
+            pagePath: page,
+            kind,
+            limit: limit ?? 50,
+          }),
         }
       }),
   )

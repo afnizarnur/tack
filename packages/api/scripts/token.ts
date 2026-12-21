@@ -5,13 +5,21 @@ import {
   buildListSql,
   buildRevokeSql,
   countReturnedRows,
-  parseArgs,
   type ParsedArgs,
+  parseArgs,
   USAGE,
 } from './token-lib'
 
 function d1(sql: string, remote: boolean, json = false): string {
-  const args = ['wrangler', 'd1', 'execute', 'stet', '--command', sql, remote ? '--remote' : '--local']
+  const args = [
+    'wrangler',
+    'd1',
+    'execute',
+    'stet',
+    '--command',
+    sql,
+    remote ? '--remote' : '--local',
+  ]
   if (json) args.push('--json')
   const res = spawnSync('bunx', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   if (res.status !== 0) {
@@ -35,7 +43,15 @@ async function main() {
   if (args.command === 'create') {
     const id = newId()
     const token = newToken()
-    d1(buildCreateSql({ id, ownerName: args.ownerName, hash: await sha256Hex(token), createdAt: Date.now() }), args.remote)
+    d1(
+      buildCreateSql({
+        id,
+        ownerName: args.ownerName,
+        hash: await sha256Hex(token),
+        createdAt: Date.now(),
+      }),
+      args.remote,
+    )
     console.log(`database: ${database}`)
     console.log(`id: ${id}`)
     console.log(`owner: ${args.ownerName}`)

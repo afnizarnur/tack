@@ -7,7 +7,10 @@ import { newId, newToken, sha256Hex } from '../lib/ids'
 
 export type VerifiedToken = { tokenId: string; ownerName: string }
 
-export async function createToken(env: Env, ownerName: string): Promise<{ id: string; token: string }> {
+export async function createToken(
+  env: Env,
+  ownerName: string,
+): Promise<{ id: string; token: string }> {
   const owner = ownerName.trim()
   if (owner.length < 1 || owner.length > 60) throw invalidInput()
   const id = newId()

@@ -1,6 +1,13 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const HASH = /^[0-9a-f]{64}$/
-const FORBIDDEN_NAME_CHARS = /['\\;\u0000-\u001f\u007f]/
+const FORBIDDEN_NAME_CHARS = /['\\;]/
+
+function hasControlChars(value: string): boolean {
+  return [...value].some((ch) => {
+    const code = ch.charCodeAt(0)
+    return code < 0x20 || code === 0x7f
+  })
+}
 
 export type ParsedArgs =
   | { command: 'create'; ownerName: string; remote: boolean }
@@ -14,9 +21,12 @@ export const USAGE = `Usage:
 
 export function validateOwnerName(name: string): string {
   const trimmed = name.trim()
-  if (trimmed.length < 1 || trimmed.length > 60) throw new Error('Owner name must be 1 to 60 characters')
-  if (FORBIDDEN_NAME_CHARS.test(trimmed)) {
-    throw new Error("Owner name must not contain quotes, backslashes, semicolons or control characters")
+  if (trimmed.length < 1 || trimmed.length > 60)
+    throw new Error('Owner name must be 1 to 60 characters')
+  if (FORBIDDEN_NAME_CHARS.test(trimmed) || hasControlChars(trimmed)) {
+    throw new Error(
+      'Owner name must not contain quotes, backslashes, semicolons or control characters',
+    )
   }
   return trimmed
 }
@@ -47,7 +57,12 @@ export function parseArgs(argv: string[]): ParsedArgs {
   throw new Error('Unknown command')
 }
 
-export function buildCreateSql(row: { id: string; ownerName: string; hash: string; createdAt: number }): string {
+export function buildCreateSql(row: {
+  id: string
+  ownerName: string
+  hash: string
+  createdAt: number
+}): string {
   const id = validateId(row.id)
   const ownerName = validateOwnerName(row.ownerName)
   if (!HASH.test(row.hash)) throw new Error('Invalid hash')

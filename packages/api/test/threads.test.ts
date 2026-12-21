@@ -1,5 +1,12 @@
+import type { ThreadDetail } from '@stet/shared'
 import { describe, expect, it } from 'vitest'
 import { call, countAuthors, headersFor, seedProject, validInput } from './helpers'
+
+type Body = ThreadDetail & {
+  threads: ThreadDetail[]
+  error: string
+  author: { name: string } | null
+}
 
 async function setup() {
   const project = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
@@ -7,7 +14,7 @@ async function setup() {
   const otherDevice = headersFor(project)
   const post = (path: string, body: unknown, h = mine) =>
     call(path, { method: 'POST', headers: h, body: JSON.stringify(body) })
-  const getJson = async (path: string, h = mine) => (await call(path, { headers: h })).json<any>()
+  const getJson = async (path: string, h = mine) => (await call(path, { headers: h })).json<Body>()
   return { project, mine, otherDevice, post, getJson }
 }
 
@@ -25,7 +32,7 @@ describe('threads', () => {
       }),
     )
     expect(created.status).toBe(201)
-    const t = await created.json<any>()
+    const t = await created.json<Body>()
     expect(t.pagePath).toBe('/profile')
     expect(t.pageUrl).toBe('https://proto.pages.dev/profile/?option=b')
     expect(t.size).toBe('phone')
@@ -38,7 +45,7 @@ describe('threads', () => {
       mine: true,
       author: { name: 'Rodrigo' },
     })
-    expect(t.events.map((e: any) => e.type)).toEqual(['created'])
+    expect(t.events.map((e: { type: string }) => e.type)).toEqual(['created'])
 
     expect((await getJson('/v1/boot')).author).toMatchObject({
       id: t.createdBy.id,
@@ -62,9 +69,9 @@ describe('threads', () => {
 
   it('orders the list by newest activity first', async () => {
     const { post, getJson } = await setup()
-    const a = await (await post('/v1/threads', validInput({ body: 'first' }))).json<any>()
-    const b = await (await post('/v1/threads', validInput({ body: 'second' }))).json<any>()
-    const ids = (await getJson('/v1/threads')).threads.map((x: any) => x.id)
+    const a = await (await post('/v1/threads', validInput({ body: 'first' }))).json<Body>()
+    const b = await (await post('/v1/threads', validInput({ body: 'second' }))).json<Body>()
+    const ids = (await getJson('/v1/threads')).threads.map((x: { id: string }) => x.id)
     expect(ids).toEqual([b.id, a.id])
   })
 
@@ -73,10 +80,10 @@ describe('threads', () => {
     const big = await post(
       '/v1/threads',
       validInput({
-        element: { text: 'x'.repeat(900), values: {}, markup: '<div>' + 'y'.repeat(9000) },
+        element: { text: 'x'.repeat(900), values: {}, markup: `<div>${'y'.repeat(9000)}` },
       }),
     )
-    const bigT = await big.json<any>()
+    const bigT = await big.json<Body>()
     expect(bigT.element.text).toHaveLength(500)
     expect(bigT.element.markup).toHaveLength(4096)
     expect((await post('/v1/threads', validInput({ body: 'z'.repeat(5001) }))).status).toBe(400)
@@ -96,11 +103,11 @@ describe('threads', () => {
     ]) {
       const res = await post('/v1/threads', body)
       expect(res.status).toBe(400)
-      expect((await res.json<any>()).error).toBe('invalid_input')
+      expect((await res.json<{ error: string }>()).error).toBe('invalid_input')
     }
     const malformed = await call('/v1/threads', { method: 'POST', headers: mine, body: '{nope' })
     expect(malformed.status).toBe(400)
-    expect((await malformed.json<any>()).error).toBe('invalid_input')
+    expect((await malformed.json<{ error: string }>()).error).toBe('invalid_input')
   })
 
   it('rejects an unknown kind or status filter', async () => {
@@ -112,13 +119,13 @@ describe('threads', () => {
 
   it('keeps projects apart', async () => {
     const { post, getJson } = await setup()
-    const t = await (await post('/v1/threads', validInput())).json<any>()
+    const t = await (await post('/v1/threads', validInput())).json<Body>()
     const other = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
     const res = await call(`/v1/threads/${t.id}`, { headers: headersFor(other) })
     expect(res.status).toBe(404)
     expect((await call('/v1/threads/missing', { headers: headersFor(other) })).status).toBe(404)
     expect(
-      (await (await call('/v1/threads', { headers: headersFor(other) })).json<any>()).threads,
+      (await (await call('/v1/threads', { headers: headersFor(other) })).json<Body>()).threads,
     ).toEqual([])
     expect((await getJson('/v1/threads')).threads).toHaveLength(1)
   })

@@ -120,7 +120,8 @@ describe('gate', () => {
   it('throttles failed auth per IP', async () => {
     const { h } = await setup()
     const bad = { ...h, 'X-Stet-Review': 'wrong' }
-    for (let i = 0; i < 300; i++) expect((await call('/v1/boot', { headers: bad })).status).toBe(401)
+    for (let i = 0; i < 300; i++)
+      expect((await call('/v1/boot', { headers: bad })).status).toBe(401)
     const res = await call('/v1/boot', { headers: bad })
     expect(res.status).toBe(429)
     expect(await res.json()).toEqual({ error: 'rate_limited' })

@@ -108,7 +108,9 @@ describe('list responses', () => {
     }>()
     expect(detail.element.markup).toBe('<h1>Welcome</h1>')
 
-    const one = await (await call('/v1/threads?limit=1', { headers })).json<{ threads: unknown[] }>()
+    const one = await (await call('/v1/threads?limit=1', { headers })).json<{
+      threads: unknown[]
+    }>()
     expect(one.threads).toHaveLength(1)
     for (const bad of ['0', '501', 'abc', '1.5', '-1', '']) {
       const res = await call(`/v1/threads?limit=${bad}`, { headers })
