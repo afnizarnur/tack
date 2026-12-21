@@ -56,6 +56,8 @@ function cloneKey(event: KeyboardEvent): KeyboardEvent {
 function pageEscapeHandled(state: State): boolean {
   if (state.escape()) return true
   if (!state.draft.value || state.saving.value) return false
+  const { body, name } = state.composerText.value
+  if (body.trim() !== '' || name.trim() !== '') return false
   state.cancelDraft()
   return true
 }

@@ -11,12 +11,15 @@ export function isSheet(width: number): boolean {
   return width < SHEET_BELOW
 }
 
-export type VisualViewportLike = { height: number; offsetTop: number }
+export type VisualViewportLike = { height: number; offsetTop: number; scale?: number }
+
+const UNZOOMED = 0.01
 
 export type SheetRoom = { inset: number; room: number }
 
 export function sheetRoom(layoutHeight: number, visual: VisualViewportLike | null): SheetRoom {
   if (!visual || !(visual.height > 0)) return { inset: 0, room: layoutHeight }
+  if (Math.abs((visual.scale ?? 1) - 1) > UNZOOMED) return { inset: 0, room: layoutHeight }
   const bottom = Math.min(layoutHeight, Math.max(0, visual.offsetTop) + visual.height)
   return {
     inset: Math.max(0, Math.round(layoutHeight - bottom)),

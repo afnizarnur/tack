@@ -32,6 +32,16 @@ export function topmost<T>(open: T[], order: (item: T) => number): T | null {
   return best
 }
 
+export function trackOpened(
+  opened: Map<Element, number>,
+  modals: Element[],
+  next: () => number,
+): void {
+  const live = new Set(modals)
+  for (const el of opened.keys()) if (!live.has(el)) opened.delete(el)
+  for (const modal of modals) if (!opened.has(modal)) opened.set(modal, next())
+}
+
 export function isInert(el: Element): boolean {
   return !!el.closest('[inert]')
 }
@@ -62,14 +72,14 @@ function release(host: HTMLElement) {
 }
 
 export function startDialogWatch(): () => void {
-  const opened = new WeakMap<Element, number>()
+  const opened = new Map<Element, number>()
   let sequence = 0
   let held: Element | null = null
   let waiting = false
 
   function wanted(host: HTMLElement): Element {
     const modals = openModals(document)
-    for (const modal of modals) if (!opened.has(modal)) opened.set(modal, ++sequence)
+    trackOpened(opened, modals, () => ++sequence)
     const modal = topmost(modals, (el) => opened.get(el) ?? 0)
     if (modal) {
       held = null
@@ -153,5 +163,6 @@ export function startDialogWatch(): () => void {
     document.removeEventListener('close', onClose, true)
     document.removeEventListener('cancel', onClose, true)
     root?.removeEventListener('focusout', onFocusOut)
+    opened.clear()
   }
 }

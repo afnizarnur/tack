@@ -6,7 +6,6 @@ import { cardOrigin, placeCard } from '../place'
 import { type Draft, type State, validBody, validName } from '../state'
 import { touchActive } from '../touch'
 import { pinPoint } from '../track'
-import { CloseButton } from './CloseButton'
 import { KeyHint, sendKeys } from './Keys'
 import { LABEL_ROOM } from './metrics'
 import { labelText, targetAt, useTapPicking } from './Picker'
@@ -43,8 +42,7 @@ function composing(event: KeyboardEvent): boolean {
 }
 
 export function Composer({ state, draft }: { state: State; draft: Draft }) {
-  const [body, setBody] = useState('')
-  const [nameText, setNameText] = useState('')
+  const { body, name: nameText } = state.composerText.value
   const cardRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
@@ -152,14 +150,6 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         aria-label="New comment"
         onKeyDown={onKeyDown}
       >
-        {sheet && (
-          <div class="card-head">
-            <span class="title">New comment</span>
-            <span class="head-actions">
-              <CloseButton disabled={saving} onClose={() => state.cancelDraft()} />
-            </span>
-          </div>
-        )}
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -181,7 +171,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
                 placeholder="Your name"
                 autocomplete="name"
                 value={nameText}
-                onInput={(event) => setNameText(event.currentTarget.value)}
+                onInput={(event) => state.setComposerText({ name: event.currentTarget.value })}
               />
               <p class="help" id="stet-composer-name-help">
                 Shown with your comments. We only ask once.
@@ -196,7 +186,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             placeholder="Add a comment"
             rows={3}
             value={body}
-            onInput={(event) => setBody(event.currentTarget.value)}
+            onInput={(event) => state.setComposerText({ body: event.currentTarget.value })}
           />
           {state.saveError.value && (
             <p class="composer-error" role="alert">
@@ -205,16 +195,14 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
           )}
           <div class="actions">
             {!touch && <KeyHint keys={sendKeys()} text="to post" />}
-            {!sheet && (
-              <button
-                type="button"
-                class="text"
-                disabled={saving}
-                onClick={() => state.cancelDraft()}
-              >
-                Cancel
-              </button>
-            )}
+            <button
+              type="button"
+              class="text"
+              disabled={saving}
+              onClick={() => state.cancelDraft()}
+            >
+              Cancel
+            </button>
             <button type="submit" class="primary" disabled={!canPost} aria-busy={saving}>
               Post
             </button>

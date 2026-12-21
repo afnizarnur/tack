@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { isInert, isModal, openModals, topmost, trapDialog } from '../src/dialogs'
+import { isInert, isModal, openModals, topmost, trackOpened, trapDialog } from '../src/dialogs'
 import { inClosedDialog } from '../src/track'
 
 type Fake = { id: string; modal: boolean; matches(selector: string): boolean }
@@ -88,5 +88,22 @@ describe('inert and closed dialogs', () => {
     expect(inClosedDialog(el('in-hidden'))).toBe(true)
     expect(inClosedDialog(el('in-open'))).toBe(false)
     expect(inClosedDialog(el('outside'))).toBe(false)
+  })
+})
+
+describe('trackOpened', () => {
+  it('forgets a closed dialog so reopening it makes it topmost again', () => {
+    const a = document.createElement('dialog')
+    const b = document.createElement('dialog')
+    const opened = new Map<Element, number>()
+    let n = 0
+    const next = () => ++n
+    trackOpened(opened, [a], next)
+    trackOpened(opened, [a, b], next)
+    expect(topmost([a, b], (el) => opened.get(el) ?? 0)).toBe(b)
+    trackOpened(opened, [b], next)
+    expect(opened.has(a)).toBe(false)
+    trackOpened(opened, [a, b], next)
+    expect(topmost([a, b], (el) => opened.get(el) ?? 0)).toBe(a)
   })
 })

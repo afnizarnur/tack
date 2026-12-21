@@ -271,7 +271,9 @@ test('the list is a sheet, rows are 44 px tall, and a row tap opens the thread',
   await expect(card(page).locator('article.comment')).toHaveText(/Needs a date/)
 })
 
-test('every Close button closes its sheet', async ({ page }) => {
+test('the thread and list sheets close with Close, the composer sheet has Cancel and Post', async ({
+  page,
+}) => {
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ben'))
   await openAs(page, project, person('Ann'))
@@ -287,10 +289,44 @@ test('every Close button closes its sheet', async ({ page }) => {
   await commentButton(page).tap()
   await tapCenter(page, page.locator(BOOKS))
   await expect(composer(page)).toBeVisible()
-  await expect(composer(page).getByRole('button', { name: 'Cancel' })).toHaveCount(0)
-  await close(composer(page)).tap()
+  await expect(close(composer(page))).toHaveCount(0)
+  await expect(composer(page).getByRole('button', { name: 'Post' })).toBeVisible()
+  await composer(page).getByRole('button', { name: 'Cancel' }).tap()
   await expect(composer(page)).toHaveCount(0)
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a faded cluster tapped with Resolved selected opens docked in the list sheet', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const cat = person('Cat')
+  for (const [who, body] of [
+    [ben, 'First resolved'],
+    [cat, 'Second resolved'],
+  ] as const) {
+    const thread = await seedThread(page.request, project, who, GARDEN, body)
+    const res = await apiClient(page.request, project, who.device).post(
+      `/threads/${thread.id}/resolve`,
+      {},
+    )
+    expect(res.status()).toBe(200)
+  }
+  await openAs(page, project, person('Ann'))
+  await commentsButton(page).tap()
+  await list(page).getByRole('radio', { name: 'Resolved' }).tap()
+  const cluster = stet(page).getByRole('button', { name: '2 comments' })
+  await expect(cluster).toBeVisible()
+  await page.evaluate(() => scrollTo(0, 0))
+  await cluster.tap()
+  await expect(list(page)).toBeVisible()
+  await expect(card(page)).toHaveCount(0)
+  await expect(list(page).locator('.thread-row')).toHaveCount(2)
+  await list(page).locator('.thread-row').first().tap()
+  await expect(list(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
+  await list(page).getByRole('button', { name: 'Back' }).tap()
+  await expect(list(page).getByRole('radiogroup', { name: 'Status' })).toBeVisible()
 })
 
 test('a faded pin tapped with Resolved selected opens docked in the list sheet', async ({

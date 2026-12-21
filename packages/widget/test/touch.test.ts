@@ -50,6 +50,19 @@ describe('sheetRoom', () => {
   })
 })
 
+describe('sheetRoom under pinch zoom', () => {
+  it('treats a zoomed visual viewport as no keyboard', () => {
+    expect(sheetRoom(844, { height: 400, offsetTop: 100, scale: 2 })).toEqual({
+      inset: 0,
+      room: 844,
+    })
+    expect(sheetRoom(844, { height: 500, offsetTop: 0, scale: 1.005 })).toEqual({
+      inset: 344,
+      room: 500,
+    })
+  })
+})
+
 describe('scrollAboveSheet', () => {
   it('leaves an element that already sits above the sheet', () => {
     expect(scrollAboveSheet({ top: 100, bottom: 200 }, 500, 12)).toBe(0)

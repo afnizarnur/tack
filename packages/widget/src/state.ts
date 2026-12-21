@@ -39,6 +39,10 @@ export type Draft = {
   theme: NewThreadInput['theme']
 }
 
+export type ComposerText = { body: string; name: string }
+
+const EMPTY_COMPOSER: ComposerText = { body: '', name: '' }
+
 export type FocusRequest =
   | { kind: 'launcher' }
   | { kind: 'comments' }
@@ -157,6 +161,7 @@ export function createState() {
   const docked = signal<Docked>(null)
   const seenMap = signal<Record<string, number>>({})
   const draft = signal<Draft | null>(null)
+  const composerText = signal<ComposerText>(EMPTY_COMPOSER)
   const threads = signal<ThreadSummary[]>([])
   const openThreadId = signal<string | null>(null)
   const openCluster = signal<string[] | null>(null)
@@ -314,7 +319,7 @@ export function createState() {
   }
 
   function backToList() {
-    const id = openThreadId.value
+    const id = openThreadId.value ?? openCluster.value?.[0] ?? null
     if (!id || !docked.value) return
     reset(id)
   }
@@ -466,6 +471,10 @@ export function createState() {
     docked,
     seenMap,
     draft,
+    composerText,
+    setComposerText(patch: Partial<ComposerText>) {
+      composerText.value = { ...composerText.value, ...patch }
+    },
     threads,
     openThreadId,
     name,
@@ -527,6 +536,11 @@ export function createState() {
       if (mode.value === 'comment') return
       openCluster.value = null
       open(id, undefined, where === 'page' ? null : where)
+    },
+    openClusterDocked(ids: string[]) {
+      if (mode.value === 'comment' || ids.length === 0) return
+      openList(ids)
+      docked.value = 'sheet'
     },
     backToList,
     escape(): boolean {
@@ -630,6 +644,7 @@ export function createState() {
       mode.value = 'idle'
       const target = anchorTarget(el)
       saveError.value = null
+      if (!draft.value) composerText.value = EMPTY_COMPOSER
       draft.value = {
         el: target,
         x,
@@ -644,6 +659,7 @@ export function createState() {
     cancelDraft() {
       if (saving.value || !draft.value) return
       draft.value = null
+      composerText.value = EMPTY_COMPOSER
       saveError.value = null
       focusRequest.value = { kind: 'launcher' }
     },
@@ -878,6 +894,7 @@ export function createState() {
         threads.value = [toSummary(thread), ...threads.value.filter((t) => t.id !== thread.id)]
         if (draft.value !== current) return true
         draft.value = null
+        composerText.value = EMPTY_COMPOSER
         mode.value = 'idle'
         openCluster.value = null
         open(thread.id, thread)

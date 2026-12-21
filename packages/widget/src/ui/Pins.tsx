@@ -81,8 +81,9 @@ export function Pins({
             }
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
             onClick={() => {
-              if (single && resolved && state.listOpen.value && isSheet(innerWidth)) {
-                state.openFromList(first.id, 'sheet')
+              if (resolved && state.listOpen.value && isSheet(innerWidth)) {
+                if (single) state.openFromList(first.id, 'sheet')
+                else state.openClusterDocked(cluster.ids)
                 return
               }
               state.pinClick(cluster.ids)

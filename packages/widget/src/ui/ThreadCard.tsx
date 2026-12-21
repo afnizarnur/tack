@@ -267,20 +267,32 @@ export function ThreadCard({
           tag={own?.localName}
         />
       ) : (
-        <ListView state={state} ids={cluster ?? NO_IDS} now={now} />
+        <ListView
+          state={state}
+          ids={cluster ?? NO_IDS}
+          now={now}
+          onClose={state.close}
+          onOpen={state.open}
+        />
       )}
     </div>
   )
 }
 
-const ListView = memo(function ListView({
+export const ListView = memo(function ListView({
   state,
   ids,
   now,
+  onBack,
+  onClose,
+  onOpen,
 }: {
   state: State
   ids: string[]
   now: number
+  onBack?: () => void
+  onClose: () => void
+  onOpen: (id: string) => void
 }) {
   const viewRef = useRef<HTMLUListElement>(null)
   useFocusKeeper(viewRef)
@@ -293,11 +305,18 @@ const ListView = memo(function ListView({
   return (
     <>
       <div class="card-head">
+        {onBack && (
+          <Tip label="Back" side="bottom">
+            <button type="button" class="icon" aria-label="Back" onClick={onBack}>
+              <Icon>{ICONS.back}</Icon>
+            </button>
+          </Tip>
+        )}
         <span class="title">
           {`${summaries.length} ${summaries.length === 1 ? 'comment' : 'comments'}`}
         </span>
         <span class="head-actions">
-          <CloseButton onClose={state.close} />
+          <CloseButton onClose={onClose} />
         </span>
       </div>
       <ul class="thread-list" ref={viewRef}>
@@ -306,7 +325,7 @@ const ListView = memo(function ListView({
           const broken = !first && failed.includes(thread.id)
           return (
             <li key={thread.id} class="thread-item">
-              <button type="button" class="thread-row" onClick={() => state.open(thread.id)}>
+              <button type="button" class="thread-row" onClick={() => onOpen(thread.id)}>
                 <Avatar person={thread.createdBy} />
                 <span class="row-text">
                   <span class="row-line">

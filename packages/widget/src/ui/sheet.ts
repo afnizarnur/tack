@@ -1,4 +1,5 @@
 import { useLayoutEffect } from 'preact/hooks'
+import { isModal } from '../dialogs'
 import { scrollAboveSheet, sheetRoom } from '../layout'
 import { safe } from '../sync'
 import { SHEET_CLEARANCE } from './metrics'
@@ -35,12 +36,32 @@ export function useSheetViewport(ref: { current: HTMLElement | null }, active: b
   }, [active])
 }
 
+function shiftY(el: HTMLElement): number {
+  try {
+    const transform = getComputedStyle(el).transform
+    return transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).m42 : 0
+  } catch {
+    return 0
+  }
+}
+
+function scrollsInside(el: Element): boolean {
+  if (el.closest('dialog') && isModal(el.closest('dialog') as Element)) return true
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (node === document.body || node === document.documentElement) return false
+    const overflow = getComputedStyle(node).overflowY
+    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight)
+      return true
+  }
+  return false
+}
+
 export function revealAboveSheet(
   el: Element | null | undefined,
   sheet: HTMLElement | null,
 ): boolean {
   if (!el?.isConnected || !sheet?.isConnected) return false
-  const top = sheet.offsetTop
+  const top = sheet.getBoundingClientRect().top - shiftY(sheet)
   const rect = el.getBoundingClientRect()
   const delta = scrollAboveSheet(
     { top: rect.top, bottom: rect.top + rect.height },
@@ -48,6 +69,7 @@ export function revealAboveSheet(
     SHEET_CLEARANCE,
   )
   if (delta === 0) return false
-  window.scrollBy({ top: delta, behavior: 'instant' })
+  if (scrollsInside(el)) el.scrollIntoView({ block: 'center', inline: 'nearest' })
+  else window.scrollBy({ top: delta, behavior: 'instant' })
   return true
 }

@@ -25,6 +25,21 @@
 </style>
 <script>
   window.__pulls = 0
+  window.__earlyTrap = null
+  const earlyPull = (event) => {
+    const trapEl = document.getElementById('trap')
+    if (!window.__earlyTrap || trapEl.hidden) return
+    const next = event.relatedTarget
+    if (!next || trapEl.contains(next)) return
+    window.__pulls++
+    event.target.focus()
+  }
+  document.addEventListener('focusout', (event) => {
+    if (window.__earlyTrap === 'bubble') earlyPull(event)
+  })
+  document.addEventListener('focusout', (event) => {
+    if (window.__earlyTrap === 'capture') earlyPull(event)
+  }, true)
   window.__events = []
   window.__errors = []
   window.addEventListener('error', (e) => window.__errors.push(String(e.message)))
@@ -38,12 +53,17 @@
   <button id="open-native" type="button">Open settings</button>
 </main>
 <div class="backdrop" id="trap-backdrop" hidden></div>
+<div id="root">
 <div class="panel" id="trap" role="dialog" aria-modal="true" aria-labelledby="trap-title" hidden>
   <h2 id="trap-title">Invite a teammate</h2>
   <p id="trap-text">They get an email with a link to join.</p>
   <input id="trap-input" type="email" aria-label="Email" placeholder="name@example.com">
   <button id="trap-ok" type="button">Send invite</button>
   <button id="trap-close" type="button">Cancel</button>
+</div>
+</div>
+<div id="clipper" style="overflow: clip; width: 240px; height: 32px; margin: 0 24px;">
+  <p id="clipped" style="position: relative; top: 96px; margin: 0;">Out past the edge</p>
 </div>
 <dialog id="native" aria-labelledby="native-title">
   <h2 id="native-title">Notifications</h2>

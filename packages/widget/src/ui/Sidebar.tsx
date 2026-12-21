@@ -12,7 +12,7 @@ import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
 import { CloseButton } from './CloseButton'
 import { useSheetViewport } from './sheet'
-import { composing, ThreadView, TICK_MS } from './ThreadCard'
+import { composing, ListView, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
 const SCROLL_WAIT_MS = 1000
@@ -317,6 +317,8 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const status = state.listStatus.value
   const docked = state.docked.value
   const detailId = docked ? state.openThreadId.value : null
+  const dockedIds = docked && !detailId ? state.openCluster.value : null
+  const docKey = detailId ?? dockedIds?.join(' ') ?? null
   const myId = state.me.value?.id ?? null
   const seen = state.seenMap.value
   const sheet = isSheet(innerWidth)
@@ -336,12 +338,12 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   }, [])
 
   useLayoutEffect(() => {
-    if (detailId) {
+    if (docKey) {
       if (!typingInField(listRef.current)) listRef.current?.focus({ preventScroll: true })
       return
     }
     if (scrollRef.current) scrollRef.current.scrollTop = savedScroll.current
-  }, [detailId])
+  }, [docKey])
 
   const focusList = useRef(() => listRef.current?.focus({ preventScroll: true })).current
   const closeList = useRef(() => state.closeList(true)).current
@@ -497,6 +499,16 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
               <p class="meta note">This element is hidden right now.</p>
             ) : undefined
           }
+        />
+      ) : dockedIds ? (
+        <ListView
+          key={docKey}
+          state={state}
+          ids={dockedIds}
+          now={now}
+          onBack={() => state.backToList()}
+          onClose={closeList}
+          onOpen={(id) => state.openFromList(id, 'sheet')}
         />
       ) : (
         <>

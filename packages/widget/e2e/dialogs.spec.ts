@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { commentButton, openWithReview, stet } from './helpers'
+import { apiClient, commentButton, FIXTURES, openWithReview, stet } from './helpers'
 
 const composer = (page: Page) => stet(page).getByRole('dialog', { name: 'New comment' })
 const threadCard = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
@@ -332,4 +333,204 @@ test('a comment in a dialog is Not on screen while it is closed and returns when
   await page.locator('#open-native').click()
   await expect(pinBy(page, 'Rodrigo')).toBeVisible()
   expect(await pinOnTop(page, 'Rodrigo')).toBe(true)
+})
+
+const focusAt = (page: Page) =>
+  page.evaluate(() => {
+    const active = document.activeElement
+    if (active?.localName !== 'stet-root') return active?.id || active?.localName || null
+    const inner = active.shadowRoot?.activeElement
+    return `stet:${inner?.getAttribute('aria-label') ?? inner?.localName ?? ''}`
+  })
+
+async function watchField(page: Page) {
+  await page.evaluate(() => {
+    const seen = { blur: 0, focusout: 0, root: 0 }
+    ;(window as unknown as { __field: typeof seen }).__field = seen
+    const input = document.getElementById('trap-input') as HTMLElement
+    input.addEventListener('blur', () => seen.blur++)
+    input.addEventListener('focusout', () => seen.focusout++)
+    document.getElementById('root')?.addEventListener('focusout', (event) => {
+      if (event.target === input) seen.root++
+    })
+  })
+  return () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __field: { blur: number; focusout: number; root: number } })
+          .__field,
+    )
+}
+
+test('the page field still sees its own blur and focusout when focus moves into a reply', async ({
+  page,
+}) => {
+  await ready(page)
+  await pickIn(page, '#intro')
+  await post(page, 'Say who gets emailed')
+  await openTrap(page, { focusout: true })
+  const seen = await watchField(page)
+  await page.locator('#trap-input').click()
+  const reply = threadCard(page).getByRole('textbox', { name: 'Reply' })
+  await reply.click()
+  await page.keyboard.type('Only admins')
+  await expect(reply).toHaveValue('Only admins')
+  await expect(reply).toBeFocused()
+  expect(await seen()).toEqual({ blur: 1, focusout: 1, root: 1 })
+  expect(await pulls(page)).toBe(0)
+})
+
+for (const phase of ['bubble', 'capture'] as const) {
+  test(`a focusout trap registered before Stet in the ${phase} phase still pulls focus back (known limit)`, async ({
+    page,
+  }) => {
+    await ready(page)
+    await openTrap(page)
+    await page.evaluate((p) => {
+      ;(window as unknown as { __earlyTrap: string }).__earlyTrap = p
+    }, phase)
+    await page.locator('#trap-input').click()
+    await commentButton(page).click()
+    expect(await focusAt(page)).toBe('trap-input')
+    expect(await pulls(page)).toBe(1)
+    await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
+  })
+}
+
+test('Escape on the page leaves a typed draft alone and closes an empty one', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await expect(commentButton(page)).toBeVisible()
+  await page.evaluate(() => {
+    const seen: boolean[] = []
+    ;(window as unknown as { __esc: boolean[] }).__esc = seen
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') seen.push(event.defaultPrevented)
+    })
+  })
+  const escapes = () => page.evaluate(() => (window as unknown as { __esc: boolean[] }).__esc)
+  await pickIn(page, '[data-testid="card-books"]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Keep me')
+  await page.locator('#counter-button').click()
+  expect(await focusAt(page)).toBe('counter-button')
+  await page.keyboard.press('Escape')
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('Keep me')
+  expect(await escapes()).toEqual([false])
+  await composer(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(composer(page)).toHaveCount(0)
+
+  await pickIn(page, '[data-testid="card-books"]')
+  await expect(bodyField(page)).toHaveValue('')
+  await page.locator('#counter-button').click()
+  await page.keyboard.press('Escape')
+  await expect(composer(page)).toHaveCount(0)
+  expect(await escapes()).toEqual([false])
+})
+
+test('a modal that opens while the composer is typed in takes focus, and the draft moves with the widget', async ({
+  page,
+}) => {
+  await ready(page)
+  await pickIn(page, '#intro')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).click()
+  await page.keyboard.type('Half a thought')
+  await expect(bodyField(page)).toBeFocused()
+  await page.evaluate(() => (document.getElementById('native') as HTMLDialogElement).showModal())
+  await expect.poll(() => hostParent(page)).toEqual({ parent: 'native', last: true, inert: false })
+  expect(await focusAt(page)).toBe('native-ok')
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('Half a thought')
+  await bodyField(page).click()
+  await page.keyboard.type(', finished')
+  await expect(bodyField(page)).toHaveValue('Half a thought, finished')
+})
+
+test('the holding dialog closing while the composer is typed in keeps the text and leaves focus to the page', async ({
+  page,
+}) => {
+  await ready(page)
+  await page.locator('#open-native').click()
+  await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'native' })
+  await pickIn(page, '#native-text')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).click()
+  await page.keyboard.type('Typed inside')
+  await expect(bodyField(page)).toBeFocused()
+  await page.evaluate(() => (document.getElementById('native') as HTMLDialogElement).close())
+  await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'html' })
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('Typed inside')
+  expect(await focusAt(page)).toBe('open-native')
+})
+
+test('the holding dialog closing while a reply is typed with nothing else focused restores the reply field', async ({
+  page,
+}) => {
+  await ready(page)
+  await page.locator('#open-native').click()
+  await pickIn(page, '#native-text')
+  await post(page, 'First')
+  const reply = threadCard(page).getByRole('textbox', { name: 'Reply' })
+  await reply.click()
+  await page.keyboard.type('Second')
+  await page.evaluate(() => {
+    const dialog = document.getElementById('native') as HTMLDialogElement
+    ;(document.getElementById('open-native') as HTMLButtonElement).disabled = true
+    dialog.close()
+  })
+  await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'html' })
+  await expect(threadCard(page)).toBeVisible()
+  await expect(reply).toHaveValue('Second')
+  await expect.poll(() => focusAt(page)).toBe('stet:Reply')
+})
+
+test('a modal closed and opened again holds the widget even with another modal open', async ({
+  page,
+}) => {
+  await ready(page)
+  await page.evaluate(() => (document.getElementById('native') as HTMLDialogElement).showModal())
+  await page.evaluate(() => (document.getElementById('nested') as HTMLDialogElement).showModal())
+  await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'nested' })
+  await page.evaluate(() => (document.getElementById('native') as HTMLDialogElement).close())
+  await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'nested' })
+  await page.evaluate(() => (document.getElementById('native') as HTMLDialogElement).showModal())
+  await expect.poll(() => hostParent(page)).toEqual({ parent: 'native', last: true, inert: false })
+})
+
+test('a dialog opened with show() leaves the widget where it is', async ({ page }) => {
+  await ready(page)
+  await page.evaluate(() => (document.getElementById('native') as HTMLDialogElement).show())
+  await expect(page.locator('#native')).toBeVisible()
+  await page.waitForTimeout(100)
+  expect(await hostParent(page)).toMatchObject({ parent: 'html' })
+  await commentButton(page).click()
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a row whose element stays clipped after scrolling opens docked in the list', async ({
+  page,
+}) => {
+  const project = await openWithReview(page, 'dialogs.html')
+  const res = await apiClient(page.request, project, randomUUID()).post('/threads', {
+    pageUrl: `${FIXTURES}/dialogs.html`,
+    anchor: { selector: '#clipped', text: '', index: 0, offsetX: 10, offsetY: 50 },
+    element: { text: 'Out past the edge', values: {}, markup: '' },
+    viewport: { width: 1280, height: 800 },
+    theme: 'light',
+    userAgent: 'e2e',
+    body: 'Cannot see this',
+    authorName: 'Ben',
+  })
+  expect(res.status()).toBe(201)
+  await page.reload()
+  await expect(commentButton(page)).toBeVisible()
+  await commentsButton(page).click()
+  await list(page).getByRole('button', { name: /^Ben,/ }).click()
+  await expect(list(page).locator('article.comment')).toHaveText(/Cannot see this/, {
+    timeout: 3000,
+  })
+  await expect(list(page)).toContainText('This element is hidden right now.')
+  await expect(threadCard(page)).toHaveCount(0)
 })

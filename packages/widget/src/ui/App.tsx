@@ -122,7 +122,7 @@ export function App({ state, config }: { state: State; config: Config }) {
       ? threadsHere(state.threads.value, path, 'resolved')
       : []
   const threads = [...threadsHere(state.threads.value, path), ...fadedHere]
-  const cardOpen = (!!state.openThreadId.value && !state.docked.value) || !!state.openCluster.value
+  const cardOpen = !state.docked.value && (!!state.openThreadId.value || !!state.openCluster.value)
   const layout = useLayout(booted && (!!draft || cardOpen || listOpen || threads.length > 0))
   const { points, cache } = usePinPoints(booted ? threads : [], layout.structure)
   useEscape(appRef, state)

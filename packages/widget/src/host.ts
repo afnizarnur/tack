@@ -1,3 +1,5 @@
+import { safe } from './sync'
+
 const LAYOUT: [string, string][] = [
   ['display', 'block'],
   ['position', 'fixed'],
@@ -80,26 +82,26 @@ export function relay<E extends Event>(event: E, clone: (inner: EventTarget) => 
   return copy.defaultPrevented
 }
 
-function relayFocus(event: Event) {
+const relayFocus = safe((event: Event) => {
   const host = mounted
-  if (!host || !(event instanceof FocusEvent)) return
-  if (fromHost(event, host)) {
-    relay(event, () => {
-      const related = event.relatedTarget
-      return new FocusEvent(event.type, {
-        bubbles: event.bubbles,
-        cancelable: event.cancelable,
-        composed: false,
-        relatedTarget: related,
-      })
+  if (!host || !(event instanceof FocusEvent) || !fromHost(event, host)) return
+  relay(event, () => {
+    const related = event.relatedTarget
+    return new FocusEvent(event.type, {
+      bubbles: event.bubbles,
+      cancelable: event.cancelable,
+      composed: false,
+      relatedTarget: related,
     })
-    return
-  }
-  const leavingTo = event.type === 'focusout' || event.type === 'blur' ? event.relatedTarget : null
-  if (leavingTo !== host) return
+  })
+})
+
+const hideLeavingDialog = safe((event: Event) => {
+  const host = mounted
+  if (!host || !(event instanceof FocusEvent) || event.relatedTarget !== host) return
   const target = event.target
   if (target instanceof Element && target.closest(DIALOGS)) event.stopImmediatePropagation()
-}
+})
 
 export function raiseHost(): void {
   const host = mounted
@@ -122,6 +124,7 @@ export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
   const root = host.attachShadow({ mode: 'open' })
   for (const type of CONTAINED_EVENTS) host.addEventListener(type, stopAtHost)
   for (const type of RELAYED_FOCUS) window.addEventListener(type, relayFocus, true)
+  document.addEventListener('focusout', hideLeavingDialog)
   document.documentElement.appendChild(host)
   if (popover) {
     try {
@@ -134,6 +137,7 @@ export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
 
 export function unmountHost(): void {
   for (const type of RELAYED_FOCUS) window.removeEventListener(type, relayFocus, true)
+  document.removeEventListener('focusout', hideLeavingDialog)
   mounted?.remove()
   mounted = null
 }
