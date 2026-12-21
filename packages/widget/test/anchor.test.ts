@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { anchorTarget, buildAnchor } from '../src/anchor/build'
 import { identifies, resolveAnchor } from '../src/anchor/resolve'
 import { isOwnSelector, selectorFor, stableIdFor } from '../src/anchor/selector'
-import { elementText } from '../src/anchor/text'
+import { safeText } from '../src/sanitize'
 
 const page = `
   <main data-testid="page">
@@ -40,27 +40,41 @@ function mountStetRoot() {
   return { host, inner, light }
 }
 
-describe('elementText', () => {
+describe('safeText', () => {
   test('collapses whitespace and trims', () => {
     const p = document.createElement('p')
     p.textContent = '  a \n\n  b\t c  '
-    expect(elementText(p)).toBe('a b c')
+    expect(safeText(p)).toBe('a b c')
   })
 
-  test('falls back to textContent when innerText is empty or missing', () => {
-    const p = document.createElement('p')
-    p.textContent = 'hello'
-    Object.defineProperty(p, 'innerText', { value: '', configurable: true })
-    expect(elementText(p)).toBe('hello')
-    Object.defineProperty(p, 'innerText', { value: undefined, configurable: true })
-    expect(elementText(p)).toBe('hello')
+  test('is empty inside data-stet-ignore and for contenteditable content', () => {
+    document.body.innerHTML =
+      '<div data-stet-ignore><p id="a">secret</p></div><div id="b" contenteditable>typed</div>'
+    expect(safeText(document.querySelector('#a') as Element)).toBe('')
+    expect(safeText(document.querySelector('#b') as Element)).toBe('')
   })
 
-  test('prefers innerText when present', () => {
-    const p = document.createElement('p')
-    p.textContent = 'raw'
-    Object.defineProperty(p, 'innerText', { value: ' shown   text ', configurable: true })
-    expect(elementText(p)).toBe('shown text')
+  test('leaves out hidden text', () => {
+    document.body.innerHTML =
+      '<div id="a">shown <span hidden>0001 2222</span><span style="display:none">x</span></div>'
+    expect(safeText(document.querySelector('#a') as Element)).toBe('shown')
+  })
+})
+
+describe('anchor text is sanitised', () => {
+  test('buildAnchor leaves out ignored content and resolveAnchor still matches among siblings', () => {
+    document.body.innerHTML = `
+      <ul id="l">
+        <li class="card">Alpha <span data-stet-ignore>0xAAA</span></li>
+        <li class="card">Beta <span data-stet-ignore>0xBBB</span></li>
+        <li class="card">Gamma <span data-stet-ignore>0xCCC</span></li>
+      </ul>`
+    const cards = Array.from(document.querySelectorAll('.card'))
+    for (const card of cards) stubRect(card, { width: 10, height: 10 })
+    const anchor = buildAnchor(cards[1], 1, 1)
+    expect(anchor.text).toBe('Beta')
+    expect(anchor.text).not.toContain('0xBBB')
+    expect(resolveAnchor({ ...anchor, index: 0 }, document)).toBe(cards[1])
   })
 })
 

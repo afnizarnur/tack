@@ -1,6 +1,6 @@
 import type { Anchor } from '@stet/shared'
+import { clipText, safeText } from '../sanitize'
 import { isOwnSelector, queryAll, STABLE_ATTRIBUTES } from './selector'
-import { anchorText, clipText } from './text'
 
 interface Saved {
   selector: string
@@ -22,7 +22,7 @@ function normalise(anchor: unknown): Saved {
 
 function pick(matches: Element[], saved: Saved): Element {
   const atIndex = saved.index === undefined ? undefined : matches[saved.index]
-  const sameText = matches.filter((el) => anchorText(el) === saved.text)
+  const sameText = matches.filter((el) => safeText(el) === saved.text)
   if (sameText.length > 0) {
     return atIndex && sameText.includes(atIndex) ? atIndex : sameText[0]
   }
@@ -44,10 +44,10 @@ export function identifies(text: string): boolean {
 }
 
 function movedSibling(match: Element, saved: Saved, root: ParentNode): Element | null {
-  if (!identifies(saved.text) || anchorText(match) === saved.text) return null
+  if (!identifies(saved.text) || safeText(match) === saved.text) return null
   const loose = saved.selector.replace(/:nth-of-type\(\d+\)$/, '')
   if (loose === saved.selector) return null
-  const sameText = queryAll(root, loose).filter((el) => anchorText(el) === saved.text)
+  const sameText = queryAll(root, loose).filter((el) => safeText(el) === saved.text)
   return sameText.length === 1 ? sameText[0] : null
 }
 

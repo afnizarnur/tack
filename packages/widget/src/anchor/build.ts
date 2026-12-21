@@ -1,6 +1,6 @@
 import type { Anchor } from '@stet/shared'
+import { safeText } from '../sanitize'
 import { isInsideStetRoot, queryAll, selectorFor, stableIdFor } from './selector'
-import { anchorText } from './text'
 
 export function anchorTarget(el: Element): Element {
   if (isInsideStetRoot(el)) return el
@@ -30,7 +30,7 @@ export function buildAnchor(el: Element, clientX: number, clientY: number): Anch
   return {
     selector,
     ...(stableId ? { stableId } : {}),
-    text: anchorText(target),
+    text: safeText(target),
     index: Math.max(0, position),
     offsetX: percent(clientX, rect.left, rect.width),
     offsetY: percent(clientY, rect.top, rect.height),

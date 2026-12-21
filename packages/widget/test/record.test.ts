@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { buildRecord } from '../src/record'
+import { sanitizedClone } from '../src/sanitize'
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = `<div id="root">${html}</div>`
@@ -144,11 +145,11 @@ describe('buildRecord', () => {
 
   test('drops long data, style, srcset and srcdoc attributes', () => {
     const el = mount(
-      `<div data-big="${'z'.repeat(101)}" data-small="ok" style="${'a:b;'.repeat(60)}" srcset="x 1x" srcdoc="<p>hi</p>">t</div>`,
+      `<div data-big="${'z'.repeat(101)}" data-id="ok" style="${'a:b;'.repeat(60)}" srcset="x 1x" srcdoc="<p>hi</p>">t</div>`,
     )
     const m = buildRecord(el).markup
     expect(m).not.toContain('data-big')
-    expect(m).toContain('data-small="ok"')
+    expect(m).toContain('data-id="ok"')
     expect(m).not.toContain('style=')
     expect(m).not.toContain('srcset')
     expect(m).not.toContain('srcdoc')
@@ -168,7 +169,8 @@ describe('buildRecord', () => {
     const el = mount('<svg id="s" viewBox="0 0 1 1"><text>secret</text><path d="M0 0"/></svg>')
     const r = buildRecord(el)
     expect(r.markup).toContain('<svg')
-    expect(r.markup).toContain('viewBox="0 0 1 1"')
+    expect(r.markup).toContain('id="s"')
+    expect(r.markup).not.toContain('viewBox')
     expect(r.markup).not.toContain('path')
     expect(r.markup).not.toContain('secret')
     expect(r.text).toBe('')
@@ -258,17 +260,230 @@ describe('buildRecord', () => {
 
   test('returns the empty record when anything throws', () => {
     const el = document.createElement('div')
-    el.innerHTML = '<p>hi</p>'
-    const realClone = el.cloneNode.bind(el)
-    el.cloneNode = ((deep?: boolean) => {
-      const clone = realClone(deep) as Element
-      Object.defineProperty(clone, 'outerHTML', {
-        get() {
-          throw new Error('boom')
-        },
-      })
-      return clone
-    }) as typeof el.cloneNode
+    Object.defineProperty(el, 'localName', {
+      get() {
+        throw new Error('boom')
+      },
+    })
     expect(buildRecord(el)).toEqual({ text: '', values: {}, markup: '' })
+  })
+})
+
+describe('buildRecord allowlist', () => {
+  test('drops value-like attributes on any element', () => {
+    const el = mount(`
+      <sl-input value="typed via lit"></sl-input>
+      <button value="btnval">b</button><data value="dataval">d</data><li value="5">l</li>
+      <progress value="70" max="100"></progress><meter value="3"></meter>
+      <div aria-valuetext="vtext" aria-valuenow="42"></div>
+      <div class="grow-wrap" data-replicated-value="my typed draft"></div>`)
+    const m = buildRecord(el).markup
+    for (const word of [
+      'typed via lit',
+      'btnval',
+      'dataval',
+      'value=',
+      'aria-value',
+      'my typed draft',
+    ]) {
+      expect(m).not.toContain(word)
+    }
+    expect(m).toContain('class="grow-wrap"')
+  })
+
+  test('keeps allowlisted attributes', () => {
+    const el = mount(
+      '<input id="a" class="c" role="textbox" data-testid="t" aria-label="Name" placeholder="Your name" type="text" name="n" data-other="x">',
+    )
+    const m = buildRecord(el).markup
+    for (const attr of [
+      'id="a"',
+      'class="c"',
+      'role="textbox"',
+      'data-testid="t"',
+      'aria-label="Name"',
+      'placeholder="Your name"',
+      'type="text"',
+      'name="n"',
+    ]) {
+      expect(m).toContain(attr)
+    }
+    expect(m).not.toContain('data-other')
+  })
+
+  test('removes head content when the record is taken on html', () => {
+    document.head.innerHTML =
+      '<title>Secret title</title><meta name="csrf-token" content="CSRF123"><link rel="preload" href="/api/me?session=SESS"><base href="/b">'
+    document.body.innerHTML = '<p>body text</p>'
+    const r = buildRecord(document.documentElement)
+    expect(r.markup).not.toContain('CSRF123')
+    expect(r.markup).not.toContain('SESS')
+    expect(r.markup).not.toContain('csrf')
+    expect(r.markup).not.toContain('<head')
+    expect(r.text).toBe('body text')
+    document.head.innerHTML = ''
+  })
+
+  test('reduces urls to path or origin plus path and drops other schemes', () => {
+    const el = mount(`
+      <a id="a" href="/reset?token=abc#frag">r</a>
+      <a id="b" href="https://bucket.s3.amazonaws.com/f.png?X-Amz-Signature=SIG&X-Amz-Credential=C">s</a>
+      <a id="c" href="vbscript:msgbox(1)">v</a>
+      <a id="d" href="blob:https://x.dev/uuid">bl</a>
+      <a id="e" href="javascript:alert(1)">j</a>
+      <img id="f" src="data:image/png;base64,AAAA">
+      <img id="g" src="/logo.png?v=3">
+      <form id="h" action="/x?sid=SID"><button formaction="/y?t=TOK" ping="/p?t=PING">go</button></form>
+      <a id="i" href="mailto:a@b.co">m</a>
+      <a data-href="/d?t=DT" cite="/c?t=CT" longdesc="/l?t=LD" background="/b?t=BG">z</a>
+      <div style="background:url(/x?t=TOKEN)">st</div>
+      <svg><use xlink:href="/sprite.svg#a"></use></svg>`)
+    const m = buildRecord(el).markup
+    expect(m).toContain('href="/reset"')
+    expect(m).toContain('href="https://bucket.s3.amazonaws.com/f.png"')
+    expect(m).toContain('src="/logo.png"')
+    for (const word of [
+      'token=',
+      'SIG',
+      'vbscript',
+      'blob:',
+      'javascript',
+      'data:',
+      'SID',
+      'TOK',
+      'PING',
+      'DT',
+      'CT',
+      'LD',
+      'BG',
+      'TOKEN',
+      'url(',
+      'mailto',
+      'xlink',
+      'action',
+      'formaction',
+      'ping',
+    ]) {
+      expect(m).not.toContain(word)
+    }
+  })
+
+  test('cuts a kept attribute value to 200 characters', () => {
+    const el = mount(`<div id="${'i'.repeat(300)}">x</div>`)
+    expect(buildRecord(el).markup).toContain(`id="${'i'.repeat(200)}"`)
+    expect(buildRecord(el).markup).not.toContain('i'.repeat(201))
+  })
+
+  test('removes an input whose type was set with an odd-cased namespaced attribute', () => {
+    const el = mount('<input id="p" name="x">')
+    const input = el.querySelector('#p') as Element
+    input.setAttributeNS(null, 'TYPE', 'password')
+    expect(buildRecord(input).markup).toBe('<input></input>')
+    expect(buildRecord(el).markup).not.toContain('name="x"')
+    const card = mount('<input id="c" name="y">')
+    ;(card.querySelector('#c') as Element).setAttributeNS(null, 'AutoComplete', 'cc-number')
+    expect(buildRecord(card).markup).not.toContain('name="y"')
+  })
+
+  test('removes media, canvas, datalist, math and picture sources but keeps picture and img', () => {
+    const el = mount(`
+      <video src="/v.mp4">fallback v</video><audio>fallback a</audio><canvas>fallback c</canvas>
+      <datalist id="dl"><option value="opt1"></option></datalist><math><mi>x</mi></math>
+      <picture><source srcset="/a.webp"><img src="/a.png" alt="pic"></picture>`)
+    const r = buildRecord(el)
+    for (const word of [
+      'video',
+      'audio',
+      'canvas',
+      'datalist',
+      'math',
+      'source',
+      'fallback',
+      'opt1',
+    ]) {
+      expect(r.markup).not.toContain(word)
+    }
+    expect(r.markup).toContain('<picture>')
+    expect(r.markup).toContain('<img')
+  })
+})
+
+describe('buildRecord hidden content', () => {
+  test('drops hidden attribute, closed details body and dialog without open', () => {
+    const el = mount(`
+      <span hidden>full 4111 1111</span><span>masked ****</span>
+      <details><summary>Show more</summary><p>details body</p>trailing</details>
+      <details open><summary>Open one</summary><p>open body</p></details>
+      <dialog>closed dialog</dialog><dialog open>open dialog</dialog>`)
+    const r = buildRecord(el)
+    expect(r.markup).not.toContain('4111')
+    expect(r.text).not.toContain('4111')
+    expect(r.text).toContain('masked ****')
+    expect(r.text).toContain('Show more')
+    expect(r.text).not.toContain('details body')
+    expect(r.text).not.toContain('trailing')
+    expect(r.text).toContain('open body')
+    expect(r.text).not.toContain('closed dialog')
+    expect(r.text).toContain('open dialog')
+  })
+
+  test('keeps only the first summary of a closed details', () => {
+    const el = mount('<details><summary>one</summary><summary>two</summary></details>')
+    expect(buildRecord(el).text).toBe('one')
+  })
+
+  test('drops elements hidden by inline style', () => {
+    const el = mount(`
+      <span style="display:none">gone1</span><span style="visibility:hidden">gone2</span>
+      <span style="visibility:collapse">gone3</span><span>kept</span>`)
+    const r = buildRecord(el)
+    expect(r.text).toBe('kept')
+    expect(r.markup).not.toContain('gone')
+  })
+
+  test('drops elements hidden by a stylesheet rule', () => {
+    const style = document.createElement('style')
+    style.textContent = '.sr-hide{display:none}.inv{visibility:hidden}'
+    document.head.append(style)
+    const el = mount('<span class="sr-hide">gone1</span><span class="inv">gone2</span><i>kept</i>')
+    expect(buildRecord(el).text).toBe('kept')
+    style.remove()
+  })
+
+  test('keeps screen-reader-only and aria-hidden content', () => {
+    const el = mount(
+      '<span class="sr-only">for readers</span> <span aria-hidden="true">decor</span>',
+    )
+    expect(buildRecord(el).text).toBe('for readers decor')
+  })
+
+  test('skips the computed style check for a detached element', () => {
+    const el = document.createElement('div')
+    el.innerHTML = '<span style="display:none">x</span> <span>y</span>'
+    expect(buildRecord(el).text).toBe('x y')
+  })
+})
+
+describe('buildRecord limits', () => {
+  test('keeps at most 2000 elements', () => {
+    const el = document.createElement('div')
+    el.innerHTML = '<i></i>'.repeat(3000)
+    const root = sanitizedClone(el) as Element
+    expect(root.querySelectorAll('*').length + 1).toBeLessThanOrEqual(2000)
+    expect(root.querySelectorAll('*').length).toBeGreaterThan(1000)
+  })
+
+  test('a 20000-deep tree does not throw and keeps the top levels', () => {
+    const top = document.createElement('div')
+    top.textContent = ''
+    let node: Element = top
+    for (let i = 0; i < 20000; i++) {
+      const child = document.createElement('div')
+      node.append(child)
+      node = child
+    }
+    top.firstElementChild?.setAttribute('id', 'level1')
+    const r = buildRecord(top)
+    expect(r.markup.startsWith('<div><div id="level1">')).toBe(true)
   })
 })
