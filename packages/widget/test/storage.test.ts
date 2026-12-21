@@ -98,4 +98,45 @@ describe('storage', () => {
     storage.markSeen('pk_1', 't1', 9)
     expect(storage.seen('pk_1')).toEqual({ t1: 9 })
   })
+  test('deviceId replaces a stored value that is not a uuid', async () => {
+    localStorage.setItem('stet:device', 'not-a-uuid<script>')
+    const storage = await load()
+    const id = storage.deviceId()
+    expect(id).toMatch(UUID)
+    expect(localStorage.getItem('stet:device')).toBe(id)
+    expect(storage.deviceId()).toBe(id)
+  })
+
+  test('deviceId returns an uppercase uuid lowercased and keeps the same person', async () => {
+    const upper = 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D'
+    localStorage.setItem('stet:device', upper)
+    const storage = await load()
+    expect(storage.deviceId()).toBe(upper.toLowerCase())
+    expect(storage.deviceId()).toBe(upper.toLowerCase())
+  })
+
+  test('a value kept in memory after a failed write wins over the older stored one', async () => {
+    const stored = new Map<string, string>()
+    let full = false
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (full) throw new Error('full')
+        stored.set(key, value)
+      },
+      removeItem: (key: string) => stored.delete(key),
+    })
+    const storage = await load()
+    storage.markSeen('pk_1', 'old', 1)
+    full = true
+    storage.markSeen('pk_1', 't1', 7)
+    expect(JSON.parse(stored.get('stet:seen:pk_1') ?? '{}')).toEqual({ old: 1 })
+    expect(storage.seen('pk_1')).toEqual({ old: 1, t1: 7 })
+    expect(storage.pruneSeen('pk_1', new Set(['t1']))).toEqual({ t1: 7 })
+    expect(storage.seen('pk_1')).toEqual({ t1: 7 })
+    full = false
+    storage.markSeen('pk_1', 't2', 8)
+    expect(storage.seen('pk_1')).toEqual({ t1: 7, t2: 8 })
+    expect(JSON.parse(stored.get('stet:seen:pk_1') ?? '{}')).toEqual({ t1: 7, t2: 8 })
+  })
 })

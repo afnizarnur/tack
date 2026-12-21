@@ -1,18 +1,24 @@
 const memory = new Map<string, string>()
 
+const DEVICE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+
 function read(key: string): string | null {
+  const kept = memory.get(key)
+  if (kept !== undefined) return kept
   try {
-    const value = localStorage.getItem(key)
-    if (value !== null) return value
-  } catch {}
-  return memory.get(key) ?? null
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
 }
 
 function write(key: string, value: string): void {
-  memory.set(key, value)
   try {
     localStorage.setItem(key, value)
-  } catch {}
+    memory.delete(key)
+  } catch {
+    memory.set(key, value)
+  }
 }
 
 function remove(key: string): void {
@@ -33,7 +39,7 @@ function randomUuid(): string {
 
 export function deviceId(): string {
   const existing = read('stet:device')
-  if (existing) return existing
+  if (existing && DEVICE_ID.test(existing)) return existing.toLowerCase()
   const id = randomUuid()
   write('stet:device', id)
   return id
