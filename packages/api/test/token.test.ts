@@ -1,10 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { db } from '../src/db/client'
-import { tokens } from '../src/db/schema'
-import { sha256Hex } from '../src/lib/ids'
-import { createToken, revokeToken, verifyToken } from '../src/services/tokens'
 import {
   buildCreateSql,
   buildListSql,
@@ -12,6 +8,10 @@ import {
   parseArgs,
   validateOwnerName,
 } from '../scripts/token-lib'
+import { db } from '../src/db/client'
+import { tokens } from '../src/db/schema'
+import { sha256Hex } from '../src/lib/ids'
+import { createToken, revokeToken, verifyToken } from '../src/services/tokens'
 import { call } from './helpers'
 
 const rawTokenRow = async (id: string) =>
@@ -19,7 +19,11 @@ const rawTokenRow = async (id: string) =>
 
 const whoami = (auth?: string, extra: Record<string, string> = {}) =>
   call('/admin/whoami', {
-    headers: { ...(auth ? { Authorization: auth } : {}), 'CF-Connecting-IP': crypto.randomUUID(), ...extra },
+    headers: {
+      ...(auth ? { Authorization: auth } : {}),
+      'CF-Connecting-IP': crypto.randomUUID(),
+      ...extra,
+    },
   })
 
 describe('tokens service', () => {
@@ -35,7 +39,10 @@ describe('tokens service', () => {
   })
 
   it('rejects bad owner names', async () => {
-    await expect(createToken(env, '   ')).rejects.toMatchObject({ code: 'invalid_input', status: 400 })
+    await expect(createToken(env, '   ')).rejects.toMatchObject({
+      code: 'invalid_input',
+      status: 400,
+    })
     await expect(createToken(env, 'x'.repeat(61))).rejects.toMatchObject({ code: 'invalid_input' })
     expect((await createToken(env, '  Ana  ')).id).toBeTruthy()
   })
@@ -68,7 +75,11 @@ describe('token middleware', () => {
     expect((await whoami('Bearer stet_wrong')).status).toBe(401)
     await revokeToken(env, id)
     expect((await whoami(`Bearer ${token}`)).status).toBe(401)
-    const mcp = await call('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: '{}' })
+    const mcp = await call('/mcp', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: '{}',
+    })
     expect(mcp.status).toBe(401)
   })
 
@@ -92,15 +103,11 @@ describe('token middleware', () => {
     expect(denied.headers.get('Access-Control-Allow-Origin')).toBeNull()
   })
 
-  it('answers /mcp with 501 after a valid token', async () => {
+  it('guards /mcp with the token', async () => {
     const { token } = await createToken(env, 'Mcp')
-    const headers = { Authorization: `Bearer ${token}`, 'CF-Connecting-IP': crypto.randomUUID() }
-    for (const method of ['POST', 'GET']) {
-      const res = await call('/mcp', { method, headers, body: method === 'POST' ? '{}' : undefined })
-      expect(res.status).toBe(501)
-      expect(await res.json()).toEqual({ error: 'not_implemented' })
-    }
     expect((await call('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
+    const headers = { Authorization: `Bearer ${token}`, 'CF-Connecting-IP': crypto.randomUUID() }
+    expect((await call('/mcp', { method: 'POST', headers, body: '{}' })).status).not.toBe(501)
   })
 })
 
@@ -113,8 +120,16 @@ describe('token script helpers', () => {
   })
 
   it('parses arguments', () => {
-    expect(parseArgs(['create', 'Ana'])).toEqual({ command: 'create', ownerName: 'Ana', remote: false })
-    expect(parseArgs(['create', 'Ana', '--remote'])).toEqual({ command: 'create', ownerName: 'Ana', remote: true })
+    expect(parseArgs(['create', 'Ana'])).toEqual({
+      command: 'create',
+      ownerName: 'Ana',
+      remote: false,
+    })
+    expect(parseArgs(['create', 'Ana', '--remote'])).toEqual({
+      command: 'create',
+      ownerName: 'Ana',
+      remote: true,
+    })
     expect(parseArgs(['list'])).toEqual({ command: 'list', remote: false })
     const id = crypto.randomUUID()
     expect(parseArgs(['revoke', id, '--remote'])).toEqual({ command: 'revoke', id, remote: true })

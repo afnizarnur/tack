@@ -1,0 +1,227 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { Kind, originAllowed, pagePath } from '@stet/shared'
+import { z } from 'zod'
+import type { Env } from './env'
+import { invalidInput, notFound, ServiceError } from './lib/errors'
+import type { Actor } from './services/authors'
+import { addComment, deleteComment, resolveActorAuthor } from './services/comments'
+import {
+  createProject,
+  getProjectById,
+  listProjects,
+  type ProjectRow,
+  projectSetup,
+  updateProject,
+} from './services/projects'
+import { getThread, listThreads, reopenThread, resolveThread } from './services/threads'
+
+export type McpContext = {
+  env: Env
+  token: { tokenId: string; ownerName: string }
+  baseUrl: string
+}
+
+const text = (value: unknown): CallToolResult => ({
+  content: [{ type: 'text', text: JSON.stringify(value) }],
+})
+
+const toolError = (value: unknown): CallToolResult => ({ ...text(value), isError: true })
+
+class ToolFailure extends Error {
+  constructor(readonly payload: unknown) {
+    super('tool_failure')
+  }
+}
+
+async function guard(run: () => Promise<unknown>): Promise<CallToolResult> {
+  try {
+    return text(await run())
+  } catch (error) {
+    if (error instanceof ToolFailure) return toolError(error.payload)
+    if (error instanceof ServiceError) return toolError({ error: error.code })
+    console.error(error)
+    return toolError({ error: 'internal_error' })
+  }
+}
+
+const readOnly = { readOnlyHint: true }
+const origins = z.array(z.string()).max(20)
+
+export function createServer(ctx: McpContext): McpServer {
+  const { env, baseUrl } = ctx
+  const actor: Actor = { kind: 'token', tokenId: ctx.token.tokenId, ownerName: ctx.token.ownerName }
+  const server = new McpServer({ name: 'stet', version: '0.1.0' })
+
+  const withSetup = (project: ProjectRow) => ({ ...project, ...projectSetup(project, baseUrl) })
+  const projectOrThrow = async (id: string) => {
+    const project = await getProjectById(env, id)
+    if (!project) throw notFound()
+    return project
+  }
+  const detail = async (project: ProjectRow, threadId: string) => {
+    const author = await resolveActorAuthor(env, project, actor)
+    const found = await getThread(env, project.id, threadId, { authorId: author.id })
+    if (!found) throw notFound()
+    return found
+  }
+
+  server.registerTool(
+    'list_projects',
+    {
+      description:
+        'List every project with its id, name, allowed origins, widget key, review code and setup snippet.',
+      annotations: readOnly,
+    },
+    () => guard(async () => ({ projects: (await listProjects(env)).map(withSetup) })),
+  )
+
+  server.registerTool(
+    'create_project',
+    {
+      description:
+        'Create a project that collects feedback, and get back its key, review code and the script snippet to install the widget.',
+      inputSchema: { name: z.string(), allowedOrigins: origins.optional() },
+    },
+    (args) => guard(async () => withSetup(await createProject(env, args))),
+  )
+
+  server.registerTool(
+    'update_project',
+    {
+      description:
+        'Rename a project, replace its allowed origins, or rotate its widget key or review code (rotating invalidates the old value).',
+      inputSchema: {
+        projectId: z.string(),
+        name: z.string().optional(),
+        allowedOrigins: origins.optional(),
+        rotateKey: z.boolean().optional(),
+        rotateReviewCode: z.boolean().optional(),
+      },
+    },
+    ({ projectId, ...patch }) =>
+      guard(async () => withSetup(await updateProject(env, projectId, patch))),
+  )
+
+  server.registerTool(
+    'list_threads',
+    {
+      description:
+        "List feedback threads for a project given by projectId, or for the project whose allowed origins match a page url; defaults to open threads, and to the url's page when a url is given.",
+      inputSchema: {
+        projectId: z.string().optional(),
+        url: z.string().optional(),
+        status: z.enum(['open', 'resolved', 'all']).optional(),
+        pagePath: z.string().optional(),
+        kind: Kind.optional(),
+      },
+      annotations: readOnly,
+    },
+    ({ projectId, url, status, pagePath: path, kind }) =>
+      guard(async () => {
+        if ((projectId === undefined) === (url === undefined)) throw invalidInput()
+        let id = projectId
+        let page = path
+        if (url !== undefined) {
+          let parsed: URL
+          try {
+            parsed = new URL(url)
+          } catch {
+            throw invalidInput()
+          }
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw invalidInput()
+          const all = await listProjects(env)
+          const matches = all.filter((p) => originAllowed(parsed.origin, p.allowedOrigins))
+          if (matches.length !== 1) {
+            const candidates = (matches.length ? matches : all).map((p) => ({
+              id: p.id,
+              name: p.name,
+            }))
+            throw new ToolFailure({
+              error: matches.length ? 'multiple_projects_match' : 'no_project_matches',
+              candidates,
+            })
+          }
+          id = matches[0].id
+          page ??= pagePath(url)
+        }
+        const project = await projectOrThrow(id as string)
+        return {
+          project: { id: project.id, name: project.name },
+          threads: await listThreads(env, project.id, { status, pagePath: page, kind }),
+        }
+      }),
+  )
+
+  server.registerTool(
+    'get_thread',
+    {
+      description: 'Get one thread with its anchor, element, comments and event history.',
+      inputSchema: { projectId: z.string(), threadId: z.string() },
+      annotations: readOnly,
+    },
+    ({ projectId, threadId }) =>
+      guard(async () => detail(await projectOrThrow(projectId), threadId)),
+  )
+
+  server.registerTool(
+    'reply',
+    {
+      description: 'Add a comment to a thread as Claude on behalf of the token owner.',
+      inputSchema: {
+        projectId: z.string(),
+        threadId: z.string(),
+        body: z.string().trim().min(1).max(5000),
+      },
+    },
+    ({ projectId, threadId, body }) =>
+      guard(async () => addComment(env, await projectOrThrow(projectId), actor, threadId, body)),
+  )
+
+  server.registerTool(
+    'resolve',
+    {
+      description:
+        'Mark a thread resolved after the feedback is addressed, with an optional note posted as a reply and the deploy version that contains the fix.',
+      inputSchema: {
+        projectId: z.string(),
+        threadId: z.string(),
+        note: z.string().trim().min(1).max(5000).optional(),
+        deployVersion: z.string().max(200).optional(),
+      },
+    },
+    ({ projectId, threadId, note, deployVersion }) =>
+      guard(async () => {
+        const project = await projectOrThrow(projectId)
+        await resolveThread(env, project, actor, threadId, { deployVersion })
+        if (note) await addComment(env, project, actor, threadId, note)
+        return detail(project, threadId)
+      }),
+  )
+
+  server.registerTool(
+    'reopen',
+    {
+      description: 'Reopen a resolved thread when the feedback was not actually addressed.',
+      inputSchema: { projectId: z.string(), threadId: z.string() },
+    },
+    ({ projectId, threadId }) =>
+      guard(async () => reopenThread(env, await projectOrThrow(projectId), actor, threadId)),
+  )
+
+  server.registerTool(
+    'delete_comment',
+    {
+      description:
+        'Delete any comment in a project by its id, including comments written by reviewers.',
+      inputSchema: { projectId: z.string(), commentId: z.string() },
+    },
+    ({ projectId, commentId }) =>
+      guard(async () => {
+        await deleteComment(env, await projectOrThrow(projectId), actor, commentId)
+        return { deleted: true }
+      }),
+  )
+
+  return server
+}

@@ -1,6 +1,8 @@
+import { createLegacyMcpHandler } from 'agents/mcp'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Env } from './env'
+import { createServer } from './mcp'
 import { requireToken, type TokenVariables } from './middleware/token'
 import { publicRoutes } from './routes/public'
 
@@ -23,6 +25,13 @@ app.use('/admin/*', requireToken)
 app.get('/admin/whoami', (c) => c.json({ ownerName: c.var.token?.ownerName }))
 
 app.use('/mcp', requireToken)
-app.all('/mcp', (c) => c.json({ error: 'not_implemented' }, 501))
+app.all('/mcp', (c) => {
+  const token = c.var.token
+  if (!token) return c.json({ error: 'invalid_token' }, 401)
+  const baseUrl = new URL(c.req.url).origin
+  const server = createServer({ env: c.env, token, baseUrl })
+  const handle = createLegacyMcpHandler(server)
+  return handle(c.req.raw, c.env, c.executionCtx as unknown as Parameters<typeof handle>[2])
+})
 
 export default app
