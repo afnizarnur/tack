@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shadow fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+  x-panel { display: block; width: 320px; margin: 80px; padding: 40px; background: #eef; }
+</style>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<x-panel id="panel"></x-panel>
+<script>
+  customElements.define('x-panel', class extends HTMLElement {
+    constructor() {
+      super()
+      this.attachShadow({ mode: 'open' }).innerHTML = '<button id="inner" type="button">Inside the panel</button>'
+    }
+  })
+</script>
+</body>
+</html>

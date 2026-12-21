@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basic fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 24px; }
+  .cards { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 18px; }
+  .card p { margin: 0; color: #666; }
+  label { display: block; margin-top: 24px; }
+  #editable { border: 1px dashed #aaa; padding: 8px; margin-top: 12px; min-height: 24px; }
+  .long { height: 2400px; margin-top: 32px; background: linear-gradient(#fafafa, #e8e8e8); }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; }
+    body { color: #eee; background: #121212; }
+    .card { background: #1e1e1e; border-color: #333; }
+    .card p { color: #aaa; }
+    .long { background: linear-gradient(#121212, #222); }
+  }
+</style>
+<script>
+  window.__errors = []
+  window.__keys = []
+  window.addEventListener('error', (e) => window.__errors.push(String(e.message)))
+  window.onerror = (message) => { window.__errors.push(String(message)) }
+  window.addEventListener('unhandledrejection', (e) => window.__errors.push(String(e.reason)))
+  document.addEventListener('keydown', (e) => window.__keys.push(e.key))
+</script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main>
+  <h1>Ideas for brands</h1>
+  <ul class="cards">
+    <li class="card" data-testid="card-coffee"><h2>Coffee club</h2><p>Monthly beans from small roasters.</p></li>
+    <li class="card" data-testid="card-garden"><h2>Garden kit</h2><p>Seeds and soil for a balcony.</p></li>
+    <li class="card" data-testid="card-books"><h2>Book swap</h2><p>Trade the ones you have read.</p></li>
+    <li class="card" data-testid="card-private"><h2>Account</h2><p data-stet-ignore id="secret">Secret balance 4242</p></li>
+  </ul>
+  <label for="name-input">Your name</label>
+  <input id="name-input" type="text" autocomplete="off">
+  <div id="editable" contenteditable="true"></div>
+  <p><button id="counter-button" type="button">Add one</button> <span id="counter">0</span></p>
+  <section class="long" id="long">A long section to scroll through.</section>
+</main>
+<script>
+  document.getElementById('counter-button').addEventListener('click', () => {
+    const counter = document.getElementById('counter')
+    counter.textContent = String(Number(counter.textContent) + 1)
+  })
+</script>
+</body>
+</html>

@@ -9,7 +9,8 @@
     "build": "bun run --cwd packages/widget build",
     "test": "bun run --cwd packages/shared test && bun run --cwd packages/api test && bun run --cwd packages/widget test",
     "typecheck": "bun run --cwd packages/shared typecheck && bun run --cwd packages/api typecheck && bun run --cwd packages/widget typecheck",
-    "lint": "biome check packages"
+    "lint": "biome check packages",
+    "test:e2e": "bun run --cwd packages/widget test:e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

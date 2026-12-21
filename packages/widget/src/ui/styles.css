@@ -1,0 +1,186 @@
+:host {
+  --stet-surface: #ffffff;
+  --stet-surface-2: #f5f5f5;
+  --stet-ink: #111111;
+  --stet-ink-2: #6b6b6b;
+  --stet-line: rgba(0, 0, 0, 0.08);
+  --stet-strong: #111111;
+  --stet-on-strong: #ffffff;
+  --stet-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --stet-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :host {
+    --stet-surface: #1c1c1c;
+    --stet-surface-2: #262626;
+    --stet-ink: #f5f5f5;
+    --stet-ink-2: #a3a3a3;
+    --stet-line: rgba(255, 255, 255, 0.12);
+    --stet-strong: #f5f5f5;
+    --stet-on-strong: #111111;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.app {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--stet-font);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: left;
+  text-indent: 0;
+  text-transform: none;
+  text-shadow: none;
+  white-space: normal;
+  direction: ltr;
+  color: var(--stet-ink);
+  visibility: visible;
+  -webkit-font-smoothing: antialiased;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: crosshair;
+  background: transparent;
+}
+
+.outline {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px solid var(--stet-strong);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--stet-surface),
+    inset 0 0 0 1px var(--stet-surface);
+}
+
+.label {
+  position: absolute;
+  left: -1.5px;
+  bottom: calc(100% + 4px);
+  display: flex;
+  gap: 6px;
+  max-width: 320px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--stet-strong);
+  box-shadow: 0 0 0 1px var(--stet-surface);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.label.inside {
+  bottom: auto;
+  top: 4px;
+  left: 4px;
+}
+
+.label span {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--stet-on-strong);
+  white-space: nowrap;
+}
+
+.label .tag {
+  font-weight: 600;
+}
+
+.label .text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
+
+.bar,
+.error {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  height: 40px;
+  border: 1px solid var(--stet-line);
+  border-radius: 999px;
+  background: var(--stet-surface);
+  box-shadow: var(--stet-shadow);
+  pointer-events: auto;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  white-space: nowrap;
+  color: var(--stet-ink-2);
+}
+
+button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--stet-ink);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+button:hover {
+  background: var(--stet-surface-2);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--stet-strong);
+  outline-offset: 2px;
+}
+
+button[aria-pressed="true"] {
+  background: var(--stet-strong);
+  color: var(--stet-on-strong);
+}
+
+svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
