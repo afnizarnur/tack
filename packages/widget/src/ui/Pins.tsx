@@ -1,10 +1,10 @@
 import type { ThreadSummary } from '@stet/shared'
-import { pagePath } from '@stet/shared/src/page-path'
+import { pagePath } from '@stet/shared/page-path'
 import { useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
 import { Avatar } from '../people'
 import type { State } from '../state'
-import { clusterPins, pinPoint } from '../track'
+import { clusterPins, createAnchorCache } from '../track'
 
 export const PIN_SIZE = 28
 
@@ -29,26 +29,12 @@ export function pinTransform(x: number, y: number): string {
 }
 
 function usePinPoints(threads: ThreadSummary[], structure: number) {
-  const cache = useRef(new Map<string, Element | null>())
+  const cache = useRef<ReturnType<typeof createAnchorCache> | null>(null)
+  cache.current ??= createAnchorCache((anchor) => resolveAnchor(anchor, document))
   const generation = useRef(structure)
-  if (generation.current !== structure) {
-    cache.current.clear()
-    generation.current = structure
-  }
-  const points: { id: string; x: number; y: number }[] = []
-  for (const thread of threads) {
-    try {
-      let el = cache.current.get(thread.id)
-      if (el === undefined || (el && !el.isConnected)) {
-        el = resolveAnchor(thread.anchor, document)
-        cache.current.set(thread.id, el)
-      }
-      if (!el) continue
-      const point = pinPoint(thread.anchor, el)
-      if (point.visible) points.push({ id: thread.id, x: point.x, y: point.y })
-    } catch {}
-  }
-  return points
+  const full = generation.current !== structure
+  generation.current = structure
+  return cache.current.points(threads, full)
 }
 
 export function Pins({ state, layout }: { state: State; layout: Layout }) {
@@ -68,6 +54,7 @@ export function Pins({ state, layout }: { state: State; layout: Layout }) {
             key={cluster.ids.join(' ')}
             type="button"
             class={single ? 'pin' : 'pin cluster'}
+            data-ids={cluster.ids.join(' ')}
             aria-label={
               single ? `Comment by ${first.createdBy.name}` : `${cluster.ids.length} comments`
             }

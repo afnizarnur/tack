@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placement fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 16px/1.5 system-ui, sans-serif; background: #fafafa; }
+  .box { position: absolute; padding: 12px; background: #fff; border: 1px solid #ddd; box-sizing: border-box; }
+  #middle { left: 440px; top: 300px; width: 400px; height: 120px; }
+  #right-edge { right: 10px; top: 200px; width: 240px; height: 100px; }
+  #bottom-edge { left: 300px; bottom: 10px; width: 680px; height: 100px; }
+  #phone { left: 16px; right: 16px; top: 100px; height: 120px; }
+</style>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+  <div class="box" id="middle">Middle box</div>
+  <div class="box" id="right-edge">Right edge box</div>
+  <div class="box" id="bottom-edge">Bottom edge box</div>
+  <div class="box" id="phone">Phone box</div>
+</body>
+</html>

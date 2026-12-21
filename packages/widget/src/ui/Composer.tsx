@@ -1,17 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { initials, personColor } from '../people'
+import { cardOrigin, placeCard } from '../place'
 import { type Draft, type State, validBody, validName } from '../state'
 import { pinPoint } from '../track'
-import { PIN_SIZE, pinTransform } from './Pins'
-
-const CARD_WIDTH = 300
-const GAP = 8
-const MARGIN = 8
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(value, Math.max(min, max)))
-}
+import { pinTransform } from './Pins'
 
 function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null } {
   try {
@@ -23,14 +16,22 @@ function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null }
   return { x: draft.x, y: draft.y, rect: null }
 }
 
-function place(card: HTMLElement, x: number, y: number) {
-  const height = card.offsetHeight
-  let left = x + PIN_SIZE + GAP
-  if (left + CARD_WIDTH > innerWidth - MARGIN) left = x - GAP - CARD_WIDTH
-  let top = y - PIN_SIZE
-  if (top + height > innerHeight - MARGIN) top = y - height
-  card.style.left = `${clamp(left, MARGIN, innerWidth - CARD_WIDTH - MARGIN)}px`
-  card.style.top = `${clamp(top, MARGIN, innerHeight - height - MARGIN)}px`
+function place(card: HTMLElement, point: { x: number; y: number; rect: DOMRect | null }) {
+  const element = point.rect ?? { left: point.x, top: point.y, width: 0, height: 0 }
+  const placement = placeCard(
+    element,
+    point,
+    { width: card.offsetWidth, height: card.offsetHeight },
+    { width: innerWidth, height: innerHeight },
+  )
+  card.style.left = `${placement.x}px`
+  card.style.top = `${placement.y}px`
+  card.style.transformOrigin = cardOrigin(placement, point)
+  card.dataset.side = placement.side
+}
+
+function composing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229
 }
 
 export function Composer({ state, draft }: { state: State; draft: Draft }) {
@@ -46,26 +47,36 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   const point = livePoint(draft)
   const me = state.me.value
 
+  const opened = useRef(false)
+
   useLayoutEffect(() => {
     raiseHost()
-    ;(nameRef.current ?? bodyRef.current)?.focus({ preventScroll: true })
-  }, [])
+    const first = opened.current ? bodyRef.current : (nameRef.current ?? bodyRef.current)
+    opened.current = true
+    first?.focus({ preventScroll: true })
+  }, [draft])
 
   useLayoutEffect(() => {
-    if (cardRef.current) place(cardRef.current, point.x, point.y)
+    if (cardRef.current) place(cardRef.current, point)
   })
 
-  function submit() {
-    if (canPost) state.submitDraft(body, authorName)
+  async function submit() {
+    if (!canPost) return
+    const ok = await state.submitDraft(body, authorName)
+    if (!ok && state.draft.value === draft) bodyRef.current?.focus({ preventScroll: true })
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (composing(event)) return
     if (event.key === 'Escape') {
       event.preventDefault()
       state.cancelDraft()
     } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
       submit()
+    } else if (event.key === 'Enter' && event.target === nameRef.current) {
+      event.preventDefault()
+      bodyRef.current?.focus({ preventScroll: true })
     }
   }
 
@@ -136,7 +147,12 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             </p>
           )}
           <div class="actions">
-            <button type="button" class="text" onClick={() => state.cancelDraft()}>
+            <button
+              type="button"
+              class="text"
+              disabled={saving}
+              onClick={() => state.cancelDraft()}
+            >
               Cancel
             </button>
             <button type="submit" class="primary" disabled={!canPost} aria-busy={saving}>

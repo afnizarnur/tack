@@ -253,6 +253,7 @@ test('Escape and Cancel discard the draft and post nothing', async ({ page }) =>
   await bodyField(page).fill('Another')
   await stet(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(composer(page)).toHaveCount(0)
+  await expect(commentButton(page)).toBeFocused()
   await page.waitForTimeout(200)
   expect(posts).toEqual([])
   await expect(pins(page)).toHaveCount(0)
@@ -282,6 +283,7 @@ test('a failed save shows an error, keeps the text, and a retry succeeds', async
   await postButton(page).click()
   await expect(stet(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
   await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toBeFocused()
   await expect(bodyField(page)).toHaveValue('Retry me')
   await expect(nameField(page)).toHaveValue('Rodrigo')
   await expect(postButton(page)).toBeEnabled()
@@ -552,7 +554,7 @@ test('the widget is idle on a static page with pins', async ({ page }) => {
   expect(await frames()).toBe(settled)
   await page.evaluate(() => document.body.append(document.createElement('div')))
   await expect.poll(frames).toBeGreaterThan(settled)
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(900)
   const after = await frames()
   await page.waitForTimeout(1000)
   expect(await frames()).toBe(after)
@@ -569,4 +571,274 @@ test('a failed thread list shows an error line and the widget stays usable', asy
   await pick(page, '[data-testid=card-books]')
   await post(page, 'Still works', 'Rodrigo')
   await expect(pinBy(page, 'Rodrigo')).toBeVisible()
+})
+
+type Counts = { createHTMLDocument: number; querySelectorAll: number }
+const counts = (page: Page) =>
+  page.evaluate(() => ({ ...(window as unknown as { __counts: Counts }).__counts }))
+
+async function busyPage(page: Page) {
+  const project = await openWithReview(page, 'busy.html')
+  const rows: [string, string, string][] = [
+    ['mover', 'Moving banner', 'Ana'],
+    ['first', 'First static row', 'Ben'],
+    ['second', 'Second static row', 'Cat'],
+    ['third', 'Third static row', 'Dan'],
+    ['swap', 'Swappable row', 'Eve'],
+  ]
+  for (const [id, text, authorName] of rows) {
+    await created(
+      createThread(page.request, project, {
+        path: '/busy.html',
+        selector: `[data-testid="${id}"]`,
+        text,
+        offsetX: 0,
+        offsetY: 50,
+        authorName,
+      }),
+    )
+  }
+  await page.reload()
+  await expect(pins(page)).toHaveCount(5)
+  return project
+}
+
+test('a page that changes every frame costs a bounded amount of anchor work', async ({ page }) => {
+  await busyPage(page)
+  await page.waitForTimeout(300)
+  const before = await counts(page)
+  await page.waitForTimeout(2000)
+  const after = await counts(page)
+  const documents = after.createHTMLDocument - before.createHTMLDocument
+  const queries = after.querySelectorAll - before.querySelectorAll
+  expect(documents).toBeGreaterThanOrEqual(5)
+  expect(documents).toBeLessThanOrEqual(60)
+  expect(queries).toBeLessThanOrEqual(80)
+
+  for (let i = 0; i < 5; i++) {
+    const gap = await page.evaluate(() => {
+      const mover = document.querySelector('[data-testid="mover"]') as Element
+      const pin = document
+        .querySelector('stet-root')
+        ?.shadowRoot?.querySelector('[aria-label="Comment by Ana"]') as Element
+      return Math.abs(pin.getBoundingClientRect().left - mover.getBoundingClientRect().left)
+    })
+    expect(gap).toBeLessThanOrEqual(2.5)
+    await page.waitForTimeout(50)
+  }
+})
+
+test('a pin finds its element again when the page swaps it for a new node', async ({ page }) => {
+  await busyPage(page)
+  await page.evaluate(() => {
+    const old = document.querySelector('[data-testid="swap"]') as Element
+    const fresh = old.cloneNode(true) as HTMLElement
+    old.remove()
+    document.getElementById('lower')?.append(fresh)
+  })
+  const pin = pinBy(page, 'Eve')
+  const fresh = page.locator('[data-testid="swap"]')
+  await expect
+    .poll(
+      async () => {
+        const [p, el] = [await boxOf(pin), await boxOf(fresh)]
+        return Math.max(Math.abs(p.x - el.x), Math.abs(p.y + p.height - (el.y + el.height / 2)))
+      },
+      { timeout: 1000 },
+    )
+    .toBeLessThanOrEqual(1)
+})
+
+test('Escape and Cmd or Ctrl with Enter do nothing while composing text', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') posts.push(r.url())
+  })
+  await pick(page, '[data-testid=card-books]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('かな')
+  const send = (init: {
+    key: string
+    ctrlKey?: boolean
+    metaKey?: boolean
+    isComposing?: boolean
+  }) =>
+    bodyField(page).evaluate(
+      (el, init) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            ...init,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          }),
+        ),
+      init,
+    )
+  await send({ key: 'Escape', isComposing: true })
+  await expect(composer(page)).toBeVisible()
+  await send({ key: 'Enter', ctrlKey: true, isComposing: true })
+  await send({ key: 'Enter', metaKey: true, isComposing: true })
+  await page.waitForTimeout(200)
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('かな')
+  expect(posts).toEqual([])
+  await send({ key: 'Escape' })
+  await expect(composer(page)).toHaveCount(0)
+})
+
+test('a route change with a draft open still saves the page it was picked on', async ({ page }) => {
+  await openWithReview(page, 'pins.html')
+  await ready(page)
+  await pick(page, '#removable')
+  await page.evaluate(() => history.pushState({}, '', '/pins-b.html'))
+  await expect(composer(page)).toBeVisible()
+  const thread = (await post(page, 'Picked on A', 'Rodrigo')) as unknown as {
+    pagePath: string
+    pageUrl: string
+  }
+  expect(thread.pagePath).toBe('/pins.html')
+  expect(new URL(thread.pageUrl).pathname).toBe('/pins.html')
+})
+
+test('Cancel is disabled and a second pick is ignored while a save is in flight', async ({
+  page,
+}) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  let posts = 0
+  await page.route('http://localhost:8787/v1/threads', async (route) => {
+    if (route.request().method() === 'POST') {
+      posts++
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    }
+    await route.continue()
+  })
+  await pick(page, '[data-testid=card-books]')
+  const books = await boxOf(page.locator('[data-testid=card-books]'))
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Slow save')
+  await postButton(page).click()
+  await expect(postButton(page)).toHaveAttribute('aria-busy', 'true')
+  await expect(postButton(page)).toBeDisabled()
+  await expect(stet(page).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await bodyField(page).press('Escape')
+  await expect(composer(page)).toBeVisible()
+  await commentButton(page).click()
+  const coffee = await boxOf(page.locator('[data-testid=card-coffee]'))
+  await page.mouse.click(coffee.x + coffee.width / 2, coffee.y + coffee.height / 2)
+  const target = await boxOf(stet(page).locator('.target'))
+  expect(Math.abs(target.x - books.x)).toBeLessThan(2)
+  expect(Math.abs(target.y - books.y)).toBeLessThan(2)
+  await expect(composer(page)).toHaveCount(0, { timeout: 5000 })
+  const pin = await boxOf(pinBy(page, 'Rodrigo'))
+  expect(pin.x).toBeGreaterThanOrEqual(books.x)
+  expect(pin.x).toBeLessThanOrEqual(books.x + books.width)
+  expect(posts).toBe(1)
+})
+
+test('events from inside the widget never reach page listeners', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __seen: string[] }).__seen = seen
+    for (const type of ['paste', 'click', 'focusin', 'input', 'keydown', 'pointerdown']) {
+      document.addEventListener(type, () => seen.push(type))
+    }
+  })
+  const seen = () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen)
+  await pick(page, '[data-testid=card-books]')
+  await nameField(page).click()
+  await page.keyboard.type('Rodrigo')
+  await bodyField(page).click()
+  await page.keyboard.type('Hello')
+  await bodyField(page).evaluate((el) =>
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, composed: true, cancelable: true }),
+    ),
+  )
+  await composer(page).click({ position: { x: 4, y: 4 } })
+  await stet(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(composer(page)).toHaveCount(0)
+  await expect(commentButton(page)).toBeFocused()
+  await pick(page, '[data-testid=card-garden]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Picked again')
+  await postButton(page).click()
+  const pin = pinBy(page, 'Rodrigo')
+  await expect(pin).toBeFocused()
+  await pin.click()
+  expect(await seen()).toEqual([])
+})
+
+test('Enter in the name field moves to the comment field and posts nothing', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') posts.push(r.url())
+  })
+  await pick(page, '[data-testid=card-books]')
+  await expect(nameField(page)).toBeFocused()
+  await expect(nameField(page)).toHaveAttribute('placeholder', 'Your name')
+  await bodyField(page).fill('Ready to go')
+  await nameField(page).fill('Rodrigo')
+  await nameField(page).press('Enter')
+  await expect(bodyField(page)).toBeFocused()
+  await page.waitForTimeout(200)
+  expect(posts).toEqual([])
+  await expect(composer(page)).toBeVisible()
+  await bodyField(page).press('Control+Enter')
+  await expect(pinBy(page, 'Rodrigo')).toBeFocused()
+})
+
+test('picking again while a draft is open moves it and keeps the text', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-books]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Moving this')
+  await commentButton(page).click()
+  const coffee = await boxOf(page.locator('[data-testid=card-coffee]'))
+  await page.mouse.click(coffee.x + coffee.width / 2, coffee.y + coffee.height / 2)
+  await expect(bodyField(page)).toBeFocused()
+  await expect(bodyField(page)).toHaveValue('Moving this')
+  const target = await boxOf(stet(page).locator('.target'))
+  expect(Math.abs(target.x - coffee.x)).toBeLessThan(2)
+  expect(Math.abs(target.y - coffee.y)).toBeLessThan(2)
+})
+
+function overlaps(a: Box, b: Box) {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+function inside(a: Box, viewport: { width: number; height: number }) {
+  return (
+    a.x >= 0 && a.y >= 0 && a.x + a.width <= viewport.width && a.y + a.height <= viewport.height
+  )
+}
+
+for (const id of ['middle', 'right-edge', 'bottom-edge']) {
+  test(`the composer does not cover the element: ${id}`, async ({ page }) => {
+    await openWithReview(page, 'placement.html')
+    await ready(page)
+    await pick(page, `#${id}`)
+    const card = await boxOf(composer(page))
+    const el = await boxOf(page.locator(`#${id}`))
+    expect(overlaps(card, el)).toBe(false)
+    expect(inside(card, { width: 1280, height: 800 })).toBe(true)
+  })
+}
+
+test('the composer fits a phone-width viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openWithReview(page, 'placement.html')
+  await ready(page)
+  await pick(page, '#phone')
+  const card = await boxOf(composer(page))
+  expect(inside(card, { width: 390, height: 844 })).toBe(true)
+  expect(overlaps(card, await boxOf(page.locator('#phone')))).toBe(false)
 })

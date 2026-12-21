@@ -1,6 +1,6 @@
 import type { Anchor } from '@stet/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clusterPins, pinPoint, startTracking } from '../src/track'
+import { clusterPins, createAnchorCache, FULL_PASS_MS, pinPoint, startTracking } from '../src/track'
 
 const anchor = (offsetX: number, offsetY: number): Anchor => ({
   selector: 'div',
@@ -126,15 +126,19 @@ describe('pinPoint', () => {
 
 describe('startTracking', () => {
   function frames() {
-    const queue: FrameRequestCallback[] = []
+    const queue = new Map<number, FrameRequestCallback>()
+    let next = 0
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      queue.push(cb)
-      return queue.length
+      queue.set(++next, cb)
+      return next
     })
-    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      queue.delete(id)
+    })
     return {
       run() {
-        const batch = queue.splice(0)
+        const batch = [...queue.values()]
+        queue.clear()
         for (const cb of batch) cb(0)
         return batch.length
       },
@@ -172,17 +176,73 @@ describe('startTracking', () => {
     stop()
   })
 
-  it('reacts to page mutations as structural changes', async () => {
+  it('re-measures on a page mutation and runs one full pass at most every 500 ms', async () => {
     const raf = frames()
     const onChange = vi.fn()
     const stop = startTracking(onChange)
     await settle()
     raf.run()
     onChange.mockClear()
-    document.body.append(document.createElement('section'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+    const tick = async (ms: number) => {
+      document.body.dataset.n = String(Math.random())
+      await Promise.resolve()
+      await Promise.resolve()
+      vi.advanceTimersByTime(ms)
+      raf.run()
+    }
+    for (let i = 0; i < 100; i++) await tick(16)
+    const full = onChange.mock.calls.filter(([f]) => f === true).length
+    const light = onChange.mock.calls.filter(([f]) => f === false).length
+    expect(light).toBeGreaterThanOrEqual(90)
+    expect(full).toBeGreaterThanOrEqual(2)
+    expect(full).toBeLessThanOrEqual(Math.ceil(1600 / FULL_PASS_MS))
+    onChange.mockClear()
+    vi.advanceTimersByTime(2000)
+    raf.run()
+    expect(onChange.mock.calls.filter(([f]) => f === true).length).toBeLessThanOrEqual(1)
+    onChange.mockClear()
+    vi.advanceTimersByTime(2000)
+    raf.run()
+    expect(onChange).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('runs no full pass while the tab is hidden', async () => {
+    const raf = frames()
+    let visibility: DocumentVisibilityState = 'visible'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    const onChange = vi.fn()
+    const stop = startTracking(onChange)
     await settle()
     raf.run()
-    expect(onChange).toHaveBeenCalledWith(true)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    document.body.append(document.createElement('div'))
+    await Promise.resolve()
+    await Promise.resolve()
+    visibility = 'hidden'
+    document.dispatchEvent(new Event('visibilitychange'))
+    onChange.mockClear()
+    vi.advanceTimersByTime(3000)
+    expect(raf.run()).toBe(0)
+    expect(onChange).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('reacts to in-place text edits', async () => {
+    const raf = frames()
+    const p = document.createElement('p')
+    p.textContent = 'one'
+    document.body.append(p)
+    const onChange = vi.fn()
+    const stop = startTracking(onChange)
+    await settle()
+    raf.run()
+    onChange.mockClear()
+    ;(p.firstChild as Text).data = 'two'
+    await settle()
+    raf.run()
+    expect(onChange).toHaveBeenCalledWith(false)
     stop()
   })
 
@@ -252,5 +312,64 @@ describe('startTracking', () => {
     await settle()
     expect(raf.run()).toBe(0)
     expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('createAnchorCache', () => {
+  function setupCache() {
+    const els = new Map<string, Element>()
+    for (const id of ['a', 'b']) {
+      const el = document.createElement('div')
+      el.id = id
+      document.body.append(el)
+      box(el, 10, 10, 100, 40)
+      els.set(id, el)
+    }
+    const resolve = vi.fn((anchor: Anchor) => document.getElementById(anchor.selector.slice(1)))
+    const threads = [
+      { id: 't-a', anchor: { ...anchor(50, 50), selector: '#a' } },
+      { id: 't-b', anchor: { ...anchor(50, 50), selector: '#b' } },
+      { id: 't-missing', anchor: { ...anchor(50, 50), selector: '#nope' } },
+    ]
+    return { els, resolve, threads, cache: createAnchorCache(resolve) }
+  }
+
+  it('resolves each thread once, then only re-measures connected elements', () => {
+    const { resolve, threads, cache, els } = setupCache()
+    expect(cache.points(threads, false).map((p) => p.id)).toEqual(['t-a', 't-b'])
+    expect(resolve).toHaveBeenCalledTimes(3)
+    resolve.mockClear()
+    box(els.get('a') as Element, 50, 60, 100, 40)
+    for (let i = 0; i < 10; i++) cache.points(threads, false)
+    expect(resolve).not.toHaveBeenCalled()
+    expect(cache.points(threads, false)[0]).toEqual({ id: 't-a', x: 100, y: 80 })
+  })
+
+  it('resolves a disconnected element again on the next frame', () => {
+    const { resolve, threads, cache, els } = setupCache()
+    cache.points(threads, false)
+    resolve.mockClear()
+    const old = els.get('a') as Element
+    old.remove()
+    const replacement = document.createElement('div')
+    replacement.id = 'a'
+    document.body.append(replacement)
+    box(replacement, 300, 300, 100, 40)
+    expect(cache.points(threads, false)[0]).toEqual({ id: 't-a', x: 350, y: 320 })
+    expect(resolve).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries unresolved anchors and re-resolves everything only on a full pass', () => {
+    const { resolve, threads, cache } = setupCache()
+    cache.points(threads, false)
+    resolve.mockClear()
+    const late = document.createElement('div')
+    late.id = 'nope'
+    document.body.append(late)
+    box(late, 0, 0, 10, 10)
+    expect(cache.points(threads, false).map((p) => p.id)).toEqual(['t-a', 't-b'])
+    expect(resolve).not.toHaveBeenCalled()
+    expect(cache.points(threads, true).map((p) => p.id)).toEqual(['t-a', 't-b', 't-missing'])
+    expect(resolve).toHaveBeenCalledTimes(3)
   })
 })

@@ -23,6 +23,7 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
       <button
         type="button"
         aria-label="Comment"
+        data-launcher="comment"
         aria-pressed={commenting}
         title={shortcut ? 'Comment (C)' : 'Comment'}
         onClick={() => state.toggleMode()}

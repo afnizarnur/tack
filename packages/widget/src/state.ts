@@ -14,11 +14,24 @@ import { setName } from './storage'
 
 export type Mode = 'idle' | 'comment'
 
-export type Draft = { el: Element; x: number; y: number; anchor: Anchor; record: ElementRecord }
+export type Draft = {
+  el: Element
+  x: number
+  y: number
+  anchor: Anchor
+  record: ElementRecord
+  pageUrl: string
+  viewport: NewThreadInput['viewport']
+  theme: NewThreadInput['theme']
+}
+
+export type FocusRequest = { kind: 'launcher' } | { kind: 'pin'; id: string } | null
 
 export type ThreadApi = { createThread: (input: NewThreadInput) => Promise<ThreadDetail> }
 
 export const SAVE_ERROR = "Couldn't save. Try again."
+export const TOO_LARGE = 'This element is too large to comment on. Try a smaller one inside it.'
+export const MAX_REQUEST = 60000
 const MAX_BODY = 5000
 const MAX_NAME = 60
 const MAX_URL = 2000
@@ -69,6 +82,7 @@ export function createState() {
   const me = signal<BootResponse['author']>(null)
   const saving = signal(false)
   const saveError = signal<string | null>(null)
+  const focusRequest = signal<FocusRequest>(null)
   let api: ThreadApi | null = null
   let deployVersion: string | null = null
 
@@ -82,6 +96,7 @@ export function createState() {
     me,
     saving,
     saveError,
+    focusRequest,
     booted: signal(false),
     error: signal<string | null>(null),
     project: signal<BootResponse['project'] | null>(null),
@@ -99,6 +114,7 @@ export function createState() {
       listOpen.value = !listOpen.value
     },
     pick(el: Element, x: number, y: number) {
+      if (saving.value) return
       mode.value = 'idle'
       const target = anchorTarget(el)
       saveError.value = null
@@ -108,11 +124,16 @@ export function createState() {
         y,
         anchor: buildAnchor(target, x, y),
         record: buildRecord(target),
+        pageUrl: pageUrlFor(location.href),
+        viewport: { width: innerWidth, height: innerHeight },
+        theme: prefersDark() ? 'dark' : 'light',
       }
     },
     cancelDraft() {
+      if (saving.value || !draft.value) return
       draft.value = null
       saveError.value = null
+      focusRequest.value = { kind: 'launcher' }
     },
     openThread(id: string) {
       openThreadId.value = id
@@ -123,16 +144,20 @@ export function createState() {
         return false
       }
       const input: NewThreadInput = {
-        pageUrl: pageUrlFor(location.href),
+        pageUrl: current.pageUrl,
         anchor: current.anchor,
         element: current.record,
-        viewport: { width: innerWidth, height: innerHeight },
-        theme: prefersDark() ? 'dark' : 'light',
+        viewport: current.viewport,
+        theme: current.theme,
         userAgent: navigator.userAgent.slice(0, MAX_USER_AGENT),
         ...(deployVersion ? { deployVersion } : {}),
         kind: null,
         body: body.trim(),
         authorName: authorName.trim(),
+      }
+      if (JSON.stringify(input).length >= MAX_REQUEST) {
+        saveError.value = TOO_LARGE
+        return false
       }
       saving.value = true
       saveError.value = null
@@ -142,12 +167,14 @@ export function createState() {
         name.value = input.authorName
         me.value = { id: thread.createdBy.id, name: thread.createdBy.name }
         threads.value = [toSummary(thread), ...threads.value.filter((t) => t.id !== thread.id)]
-        if (draft.value === current) draft.value = null
+        if (draft.value !== current) return true
+        draft.value = null
         mode.value = 'idle'
         openThreadId.value = thread.id
+        focusRequest.value = { kind: 'pin', id: thread.id }
         return true
       } catch {
-        saveError.value = SAVE_ERROR
+        if (draft.value === current) saveError.value = SAVE_ERROR
         return false
       } finally {
         saving.value = false

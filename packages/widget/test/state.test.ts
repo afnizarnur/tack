@@ -187,6 +187,65 @@ describe('drafts', () => {
   })
 })
 
+describe('draft capture and in-flight saves', () => {
+  it('sends the page, viewport and theme from pick time', async () => {
+    const { state, el, createThread } = setup()
+    const before = location.href
+    state.pick(el, 25, 10)
+    const viewport = state.draft.value?.viewport
+    history.pushState({}, '', '/somewhere-else')
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
+    await state.submitDraft('Body', 'Nico')
+    history.pushState({}, '', before)
+    expect(createThread.mock.calls[0][0 as never]).toMatchObject({
+      pageUrl: before,
+      viewport,
+      theme: 'light',
+    })
+  })
+
+  it('ignores a new pick and Cancel while a save is in flight', async () => {
+    let finish: (value: ThreadDetail) => void = () => {}
+    const createThread = vi.fn(() => new Promise<ThreadDetail>((resolve) => (finish = resolve)))
+    const { state, el, card } = setup(createThread as never)
+    state.pick(el, 25, 10)
+    const first = state.draft.value
+    const saving = state.submitDraft('Body', 'Nico')
+    expect(state.saving.value).toBe(true)
+    const other = card.querySelector('input') as Element
+    state.pick(other, 1, 1)
+    state.cancelDraft()
+    expect(state.draft.value).toBe(first)
+    finish(detail())
+    expect(await saving).toBe(true)
+    expect(state.draft.value).toBeNull()
+    expect(state.focusRequest.value).toEqual({ kind: 'pin', id: 't1' })
+  })
+
+  it('asks for focus on the launcher when a draft is cancelled', () => {
+    const { state, el } = setup()
+    state.pick(el, 25, 10)
+    state.cancelDraft()
+    expect(state.focusRequest.value).toEqual({ kind: 'launcher' })
+  })
+
+  it('refuses a request body of 60000 characters or more', async () => {
+    const { state, el, createThread } = setup()
+    state.pick(el, 25, 10)
+    const draft = state.draft.value
+    if (!draft) throw new Error('no draft')
+    state.draft.value = { ...draft, record: { ...draft.record, markup: 'x'.repeat(60000) } }
+    expect(await state.submitDraft('Body', 'Nico')).toBe(false)
+    expect(createThread).not.toHaveBeenCalled()
+    expect(state.saveError.value).toBe(
+      'This element is too large to comment on. Try a smaller one inside it.',
+    )
+    state.draft.value = { ...draft, record: { ...draft.record, markup: 'x'.repeat(50000) } }
+    expect(await state.submitDraft('Body', 'Nico')).toBe(true)
+    expect(createThread).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('pageUrlFor', () => {
   it('keeps a normal url and drops a review parameter', () => {
     expect(pageUrlFor('https://a.test/p?x=1')).toBe('https://a.test/p?x=1')

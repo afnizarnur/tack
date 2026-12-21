@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Busy fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  main { padding: 32px; }
+  .row { width: 240px; height: 48px; margin: 0 0 40px; padding: 8px; background: #fff; border: 1px solid #ddd; }
+  #lower { margin-top: 80px; }
+</style>
+<script>
+  window.__counts = { createHTMLDocument: 0, querySelectorAll: 0 }
+  const create = DOMImplementation.prototype.createHTMLDocument
+  DOMImplementation.prototype.createHTMLDocument = function (...args) {
+    window.__counts.createHTMLDocument++
+    return create.apply(this, args)
+  }
+  const query = Document.prototype.querySelectorAll
+  Document.prototype.querySelectorAll = function (...args) {
+    window.__counts.querySelectorAll++
+    return query.apply(this, args)
+  }
+</script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main>
+  <div class="row" data-testid="mover">Moving banner</div>
+  <div class="row" data-testid="first">First static row</div>
+  <div class="row" data-testid="second">Second static row</div>
+  <div class="row" data-testid="third">Third static row</div>
+  <div class="row" data-testid="swap">Swappable row</div>
+  <div id="lower"></div>
+</main>
+<script>
+  let n = 0
+  const mover = document.querySelector('[data-testid="mover"]')
+  function step() {
+    n = (n + 1) % 400
+    mover.style.transform = `translateX(${n}px)`
+    requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+</script>
+</body>
+</html>

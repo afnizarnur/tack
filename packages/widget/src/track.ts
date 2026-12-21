@@ -81,25 +81,55 @@ function concernsPage(record: MutationRecord): boolean {
   return nodes.length === 0 || nodes.some((node) => !(node instanceof Element && isStet(node)))
 }
 
-export function startTracking(onChange: (structural: boolean) => void): () => void {
+export const FULL_PASS_MS = 500
+
+type Idle = (cb: () => void, options: { timeout: number }) => number
+
+function whenIdle(cb: () => void): () => void {
+  const idle = (window as unknown as { requestIdleCallback?: Idle }).requestIdleCallback
+  if (typeof idle === 'function') {
+    const id = idle(cb, { timeout: 200 })
+    return () =>
+      (window as unknown as { cancelIdleCallback(id: number): void }).cancelIdleCallback(id)
+  }
+  const id = setTimeout(cb, 0)
+  return () => clearTimeout(id)
+}
+
+export function startTracking(onChange: (full: boolean) => void): () => void {
   let frame = 0
-  let structural = false
+  let full = false
   let connected = false
+  let fullTimer: ReturnType<typeof setTimeout> | 0 = 0
+  let cancelIdle: (() => void) | null = null
 
   const flush = () => {
     frame = 0
-    const changed = structural
-    structural = false
-    onChange(changed)
+    const wasFull = full
+    full = false
+    onChange(wasFull)
   }
-  const schedule = (changed: boolean) => {
-    structural ||= changed
-    if (!frame) frame = requestAnimationFrame(flush)
+  const schedule = () => {
+    if (connected && !frame) frame = requestAnimationFrame(flush)
   }
-  const onLayout = () => schedule(false)
+  const runFullPass = () => {
+    cancelIdle = null
+    full = true
+    schedule()
+  }
+  const scheduleFullPass = () => {
+    if (fullTimer || cancelIdle) return
+    fullTimer = setTimeout(() => {
+      fullTimer = 0
+      if (connected) cancelIdle = whenIdle(runFullPass)
+    }, FULL_PASS_MS)
+  }
+  const onLayout = () => schedule()
   const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(onLayout) : null
   const mutations = new MutationObserver((records) => {
-    if (records.some(concernsPage)) schedule(true)
+    if (!connected || !records.some(concernsPage)) return
+    schedule()
+    scheduleFullPass()
   })
 
   const connect = () => {
@@ -112,6 +142,7 @@ export function startTracking(onChange: (structural: boolean) => void): () => vo
       childList: true,
       subtree: true,
       attributes: true,
+      characterData: true,
     })
   }
   const disconnect = () => {
@@ -123,6 +154,10 @@ export function startTracking(onChange: (structural: boolean) => void): () => vo
     mutations.disconnect()
     if (frame) cancelAnimationFrame(frame)
     frame = 0
+    if (fullTimer) clearTimeout(fullTimer)
+    fullTimer = 0
+    cancelIdle?.()
+    cancelIdle = null
   }
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') {
@@ -131,7 +166,7 @@ export function startTracking(onChange: (structural: boolean) => void): () => vo
     }
     if (connected) return
     connect()
-    schedule(true)
+    runFullPass()
   }
 
   document.addEventListener('visibilitychange', onVisibility)
@@ -139,5 +174,33 @@ export function startTracking(onChange: (structural: boolean) => void): () => vo
   return () => {
     document.removeEventListener('visibilitychange', onVisibility)
     disconnect()
+  }
+}
+
+export type Tracked = { id: string; anchor: Anchor }
+
+export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
+  const cache = new Map<string, Element | null>()
+  return {
+    points(threads: Tracked[], full: boolean): { id: string; x: number; y: number }[] {
+      if (full) cache.clear()
+      const live = new Set<string>()
+      const points: { id: string; x: number; y: number }[] = []
+      for (const thread of threads) {
+        live.add(thread.id)
+        try {
+          let el = cache.get(thread.id)
+          if (el === undefined || (el !== null && !el.isConnected)) {
+            el = resolve(thread.anchor)
+            cache.set(thread.id, el)
+          }
+          if (!el) continue
+          const point = pinPoint(thread.anchor, el)
+          if (point.visible) points.push({ id: thread.id, x: point.x, y: point.y })
+        } catch {}
+      }
+      for (const id of cache.keys()) if (!live.has(id)) cache.delete(id)
+      return points
+    },
   }
 }

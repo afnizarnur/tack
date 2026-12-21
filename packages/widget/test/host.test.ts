@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountHost, raiseHost } from '../src/host'
+import { CONTAINED_EVENTS, mountHost, raiseHost } from '../src/host'
 
 afterEach(() => {
   document.querySelector('stet-root')?.remove()
@@ -129,5 +129,33 @@ describe('keyboard isolation', () => {
     for (const type of ['keydown', 'keyup', 'keypress'])
       document.removeEventListener(type, listener)
     expect(host.isConnected).toBe(true)
+  })
+})
+
+describe('event containment', () => {
+  it('keeps input, clipboard, pointer and focus events inside the widget without cancelling them', () => {
+    const { root } = mountHost()
+    const field = document.createElement('textarea')
+    root.append(field)
+    const seen: string[] = []
+    const listener = (event: Event) => seen.push(event.type)
+    for (const type of CONTAINED_EVENTS) document.addEventListener(type, listener)
+    for (const type of CONTAINED_EVENTS) {
+      const event = new Event(type, { bubbles: true, composed: true, cancelable: true })
+      field.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(seen).toEqual([])
+    for (const type of CONTAINED_EVENTS) document.removeEventListener(type, listener)
+    expect(CONTAINED_EVENTS).toEqual(
+      expect.arrayContaining([
+        'paste',
+        'beforeinput',
+        'compositionend',
+        'click',
+        'focusin',
+        'focusout',
+      ]),
+    )
   })
 })

@@ -115,7 +115,7 @@ test.describe('composer and pins', () => {
   test('composer, first time', async ({ page }) => {
     await openWithReview(page, 'basic.html')
     await openComposer(page, 'The card padding feels tight next to the heading.')
-    await stet(page).getByRole('textbox', { name: 'Your name' }).fill('Rodrigo N')
+    await expect(stet(page).getByRole('textbox', { name: 'Your name' })).toHaveValue('')
     await page.screenshot({ animations: 'disabled', path: join(dir, '06-composer-first-time.png') })
   })
 
