@@ -11,7 +11,7 @@ export const PERSON_COLORS = [
   '#4F46E5',
 ] as const
 
-export type PersonLike = { id: string; name: string; isAgent?: boolean }
+type PersonLike = { id: string; name: string; isAgent?: boolean }
 
 export function personIndex(id: string): number {
   let hash = 0x811c9dc5
@@ -49,7 +49,7 @@ export function initials(name: string): string {
     .join('')
 }
 
-export function Spark() {
+function Spark() {
   return h(
     'svg',
     { class: 'spark', viewBox: '0 0 16 16', 'aria-hidden': 'true' },

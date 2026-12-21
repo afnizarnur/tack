@@ -1,3 +1,5 @@
+import { clipCodePoints } from './sanitize'
+
 const memory = new Map<string, string>()
 
 const DEVICE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
@@ -50,16 +52,8 @@ export function name(): string | null {
 }
 
 export function setName(value: string): void {
-  const trimmed = value.trim().slice(0, 60).trim()
+  const trimmed = clipCodePoints(value.trim(), 60).trim()
   if (trimmed) write('stet:name', trimmed)
-}
-
-export function reviewCode(key: string): string | null {
-  return read(`stet:review:${key}`)
-}
-
-export function setReviewCode(key: string, code: string): void {
-  write(`stet:review:${key}`, code)
 }
 
 export function clearReviewCode(key: string): void {

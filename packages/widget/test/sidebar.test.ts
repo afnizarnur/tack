@@ -455,6 +455,16 @@ describe('row actions', () => {
     expect(variantHref('https://elsewhere.test/basic.html?variant=b', here)).toBeNull()
     expect(variantHref('javascript:alert(1)', here)).toBeNull()
   })
+
+  it('compares page paths the way pins and groups do', () => {
+    expect(variantHref(`${ORIGIN}/docs/?variant=b`, `${ORIGIN}/docs`)).toBe(
+      `${ORIGIN}/docs/?variant=b`,
+    )
+    expect(variantHref(`${ORIGIN}/app?v=b#/settings`, `${ORIGIN}/app#/settings`)).toBe(
+      `${ORIGIN}/app?v=b#/settings`,
+    )
+    expect(variantHref(`${ORIGIN}/app?v=b#/settings`, `${ORIGIN}/app#/billing`)).toBeNull()
+  })
 })
 
 describe('seen pruning', () => {

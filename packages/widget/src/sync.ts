@@ -2,14 +2,14 @@ import type { ThreadSummary } from '@stet/shared'
 import { pagePath } from '@stet/shared/page-path'
 import { ApiError } from './api'
 
-export const SYNC_INTERVAL_MS = 30_000
-export const FOCUS_GUARD_MS = 5_000
-export const FAILING_FOCUS_MS = 30_000
-export const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000]
-export const ROUTE_POLL_MS = 500
+const SYNC_INTERVAL_MS = 30_000
+const FOCUS_GUARD_MS = 5_000
+const FAILING_FOCUS_MS = 30_000
+const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000]
+const ROUTE_POLL_MS = 500
 export const UNREACHABLE = "Can't reach Stet. Retrying."
 export const MAX_LOGGED = 50
-export const BUGS_BEFORE_STATUS = 3
+const BUGS_BEFORE_STATUS = 3
 
 const logged = new Set<string>()
 

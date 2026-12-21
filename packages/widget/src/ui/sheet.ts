@@ -10,7 +10,7 @@ function visual(): VisualViewport | null {
   return typeof window.visualViewport === 'object' ? window.visualViewport : null
 }
 
-export function fitSheet(sheet: HTMLElement) {
+function fitSheet(sheet: HTMLElement) {
   const { inset, room } = sheetRoom(innerHeight, visual())
   sheet.style.setProperty('--stet-sheet-inset', `${inset}px`)
   sheet.style.setProperty('--stet-sheet-room', `${room}px`)

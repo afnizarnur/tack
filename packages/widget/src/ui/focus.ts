@@ -10,9 +10,9 @@ type Held = {
   row: Element | null
 }
 type Pending = { resolve: Resolve; wait: boolean; until: number }
-export type ReactionPick = { emoji: string; keyboard: boolean; on: boolean }
+type ReactionPick = { emoji: string; keyboard: boolean; on: boolean }
 
-export const PENDING_FOCUS_MS = 1000
+const PENDING_FOCUS_MS = 1000
 const STILL = { preventScroll: true }
 const HOST = 'stet-root'
 
@@ -66,7 +66,7 @@ function focusInside(view: HTMLElement): boolean {
   return !!active && !!dialogOf(view)?.contains(active)
 }
 
-export function focusLost(view: HTMLElement): boolean {
+function focusLost(view: HTMLElement): boolean {
   return !rootOf(view).activeElement?.isConnected && canFocus()
 }
 

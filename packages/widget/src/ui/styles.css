@@ -2114,6 +2114,7 @@ a.list-row:focus-visible {
 
 @media print {
   :host {
+    /* biome-ignore lint/complexity/noImportantStyles: must outrank the host reset */
     display: none !important;
   }
 }

@@ -190,4 +190,9 @@ describe('excerpt', () => {
     const long = 'x'.repeat(100)
     expect(excerpt(long)).toBe(`${'x'.repeat(80)}…`)
   })
+
+  it('counts and cuts by code points, never splitting an emoji', () => {
+    expect(excerpt('😀'.repeat(80))).toBe('😀'.repeat(80))
+    expect(excerpt(`${'a'.repeat(79)}😀😀`)).toBe(`${'a'.repeat(79)}😀…`)
+  })
 })

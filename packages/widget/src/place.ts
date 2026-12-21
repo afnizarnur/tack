@@ -1,7 +1,7 @@
 import { PIN_SIZE as PIN } from './ui/metrics'
 
 export type Rect = { left: number; top: number; width: number; height: number }
-export type Side = 'right' | 'left' | 'below' | 'above' | 'point'
+type Side = 'right' | 'left' | 'below' | 'above' | 'point'
 export type Placement = { x: number; y: number; side: Side }
 
 const GAP = 12

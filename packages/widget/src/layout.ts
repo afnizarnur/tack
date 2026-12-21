@@ -5,17 +5,17 @@ export function sheetBelow(): number {
   return Math.max(PHONE_BELOW, CARD_WIDTH + 2 * MARGIN + LIST_WIDTH + LIST_INSET)
 }
 
-export const SHEET_BELOW = sheetBelow()
+const SHEET_BELOW = sheetBelow()
 
 export function isSheet(width: number): boolean {
   return width < SHEET_BELOW
 }
 
-export type VisualViewportLike = { height: number; offsetTop: number; scale?: number }
+type VisualViewportLike = { height: number; offsetTop: number; scale?: number }
 
 const UNZOOMED = 0.01
 
-export type SheetRoom = { inset: number; room: number }
+type SheetRoom = { inset: number; room: number }
 
 export function sheetRoom(layoutHeight: number, visual: VisualViewportLike | null): SheetRoom {
   if (!visual || !(visual.height > 0)) return { inset: 0, room: layoutHeight }

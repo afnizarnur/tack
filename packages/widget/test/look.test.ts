@@ -317,8 +317,7 @@ describe('printing', () => {
     const at = css.indexOf('@media print')
     expect(at).toBeGreaterThan(-1)
     const print = block(css, at)
-    expect(block(print, print.indexOf(':host')).replace(/\s+/g, ' ').trim()).toBe(
-      'display: none !important;',
-    )
+    const rule = block(print, print.indexOf(':host')).replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(rule.replace(/\s+/g, ' ').trim()).toBe('display: none !important;')
   })
 })

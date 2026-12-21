@@ -18,7 +18,7 @@ function focusVisible(target: EventTarget | null): boolean {
   }
 }
 
-export type TipSide = 'top' | 'bottom'
+type TipSide = 'top' | 'bottom'
 
 function place(wrap: HTMLElement, tip: HTMLElement, side: TipSide) {
   const anchor = (wrap.firstElementChild as HTMLElement | null) ?? wrap

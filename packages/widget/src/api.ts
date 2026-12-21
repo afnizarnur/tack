@@ -18,7 +18,7 @@ export class ApiError extends Error {
   }
 }
 
-export const REQUEST_TIMEOUT_MS = 15000
+const REQUEST_TIMEOUT_MS = 15000
 export const LIST_LIMIT = 500
 
 function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {

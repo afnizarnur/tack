@@ -3,7 +3,7 @@ import { isInsideStetRoot } from './anchor/selector'
 import { checkRoute, safe } from './sync'
 import { CLUSTER_RADIUS } from './ui/metrics'
 
-export type PinPoint = { x: number; y: number; visible: boolean; clipped?: true }
+type PinPoint = { x: number; y: number; visible: boolean; clipped?: true }
 
 const EDGE = 0.5
 
@@ -84,7 +84,7 @@ function concernsPage(record: MutationRecord): boolean {
 }
 
 export const FULL_PASS_MS = 500
-export const FOLLOW_MS = 2000
+const FOLLOW_MS = 2000
 
 const MOTION_STARTS = ['transitionrun', 'animationstart'] as const
 const MOTION_ENDS = [
@@ -217,7 +217,7 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
   }
 }
 
-export type Tracked = { id: string; anchor: Anchor }
+type Tracked = { id: string; anchor: Anchor }
 
 export type AnchorStatus = 'pinned' | 'clipped' | 'hidden' | 'missing'
 

@@ -5,7 +5,7 @@ import { raiseHost } from '../host'
 import { isSheet } from '../layout'
 import { Avatar, PersonName } from '../people'
 import { type Docked, type ListStatus, pageUrlFor, type State } from '../state'
-import { safe } from '../sync'
+import { pathOf, safe } from '../sync'
 import { quoteFor, safeHref } from '../thread'
 
 import { relativeTime } from '../time'
@@ -19,7 +19,7 @@ const SCROLL_WAIT_MS = 1000
 
 type ListCache = { element(id: string): Element | null; status(id: string): AnchorStatus }
 
-export type Groups = {
+type Groups = {
   here: ThreadSummary[]
   notOnScreen: ThreadSummary[]
   otherPages: ThreadSummary[]
@@ -84,7 +84,7 @@ export function pageLabel(t: ThreadSummary, origin: string): string {
   }
 }
 
-export function otherPageHref(pageUrl: string, origin: string, reviewCode: string): string | null {
+function otherPageHref(pageUrl: string, origin: string, reviewCode: string): string | null {
   const href = safeHref(pageUrl)
   if (!href || !reviewCode) return href
   try {
@@ -104,15 +104,14 @@ export function variantHref(pageUrl: string, currentHref: string): string | null
   try {
     const saved = new URL(href)
     const here = new URL(currentHref)
-    const samePage =
-      saved.origin === here.origin && saved.pathname === here.pathname && saved.hash === here.hash
+    const samePage = saved.origin === here.origin && pathOf(href) === pathOf(currentHref)
     return samePage && saved.search !== here.search ? href : null
   } catch {
     return null
   }
 }
 
-export type RowOpen = 'page' | Exclude<Docked, null>
+type RowOpen = 'page' | Exclude<Docked, null>
 
 export function rowAction(
   place: AnchorStatus,
@@ -175,7 +174,7 @@ function SearchIcon() {
   )
 }
 
-export type RowPlace = AnchorStatus | 'other'
+type RowPlace = AnchorStatus | 'other'
 
 export function ThreadRow({
   thread,

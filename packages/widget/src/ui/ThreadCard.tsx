@@ -355,7 +355,7 @@ export const ListView = memo(function ListView({
   )
 })
 
-export function ElementTitle({
+function ElementTitle({
   thread,
   tag: liveTag,
   class: extra,
@@ -818,7 +818,7 @@ function Body({ text }: { text: string }) {
   )
 }
 
-export type CommentRowProps = {
+type CommentRowProps = {
   comment: Comment
   now: number
   busy?: boolean

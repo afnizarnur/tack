@@ -39,7 +39,7 @@ export type Draft = {
   theme: NewThreadInput['theme']
 }
 
-export type ComposerText = { body: string; name: string }
+type ComposerText = { body: string; name: string }
 
 const EMPTY_COMPOSER: ComposerText = { body: '', name: '' }
 
@@ -67,12 +67,12 @@ export type ThreadApi = Pick<
   | 'react'
 >
 
-export const SAVE_ERROR = "Couldn't save. Try again."
-export const LOAD_ERROR = "Couldn't load this thread. Try again."
-export const TOO_LARGE = 'This element is too large to comment on. Try a smaller one inside it.'
+const SAVE_ERROR = "Couldn't save. Try again."
+const LOAD_ERROR = "Couldn't load this thread. Try again."
+const TOO_LARGE = 'This element is too large to comment on. Try a smaller one inside it.'
 export const DELETED_NOTICE = 'That comment was deleted.'
 export const NOTICE_MS = 6000
-export const MAX_REQUEST = 60000
+const MAX_REQUEST = 60000
 const MAX_BODY = 5000
 const MAX_NAME = 60
 const MAX_URL = 2000

@@ -1,5 +1,6 @@
 import type { ReactionEmoji, ReactionSummary, ThreadEvent, ThreadSummary } from '@stet/shared'
 import { REACTIONS } from '@stet/shared/reaction-list'
+import { clipCodePoints } from './sanitize'
 
 const SENTENCES: Record<ThreadEvent['type'], string> = {
   created: 'commented',
@@ -55,7 +56,7 @@ export function reactionNames(reaction: ReactionSummary): string {
   return more > 0 ? `${names} and ${more} more` : names
 }
 
-export type BodyPart = { text: string; href?: string }
+type BodyPart = { text: string; href?: string }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi
 export const MAX_LINK = 2000
@@ -118,7 +119,8 @@ export function bodyParts(body: string): BodyPart[] {
 
 export function excerpt(body: string, max = 80): string {
   const line = body.replace(/\s+/g, ' ').trim()
-  return line.length > max ? `${line.slice(0, max)}…` : line
+  const cut = clipCodePoints(line, max)
+  return cut === line ? line : `${cut}…`
 }
 
 const QUOTE_MAX = 120

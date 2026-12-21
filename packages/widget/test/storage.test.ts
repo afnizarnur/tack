@@ -45,15 +45,19 @@ describe('storage', () => {
     expect(storage.name()).toBe('Ada')
   })
 
-  test('review codes are stored per key and can be cleared', async () => {
+  test('a review code is cleared for its key only', async () => {
+    localStorage.setItem('stet:review:pk_1', 'abc')
+    localStorage.setItem('stet:review:pk_2', 'def')
     const storage = await load()
-    expect(storage.reviewCode('pk_1')).toBeNull()
-    storage.setReviewCode('pk_1', 'abc')
-    expect(storage.reviewCode('pk_1')).toBe('abc')
-    expect(localStorage.getItem('stet:review:pk_1')).toBe('abc')
-    expect(storage.reviewCode('pk_2')).toBeNull()
     storage.clearReviewCode('pk_1')
-    expect(storage.reviewCode('pk_1')).toBeNull()
+    expect(localStorage.getItem('stet:review:pk_1')).toBeNull()
+    expect(localStorage.getItem('stet:review:pk_2')).toBe('def')
+  })
+
+  test('a name is cut by code points, never splitting an emoji', async () => {
+    const storage = await load()
+    storage.setName(`${'a'.repeat(59)}😀😀`)
+    expect(storage.name()).toBe(`${'a'.repeat(59)}😀`)
   })
 
   test('seen records thread activity per key', async () => {
@@ -90,10 +94,7 @@ describe('storage', () => {
     expect(storage.name()).toBeNull()
     storage.setName(' Bo ')
     expect(storage.name()).toBe('Bo')
-    storage.setReviewCode('pk_1', 'abc')
-    expect(storage.reviewCode('pk_1')).toBe('abc')
-    storage.clearReviewCode('pk_1')
-    expect(storage.reviewCode('pk_1')).toBeNull()
+    expect(() => storage.clearReviewCode('pk_1')).not.toThrow()
     expect(storage.seen('pk_1')).toEqual({})
     storage.markSeen('pk_1', 't1', 9)
     expect(storage.seen('pk_1')).toEqual({ t1: 9 })
