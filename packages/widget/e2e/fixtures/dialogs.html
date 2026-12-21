@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialogs fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 24px; }
+  .panel { position: fixed; inset: 120px auto auto 50%; width: 420px; margin-left: -210px; padding: 24px; border-radius: 12px; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2); pointer-events: auto; }
+  .panel[hidden] { display: none; }
+  .backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); }
+  .backdrop[hidden] { display: none; }
+  dialog { width: 420px; padding: 24px; border: 0; border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
+  h2 { margin: 0 0 8px; font-size: 20px; }
+  p { margin: 0 0 16px; color: #555; }
+  button, input { font: inherit; padding: 8px 12px; margin: 0 8px 8px 0; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; }
+    body { color: #eee; background: #121212; }
+    .panel, dialog { background: #1e1e1e; color: #eee; }
+    p { color: #aaa; }
+  }
+</style>
+<script>
+  window.__pulls = 0
+  window.__events = []
+  window.__errors = []
+  window.addEventListener('error', (e) => window.__errors.push(String(e.message)))
+</script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main>
+  <h1>Account settings</h1>
+  <p id="intro">Change how the team hears about new ventures.</p>
+  <button id="open-native" type="button">Open settings</button>
+</main>
+<div class="backdrop" id="trap-backdrop" hidden></div>
+<div class="panel" id="trap" role="dialog" aria-modal="true" aria-labelledby="trap-title" hidden>
+  <h2 id="trap-title">Invite a teammate</h2>
+  <p id="trap-text">They get an email with a link to join.</p>
+  <input id="trap-input" type="email" aria-label="Email" placeholder="name@example.com">
+  <button id="trap-ok" type="button">Send invite</button>
+  <button id="trap-close" type="button">Cancel</button>
+</div>
+<dialog id="native" aria-labelledby="native-title">
+  <h2 id="native-title">Notifications</h2>
+  <p id="native-text">Email me when a venture opens.</p>
+  <button id="native-ok" type="button">Save</button>
+  <button id="open-nested" type="button">More</button>
+  <button id="native-close" type="button">Close</button>
+</dialog>
+<dialog id="nested" aria-labelledby="nested-title">
+  <h2 id="nested-title">Advanced</h2>
+  <p id="nested-text">Send a digest every Friday.</p>
+  <button id="nested-close" type="button">Done</button>
+</dialog>
+<script>
+  const trap = document.getElementById('trap')
+  const backdrop = document.getElementById('trap-backdrop')
+  let active = null
+
+  function first() {
+    return document.getElementById('trap-ok')
+  }
+
+  window.openTrap = (options = {}) => {
+    const phase = options.phase ?? 'bubble'
+    const capture = phase === 'capture'
+    const pull = (event) => {
+      if (trap.contains(event.target)) return
+      window.__pulls++
+      first().focus()
+    }
+    const pullOnLeave = (event) => {
+      const next = event.relatedTarget
+      if (!next || trap.contains(next)) return
+      window.__pulls++
+      event.target.focus()
+    }
+    const onEscape = (event) => {
+      if (event.key !== 'Escape') return
+      window.__events.push('trap-escape')
+      window.closeTrap()
+    }
+    const hidden = []
+    if (options.inert) {
+      for (let node = trap; node && node !== document.documentElement; node = node.parentElement) {
+        for (const sibling of node.parentElement.children) {
+          if (sibling === node || sibling.inert) continue
+          sibling.inert = true
+          sibling.setAttribute('aria-hidden', 'true')
+          hidden.push(sibling)
+        }
+      }
+    }
+    document.addEventListener('focusin', pull, capture)
+    if (options.focusout) document.addEventListener('focusout', pullOnLeave)
+    document.addEventListener('keydown', onEscape, true)
+    if (options.pointerNone) document.body.style.pointerEvents = 'none'
+    active = { pull, pullOnLeave, onEscape, capture, hidden }
+    backdrop.hidden = false
+    trap.hidden = false
+    first().focus()
+  }
+
+  window.closeTrap = () => {
+    if (!active) return
+    document.removeEventListener('focusin', active.pull, active.capture)
+    document.removeEventListener('focusout', active.pullOnLeave)
+    document.removeEventListener('keydown', active.onEscape, true)
+    for (const node of active.hidden) {
+      node.inert = false
+      node.removeAttribute('aria-hidden')
+    }
+    document.body.style.pointerEvents = ''
+    active = null
+    trap.hidden = true
+    backdrop.hidden = true
+  }
+
+  document.getElementById('trap-close').addEventListener('click', () => window.closeTrap())
+
+  const native = document.getElementById('native')
+  const nested = document.getElementById('nested')
+  document.getElementById('open-native').addEventListener('click', () => native.showModal())
+  document.getElementById('open-nested').addEventListener('click', () => nested.showModal())
+  document.getElementById('native-close').addEventListener('click', () => native.close())
+  document.getElementById('nested-close').addEventListener('click', () => nested.close())
+  for (const dialog of [native, nested]) {
+    dialog.addEventListener('close', () => window.__events.push(`${dialog.id}-close`))
+    dialog.addEventListener('cancel', () => window.__events.push(`${dialog.id}-cancel`))
+  }
+</script>
+</body>
+</html>

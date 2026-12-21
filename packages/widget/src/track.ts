@@ -189,6 +189,16 @@ export type Tracked = { id: string; anchor: Anchor }
 
 export type AnchorStatus = 'pinned' | 'clipped' | 'hidden' | 'missing'
 
+const CLOSED_DIALOG = 'dialog:not([open]), [role="dialog"][hidden], [role="alertdialog"][hidden]'
+
+export function inClosedDialog(el: Element): boolean {
+  try {
+    return !!el.closest(CLOSED_DIALOG)
+  } catch {
+    return false
+  }
+}
+
 export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const cache = new Map<string, Element | null>()
   const visible = new Set<string>()
@@ -199,8 +209,10 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
       return el?.isConnected ? el : null
     },
     status(id: string): AnchorStatus {
-      if (!cache.get(id)?.isConnected) return 'missing'
+      const el = cache.get(id)
+      if (!el?.isConnected) return 'missing'
       if (visible.has(id)) return 'pinned'
+      if (inClosedDialog(el)) return 'missing'
       return clipped.has(id) ? 'clipped' : 'hidden'
     },
     points(threads: Tracked[], full: boolean): { id: string; x: number; y: number }[] {

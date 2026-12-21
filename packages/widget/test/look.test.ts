@@ -138,8 +138,16 @@ describe('the stylesheet', () => {
       LIST_INSET: '--stet-list-inset',
       PIN_SIZE: '--stet-pin-size',
       LABEL_ROOM: '--stet-label-room',
+      HIT_SIZE: '--stet-hit',
     }
-    const logicOnly = ['PHONE_BELOW', 'CLUSTER_RADIUS', 'TIP_GAP', 'TIP_EDGE']
+    const logicOnly = [
+      'PHONE_BELOW',
+      'CLUSTER_RADIUS',
+      'TIP_GAP',
+      'TIP_EDGE',
+      'TAP_SLOP',
+      'SHEET_CLEARANCE',
+    ]
     const values: Record<string, number> = { ...metrics }
     expect(Object.keys(values).sort()).toEqual([...Object.keys(inCss), ...logicOnly].sort())
     for (const [name, prop] of Object.entries(inCss)) {
@@ -262,5 +270,44 @@ describe('the stylesheet', () => {
     for (const theme of [light, dark]) {
       expect(ratio(theme, '--stet-cluster-text', '--stet-cluster')).toBeGreaterThanOrEqual(TEXT)
     }
+  })
+})
+
+describe('touch hit areas', () => {
+  const coarse = [...css.matchAll(/@media \(pointer: coarse\)/g)]
+    .map((m) => block(css, m.index ?? 0))
+    .join('\n')
+
+  it('gives every touch target a hit area of the shared size', () => {
+    expect(light['--stet-hit']).toBe(`${metrics.HIT_SIZE}px`)
+    const rule = block(coarse, coarse.indexOf('.bar button::after'))
+    expect(rule).toContain('width: max(100%, var(--stet-hit));')
+    expect(rule).toContain('height: max(100%, var(--stet-hit));')
+    const selectors = coarse.slice(
+      coarse.indexOf('.bar button::after'),
+      coarse.indexOf('{', coarse.indexOf('.bar button::after')),
+    )
+    for (const target of ['.bar button', '.pin', '.send', '.chip', '.tool-btn', 'button.icon']) {
+      expect(selectors, target).toContain(`${target}::after`)
+    }
+  })
+
+  it('spaces neighbouring targets so their hit areas do not overlap', () => {
+    for (const [group, control] of [
+      ['.bar', '--stet-control-lg'],
+      ['.head-actions', '--stet-control-md'],
+      ['.comment-tools', '--stet-control-sm'],
+    ]) {
+      const rule = block(coarse, coarse.indexOf(`${group} {`))
+      expect(rule, group).toContain(`gap: calc(var(--stet-hit) - var(${control}));`)
+    }
+  })
+
+  it('sets field text to 16 px on touch so the page never zooms', () => {
+    expect(light['--stet-text-field-touch']).toBe('16px')
+    expect(props(block(coarse, coarse.indexOf(':host')))['--stet-text-field']).toBe(
+      'var(--stet-text-field-touch)',
+    )
+    expect(block(css, css.search(/^\.field \{/m))).toContain('font-size: var(--stet-text-field);')
   })
 })

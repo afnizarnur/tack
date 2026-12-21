@@ -14,7 +14,14 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: '**/touch.spec.ts' },
+    {
+      name: 'touch',
+      use: { ...devices['iPhone 14'], browserName: 'chromium' },
+      testMatch: '**/touch.spec.ts',
+    },
+  ],
   webServer: [
     {
       name: 'api',

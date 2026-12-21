@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Config } from '../config'
+import { startDialogWatch } from '../dialogs'
 import { isSheet } from '../layout'
 import { personIndex } from '../people'
 import type { FocusRequest, State } from '../state'
 import { safe } from '../sync'
+import { watchPointerKind } from '../touch'
 import { clusterPins, startTracking } from '../track'
 import { Composer } from './Composer'
 import { canFocus } from './focus'
@@ -96,8 +98,20 @@ function useFocusRequests(state: State) {
   return ref
 }
 
+function useHostWatchers() {
+  useEffect(() => {
+    const stopDialogs = startDialogWatch()
+    const stopPointer = watchPointerKind()
+    return () => {
+      stopDialogs()
+      stopPointer()
+    }
+  }, [])
+}
+
 export function App({ state, config }: { state: State; config: Config }) {
   const appRef = useFocusRequests(state)
+  useHostWatchers()
   const booted = state.booted.value
   const error = state.error.value
   const draft = state.draft.value

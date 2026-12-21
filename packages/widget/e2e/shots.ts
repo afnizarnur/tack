@@ -404,5 +404,89 @@ for (const scheme of SCHEMES) {
       await expect(list.locator('.list-row')).toHaveCount(7)
       await shot(page, '09-list-phone', scheme)
     })
+
+    test(`phone toolbar, ${scheme}`, async ({ page }) => {
+      const setup = await pinsProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await expect(stet(page).getByRole('button', { name: 'Comment by Nico' })).toBeVisible()
+      await shot(page, '10-phone-toolbar', scheme)
+    })
+
+    test(`phone comment mode, element selected, ${scheme}`, async ({ page }) => {
+      const setup = await pinsProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await commentButton(page).tap()
+      const box = await page.locator('[data-testid="card-books"] h2').boundingBox()
+      if (!box) throw new Error('heading has no box')
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+      const composer = stet(page).getByRole('dialog', { name: 'New comment' })
+      await expect(composer).toBeVisible()
+      await composer
+        .getByRole('textbox', { name: 'Comment', exact: true })
+        .fill('Add the date of the first swap here.')
+      await settle(composer)
+      await shot(page, '11-phone-comment-mode-selected', scheme)
+    })
+
+    test(`phone thread sheet, ${scheme}`, async ({ page }) => {
+      const setup = await threadProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await stet(page).getByRole('button', { name: 'Comment by Nico' }).tap()
+      const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+      await expect(card.locator('article.comment')).toHaveCount(3)
+      await settle(card)
+      await shot(page, '12-phone-thread-sheet', scheme)
+    })
+
+    test(`phone list sheet, ${scheme}`, async ({ page }) => {
+      const setup = await listProject(page.request)
+      await page.addInitScript(
+        ({ key, seen }) => localStorage.setItem(`stet:seen:${key}`, JSON.stringify(seen)),
+        { key: setup.project.key, seen: setup.seen },
+      )
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await stet(page)
+        .getByRole('button', { name: /^Comments, \d+ open$/ })
+        .tap()
+      const list = stet(page).getByRole('dialog', { name: 'Comments' })
+      await expect(list.locator('.list-row')).toHaveCount(7)
+      await settle(list)
+      await shot(page, '13-phone-list-sheet', scheme)
+    })
+  })
+
+  test.describe(`desktop extras, ${scheme}`, () => {
+    test.use({ viewport: DESKTOP, deviceScaleFactor: 2 })
+
+    test(`commenting in a native dialog, ${scheme}`, async ({ page }) => {
+      const project = await newProject(page.request)
+      const who = people()
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.addInitScript(({ device, name }) => {
+        localStorage.setItem('stet:device', device)
+        localStorage.setItem('stet:name', name)
+      }, who.rodrigo)
+      await openWithReview(page, 'dialogs.html', { project })
+      await expect(commentButton(page)).toBeVisible()
+      await page.locator('#open-native').click()
+      await expect(page.locator('#native')).toBeVisible()
+      await page.keyboard.press('c')
+      const box = await page.locator('#native-text').boundingBox()
+      if (!box) throw new Error('text has no box')
+      await page.mouse.click(box.x + 40, box.y + box.height / 2)
+      const composer = stet(page).getByRole('dialog', { name: 'New comment' })
+      await composer
+        .getByRole('textbox', { name: 'Comment', exact: true })
+        .fill('Which emails? Say “new ventures and results”.')
+      await settle(composer)
+      await shot(page, '14-dialog-native', scheme)
+    })
+
+    test(`card with close, ${scheme}`, async ({ page }) => {
+      const card = await openThread(page, scheme)
+      await page.mouse.move(1, 1)
+      await expect(card.getByRole('button', { name: 'Close' })).toBeVisible()
+      await shot(page, '15-card-with-close', scheme)
+    })
   })
 }

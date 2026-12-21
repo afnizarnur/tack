@@ -1,4 +1,5 @@
 import type { State } from '../state'
+import { touchActive } from '../touch'
 import { COMMENT_KEY, ESCAPE_KEY, Keys } from './Keys'
 import { Tip } from './Tooltip'
 
@@ -64,12 +65,15 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
           )}
         </button>
       </Tip>
-      {commenting && (
-        <span class="bar-hint">
-          Click anything to comment
-          <Keys keys={[ESCAPE_KEY]} />
-        </span>
-      )}
+      {commenting &&
+        (touchActive.value ? (
+          <span class="bar-hint">Tap anything to comment</span>
+        ) : (
+          <span class="bar-hint">
+            Click anything to comment
+            <Keys keys={[ESCAPE_KEY]} />
+          </span>
+        ))}
     </div>
   )
 }

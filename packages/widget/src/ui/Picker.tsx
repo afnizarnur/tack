@@ -5,22 +5,15 @@ import { raiseHost } from '../host'
 import { clipCodePoints, safeText } from '../sanitize'
 import type { State } from '../state'
 import { safe } from '../sync'
+import { isTap, isTouchPointer, type PointerMark } from '../touch'
 import { LABEL_ROOM } from './metrics'
 
 const LABEL_TEXT = 24
-const SWALLOWED = [
-  'pointerdown',
-  'pointerup',
-  'mousedown',
-  'mouseup',
-  'dblclick',
-  'auxclick',
-  'contextmenu',
-] as const
+const SWALLOWED = ['mousedown', 'mouseup', 'dblclick', 'auxclick', 'contextmenu'] as const
 
 type Hover = { el: Element; rect: DOMRect; tag: string; text: string }
 
-function targetAt(x: number, y: number): Element | null {
+export function targetAt(x: number, y: number): Element | null {
   for (const el of document.elementsFromPoint(x, y)) {
     if (isInsideStetRoot(el)) continue
     const target = anchorTarget(el)
@@ -30,7 +23,7 @@ function targetAt(x: number, y: number): Element | null {
   return null
 }
 
-function labelText(el: Element): string {
+export function labelText(el: Element): string {
   const text = safeText(el)
   const clipped = clipCodePoints(text, LABEL_TEXT)
   return clipped.length < text.length ? `${clipped.trimEnd()}…` : clipped
@@ -39,6 +32,74 @@ function labelText(el: Element): string {
 function swallow(event: Event) {
   event.preventDefault()
   event.stopPropagation()
+}
+
+export function useTapPicking(
+  layerRef: { current: HTMLElement | null },
+  onTap: (x: number, y: number) => void,
+  active = true,
+) {
+  const tapRef = useRef(onTap)
+  tapRef.current = onTap
+  useLayoutEffect(() => {
+    const layer = layerRef.current
+    if (!layer || !active) return
+    let down: (PointerMark & { id: number }) | null = null
+    let scrolled = false
+    let tap: { x: number; y: number } | null = null
+    const run = () => {
+      const at = tap
+      tap = null
+      if (at) tapRef.current(at.x, at.y)
+    }
+    const onDown = safe((event: PointerEvent) => {
+      swallow(event)
+      tap = null
+      if (!isTouchPointer(event)) return
+      down = { x: event.clientX, y: event.clientY, t: event.timeStamp, id: event.pointerId }
+      scrolled = false
+    })
+    const onUp = safe((event: PointerEvent) => {
+      swallow(event)
+      const start = down
+      down = null
+      if (!start || start.id !== event.pointerId) return
+      const up = { x: event.clientX, y: event.clientY, t: event.timeStamp }
+      if (isTap(start, up, scrolled)) tap = { x: up.x, y: up.y }
+    })
+    const onCancel = safe(() => {
+      down = null
+      tap = null
+    })
+    const onTouchEnd = safe((event: TouchEvent) => {
+      if (!tap) return
+      if (event.cancelable) event.preventDefault()
+      run()
+    })
+    const onScroll = safe(() => {
+      if (down) scrolled = true
+    })
+    const onClick = safe((event: MouseEvent) => {
+      if (!tap && !isTouchPointer(event as PointerEvent)) return
+      swallow(event)
+      event.stopImmediatePropagation()
+      run()
+    })
+    layer.addEventListener('pointerdown', onDown)
+    layer.addEventListener('pointerup', onUp)
+    layer.addEventListener('pointercancel', onCancel)
+    layer.addEventListener('touchend', onTouchEnd, { passive: false })
+    layer.addEventListener('click', onClick)
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      layer.removeEventListener('pointerdown', onDown)
+      layer.removeEventListener('pointerup', onUp)
+      layer.removeEventListener('pointercancel', onCancel)
+      layer.removeEventListener('touchend', onTouchEnd)
+      layer.removeEventListener('click', onClick)
+      window.removeEventListener('scroll', onScroll, { capture: true })
+    }
+  }, [active])
 }
 
 export function Picker({ state }: { state: State }) {
@@ -69,11 +130,17 @@ export function Picker({ state }: { state: State }) {
     if (!frame.current) frame.current = requestAnimationFrame(safeMeasure)
   }
 
+  useTapPicking(layerRef, (x, y) => {
+    const el = targetAt(x, y)
+    if (el) state.pick(el, x, y)
+  })
+
   useLayoutEffect(() => {
     raiseHost()
     const layer = layerRef.current
     if (!layer) return
     const onMove = safe((event: PointerEvent) => {
+      if (isTouchPointer(event)) return
       pointer.current = { x: event.clientX, y: event.clientY }
       schedule()
     })

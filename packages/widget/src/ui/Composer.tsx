@@ -1,11 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
+import { isSheet } from '../layout'
 import { initials, personIndex } from '../people'
 import { cardOrigin, placeCard } from '../place'
 import { type Draft, type State, validBody, validName } from '../state'
+import { touchActive } from '../touch'
 import { pinPoint } from '../track'
+import { CloseButton } from './CloseButton'
 import { KeyHint, sendKeys } from './Keys'
+import { LABEL_ROOM } from './metrics'
+import { labelText, targetAt, useTapPicking } from './Picker'
 import { pinTransform } from './Pins'
+import { revealAboveSheet, useSheetViewport } from './sheet'
 
 function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null } {
   try {
@@ -48,6 +54,11 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   const canPost = !saving && validBody(body) && validName(authorName)
   const point = livePoint(draft)
   const me = state.me.value
+  const sheet = isSheet(innerWidth)
+  const touch = touchActive.value
+  const empty = body.trim() === '' && nameText.trim() === ''
+  const layerRef = useRef<HTMLDivElement>(null)
+  const [, setScrolled] = useState(0)
 
   const opened = useRef(false)
 
@@ -56,11 +67,30 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
     const first = opened.current ? bodyRef.current : (nameRef.current ?? bodyRef.current)
     opened.current = true
     first?.focus({ preventScroll: true })
+    if (sheet && revealAboveSheet(draft.el, cardRef.current)) setScrolled((n) => n + 1)
   }, [draft])
 
   useLayoutEffect(() => {
-    if (cardRef.current) place(cardRef.current, point)
+    const card = cardRef.current
+    if (!card) return
+    if (!sheet) {
+      place(card, point)
+      return
+    }
+    card.style.removeProperty('left')
+    card.style.removeProperty('top')
   })
+
+  useSheetViewport(cardRef, sheet)
+
+  useTapPicking(
+    layerRef,
+    (x, y) => {
+      const el = targetAt(x, y)
+      if (el) state.pick(el, x, y)
+    },
+    touch && empty,
+  )
 
   async function submit() {
     if (!canPost) return
@@ -83,8 +113,10 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   }
 
   const rect = point.rect
+  const label = touch && rect ? labelText(draft.el) : ''
   return (
     <>
+      {touch && empty && <div class="layer" ref={layerRef} />}
       {rect && (
         <div
           class="target"
@@ -94,7 +126,15 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             width: `${rect.width}px`,
             height: `${rect.height}px`,
           }}
-        />
+        >
+          {touch && (
+            <div class={rect.top < LABEL_ROOM ? 'label inside' : 'label'}>
+              <span class="tag">{draft.el.localName}</span>
+              {label && '  '}
+              {label && <span class="text">{label}</span>}
+            </div>
+          )}
+        </div>
       )}
       <span
         class="pin draft"
@@ -107,11 +147,19 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
       </span>
       <div
         ref={cardRef}
-        class="card composer"
+        class={sheet ? 'card composer sheet' : 'card composer'}
         role="dialog"
         aria-label="New comment"
         onKeyDown={onKeyDown}
       >
+        {sheet && (
+          <div class="card-head">
+            <span class="title">New comment</span>
+            <span class="head-actions">
+              <CloseButton disabled={saving} onClose={() => state.cancelDraft()} />
+            </span>
+          </div>
+        )}
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -156,15 +204,17 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             </p>
           )}
           <div class="actions">
-            <KeyHint keys={sendKeys()} text="to post" />
-            <button
-              type="button"
-              class="text"
-              disabled={saving}
-              onClick={() => state.cancelDraft()}
-            >
-              Cancel
-            </button>
+            {!touch && <KeyHint keys={sendKeys()} text="to post" />}
+            {!sheet && (
+              <button
+                type="button"
+                class="text"
+                disabled={saving}
+                onClick={() => state.cancelDraft()}
+              >
+                Cancel
+              </button>
+            )}
             <button type="submit" class="primary" disabled={!canPost} aria-busy={saving}>
               Post
             </button>

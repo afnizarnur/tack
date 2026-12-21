@@ -23,6 +23,7 @@ const REMOVED = new Set([
   'audio',
   'video',
   'math',
+  'stet-root',
 ])
 const ALLOWED_ATTRIBUTES = new Set([
   'id',

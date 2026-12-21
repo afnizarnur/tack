@@ -294,6 +294,7 @@ describe('send hints match the keys that send', () => {
             now: Date.now(),
             focusCard: () => {},
             cancelRef: { current: null },
+            onClose: () => {},
           }),
           root,
         ),

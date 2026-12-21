@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { safe } from '../sync'
+import { touchActive } from '../touch'
 import { Keys } from './Keys'
 import { TIP_EDGE as EDGE, TIP_GAP as GAP } from './metrics'
 
@@ -60,6 +61,7 @@ export function Tip({
 
   function show(now: boolean) {
     clear()
+    if (touchActive.value) return
     if (now) {
       setInstant(Date.now() - lastHidden < INSTANT_WITHIN_MS)
       setShown(true)

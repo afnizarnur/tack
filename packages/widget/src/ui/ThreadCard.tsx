@@ -12,11 +12,14 @@ import { type State, validBody, validName } from '../state'
 import { safe } from '../sync'
 import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
 import { relativeTime } from '../time'
+import { touchActive } from '../touch'
 import { type Cluster, pinPoint } from '../track'
+import { CloseButton } from './CloseButton'
 import { canFocus, inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
+import { revealAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
 type Target = { point: { x: number; y: number }; rect: Rect }
@@ -184,7 +187,9 @@ export function ThreadCard({
   const target = targetFor(state, clusters, elementFor)
   if (target) last.current = target
   const view = openId ? `thread ${openId}` : `list ${cluster?.join(' ') ?? ''}`
+  const sheet = isSheet(innerWidth)
   useResized(cardRef)
+  useSheetViewport(cardRef, sheet)
 
   useEffect(() => {
     const timer = setInterval(
@@ -197,11 +202,17 @@ export function ThreadCard({
   useLayoutEffect(() => {
     raiseHost()
     if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
+    if (sheet) revealAboveSheet(openId ? own : null, cardRef.current)
   }, [view])
 
   useLayoutEffect(() => {
     const card = cardRef.current
     if (!card) return
+    if (sheet) {
+      card.style.removeProperty('left')
+      card.style.removeProperty('top')
+      return
+    }
     const at = last.current ?? {
       point: { x: innerWidth - 16, y: 16 },
       rect: { left: innerWidth - 16, top: 16, width: 0, height: 0 },
@@ -233,7 +244,7 @@ export function ThreadCard({
   return (
     <div
       ref={cardRef}
-      class="card thread"
+      class={sheet ? 'card thread sheet' : 'card thread'}
       role="dialog"
       aria-label="Comment thread"
       tabIndex={-1}
@@ -247,6 +258,7 @@ export function ThreadCard({
           now={now}
           focusCard={focusCard}
           cancelRef={cancelRef}
+          onClose={state.close}
           tag={own?.localName}
         />
       ) : (
@@ -278,6 +290,9 @@ const ListView = memo(function ListView({
       <div class="card-head">
         <span class="title">
           {`${summaries.length} ${summaries.length === 1 ? 'comment' : 'comments'}`}
+        </span>
+        <span class="head-actions">
+          <CloseButton onClose={state.close} />
         </span>
       </div>
       <ul class="thread-list" ref={viewRef}>
@@ -351,6 +366,7 @@ export const ThreadView = memo(function ThreadView({
   focusCard,
   cancelRef,
   onBack,
+  onClose,
   lead,
   titleClass,
   tag,
@@ -361,6 +377,7 @@ export const ThreadView = memo(function ThreadView({
   focusCard: () => void
   cancelRef: { current: (() => boolean) | null }
   onBack?: () => void
+  onClose: () => void
   lead?: ComponentChildren
   titleClass?: string
   tag?: string
@@ -557,6 +574,7 @@ export const ThreadView = memo(function ThreadView({
               )}
             </span>
           )}
+          <CloseButton onClose={onClose} />
         </span>
       </div>
       {confirm?.kind === 'thread' && (
@@ -700,7 +718,7 @@ export const ThreadView = memo(function ThreadView({
             }}
           />
           <div class="reply-row">
-            <KeyHint keys={[ENTER_KEY]} text="to send" />
+            {!touchActive.value && <KeyHint keys={[ENTER_KEY]} text="to send" />}
             {reply.trim() !== '' && (
               <Tip label="Send">
                 <button

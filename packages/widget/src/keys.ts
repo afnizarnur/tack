@@ -1,3 +1,4 @@
+import { fromHost, relay } from './host'
 import type { Mode, State } from './state'
 import { safe } from './sync'
 
@@ -32,11 +33,42 @@ export function pageEscape(event: KeyboardEvent): boolean {
   return !isTextTarget(path[0])
 }
 
+function cloneKey(event: KeyboardEvent): KeyboardEvent {
+  return new KeyboardEvent(event.type, {
+    bubbles: event.bubbles,
+    cancelable: event.cancelable,
+    composed: false,
+    key: event.key,
+    code: event.code,
+    location: event.location,
+    repeat: event.repeat,
+    isComposing: event.isComposing,
+    keyCode: event.keyCode,
+    charCode: event.charCode,
+    which: event.which,
+    altKey: event.altKey,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    shiftKey: event.shiftKey,
+  })
+}
+
+function pageEscapeHandled(state: State): boolean {
+  if (state.escape()) return true
+  if (!state.draft.value || state.saving.value) return false
+  state.cancelDraft()
+  return true
+}
+
 export function installShortcut(state: State, enabled: boolean): () => void {
   const onKeyDown = safe((event: KeyboardEvent) => {
     const action = shortcutAction(event, state.mode.value, enabled)
     if (!action) {
-      if (pageEscape(event) && state.escape()) {
+      if (fromHost(event)) {
+        relay(event, () => cloneKey(event))
+        return
+      }
+      if (pageEscape(event) && pageEscapeHandled(state)) {
         event.preventDefault()
         event.stopPropagation()
       }

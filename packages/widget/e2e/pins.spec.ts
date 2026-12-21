@@ -852,6 +852,7 @@ test('the composer fits a phone-width viewport', async ({ page }) => {
   await openWithReview(page, 'placement.html')
   await ready(page)
   await pick(page, '#phone')
+  await composer(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   const card = await boxOf(composer(page))
   expect(inside(card, { width: 390, height: 844 })).toBe(true)
   expect(overlaps(card, await boxOf(page.locator('#phone')))).toBe(false)

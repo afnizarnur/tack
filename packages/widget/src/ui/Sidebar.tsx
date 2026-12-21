@@ -10,6 +10,8 @@ import { quoteFor, safeHref } from '../thread'
 
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
+import { CloseButton } from './CloseButton'
+import { useSheetViewport } from './sheet'
 import { composing, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
@@ -317,6 +319,8 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const detailId = docked ? state.openThreadId.value : null
   const myId = state.me.value?.id ?? null
   const seen = state.seenMap.value
+  const sheet = isSheet(innerWidth)
+  useSheetViewport(listRef, sheet)
 
   useEffect(() => {
     const timer = setInterval(
@@ -340,6 +344,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   }, [detailId])
 
   const focusList = useRef(() => listRef.current?.focus({ preventScroll: true })).current
+  const closeList = useRef(() => state.closeList(true)).current
 
   function openOnPage(id: string) {
     setWaiting(null)
@@ -354,7 +359,14 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   useEffect(() => {
     if (!waiting) return
     const timer = setTimeout(
-      safe(() => openOnPage(waiting)),
+      safe(() => {
+        if (cache.status(waiting) === 'pinned') {
+          openOnPage(waiting)
+          return
+        }
+        setWaiting(null)
+        state.openFromList(waiting, 'hidden')
+      }),
       SCROLL_WAIT_MS,
     )
     return () => clearTimeout(timer)
@@ -462,7 +474,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   return (
     <div
       ref={listRef}
-      class={isSheet(innerWidth) ? 'list sheet' : 'list'}
+      class={sheet ? 'list sheet' : 'list'}
       role="dialog"
       aria-label="Comments"
       tabIndex={-1}
@@ -477,6 +489,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           focusCard={focusList}
           cancelRef={cancelRef}
           onBack={() => state.backToList()}
+          onClose={closeList}
           titleClass="list-lead"
           tag={cache.element(detailId)?.localName}
           lead={
@@ -518,6 +531,9 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
                 </span>
               </button>
             </div>
+            <span class="list-close">
+              <CloseButton onClose={closeList} />
+            </span>
           </div>
           <div class="list-scroll" ref={scrollRef}>
             {body}

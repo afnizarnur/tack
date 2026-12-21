@@ -1,6 +1,7 @@
 import type { ThreadSummary } from '@stet/shared'
 import { useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
+import { isSheet } from '../layout'
 import { Avatar } from '../people'
 import type { State } from '../state'
 import { type Cluster, createAnchorCache } from '../track'
@@ -79,7 +80,13 @@ export function Pins({
               single ? `Comment by ${first.createdBy.name}` : `${cluster.ids.length} comments`
             }
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
-            onClick={() => state.pinClick(cluster.ids)}
+            onClick={() => {
+              if (single && resolved && state.listOpen.value && isSheet(innerWidth)) {
+                state.openFromList(first.id, 'sheet')
+                return
+              }
+              state.pinClick(cluster.ids)
+            }}
           >
             {single ? (
               <Avatar person={first.createdBy} size={28} muted={resolved} />
