@@ -8,6 +8,7 @@ async function setup() {
     'X-Stet-Review': p.reviewCode,
     'X-Stet-Device': crypto.randomUUID(),
     Origin: 'https://proto.pages.dev',
+    'CF-Connecting-IP': crypto.randomUUID(),
   }
   return { p, h }
 }
@@ -93,5 +94,38 @@ describe('gate', () => {
     const res = await post(h)
     expect(res.status).toBe(429)
     expect(await res.json()).toEqual({ error: 'rate_limited' })
+  })
+
+  it('rejects a device id that is not a UUID', async () => {
+    const { h } = await setup()
+    const res = await call('/v1/boot', { headers: { ...h, 'X-Stet-Device': 'not-a-uuid' } })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'device_required' })
+  })
+
+  it('throttles failed auth per IP', async () => {
+    const { h } = await setup()
+    const bad = { ...h, 'X-Stet-Review': 'wrong' }
+    for (let i = 0; i < 300; i++) expect((await call('/v1/boot', { headers: bad })).status).toBe(401)
+    const res = await call('/v1/boot', { headers: bad })
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ error: 'rate_limited' })
+  })
+
+  it('does not let a rotating device id escape the IP limit', async () => {
+    const { h } = await setup()
+    const fresh = () => ({ ...h, 'X-Stet-Device': crypto.randomUUID() })
+    for (let i = 0; i < 300; i++) expect((await post(fresh())).status).toBe(400)
+    const res = await post(fresh())
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ error: 'rate_limited' })
+  })
+
+  it('keeps IP buckets separate', async () => {
+    const { h } = await setup()
+    for (let i = 0; i < 301; i++) await call('/v1/boot', { headers: h })
+    expect((await call('/v1/boot', { headers: h })).status).toBe(429)
+    const other = { ...h, 'CF-Connecting-IP': crypto.randomUUID() }
+    expect((await call('/v1/boot', { headers: other })).status).toBe(200)
   })
 })

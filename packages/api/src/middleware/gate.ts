@@ -5,6 +5,8 @@ import { getProjectByKey, type ProjectRow } from '../services/projects'
 
 export type GateVariables = { project: ProjectRow; deviceId: string }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 async function safeEqual(a: string, b: string): Promise<boolean> {
   const enc = new TextEncoder()
   const [da, db] = await Promise.all([
@@ -19,6 +21,10 @@ async function safeEqual(a: string, b: string): Promise<boolean> {
 }
 
 export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }>(async (c, next) => {
+  const ip = c.req.header('CF-Connecting-IP') ?? ''
+  const ipLimit = await c.env.IP_LIMITER.limit({ key: ip })
+  if (!ipLimit.success) return c.json({ error: 'rate_limited' }, 429)
+
   const key = c.req.header('X-Stet-Key') ?? ''
   const project = key ? await getProjectByKey(c.env, key) : null
   if (!project) return c.json({ error: 'unknown_project' }, 404)
@@ -29,15 +35,14 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
   }
 
   const deviceId = c.req.header('X-Stet-Device') ?? ''
-  if (!deviceId) return c.json({ error: 'device_required' }, 400)
+  if (!UUID.test(deviceId)) return c.json({ error: 'device_required' }, 400)
 
   if (c.req.method !== 'GET') {
     const origin = c.req.header('Origin')
     if (!origin || !originAllowed(origin, project.allowedOrigins)) {
       return c.json({ error: 'origin_not_allowed' }, 403)
     }
-    const ip = c.req.header('CF-Connecting-IP') ?? ''
-    const { success } = await c.env.WRITE_LIMITER.limit({ key: deviceId + ip })
+    const { success } = await c.env.WRITE_LIMITER.limit({ key: `${deviceId}|${ip}` })
     if (!success) return c.json({ error: 'rate_limited' }, 429)
   }
 
