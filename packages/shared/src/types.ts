@@ -45,6 +45,15 @@ export const NewThreadInput = z.object({
 })
 export type NewThreadInput = z.infer<typeof NewThreadInput>
 
+export const NewCommentInput = z.object({
+  body: z.string().trim().min(1).max(5000),
+  authorName: z.string().trim().min(1).max(60),
+})
+export type NewCommentInput = z.infer<typeof NewCommentInput>
+
+export const EditCommentInput = z.object({ body: z.string().trim().min(1).max(5000) })
+export type EditCommentInput = z.infer<typeof EditCommentInput>
+
 export const Thread = z.object({
   id: z.string(),
   pagePath: z.string(),

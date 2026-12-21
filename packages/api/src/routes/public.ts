@@ -1,9 +1,17 @@
-import { Kind, NewThreadInput } from '@stet/shared'
-import { Hono } from 'hono'
+import { EditCommentInput, Kind, NewCommentInput, NewThreadInput } from '@stet/shared'
+import { type Context, Hono } from 'hono'
 import type { Env } from '../env'
+import { ServiceError } from '../lib/errors'
 import { type GateVariables, gate } from '../middleware/gate'
-import { findDeviceAuthor } from '../services/authors'
-import { createThread, getThread, listThreads, type ThreadFilter } from '../services/threads'
+import { type Actor, findDeviceAuthor } from '../services/authors'
+import { addComment, deleteComment, editComment } from '../services/comments'
+import {
+  createThread,
+  deleteThread,
+  getThread,
+  listThreads,
+  type ThreadFilter,
+} from '../services/threads'
 
 export const publicRoutes = new Hono<{ Bindings: Env; Variables: GateVariables }>()
 
@@ -59,3 +67,64 @@ publicRoutes.get('/threads/:id', async (c) => {
   if (!thread) return c.json({ error: 'not_found' }, 404)
   return c.json(thread)
 })
+
+type Ctx = Context<{ Bindings: Env; Variables: GateVariables }>
+
+const deviceActor = (c: Ctx, name = ''): Actor => ({
+  kind: 'device',
+  deviceId: c.get('deviceId'),
+  name,
+})
+
+async function guarded(c: Ctx, run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run()
+  } catch (e) {
+    if (e instanceof ServiceError) return c.json({ error: e.code }, e.status)
+    throw e
+  }
+}
+
+publicRoutes.post('/threads/:id/comments', (c) =>
+  guarded(c, async () => {
+    const parsed = NewCommentInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const comment = await addComment(
+      c.env,
+      c.get('project'),
+      deviceActor(c, parsed.data.authorName),
+      c.req.param('id'),
+      parsed.data.body,
+    )
+    return c.json(comment, 201)
+  }),
+)
+
+publicRoutes.patch('/comments/:id', (c) =>
+  guarded(c, async () => {
+    const parsed = EditCommentInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const comment = await editComment(
+      c.env,
+      c.get('project'),
+      deviceActor(c),
+      c.req.param('id'),
+      parsed.data.body,
+    )
+    return c.json(comment)
+  }),
+)
+
+publicRoutes.delete('/comments/:id', (c) =>
+  guarded(c, async () => {
+    await deleteComment(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
+    return c.body(null, 204)
+  }),
+)
+
+publicRoutes.delete('/threads/:id', (c) =>
+  guarded(c, async () => {
+    await deleteThread(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
+    return c.body(null, 204)
+  }),
+)

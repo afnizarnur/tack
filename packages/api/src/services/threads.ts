@@ -11,8 +11,10 @@ import { alias } from 'drizzle-orm/sqlite-core'
 import { db } from '../db/client'
 import { authors, comments, events, threads } from '../db/schema'
 import type { Env } from '../env'
+import { notFound, notYours } from '../lib/errors'
 import { newId } from '../lib/ids'
 import { type Actor, ensureAuthor } from './authors'
+import { resolveActorAuthor } from './comments'
 import type { ProjectRow } from './projects'
 
 const TEXT_CAP = 500
@@ -197,4 +199,35 @@ export async function getThread(
       createdAt: e.createdAt,
     })),
   }
+}
+
+export async function deleteThread(
+  env: Env,
+  project: ProjectRow,
+  actor: Actor,
+  threadId: string,
+): Promise<void> {
+  const d = db(env)
+  const found = await d
+    .select({ createdBy: threads.createdBy })
+    .from(threads)
+    .where(
+      and(eq(threads.id, threadId), eq(threads.projectId, project.id), isNull(threads.deletedAt)),
+    )
+    .limit(1)
+  if (!found[0]) throw notFound()
+  const author = await resolveActorAuthor(env, project, actor)
+  if (actor.kind === 'device' && found[0].createdBy !== author.id) throw notYours()
+
+  const now = Date.now()
+  await d.batch([
+    d.update(threads).set({ deletedAt: now, lastActivityAt: now }).where(eq(threads.id, threadId)),
+    d.insert(events).values({
+      id: newId(),
+      threadId,
+      actorId: author.id,
+      type: 'deleted',
+      createdAt: now,
+    }),
+  ])
 }
