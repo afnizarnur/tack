@@ -4,6 +4,8 @@ import {
   NewCommentInput,
   NewThreadInput,
   originAllowed,
+  ReactionInput,
+  RemoveReactionInput,
   ReopenThreadInput,
   ResolveThreadInput,
   SaveChangesInput,
@@ -15,6 +17,7 @@ import { ServiceError } from '../lib/errors'
 import { type GateVariables, gate } from '../middleware/gate'
 import { type Actor, findDeviceAuthor } from '../services/authors'
 import { addComment, deleteComment, editComment } from '../services/comments'
+import { setReaction } from '../services/reactions'
 import {
   createThread,
   deleteThread,
@@ -209,5 +212,37 @@ publicRoutes.put('/threads/:id/resolved-changes', (c) =>
       parsed.data.changes,
     )
     return c.json(thread)
+  }),
+)
+
+publicRoutes.put('/comments/:id/reactions', (c) =>
+  guarded(c, async () => {
+    const parsed = ReactionInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const comment = await setReaction(
+      c.env,
+      c.get('project'),
+      deviceActor(c, parsed.data.authorName),
+      c.req.param('id'),
+      parsed.data.emoji,
+      true,
+    )
+    return c.json(comment)
+  }),
+)
+
+publicRoutes.delete('/comments/:id/reactions', (c) =>
+  guarded(c, async () => {
+    const parsed = RemoveReactionInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const comment = await setReaction(
+      c.env,
+      c.get('project'),
+      deviceActor(c),
+      c.req.param('id'),
+      parsed.data.emoji,
+      false,
+    )
+    return c.json(comment)
   }),
 )

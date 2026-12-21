@@ -8,7 +8,15 @@ export type Actor =
   | { kind: 'device'; deviceId: string; name: string }
   | { kind: 'token'; tokenId: string; ownerName: string }
 
-export type AuthorRef = { id: string; name: string }
+export type AuthorRef = { id: string; name: string; isAgent: boolean }
+
+export const isAgentAuthor = (tokenId: string | null | undefined): boolean => Boolean(tokenId)
+
+export const toPerson = (id: string, name: string | null, tokenId: string | null): AuthorRef => ({
+  id,
+  name: name ?? '',
+  isAgent: isAgentAuthor(tokenId),
+})
 
 export async function findDeviceAuthor(
   env: Env,
@@ -16,11 +24,11 @@ export async function findDeviceAuthor(
   deviceId: string,
 ): Promise<AuthorRef | null> {
   const rows = await db(env)
-    .select({ id: authors.id, name: authors.name })
+    .select({ id: authors.id, name: authors.name, tokenId: authors.tokenId })
     .from(authors)
     .where(and(eq(authors.projectId, projectId), eq(authors.deviceId, deviceId)))
     .limit(1)
-  return rows[0] ?? null
+  return rows[0] ? toPerson(rows[0].id, rows[0].name, rows[0].tokenId) : null
 }
 
 export async function ensureAuthor(env: Env, projectId: string, actor: Actor): Promise<AuthorRef> {
@@ -49,5 +57,5 @@ export async function ensureAuthor(env: Env, projectId: string, actor: Actor): P
   if (row.name !== name) {
     await d.update(authors).set({ name }).where(eq(authors.id, row.id))
   }
-  return { id: row.id, name }
+  return toPerson(row.id, name, row.tokenId)
 }

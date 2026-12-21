@@ -51,6 +51,7 @@ describe('mcp server', () => {
       'get_thread',
       'list_projects',
       'list_threads',
+      'react',
       'reopen',
       'reply',
       'resolve',
@@ -296,6 +297,6 @@ describe('/mcp over http', () => {
     })
     expect(init.result.serverInfo.name).toBe('stet')
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-    expect(list.result.tools).toHaveLength(10)
+    expect(list.result.tools).toHaveLength(11)
   })
 })

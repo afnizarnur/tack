@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ReactionSummary } from './reactions'
 
 export const Kind = z.enum(['copy', 'layout', 'visual', 'motion', 'question', 'keep'])
 export type Kind = z.infer<typeof Kind>
@@ -6,7 +7,8 @@ export type Kind = z.infer<typeof Kind>
 export const Theme = z.enum(['light', 'dark'])
 export type Theme = z.infer<typeof Theme>
 
-const Person = z.object({ id: z.string(), name: z.string() })
+export const Person = z.object({ id: z.string(), name: z.string(), isAgent: z.boolean() })
+export type Person = z.infer<typeof Person>
 const Viewport = z.object({
   width: z.number().int().min(1).max(20000),
   height: z.number().int().min(1).max(20000),
@@ -121,6 +123,7 @@ export const Comment = z.object({
   createdAt: z.number(),
   editedAt: z.number().nullable(),
   mine: z.boolean(),
+  reactions: z.array(ReactionSummary),
 })
 export type Comment = z.infer<typeof Comment>
 
