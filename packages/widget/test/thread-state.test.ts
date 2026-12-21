@@ -461,6 +461,58 @@ describe('deleting the last comment', () => {
 })
 
 describe('cluster list failures', () => {
+  it('fills a row whose fetch returns after the cluster was closed and reopened', async () => {
+    const { state, api, threads } = setup()
+    const slow = deferred<ThreadDetail>()
+    api.getThread.mockImplementation(async (id: string) =>
+      id === 't1' ? slow.promise : threads[id],
+    )
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.close()
+    state.pinClick(['t1', 't2'])
+    await flush()
+    expect(api.getThread.mock.calls.filter(([id]) => id === 't1')).toHaveLength(1)
+    expect(state.listDetails.value.t1).toBeUndefined()
+    slow.resolve(threads.t1)
+    await flush()
+    expect(state.listDetails.value.t1).toBe(threads.t1)
+  })
+
+  it('shows Retry for a row whose fetch fails after the cluster was closed and reopened', async () => {
+    const { state, api, threads } = setup()
+    const slow = deferred<ThreadDetail>()
+    api.getThread.mockImplementation(async (id: string) =>
+      id === 't1' ? slow.promise : threads[id],
+    )
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.close()
+    state.pinClick(['t1', 't2'])
+    slow.reject(new ApiError(0, 'network'))
+    await flush()
+    expect(state.listFailed.value).toEqual(['t1'])
+  })
+
+  it('fetches the rows that have no detail when going back to the cluster', async () => {
+    const { state, api, threads } = setup()
+    const slow = deferred<ThreadDetail>()
+    api.getThread.mockImplementation(async (id: string) =>
+      id === 't1' ? slow.promise : threads[id],
+    )
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.open('t2')
+    await flush()
+    slow.reject(new ApiError(0, 'network'))
+    await flush()
+    expect(state.listDetails.value.t1).toBeUndefined()
+    api.getThread.mockImplementation(async (id: string) => threads[id])
+    state.back()
+    await flush()
+    expect(state.listDetails.value.t1).toBe(threads.t1)
+  })
+
   it('marks a row that failed to load and retries it', async () => {
     const { state, api } = setup()
     api.getThread.mockRejectedValueOnce(new ApiError(0, 'network'))

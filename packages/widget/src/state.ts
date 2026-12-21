@@ -394,7 +394,6 @@ export function createState() {
   function openList(ids: string[]) {
     generation++
     cardFocus.value++
-    const gen = generation
     openCluster.value = ids
     openThreadId.value = null
     openDetail.value = null
@@ -402,10 +401,14 @@ export function createState() {
     threadBusy.value = false
     threadError.value = null
     listFailed.value = []
-    for (const id of ids) fetchListItem(id, gen)
+    for (const id of ids) fetchListItem(id)
   }
 
-  function fetchListItem(id: string, gen: number) {
+  function inOpenCluster(id: string): boolean {
+    return !!openCluster.value?.includes(id)
+  }
+
+  function fetchListItem(id: string) {
     if (!api || fetching.has(id)) return
     fetching.add(id)
     listFailed.value = listFailed.value.filter((other) => other !== id)
@@ -416,23 +419,27 @@ export function createState() {
           if (stopped) return
           staleIds.delete(id)
           upsertSummary(thread)
-          if (gen === generation || listDetails.value[id]) {
+          if (inOpenCluster(id) || listDetails.value[id]) {
             listDetails.value = { ...listDetails.value, [id]: thread }
           }
         },
         (e) => {
           if (stopped) return
           if (isMissing(e)) removeThread(id)
-          else if (gen === generation) listFailed.value = [...listFailed.value, id]
+          else if (inOpenCluster(id) && !listFailed.value.includes(id)) {
+            listFailed.value = [...listFailed.value, id]
+          }
         },
       )
       .catch(report)
       .finally(() => fetching.delete(id))
   }
 
-  function refetchStaleShown() {
+  function refetchShown(missing: boolean) {
     if (openThreadId.value) return
-    for (const id of openCluster.value ?? []) if (staleIds.has(id)) fetchListItem(id, generation)
+    for (const id of openCluster.value ?? []) {
+      if (staleIds.has(id) || (missing && !listDetails.value[id])) fetchListItem(id)
+    }
   }
 
   async function recover(error: unknown, id: string, gen: number) {
@@ -528,7 +535,7 @@ export function createState() {
     listFailed,
     drafts,
     retryListItem(id: string) {
-      if (openCluster.value?.includes(id)) fetchListItem(id, generation)
+      if (inOpenCluster(id)) fetchListItem(id)
     },
     setReply(threadId: string, text: string) {
       drafts.value = withReply(drafts.value, threadId, text)
@@ -639,7 +646,7 @@ export function createState() {
         return
       }
       if (!openId) {
-        refetchStaleShown()
+        refetchShown(false)
         return
       }
       if (newer(openId)) return
@@ -713,7 +720,7 @@ export function createState() {
       openDetail.value = null
       threadBusy.value = false
       threadError.value = null
-      refetchStaleShown()
+      refetchShown(true)
     },
     pinClick(ids: string[]) {
       if (mode.value === 'comment' || ids.length === 0) return
