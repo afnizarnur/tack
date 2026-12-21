@@ -486,6 +486,7 @@ describe('resolveAnchor', () => {
       { selector: '[data-testid="b"]', text: 'Beta', offsetX: 0, offsetY: 0 },
       document,
     )
+    expect(loose).toBe(real)
     expect(host.contains(loose)).toBe(false)
   })
 
@@ -631,6 +632,24 @@ describe('hardening', () => {
       'body > p:nth-of-type(1) > ',
       'body > p:nth-of-type(x)',
       'body > p:nth-of-type(1):has(a)',
+      '#a,*',
+      '#a>b',
+      '#x:has(*)',
+      'body > a,*:nth-of-type(1)',
+      'body > p[x]:nth-of-type(1)',
+      'body  p:nth-of-type(1)',
+      'body > p:nth-of-type(1) p:nth-of-type(1)',
+      'body > p:nth-of-type(0)',
+      'body > p:nth-of-type(12345678)',
+      '#a > ',
+      '[data-testid="a"]x',
+      '[data-foo="a"]',
+      'body > p:nth-child(1)',
+      'body > *:nth-of-type(1)',
+      'html, body',
+      'body >\np:nth-of-type(1)',
+      'body > p:nth-of-type(1)\n',
+      'bodyx > p:nth-of-type(1)',
     ]) {
       expect(isOwnSelector(bad), bad).toBe(false)
     }
@@ -668,5 +687,96 @@ describe('hardening', () => {
       offsetX: 50,
       offsetY: 50,
     })
+  })
+
+  test('isOwnSelector accepts valid shapes', () => {
+    for (const ok of [
+      'html',
+      'body',
+      '#a',
+      'body > p:nth-of-type(1)',
+      'body p:nth-of-type(1) > b:nth-of-type(1234567)',
+      '#a > b:nth-of-type(2)',
+      '[data-id="x"] > b:nth-of-type(2)',
+      '#\\31 a > b:nth-of-type(2)',
+    ]) {
+      expect(isOwnSelector(ok), ok).toBe(true)
+    }
+  })
+
+  test('generator output is accepted by the checker for awkward values', () => {
+    const base = [
+      'a"b',
+      "a'b",
+      'a\\b',
+      'a b',
+      'a:b',
+      'a[b]',
+      'a,b',
+      'a>b',
+      '1abc',
+      '-1abc',
+      '--x',
+      'é日本語',
+      'smile😀',
+      '\u0001ctl',
+      'a\tb',
+      'x.y',
+      '#hash',
+      'a+b~c',
+      'a(b)',
+      '*',
+    ]
+    const values = new Set<string>()
+    for (const b of base) {
+      for (const [pre, post] of [
+        ['', ''],
+        ['x', ''],
+        ['', 'x'],
+        ['q-', '-z'],
+        ['9', ''],
+        ['-', '5'],
+        ['a', ''],
+        ['', '1'],
+        ['z', ' '],
+        ['é', 'é'],
+      ]) {
+        values.add(pre + b + post)
+      }
+      values.add(`${b}${b}`)
+    }
+    expect(values.size).toBeGreaterThanOrEqual(200)
+    let n = 0
+    for (const value of values) {
+      expect(isOwnSelector(`#${CSS.escape(value)}`), value).toBe(true)
+      expect(isOwnSelector(`[data-testid="${CSS.escape(value)}"] > b:nth-of-type(1)`), value).toBe(
+        true,
+      )
+      for (const mode of ['id', 'testid']) {
+        document.body.innerHTML = '<div><b>c</b></div>'
+        const parent = document.querySelector('div') as Element
+        if (mode === 'id') parent.id = value
+        else parent.setAttribute('data-testid', value)
+        const child = document.querySelector('b') as Element
+        for (const el of [parent, child]) {
+          const selector = selectorFor(el)
+          expect(isOwnSelector(selector), `${mode} ${value} -> ${selector}`).toBe(true)
+          n++
+        }
+      }
+    }
+    expect(n).toBeGreaterThanOrEqual(800)
+  })
+
+  test('a foreign comma selector with no stable id resolves to null', () => {
+    expect(
+      resolveAnchor({ selector: '#a,*', text: '', offsetX: 0, offsetY: 0 }, document),
+    ).toBeNull()
+  })
+
+  test('a tag name over 2000 characters gives an empty selector', () => {
+    const el = document.createElement(`x-${'a'.repeat(2100)}`)
+    document.body.append(el)
+    expect(selectorFor(el)).toBe('')
   })
 })

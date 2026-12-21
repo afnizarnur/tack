@@ -108,70 +108,94 @@ export function selectorFor(el: Element): string {
     }
   }
 
-  return pathFromTop(el)
+  const path = pathFromTop(el)
+  return path.length <= MAX_SELECTOR ? path : ''
 }
 
-const HEX = /[0-9a-fA-F]/
+const MAX_TAG_DIGITS = 7
 
-function skipEscaped(s: string, i: number): number {
-  if (s[i] !== '\\') return i + 1
-  let j = i + 1
-  if (j >= s.length) return j
-  if (HEX.test(s[j])) {
-    let digits = 0
-    while (j < s.length && digits < 6 && HEX.test(s[j])) {
-      j++
-      digits++
+function isHex(c: number): boolean {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)
+}
+
+function isIdentChar(c: number): boolean {
+  return (
+    (c >= 48 && c <= 57) ||
+    (c >= 65 && c <= 90) ||
+    (c >= 97 && c <= 122) ||
+    c === 45 ||
+    c === 95 ||
+    c >= 0x80
+  )
+}
+
+function scanIdent(s: string, start: number): number {
+  let i = start
+  while (i < s.length) {
+    const c = s.codePointAt(i) as number
+    if (c === 92) {
+      const next = s.codePointAt(i + 1)
+      if (next === undefined || next === 10 || next === 13 || next === 12) return -1
+      if (isHex(next)) {
+        i += 1
+        let digits = 0
+        while (i < s.length && digits < 6 && isHex(s.charCodeAt(i))) {
+          i++
+          digits++
+        }
+        if (s[i] === ' ') i++
+      } else {
+        i += 1 + (next > 0xffff ? 2 : 1)
+      }
+    } else if (isIdentChar(c)) {
+      i += c > 0xffff ? 2 : 1
+    } else {
+      break
     }
-    if (s[j] === ' ') j++
-    return j
   }
-  return j + 1
+  return i
 }
 
-function skipIdent(s: string, i: number, stops: string): number {
-  let j = i
-  while (j < s.length && !stops.includes(s[j])) j = skipEscaped(s, j)
-  return j
-}
-
-function skipFirst(s: string): number {
+function scanFirst(s: string): number {
   for (const tag of ['html', 'body']) {
-    if (s.startsWith(tag) && (s.length === tag.length || s[tag.length] === ' ')) return tag.length
+    if (s.startsWith(tag)) return tag.length
   }
   if (s[0] === '#') {
-    const end = skipIdent(s, 1, ' ')
+    const end = scanIdent(s, 1)
     return end > 1 ? end : -1
   }
   for (const attr of STABLE_ATTRIBUTES) {
     const open = `[${attr}="`
     if (!s.startsWith(open)) continue
-    const end = skipIdent(s, open.length, '"')
-    return s.startsWith('"]', end) ? end + 2 : -1
+    const end = scanIdent(s, open.length)
+    return end >= 0 && s.startsWith('"]', end) ? end + 2 : -1
   }
   return -1
 }
 
-function skipStep(s: string, i: number): number {
-  const nameEnd = skipIdent(s, i, ':')
-  if (nameEnd === i || !s.startsWith(':nth-of-type(', nameEnd)) return -1
-  let j = nameEnd + ':nth-of-type('.length
-  const digitsStart = j
-  while (j < s.length && s[j] >= '0' && s[j] <= '9') j++
-  return j > digitsStart && s[j] === ')' ? j + 1 : -1
+function scanStep(s: string, start: number): number {
+  const nameEnd = scanIdent(s, start)
+  if (nameEnd <= start || !s.startsWith(':nth-of-type(', nameEnd)) return -1
+  let i = nameEnd + ':nth-of-type('.length
+  const digitsStart = i
+  if (s[i] < '1' || s[i] > '9') return -1
+  while (i < s.length && i - digitsStart < MAX_TAG_DIGITS && s[i] >= '0' && s[i] <= '9') i++
+  return s[i] === ')' ? i + 1 : -1
 }
 
 export function isOwnSelector(selector: string): boolean {
   if (typeof selector !== 'string' || selector.length === 0 || selector.length > MAX_SELECTOR) {
     return false
   }
-  let i = skipFirst(selector)
+  let i = scanFirst(selector)
   if (i < 0) return false
+  let first = true
   while (i < selector.length) {
     if (selector.startsWith(' > ', i)) i += 3
-    else if (selector[i] === ' ') i += 1
+    else if (first && selector[i] === ' ') i += 1
     else return false
-    i = skipStep(selector, i)
+    first = false
+    i = scanStep(selector, i)
     if (i < 0) return false
   }
   return true
