@@ -80,16 +80,15 @@ const MAX_USER_AGENT = 512
 
 export function saveErrorText(error: unknown): string {
   if (!(error instanceof ApiError)) return SAVE_ERROR
-  if (error.status === 403 && error.code === 'origin_not_allowed') {
-    return `Comments can't be saved from this address. Ask the project owner to add ${location.origin} to the project.`
-  }
-  if (
-    error.status === 400 &&
-    error.code === 'invalid_input' &&
-    location.protocol !== 'http:' &&
-    location.protocol !== 'https:'
-  ) {
+  const refusedOrigin = error.status === 403 && error.code === 'origin_not_allowed'
+  const badInput = error.status === 400 && error.code === 'invalid_input'
+  const web = location.protocol === 'http:' || location.protocol === 'https:'
+  if (!web && (refusedOrigin || badInput)) {
     return "Comments can't be saved from a page opened as a file."
+  }
+  if (refusedOrigin && location.origin === 'null') return "Comments can't be saved from this page."
+  if (refusedOrigin) {
+    return `Comments can't be saved from this address. Ask the project owner to add ${location.origin} to the project.`
   }
   if (error.status === 429) return 'Too many changes at once. Try again in a minute.'
   return SAVE_ERROR

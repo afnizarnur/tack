@@ -344,10 +344,25 @@ describe('saveErrorText', () => {
     )
   })
 
-  it('explains a page opened as a file', () => {
+  it('explains a page opened as a file when its null origin is refused', () => {
+    window.happyDOM.setURL('file:///Users/me/proto/index.html')
+    expect(saveErrorText(new ApiError(403, 'origin_not_allowed'))).toBe(
+      "Comments can't be saved from a page opened as a file.",
+    )
+  })
+
+  it('explains a page opened as a file when its input is refused', () => {
     window.happyDOM.setURL('file:///Users/me/proto/index.html')
     expect(saveErrorText(new ApiError(400, 'invalid_input'))).toBe(
       "Comments can't be saved from a page opened as a file.",
+    )
+  })
+
+  it('does not ask to add a null origin from a sandboxed page', () => {
+    window.happyDOM.setURL('https://proto.example.dev/')
+    vi.spyOn(location, 'origin', 'get').mockReturnValue('null')
+    expect(saveErrorText(new ApiError(403, 'origin_not_allowed'))).toBe(
+      "Comments can't be saved from this page.",
     )
   })
 
