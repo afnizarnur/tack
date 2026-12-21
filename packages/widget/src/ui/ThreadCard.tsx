@@ -1,4 +1,4 @@
-import type { Comment, ReactionEmoji, ReactionSummary } from '@stet/shared'
+import type { Comment, ReactionEmoji, ReactionSummary, ThreadSummary } from '@stet/shared'
 import { REACTIONS } from '@stet/shared/reaction-list'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -6,40 +6,71 @@ import { resolveAnchor } from '../anchor/resolve'
 import { draftFor } from '../drafts'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
-import { Avatar } from '../people'
+import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
-import { bodyParts, excerpt, historySentence, reactionNames } from '../thread'
+import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
 import { relativeTime } from '../time'
 import { type Cluster, pinPoint } from '../track'
+import { KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
+import { Tip } from './Tooltip'
 
 type Target = { point: { x: number; y: number }; rect: Rect }
 
 export const TICK_MS = 60_000
 const NO_IDS: string[] = []
+const UNKNOWN_TAG = 'element'
 
 export function composing(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229
 }
 
-function Icon({ d }: { d: string }) {
+function Icon({ children, class: className }: { children: ComponentChildren; class?: string }) {
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d={d} />
+    <svg class={className} viewBox="0 0 16 16" aria-hidden="true">
+      {children}
     </svg>
   )
 }
 
+const dot = (cx: number) => <circle cx={cx} cy="8" r="1" fill="currentColor" stroke="none" />
+
 const ICONS = {
-  check: 'M4.5 10.5 8 14l7.5-8',
-  reopen: 'M4 10a6 6 0 1 0 1.8-4.3M4 3.5v3h3',
-  more: 'M5 10h.01M10 10h.01M15 10h.01',
-  back: 'M12 4.5 6.5 10l5.5 5.5',
-  send: 'M10 15.5v-11M5.5 9 10 4.5 14.5 9',
-  smile:
-    'M16.5 10a6.5 6.5 0 1 1-4-6M7.5 12a3.5 3.5 0 0 0 5 0M7.5 8h.01M12.5 8h.01M15.5 2.5v4M13.5 4.5h4',
+  check: (
+    <>
+      <circle cx="8" cy="8" r="5.75" />
+      <path d="M5.75 8.1 7.3 9.65l2.95-3.15" />
+    </>
+  ),
+  reopen: <path d="M3.25 8a4.75 4.75 0 1 0 1.4-3.36M3.25 2.75v2.5h2.5" />,
+  more: (
+    <>
+      {dot(3.75)}
+      {dot(8)}
+      {dot(12.25)}
+    </>
+  ),
+  back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
+  send: <path d="M8 12.75v-9.5M4.25 7 8 3.25 11.75 7" />,
+  smile: (
+    <>
+      <path d="M13.7 7.25A5.75 5.75 0 1 1 8.75 2.3" />
+      <path d="M5.9 9.6c.5.65 1.25 1.05 2.1 1.05s1.6-.4 2.1-1.05M6 6.6v.05M9.9 6.6v.05M12.25 1.5v4M10.25 3.5h4" />
+    </>
+  ),
+  pencil: <path d="m10.25 2.75 3 3-7.5 7.5h-3v-3l7.5-7.5ZM8.75 4.25l3 3" />,
+  trash: (
+    <path d="M2.75 4.5h10.5M6.25 4.5V3h3.5v1.5M4 4.5l.55 8.1a1 1 0 0 0 1 .9h4.9a1 1 0 0 0 1-.9L12 4.5" />
+  ),
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="5.75" />
+      <path d="M8 5v3l2 1.25" />
+    </>
+  ),
+  chevron: <path d="M6.5 4.5 10 8l-3.5 3.5" />,
 }
 
 function widthBeside(card: HTMLElement): number {
@@ -110,6 +141,23 @@ function targetFor(
   return { point, rect: el.getBoundingClientRect() }
 }
 
+function useResized(ref: { current: HTMLElement | null }) {
+  const [, setSize] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver !== 'function') return
+    let last = -1
+    const observer = new ResizeObserver(() => {
+      const height = el.offsetHeight
+      if (height === last) return
+      last = height
+      setSize(height)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+}
+
 export function ThreadCard({
   state,
   clusters,
@@ -132,6 +180,7 @@ export function ThreadCard({
   const target = targetFor(state, clusters, elementFor)
   if (target) last.current = target
   const view = openId ? `thread ${openId}` : `list ${cluster?.join(' ') ?? ''}`
+  useResized(cardRef)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS)
@@ -160,6 +209,7 @@ export function ThreadCard({
     card.style.top = `${placement.y}px`
     card.style.transformOrigin = cardOrigin(placement, at.point)
     card.dataset.side = placement.side
+    card.dataset.enter ??= placement.side
   })
 
   function onKeyDown(event: KeyboardEvent) {
@@ -228,7 +278,7 @@ const ListView = memo(function ListView({
                 <Avatar person={thread.createdBy} />
                 <span class="row-text">
                   <span class="row-line">
-                    <span class="name">{thread.createdBy.name}</span>
+                    <PersonName person={thread.createdBy} />
                     <span class="meta">{relativeTime(thread.createdAt, now)}</span>
                   </span>
                   <span class={broken ? 'row-excerpt meta' : 'row-excerpt'}>
@@ -253,6 +303,27 @@ const ListView = memo(function ListView({
   )
 })
 
+export function ElementTitle({
+  thread,
+  class: extra,
+}: {
+  thread: Pick<ThreadSummary, 'element' | 'anchor'>
+  class?: string
+}) {
+  const quote = quoteFor(thread)
+  const tag = elementTag(thread.anchor.selector)
+  return (
+    <span class={extra ? `head-title ${extra}` : 'head-title'}>
+      {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{tag}</span>}
+      {!quote.isTag && <span class="quote">{quote.text}</span>}
+    </span>
+  )
+}
+
+function updatesText(count: number): string {
+  return `${count} ${count === 1 ? 'update' : 'updates'}`
+}
+
 type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
 type Pending =
   | { kind: 'reply' }
@@ -267,6 +338,7 @@ export const ThreadView = memo(function ThreadView({
   cancelRef,
   onBack,
   lead,
+  titleClass,
 }: {
   state: State
   threadId: string
@@ -275,6 +347,7 @@ export const ThreadView = memo(function ThreadView({
   cancelRef: { current: (() => boolean) | null }
   onBack?: () => void
   lead?: ComponentChildren
+  titleClass?: string
 }) {
   const detail = state.openDetail.value?.id === threadId ? state.openDetail.value : null
   const summary = state.threads.value.find((t) => t.id === threadId)
@@ -378,53 +451,55 @@ export const ThreadView = memo(function ThreadView({
   }
 
   const menuId = `more-${threadId}`
+  const statusLabel = resolved ? 'Reopen' : 'Resolve'
 
   return (
     <div class="thread-view">
       <div class="card-head">
         {(onBack || state.openCluster.value) && (
-          <button
-            type="button"
-            class="icon"
-            aria-label="Back"
-            onClick={() => (onBack ? onBack() : state.back())}
-          >
-            <Icon d={ICONS.back} />
-          </button>
+          <Tip label="Back" side="bottom">
+            <button
+              type="button"
+              class="icon"
+              aria-label="Back"
+              onClick={() => (onBack ? onBack() : state.back())}
+            >
+              <Icon>{ICONS.back}</Icon>
+            </button>
+          </Tip>
         )}
-        {head && (
-          <span class="head-text">
-            <span class="name">{head.createdBy.name}</span>
-            <span class="meta">{relativeTime(head.createdAt, now)}</span>
-          </span>
-        )}
+        {head && <ElementTitle thread={head} class={titleClass} />}
         <span class="head-actions">
-          <button
-            type="button"
-            class="icon"
-            aria-label={resolved ? 'Reopen' : 'Resolve'}
-            title={resolved ? 'Reopen' : 'Resolve'}
-            disabled={busy || !head}
-            onClick={() => withName({ kind: 'status' })}
-          >
-            <Icon d={resolved ? ICONS.reopen : ICONS.check} />
-          </button>
+          <Tip label={statusLabel} side="bottom">
+            <button
+              type="button"
+              class="icon"
+              aria-label={statusLabel}
+              disabled={busy || !head}
+              onClick={() => withName({ kind: 'status' })}
+            >
+              <Icon>{resolved ? ICONS.reopen : ICONS.check}</Icon>
+            </button>
+          </Tip>
           {creator && (
             <span class="menu-wrap">
-              <button
-                type="button"
-                class="icon"
-                aria-label="More"
-                aria-expanded={menuOpen}
-                aria-controls={menuId}
-                onClick={() => setMenuOpen(!menuOpen)}
-              >
-                <Icon d={ICONS.more} />
-              </button>
+              <Tip label="More" side="bottom">
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="More"
+                  aria-expanded={menuOpen}
+                  aria-controls={menuId}
+                  onClick={() => setMenuOpen(!menuOpen)}
+                >
+                  <Icon>{ICONS.more}</Icon>
+                </button>
+              </Tip>
               {menuOpen && (
                 <div class="menu" id={menuId}>
                   <button
                     type="button"
+                    class="menu-item"
                     onClick={() => {
                       setMenuOpen(false)
                       setConfirm({ kind: 'thread' })
@@ -501,7 +576,12 @@ export const ThreadView = memo(function ThreadView({
               aria-expanded={historyOpen}
               onClick={() => setHistoryOpen(!historyOpen)}
             >
+              <Icon>{ICONS.clock}</Icon>
               History
+              <span class="meta" aria-hidden="true">
+                {updatesText(detail.events.length)}
+              </span>
+              <Icon class="chev">{ICONS.chevron}</Icon>
             </button>
             {historyOpen && (
               <ol class="history-list">
@@ -546,7 +626,7 @@ export const ThreadView = memo(function ThreadView({
             <span>Add your name to continue.</span>
             <button
               type="button"
-              class="text"
+              class="text small"
               disabled={!validName(nameText) || busy}
               onClick={continueWithName}
             >
@@ -554,11 +634,12 @@ export const ThreadView = memo(function ThreadView({
             </button>
           </p>
         )}
-        <div class="reply-row">
+        <label class="reply-box">
           <textarea
             ref={replyRef}
             class="field reply-field"
             aria-label="Reply"
+            aria-keyshortcuts="Enter Meta+Enter Control+Enter"
             placeholder="Reply"
             rows={1}
             value={reply}
@@ -569,18 +650,23 @@ export const ThreadView = memo(function ThreadView({
               send()
             }}
           />
-          {reply.trim() !== '' && (
-            <button
-              type="submit"
-              class="send"
-              aria-label="Send"
-              disabled={busy || !validBody(reply)}
-              aria-busy={busy}
-            >
-              <Icon d={ICONS.send} />
-            </button>
-          )}
-        </div>
+          <div class="reply-row">
+            <KeyHint keys={sendKeys()} text="to send" />
+            {reply.trim() !== '' && (
+              <Tip label="Send">
+                <button
+                  type="submit"
+                  class="send"
+                  aria-label="Send"
+                  disabled={busy || !validBody(reply)}
+                  aria-busy={busy}
+                >
+                  <Icon>{ICONS.send}</Icon>
+                </button>
+              </Tip>
+            )}
+          </div>
+        </label>
         {error && (
           <p class="card-error" role="alert">
             {error}
@@ -677,151 +763,153 @@ export function CommentRow({
 }: CommentRowProps) {
   const editRef = useRef<HTMLTextAreaElement>(null)
   const isEditing = editing !== null
+  const canChange = comment.mine && !isEditing && !confirming && !locked
   useLayoutEffect(() => {
     if (isEditing) editRef.current?.focus({ preventScroll: true })
   }, [isEditing])
 
   return (
-    <article class="comment" data-comment={comment.id}>
-      <div class="comment-head">
-        <Avatar person={comment.author} />
-        <span class="name">{comment.author.name}</span>
-        <span class="meta">{relativeTime(comment.createdAt, now)}</span>
-        {comment.editedAt !== null && <span class="meta">edited</span>}
-        {comment.mine && !isEditing && !confirming && !locked && (
-          <span class="comment-actions">
-            <button type="button" class="text small" onClick={onEdit}>
-              Edit
-            </button>
-            <button type="button" class="text small" onClick={onDelete}>
-              Delete
-            </button>
-          </span>
+    <article
+      class={`comment${comment.mine ? ' own' : ''}${pickerOpen ? ' picking' : ''}`}
+      data-comment={comment.id}
+    >
+      <Avatar person={comment.author} />
+      <div class="comment-main">
+        <div class="comment-head">
+          <PersonName person={comment.author} />
+          <span class="meta">{relativeTime(comment.createdAt, now)}</span>
+          {comment.editedAt !== null && <span class="meta">edited</span>}
+        </div>
+        {isEditing ? (
+          <form
+            class="edit"
+            onSubmit={(event) => {
+              event.preventDefault()
+              onSave()
+            }}
+          >
+            <textarea
+              ref={editRef}
+              class="field"
+              aria-label="Edit comment"
+              rows={2}
+              value={editing}
+              onInput={(event) => onEditText(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  (event.metaKey || event.ctrlKey) &&
+                  !composing(event)
+                ) {
+                  event.preventDefault()
+                  onSave()
+                }
+              }}
+            />
+            <div class="actions">
+              <button type="button" class="text" onClick={onCancelEdit}>
+                Cancel
+              </button>
+              <button type="submit" class="primary" disabled={busy || !validBody(editing ?? '')}>
+                Save
+              </button>
+            </div>
+          </form>
+        ) : (
+          <Body text={comment.body} />
+        )}
+        {confirming && (
+          <ConfirmRow
+            text={confirmText}
+            busy={busy}
+            onCancel={onCancelDelete}
+            onConfirm={onConfirmDelete}
+          />
+        )}
+        <Reactions comment={comment} pickerOpen={pickerOpen} onReact={onReact} />
+      </div>
+      <div class="comment-tools">
+        <Tip label="Add reaction">
+          <button
+            type="button"
+            class="tool-btn add-reaction"
+            aria-label="Add reaction"
+            aria-expanded={pickerOpen}
+            onClick={onTogglePicker}
+          >
+            <Icon>{ICONS.smile}</Icon>
+          </button>
+        </Tip>
+        {canChange && (
+          <>
+            <Tip label="Edit">
+              <button type="button" class="tool-btn" aria-label="Edit" onClick={onEdit}>
+                <Icon>{ICONS.pencil}</Icon>
+              </button>
+            </Tip>
+            <Tip label="Delete">
+              <button type="button" class="tool-btn" aria-label="Delete" onClick={onDelete}>
+                <Icon>{ICONS.trash}</Icon>
+              </button>
+            </Tip>
+          </>
         )}
       </div>
-      {isEditing ? (
-        <form
-          class="edit"
-          onSubmit={(event) => {
-            event.preventDefault()
-            onSave()
-          }}
-        >
-          <textarea
-            ref={editRef}
-            class="field"
-            aria-label="Edit comment"
-            rows={2}
-            value={editing}
-            onInput={(event) => onEditText(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !composing(event)) {
-                event.preventDefault()
-                onSave()
-              }
-            }}
-          />
-          <div class="actions">
-            <button type="button" class="text" onClick={onCancelEdit}>
-              Cancel
-            </button>
-            <button type="submit" class="primary" disabled={busy || !validBody(editing ?? '')}>
-              Save
-            </button>
-          </div>
-        </form>
-      ) : (
-        <Body text={comment.body} />
-      )}
-      {confirming && (
-        <ConfirmRow
-          text={confirmText}
-          busy={busy}
-          onCancel={onCancelDelete}
-          onConfirm={onConfirmDelete}
-        />
-      )}
-      <Reactions
-        comment={comment}
-        pickerOpen={pickerOpen}
-        onTogglePicker={onTogglePicker}
-        onReact={onReact}
-      />
     </article>
   )
 }
 
-function placePicker(picker: HTMLElement) {
+function revealPicker(picker: HTMLElement) {
   const scroller = picker.closest('.thread-scroll')
-  const row = picker.closest('.reactions')
-  if (!scroller || !row) return
-  picker.classList.remove('up')
+  if (!scroller) return
   const area = scroller.getBoundingClientRect()
-  const history = scroller.querySelector('.history')?.getBoundingClientRect()
-  const limit = history ? Math.min(area.bottom, history.top) : area.bottom
-  const below = picker.getBoundingClientRect()
-  if (below.bottom <= limit) return
-  const above = row.getBoundingClientRect().top - 4 - below.height
-  if (above >= area.top) {
-    picker.classList.add('up')
-    return
-  }
-  scroller.scrollTop += below.bottom - limit
+  const box = picker.getBoundingClientRect()
+  if (box.bottom > area.bottom) scroller.scrollTop += box.bottom - area.bottom
 }
 
 function Reactions({
   comment,
   pickerOpen,
-  onTogglePicker,
   onReact,
 }: {
   comment: Comment
   pickerOpen: boolean
-  onTogglePicker: () => void
   onReact: (emoji: ReactionEmoji) => void
 }) {
-  const empty = comment.reactions.length === 0
   const pickerRef = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
-    if (pickerOpen && pickerRef.current) placePicker(pickerRef.current)
+    if (pickerOpen && pickerRef.current) revealPicker(pickerRef.current)
   }, [pickerOpen])
   return (
-    <div class={empty ? 'reactions empty' : 'reactions'}>
-      {comment.reactions.map((reaction) => (
-        <Chip
-          key={reaction.emoji}
-          id={`tip-${comment.id}-${REACTIONS.indexOf(reaction.emoji)}`}
-          reaction={reaction}
-          onClick={() => onReact(reaction.emoji)}
-        />
-      ))}
-      <span class="picker-wrap">
-        <button
-          type="button"
-          class="add-reaction"
-          aria-label="Add reaction"
-          aria-expanded={pickerOpen}
-          onClick={onTogglePicker}
-        >
-          <Icon d={ICONS.smile} />
-        </button>
-        {pickerOpen && (
-          <span class="picker" role="toolbar" aria-label="Reactions" ref={pickerRef}>
-            {REACTIONS.map((emoji) => (
-              <button
-                key={emoji}
-                type="button"
-                class="emoji"
-                aria-label={emoji}
-                onClick={() => onReact(emoji)}
-              >
-                {emoji}
-              </button>
-            ))}
-          </span>
-        )}
-      </span>
-    </div>
+    <>
+      {comment.reactions.length > 0 && (
+        <div class="reactions">
+          {comment.reactions.map((reaction) => (
+            <Chip
+              key={reaction.emoji}
+              id={`tip-${comment.id}-${REACTIONS.indexOf(reaction.emoji)}`}
+              reaction={reaction}
+              onClick={() => onReact(reaction.emoji)}
+            />
+          ))}
+        </div>
+      )}
+      {pickerOpen && (
+        <span class="picker" role="toolbar" aria-label="Reactions" ref={pickerRef}>
+          {REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              class="emoji"
+              aria-label={emoji}
+              onClick={() => onReact(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </span>
+      )}
+    </>
   )
 }
 
@@ -834,43 +922,21 @@ function Chip({
   reaction: ReactionSummary
   onClick: () => void
 }) {
-  const [shown, setShown] = useState(false)
   const label = `${reaction.emoji} ${reaction.count}${reaction.mine ? ', you reacted' : ''}`
   return (
-    <span class="chip-wrap">
+    <Tip id={id} label={reactionNames(reaction)}>
       <button
         type="button"
         class={reaction.mine ? 'chip mine' : 'chip'}
         aria-label={label}
         aria-describedby={id}
         onClick={onClick}
-        onMouseEnter={() => setShown(true)}
-        onMouseLeave={() => setShown(false)}
-        onFocus={() => setShown(true)}
-        onBlur={() => setShown(false)}
       >
-        <span aria-hidden="true">{reaction.emoji}</span>
+        <span class="glyph" aria-hidden="true">
+          {reaction.emoji}
+        </span>
         <span aria-hidden="true">{reaction.count}</span>
       </button>
-      <Tooltip id={id} shown={shown}>
-        {reactionNames(reaction)}
-      </Tooltip>
-    </span>
-  )
-}
-
-function Tooltip({
-  id,
-  shown,
-  children,
-}: {
-  id: string
-  shown: boolean
-  children: ComponentChildren
-}) {
-  return (
-    <span id={id} class="tooltip" role="tooltip" hidden={!shown}>
-      {children}
-    </span>
+    </Tip>
   )
 }

@@ -1,4 +1,4 @@
-import type { ReactionEmoji, ReactionSummary, ThreadEvent } from '@stet/shared'
+import type { ReactionEmoji, ReactionSummary, ThreadEvent, ThreadSummary } from '@stet/shared'
 import { REACTIONS } from '@stet/shared/reaction-list'
 
 const SENTENCES: Record<ThreadEvent['type'], string> = {
@@ -119,4 +119,25 @@ export function bodyParts(body: string): BodyPart[] {
 export function excerpt(body: string, max = 80): string {
   const line = body.replace(/\s+/g, ' ').trim()
   return line.length > max ? `${line.slice(0, max)}…` : line
+}
+
+const QUOTE_MAX = 120
+
+export function elementTag(selector: string): string {
+  const steps = selector.trim().split(/\s*>\s*|\s+/)
+  const last = steps[steps.length - 1] ?? ''
+  return /^[a-z][a-z0-9-]*/i.exec(last)?.[0].toLowerCase() ?? 'element'
+}
+
+export function quoteFor(t: Pick<ThreadSummary, 'element' | 'anchor'>): {
+  text: string
+  isTag: boolean
+} {
+  const line = t.element.text.replace(/\s+/g, ' ').trim()
+  if (!line) return { text: elementTag(t.anchor.selector), isTag: true }
+  const chars = Array.from(line)
+  return {
+    text: chars.length > QUOTE_MAX ? `${chars.slice(0, QUOTE_MAX).join('')}…` : line,
+    isTag: false,
+  }
 }

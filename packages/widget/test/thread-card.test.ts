@@ -48,7 +48,8 @@ describe('agent authors', () => {
     expect(root.querySelector('.avatar.agent .spark')).not.toBeNull()
     expect(root.querySelector('.comment-body')?.textContent).toBe('Done: the padding is 16px now.')
     expect(root.textContent).toContain('5m ago')
-    const labels = Array.from(root.querySelectorAll('button'), (b) => b.textContent)
+    const labels = Array.from(root.querySelectorAll('button'), (b) => b.getAttribute('aria-label'))
+    expect(labels).toContain('Add reaction')
     expect(labels).not.toContain('Edit')
     expect(labels).not.toContain('Delete')
   })
@@ -80,8 +81,10 @@ describe('comment row', () => {
       }),
     )
     expect(Array.from(root.querySelectorAll('.meta'), (m) => m.textContent)).toContain('edited')
-    const edit = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Edit')
-    edit?.click()
+    const named = (name: string) =>
+      Array.from(root.querySelectorAll('button')).find((b) => b.getAttribute('aria-label') === name)
+    expect(named('Delete')).toBeDefined()
+    named('Edit')?.click()
     expect(onEdit).toHaveBeenCalledTimes(1)
   })
 

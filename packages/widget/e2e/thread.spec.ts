@@ -133,7 +133,7 @@ async function sendReply(page: Page, body: string) {
   return response
 }
 
-const strong = 'rgb(17, 17, 17)'
+const unmarked = 'rgba(0, 0, 0, 0)'
 
 test('reply, edit, delete, resolve and reopen', async ({ browser, page }) => {
   const project = await newProject(page.request)
@@ -214,7 +214,7 @@ test("react, see someone else's reaction, and take yours back", async ({ browser
   expect((await put).status()).toBe(200)
   const annChip = card(page).getByRole('button', { name: '👍 1, you reacted' })
   await expect(annChip).toBeVisible()
-  await expect(annChip).toHaveCSS('border-top-color', strong)
+  await expect(annChip).not.toHaveCSS('border-top-color', unmarked)
   const seenBefore = await page.evaluate(
     (key) => localStorage.getItem(`stet:seen:${key}`),
     project.key,
@@ -227,7 +227,7 @@ test("react, see someone else's reaction, and take yours back", async ({ browser
     await pinBy(b, 'Ann').click()
     const benChip = card(b).getByRole('button', { name: '👍 1', exact: true })
     await expect(benChip).toBeVisible()
-    await expect(benChip).not.toHaveCSS('border-top-color', strong)
+    await expect(benChip).toHaveCSS('border-top-color', unmarked)
     await benChip.click()
     await expect(card(b).getByRole('button', { name: '👍 2, you reacted' })).toBeVisible()
     await expect
@@ -241,7 +241,7 @@ test("react, see someone else's reaction, and take yours back", async ({ browser
     await both.click()
     const left = card(page).getByRole('button', { name: '👍 1', exact: true })
     await expect(left).toBeVisible()
-    await expect(left).not.toHaveCSS('border-top-color', strong)
+    await expect(left).toHaveCSS('border-top-color', unmarked)
     await left.hover()
     await expect(card(page).getByRole('tooltip')).toHaveText('Ben')
   } finally {
@@ -844,4 +844,45 @@ test('resolving closes the card and focuses the Comment button', async ({ page }
   await expect(card(page)).toHaveCount(0)
   await expect(pinBy(page, 'Ann')).toHaveCount(0)
   await expect.poll(() => focusedLabel(page)).toBe('Comment')
+})
+
+test('the comment actions show for keyboard focus and are always shown on touch', async ({
+  browser,
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await settled(page)
+  const tools = comments(page).first().locator('.comment-tools')
+  await page.mouse.move(1, 1)
+  await expect(tools).toHaveCSS('opacity', '0')
+  for (let i = 0; i < 10 && (await focusedLabel(page)) !== 'Edit'; i++) {
+    await page.keyboard.press('Tab')
+  }
+  expect(await focusedLabel(page)).toBe('Edit')
+  await expect(tools).toHaveCSS('opacity', '1')
+  await expect(card(page).getByRole('tooltip')).toHaveText('Edit')
+  await page.keyboard.press('Enter')
+  await expect(card(page).getByRole('textbox', { name: 'Edit comment' })).toBeFocused()
+
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  try {
+    const phone = await context.newPage()
+    await openAs(phone, project, ann)
+    await pinBy(phone, 'Ann').tap()
+    await expect(comments(phone)).toHaveCount(1)
+    const touchTools = comments(phone).first().locator('.comment-tools')
+    await expect(touchTools).toHaveCSS('opacity', '1')
+    await touchTools.getByRole('button', { name: 'Delete' }).tap()
+    await expect(card(phone).getByText('Delete this thread?')).toBeVisible()
+  } finally {
+    await context.close()
+  }
 })
