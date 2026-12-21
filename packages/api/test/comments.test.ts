@@ -3,7 +3,7 @@ import type { ThreadDetail } from '@stet/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
-import { comments, threads } from '../src/db/schema'
+import { comments, events, threads } from '../src/db/schema'
 import { call, headersFor, seedProject, validInput } from './helpers'
 
 type Json = { body: string; editedAt: number | null; error: string }
@@ -77,13 +77,33 @@ describe('replies, edits and deletes', () => {
     expect((await getJson(`/v1/threads/${t.id}`)).commentCount).toBe(1)
   })
 
-  it('allows deleting the first comment and keeps the thread', async () => {
-    const { del, getJson, thread } = await setup()
+  it('deleting the only comment deletes the thread', async () => {
+    const { del, thread, deviceA } = await setup()
     const t = await thread()
     expect((await del(`/v1/comments/${t.comments[0].id}`)).status).toBe(204)
+    expect((await call(`/v1/threads/${t.id}`, { headers: deviceA })).status).toBe(404)
+    for (const status of ['open', 'resolved', 'all']) {
+      const list = await readJson<{ threads: { id: string }[] }>(
+        await call(`/v1/threads?status=${status}`, { headers: deviceA }),
+      )
+      expect(list.threads.map((x) => x.id)).not.toContain(t.id)
+    }
+    const row = (await db(env).select().from(threads).where(eq(threads.id, t.id)))[0]
+    expect(row.deletedAt).not.toBeNull()
+    const types = (await db(env).select().from(events).where(eq(events.threadId, t.id))).map(
+      (e) => e.type,
+    )
+    expect(types).toEqual(['created', 'deleted', 'deleted'])
+  })
+
+  it('deleting one of two comments keeps the thread, even the first one', async () => {
+    const { deviceB, post, del, getJson, thread } = await setup()
+    const t = await thread()
+    await post(`/v1/threads/${t.id}/comments`, { body: 'Agree', authorName: 'Nico' }, deviceB)
+    expect((await del(`/v1/comments/${t.comments[0].id}`)).status).toBe(204)
     const d = await getJson(`/v1/threads/${t.id}`)
-    expect(d.comments).toHaveLength(0)
-    expect(d.commentCount).toBe(0)
+    expect(d.comments.map((c) => c.body)).toEqual(['Agree'])
+    expect(d.commentCount).toBe(1)
   })
 
   it('keeps a resolved thread resolved when replied to', async () => {

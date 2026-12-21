@@ -251,6 +251,9 @@ describe('mcp server', () => {
     const { run, json } = await connect()
     const project = await seedProject()
     const thread = await seedThread(project)
+    const keep = json(
+      await run('reply', { projectId: project.id, threadId: thread.id, body: 'Done' }),
+    ) as { id: string }
     const commentId = thread.comments[0].id
     expect(json(await run('delete_comment', { projectId: project.id, commentId }))).toEqual({
       deleted: true,
@@ -258,10 +261,26 @@ describe('mcp server', () => {
     const after = json(
       await run('get_thread', { projectId: project.id, threadId: thread.id }),
     ) as ThreadDetail
-    expect(after.comments.map((c) => c.id)).not.toContain(commentId)
+    expect(after.comments.map((c) => c.id)).toEqual([keep.id])
     const again = await run('delete_comment', { projectId: project.id, commentId })
     expect(again.isError).toBe(true)
     expect(json(again)).toEqual({ error: 'not_found' })
+  })
+
+  it('deleting the last comment through the token deletes the thread', async () => {
+    const { run, json } = await connect()
+    const project = await seedProject()
+    const thread = await seedThread(project)
+    const commentId = thread.comments[0].id
+    expect(json(await run('delete_comment', { projectId: project.id, commentId }))).toEqual({
+      deleted: true,
+    })
+    const gone = await run('get_thread', { projectId: project.id, threadId: thread.id })
+    expect(json(gone)).toEqual({ error: 'not_found' })
+    const list = json(await run('list_threads', { projectId: project.id, status: 'all' })) as {
+      threads: { id: string }[]
+    }
+    expect(list.threads.map((t) => t.id)).not.toContain(thread.id)
   })
 })
 
