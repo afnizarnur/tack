@@ -17,7 +17,38 @@ describe('takeReviewCode', () => {
   test('treats an empty review as no code', () => {
     expect(takeReviewCode('https://p.dev/a?review=')).toEqual({
       code: null,
-      cleanHref: 'https://p.dev/a',
+      cleanHref: 'https://p.dev/a?review=',
+    })
+  })
+  test('keeps the rest of the url byte for byte', () => {
+    expect(
+      takeReviewCode('https://p.dev/a?review=abc&flag&q=a%20b&x=1~2&r=1&r=2&e=%E2%9C%93#h'),
+    ).toEqual({
+      code: 'abc',
+      cleanHref: 'https://p.dev/a?flag&q=a%20b&x=1~2&r=1&r=2&e=%E2%9C%93#h',
+    })
+  })
+  test('removes review from the middle', () => {
+    expect(takeReviewCode('https://p.dev/a?a=1&review=x&b=2').cleanHref).toBe(
+      'https://p.dev/a?a=1&b=2',
+    )
+  })
+  test('drops the question mark when review is the only parameter', () => {
+    expect(takeReviewCode('https://p.dev/a?review=x#h')).toEqual({
+      code: 'x',
+      cleanHref: 'https://p.dev/a#h',
+    })
+  })
+  test('removes every review and uses the first non-empty one', () => {
+    expect(takeReviewCode('https://p.dev/a?review=&a=1&review=two&review=three')).toEqual({
+      code: 'two',
+      cleanHref: 'https://p.dev/a?a=1',
+    })
+  })
+  test('handles urls with no query', () => {
+    expect(takeReviewCode('https://p.dev/a#h')).toEqual({
+      code: null,
+      cleanHref: 'https://p.dev/a#h',
     })
   })
 })
