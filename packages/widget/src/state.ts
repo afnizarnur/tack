@@ -121,8 +121,16 @@ function isRace(error: unknown): boolean {
   )
 }
 
-function sameSummary(a: ThreadSummary, b: ThreadSummary): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
+export function summaryKey(t: ThreadSummary): string {
+  return JSON.stringify([
+    t.status,
+    t.commentCount,
+    t.lastActivityAt,
+    t.resolvedAt,
+    t.resolvedBy?.id ?? null,
+    t.resolvedVersion,
+    t.createdBy?.name ?? null,
+  ])
 }
 
 function hasDraft(draft: ThreadDraft | undefined): boolean {
@@ -165,6 +173,8 @@ export function createState() {
   const focusRequest = signal<FocusRequest>(null)
   const path = signal(currentPath())
   const error = signal<string | null>(null)
+  const noticeText = signal<string | null>(null)
+  const cardFocus = signal(0)
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
   let api: ThreadApi | null = null
@@ -261,11 +271,11 @@ export function createState() {
 
   function notice(text: string) {
     clearTimeout(noticeTimer)
-    error.value = text
+    noticeText.value = text
     noticeTimer = setTimeout(
       safe(() => {
         noticeTimer = undefined
-        if (error.value === text) error.value = null
+        noticeText.value = null
       }),
       NOTICE_MS,
     )
@@ -338,6 +348,7 @@ export function createState() {
 
   function open(id: string, preloaded?: ThreadDetail, dock: Docked = null) {
     generation++
+    cardFocus.value++
     if (openCluster.value && !openCluster.value.includes(id)) openCluster.value = null
     openThreadId.value = id
     docked.value = dock
@@ -353,6 +364,7 @@ export function createState() {
 
   function openList(ids: string[]) {
     generation++
+    cardFocus.value++
     const gen = generation
     openCluster.value = ids
     openThreadId.value = null
@@ -464,6 +476,8 @@ export function createState() {
     path,
     booted: signal(false),
     error,
+    notice: noticeText,
+    cardFocus,
     project: signal<BootResponse['project'] | null>(null),
     openCluster,
     openDetail,
@@ -548,7 +562,7 @@ export function createState() {
         next
           .filter((t) => {
             const old = previous.get(t.id)
-            return !old || !sameSummary(old, t)
+            return !old || summaryKey(old) !== summaryKey(t)
           })
           .map((t) => t.id),
       )
@@ -557,17 +571,21 @@ export function createState() {
       for (const id of Object.keys(nextDrafts)) {
         if (gone.has(id) || (!capped && !live.has(id))) nextDrafts = withoutThread(nextDrafts, id)
       }
-      const nextDetails = Object.fromEntries(
-        Object.entries(listDetails.value).filter(([id]) => live.has(id) && !stale.has(id)),
-      )
       const cluster = openCluster.value?.filter((id) => live.has(id)) ?? null
+      const shown = new Set(cluster ?? [])
+      const nextDetails = Object.fromEntries(
+        Object.entries(listDetails.value).filter(
+          ([id]) => live.has(id) && (!stale.has(id) || shown.has(id)),
+        ),
+      )
       const openId = openThreadId.value
       const openGone = !!openId && gone.has(openId)
       const lostDraft = openGone && hasDraft(drafts.value[openId])
+      const detailsKept = Object.keys(nextDetails).length === Object.keys(listDetails.value).length
       batch(() => {
         threads.value = next
         drafts.value = nextDrafts
-        listDetails.value = nextDetails
+        if (!detailsKept) listDetails.value = nextDetails
         if (openCluster.value) openCluster.value = cluster?.length ? cluster : null
         if (!capped) keepSeen(live)
       })
@@ -638,6 +656,7 @@ export function createState() {
       const thread = openDetail.value
       if (thread) listDetails.value = { ...listDetails.value, [thread.id]: thread }
       generation++
+      cardFocus.value++
       openThreadId.value = null
       openDetail.value = null
       threadBusy.value = false
@@ -720,6 +739,7 @@ export function createState() {
       return act(
         async (client, id) => {
           await client.deleteComment(commentId)
+          if (stopped) return null
           return client.getThread(id).catch((e) => (isMissing(e) ? 'gone' : null))
         },
         (thread, id, current) => {

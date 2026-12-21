@@ -516,3 +516,83 @@ test('a route change made while boot is in flight is the page the pins follow', 
   await expect(list(page).getByRole('heading', { name: 'Other pages' })).toBeVisible()
   await expect(list(page).getByRole('link', { name: /^Cleo,/ })).toContainText('/spa.html')
 })
+
+test('an unchanged refresh never blanks or refetches the rows of an open cluster', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const first = await seedThread(page.request, project, ben, { body: 'First note' })
+  const second = await seedThread(page.request, project, ben, { body: 'Second note' })
+  await openAs(page, project, person('Ann'))
+  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  const excerpts = card(page).locator('.row-excerpt')
+  await expect(excerpts).toHaveText(['First note', 'Second note'])
+  await page.evaluate(() => {
+    const root = document.querySelector('stet-root')?.shadowRoot as ShadowRoot
+    const w = window as unknown as { __blank: number }
+    w.__blank = 0
+    const check = () => {
+      for (const el of root.querySelectorAll('.row-excerpt')) {
+        if (el.textContent === '…') w.__blank++
+      }
+    }
+    new MutationObserver(check).observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+  })
+  const detailRequests: string[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (path === `/v1/threads/${first.id}` || path === `/v1/threads/${second.id}`) {
+      detailRequests.push(path)
+    }
+  })
+  for (let round = 0; round < 2; round++) {
+    const listed = page.waitForResponse(
+      (r) => r.url().startsWith('http://localhost:8787/v1/threads?') && r.status() === 200,
+    )
+    await page.clock.runFor(31_000)
+    await listed
+    await page.clock.runFor(100)
+  }
+  await expect(excerpts).toHaveText(['First note', 'Second note'])
+  expect(await page.evaluate(() => (window as unknown as { __blank: number }).__blank)).toBe(0)
+  expect(detailRequests).toEqual([])
+})
+
+test('a background change to an open cluster never takes focus from a list row', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), { body: 'From Ben' })
+  const cleo = person('Cleo')
+  const gone = await seedThread(page.request, project, cleo, { body: 'From Cleo' })
+  await seedThread(page.request, project, person('Dee'), { body: 'From Dee' })
+  await seedThread(page.request, project, person('Eve'), {
+    selector: '[data-testid="card-private"]',
+    body: 'Elsewhere',
+  })
+  await openAs(page, project, person('Ann'))
+  await stet(page).getByRole('button', { name: '3 comments' }).click()
+  await expect(card(page).locator('.thread-item')).toHaveCount(3)
+  await stet(page)
+    .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+    .click()
+  const row = list(page).getByRole('button', { name: /^Ben,/ })
+  await row.focus()
+  await expect(row).toBeFocused()
+  const res = await apiClient(page.request, project, cleo.device).delete(`/threads/${gone.id}`)
+  expect(res.ok()).toBe(true)
+  await refreshOnFocus(page)
+  await expect(card(page).locator('.thread-item')).toHaveCount(2)
+  await page.clock.runFor(100)
+  await expect(row).toBeFocused()
+
+  await pinBy(page, 'Eve').click()
+  await expect(card(page)).toBeFocused()
+})

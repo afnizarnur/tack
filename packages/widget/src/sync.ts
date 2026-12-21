@@ -9,6 +9,7 @@ export const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000]
 export const ROUTE_POLL_MS = 500
 export const UNREACHABLE = "Can't reach Stet. Retrying."
 export const MAX_LOGGED = 50
+export const BUGS_BEFORE_STATUS = 3
 
 const logged = new Set<string>()
 
@@ -147,6 +148,7 @@ export function createRefresher(
   on: { end(): void; status(text: string | null): void },
 ): () => Promise<void> {
   let failures = 0
+  let bugs = 0
   return async () => {
     try {
       await run()
@@ -154,6 +156,7 @@ export function createRefresher(
       const kind = failureKind(e)
       if (kind === 'bug') {
         report(e)
+        if (++bugs >= BUGS_BEFORE_STATUS) on.status(UNREACHABLE)
         return
       }
       if (kind === 'forget') {
@@ -164,6 +167,7 @@ export function createRefresher(
       throw e
     }
     failures = 0
+    bugs = 0
     on.status(null)
   }
 }

@@ -113,7 +113,7 @@ export function App({ state, config }: { state: State; config: Config }) {
   const appRef = useFocusRequests(state)
   useHostWatchers()
   const booted = state.booted.value
-  const error = state.error.value
+  const error = state.notice.value ?? state.error.value
   const draft = state.draft.value
   const path = state.path.value
   const listOpen = state.listOpen.value

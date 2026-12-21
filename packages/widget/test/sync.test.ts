@@ -1,7 +1,7 @@
 import type { Comment, ThreadDetail, ThreadSummary } from '@stet/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, DELETED_NOTICE, NOTICE_MS, type ThreadApi } from '../src/state'
+import { createState, DELETED_NOTICE, NOTICE_MS, summaryKey, type ThreadApi } from '../src/state'
 import { markSeen, seen, name as storedName } from '../src/storage'
 import {
   checkRoute,
@@ -237,14 +237,12 @@ describe('startSync', () => {
     })
     const t0 = Date.now()
     const stop = startSync(createRefresher(run, { end: vi.fn(), status }))
-    await vi.advanceTimersByTimeAsync(90_000)
-    expect(starts.map((at, i) => at - (i === 0 ? t0 : starts[i - 1]))).toEqual([
-      30_000, 30_000, 30_000,
-    ])
+    await vi.advanceTimersByTimeAsync(60_000)
+    stop()
+    expect(starts.map((at, i) => at - (i === 0 ? t0 : starts[i - 1]))).toEqual([30_000, 30_000])
     expect(status).not.toHaveBeenCalledWith(UNREACHABLE)
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith('[stet]', expect.any(TypeError))
-    stop()
   })
 })
 
@@ -311,6 +309,26 @@ describe('createRefresher', () => {
     await expect(refresh()).rejects.toBeInstanceOf(ApiError)
     expect(end).not.toHaveBeenCalled()
     expect(status).toHaveBeenLastCalledWith(UNREACHABLE)
+  })
+
+  it('shows the status line after three bug-class refreshes in a row and clears it on success', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let bug = true
+    const { refresh, status } = setup(async () => {
+      if (bug) throw new TypeError('sync-test repeated bug')
+    })
+    await refresh()
+    await refresh()
+    expect(status).not.toHaveBeenCalled()
+    await refresh()
+    expect(status).toHaveBeenLastCalledWith(UNREACHABLE)
+    bug = false
+    await refresh()
+    expect(status).toHaveBeenLastCalledWith(null)
+    bug = true
+    await refresh()
+    await refresh()
+    expect(status).toHaveBeenLastCalledWith(null)
   })
 
   it('reports a non-ApiError and resolves without touching the status line', async () => {
@@ -515,11 +533,108 @@ describe('state.refresh', () => {
     await state.refresh()
     expect(state.openThreadId.value).toBeNull()
     expect(state.drafts.value.t1).toBeUndefined()
-    expect(state.error.value).toBe(DELETED_NOTICE)
+    expect(state.notice.value).toBe(DELETED_NOTICE)
     vi.advanceTimersByTime(NOTICE_MS - 1)
-    expect(state.error.value).toBe(DELETED_NOTICE)
+    expect(state.notice.value).toBe(DELETED_NOTICE)
     vi.advanceTimersByTime(1)
-    expect(state.error.value).toBeNull()
+    expect(state.notice.value).toBeNull()
+  })
+
+  it('keeps the deleted notice and the unreachable line as separate state', async () => {
+    const { state, server } = serverWith([detail('t1')])
+    state.open('t1')
+    await flush()
+    state.setReply('t1', 'lost')
+    state.error.value = UNREACHABLE
+    server.delete('t1')
+    vi.useFakeTimers()
+    await state.refresh()
+    expect(state.notice.value).toBe(DELETED_NOTICE)
+    expect(state.error.value).toBe(UNREACHABLE)
+    vi.advanceTimersByTime(NOTICE_MS)
+    expect(state.notice.value).toBeNull()
+    expect(state.error.value).toBe(UNREACHABLE)
+  })
+
+  it('compares a server list row with a summary rebuilt from its detail by fields', async () => {
+    const { state, api } = serverWith([detail('t1')])
+    state.open('t1')
+    await flush()
+    const rebuilt = state.threads.value[0]
+    expect(Object.keys(rebuilt).indexOf('element')).not.toBe(4)
+    const ann = { id: 'a1', name: 'Ann', isAgent: false }
+    const row: ThreadSummary = {
+      id: 't1',
+      pagePath: '/',
+      pageUrl: 'http://localhost:3000/',
+      anchor: { selector: 'h1', text: '', index: 0, offsetX: 50, offsetY: 50 },
+      element: { text: '', values: {} },
+      viewport: { width: 1024, height: 768 },
+      size: 'desktop',
+      theme: 'light',
+      deployVersion: null,
+      kind: null,
+      status: 'open',
+      createdBy: ann,
+      createdAt: 10,
+      resolvedBy: null,
+      resolvedAt: null,
+      resolvedVersion: null,
+      resolvedChanges: null,
+      commentCount: 1,
+      lastActivityAt: 10,
+    }
+    expect(Object.keys(row).indexOf('element')).toBe(4)
+    expect(JSON.stringify(row)).not.toBe(JSON.stringify(rebuilt))
+    expect(summaryKey(row)).toBe(summaryKey(rebuilt))
+    expect(summaryKey({ ...row, commentCount: 2 })).not.toBe(summaryKey(rebuilt))
+    expect(summaryKey({ ...row, createdBy: { ...ann, name: 'Annie' } })).not.toBe(
+      summaryKey(rebuilt),
+    )
+    expect(api.getThread).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves cluster details alone after a refresh with unchanged data', async () => {
+    const { state, api, setList, server } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    const details = state.listDetails.value
+    expect(Object.keys(details).sort()).toEqual(['t1', 't2'])
+    const rows = [...server.values()].map((t) => {
+      const { comments: _c, events: _e, element, ...rest } = t
+      const { id, pagePath, pageUrl, anchor, ...tail } = rest
+      return {
+        id,
+        pagePath,
+        pageUrl,
+        anchor,
+        element: { text: element.text, values: element.values },
+        ...tail,
+      }
+    })
+    setList(async () => rows)
+    api.getThread.mockClear()
+    await state.refresh()
+    await state.refresh()
+    await flush()
+    expect(api.getThread).not.toHaveBeenCalled()
+    expect(state.listDetails.value).toBe(details)
+  })
+
+  it('keeps a changed cluster detail on screen until its refetch replaces it', async () => {
+    const { state, server, api } = serverWith([detail('t1'), detail('t2')])
+    state.pinClick(['t1', 't2'])
+    await flush()
+    const oldT2 = state.listDetails.value.t2
+    const pending = deferred<ThreadDetail>()
+    const changed = detail('t2', { commentCount: 2, lastActivityAt: 80 })
+    server.set('t2', changed)
+    api.getThread.mockImplementationOnce(() => pending.promise)
+    await state.refresh()
+    expect(state.listDetails.value.t2).toBe(oldT2)
+    pending.resolve(changed)
+    await flush()
+    expect(state.listDetails.value.t2).toBe(changed)
   })
 
   it('at the 500 cap keeps missing local threads, refetches the open one, and only a 404 closes it', async () => {
@@ -555,7 +670,39 @@ describe('state.refresh', () => {
     expect(state.drafts.value.t2?.reply).toBe('draft')
   })
 
-  it('drops cached list details whose summary changed and refetches the visible ones', async () => {
+  it('sends no follow-up request in the delete path after teardown', async () => {
+    const { state, api } = serverWith([detail('t1')])
+    state.open('t1')
+    await flush()
+    const deleted = deferred<void>()
+    api.deleteComment.mockImplementationOnce(() => deleted.promise)
+    api.getThread.mockClear()
+    const deleting = state.deleteComment('c1')
+    state.stop()
+    deleted.resolve()
+    expect(await deleting).toBe(false)
+    await flush()
+    expect(api.getThread).not.toHaveBeenCalled()
+  })
+
+  it("asks the card to focus only on the person's own actions", async () => {
+    const { state, server } = serverWith([detail('t1'), detail('t2'), detail('t3')])
+    const start = state.cardFocus.value
+    state.pinClick(['t1', 't2', 't3'])
+    expect(state.cardFocus.value).toBe(start + 1)
+    await flush()
+    server.delete('t2')
+    await state.refresh()
+    await flush()
+    expect(state.openCluster.value).toEqual(['t1', 't3'])
+    expect(state.cardFocus.value).toBe(start + 1)
+    state.open('t1')
+    expect(state.cardFocus.value).toBe(start + 2)
+    state.back()
+    expect(state.cardFocus.value).toBe(start + 3)
+  })
+
+  it('refetches cluster details whose summary changed', async () => {
     const { state, server, api } = serverWith([detail('t1'), detail('t2')])
     state.pinClick(['t1', 't2'])
     await flush()

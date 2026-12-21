@@ -199,11 +199,16 @@ export function ThreadCard({
     return () => clearInterval(timer)
   }, [])
 
+  const focusKey = state.cardFocus.value
+
   useLayoutEffect(() => {
     raiseHost()
-    if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
     if (sheet) revealAboveSheet(openId ? own : null, cardRef.current)
   }, [view])
+
+  useLayoutEffect(() => {
+    if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
+  }, [focusKey])
 
   useLayoutEffect(() => {
     const card = cardRef.current
