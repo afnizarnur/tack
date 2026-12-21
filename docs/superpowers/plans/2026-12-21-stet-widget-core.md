@@ -14,7 +14,7 @@ This is plan 2. Plan 1 (backend) is live at `https://stet.afnizarnur.workers.dev
 
 ## Global Constraints
 
-- The widget never changes the prototype's own elements: no attributes, classes, styles or children added to anything it did not create. The one exception is Task 10's host placement inside an open native modal dialog, where the host is appended as the dialog's last child and removed when it closes.
+- The widget never changes the prototype's own elements: no attributes, classes, styles or children added to anything it did not create. The one exception is Task 11's host placement inside an open native modal dialog, where the host is appended as the dialog's last child and removed when it closes.
 - Everything the widget draws lives inside one host element `<stet-root>` with a closed-over shadow root. No styles leak in or out. No global CSS, no global variables except `window.__stet` (an object with `version` only).
 - On a page with no review code, the loader makes no network request and adds nothing to the DOM.
 - No images are captured or stored. No screenshots.
@@ -22,7 +22,7 @@ This is plan 2. Plan 1 (backend) is live at `https://stet.afnizarnur.workers.dev
 - Limits the API enforces, which the widget must respect before sending: body 1 to 5000 characters, name 1 to 60, `anchor.selector` 2000, `anchor.stableId` 200, `anchor.text` 500, `element.text` cut to 500, `element.markup` cut to 4096, `userAgent` 512, `pageUrl` 2000, request body 64 KB.
 - Request headers on every API call: `X-Stet-Key`, `X-Stet-Review`, `X-Stet-Device` (a lowercase UUID). The API base URL is the origin of the loader's own `src`.
 - Storage keys, all in `localStorage`: `stet:device` (UUID), `stet:name`, `stet:review:<projectKey>`, `stet:seen:<projectKey>` (JSON map of thread id to last seen `lastActivityAt`).
-- The look follows the "Look" section below. Not Umia DS. Numbers use the sans font with `tabular-nums`. No green, and no accent colour at all.
+- The look follows the "Look" section below. Not Umia DS. Numbers use the sans font with `tabular-nums`. Controls are black and white. Colour is used only for people's avatars and pins.
 - Size labels by width: `phone` below 640, `tablet` 640 to 1023, `desktop` 1024 and above (`sizeLabel` from `@stet/shared`).
 - `loader.js` stays under 2 KB minified. `widget.js` stays under 60 KB gzip.
 - Code comments: default to none.
@@ -30,7 +30,7 @@ This is plan 2. Plan 1 (backend) is live at `https://stet.afnizarnur.workers.dev
 
 ## Look
 
-Light, quiet surfaces with black as the only strong colour, so the widget reads as a tool layer on top of any prototype. Each detail below is borrowed from one reference; the structure is Stet's own.
+Light, quiet surfaces with black for controls, so the widget reads as a tool layer on top of any prototype. The only colour is people: each person has their own colour on their avatar and their pins. Each detail below is borrowed from one reference; the structure is Stet's own.
 
 **Tokens** (CSS custom properties on the shadow root's `:host`, with a dark set under `@media (prefers-color-scheme: dark)`):
 - `--stet-surface` `#FFFFFF` (dark `#1C1C1C`), `--stet-surface-2` `#F5F5F5` (dark `#262626`)
@@ -43,14 +43,21 @@ Light, quiet surfaces with black as the only strong colour, so the widget reads 
 - Spacing steps: 4, 8, 12, 16 px
 - Every surface has a 1 px `--stet-line` border as well as the shadow, so it holds its edge on both light and dark prototypes.
 
+**People: an avatar and a colour each.**
+- There are no accounts yet, so an avatar is the person's initials on their colour: the first letter of the first two words of their name, uppercase, white, weight 600.
+- `personColor(id: string): string` picks one of eight colours from a stable hash of the author id (FNV-1a, modulo 8), so a person keeps the same colour on every device and visit: `#2563EB`, `#7C3AED`, `#DB2777`, `#DC2626`, `#EA580C`, `#B45309`, `#0369A1`, `#4F46E5`. All eight pass contrast with white text. There is no green.
+- An agent (`isAgent`) is always `--stet-strong` with a small four-point spark in place of initials.
+- `initials(name: string): string` and `personColor` live in `packages/widget/src/people.ts` with unit tests: same id gives the same colour; `"rodrigo n"` gives `RN`; `"Nico"` gives `N`; an emoji-only name gives its first character.
+- Avatar sizes: 20 px in thread cards and list rows, 28 px as a pin.
+
 **Launcher: a floating pill at the bottom centre** (from Framer's canvas toolbar).
 - One pill, 40 px tall, `--stet-surface`, 16 px from the bottom edge, centred. Two icon buttons inside, 32 px each: "Comment" (speech bubble) and "Comments" (list) with the open count beside it as plain text.
 - The active button gets a `--stet-strong` fill with `--stet-on-strong` icon.
-- This replaces the bottom-right round button described in Tasks 5 and 8. Where those tasks say "40 px round button, bottom right", build this pill, and adjust the "hostile page" test to check the pill's 40 px height and that the bottom-centre point belongs to `<stet-root>`.
+- This replaces the bottom-right round button described in Tasks 6 and 9. Where those tasks say "40 px round button, bottom right", build this pill, and adjust the "hostile page" test to check the pill's 40 px height and that the bottom-centre point belongs to `<stet-root>`.
 
-**Pins: a solid teardrop with an initial** (from Figma and Sketch).
-- 28 px circle, `--stet-strong` fill, `--stet-on-strong` initial at 12 px weight 600, a 2 px `--stet-surface` ring and the shadow. The bottom-left corner is square (`border-radius: 50% 50% 50% 0`), and that corner sits on the anchor point.
-- A cluster shows its count in place of the initial.
+**Pins: a teardrop avatar in the author's colour** (from Figma and Sketch).
+- 28 px circle filled with the thread author's colour, their initials in white at 12 px weight 600, a 2 px `--stet-surface` ring and the shadow. The bottom-left corner is square (`border-radius: 50% 50% 50% 0`), and that corner sits on the anchor point.
+- A cluster shows its count in place of the initials, on `--stet-strong`.
 - Resolved pins, when shown, are 40% opacity with a `--stet-surface` fill and `--stet-ink` text.
 - On hover or focus a pin scales to 1.08 over 120 ms.
 
@@ -60,28 +67,29 @@ Light, quiet surfaces with black as the only strong colour, so the widget reads 
 
 **Thread card and composer: one soft card** (from Framer and Sketch).
 - 300 px wide card, 12 px radius, opening beside the pin. Header row: author name, time in meta style, then a "Resolve" check icon button and a "More" menu on the right.
-- Each comment: name and time on one line, body below. No avatars beyond the pin's initial.
+- Each comment: a 20 px avatar, then name and time on one line, body below.
+- **Reactions** (from Miro and Confluence): under a comment, each used emoji is a small chip, 24 px tall, `--stet-surface-2`, showing the emoji and its count. A chip you reacted with has a 1 px `--stet-strong` border. Hovering a chip shows the names. A faint "add reaction" button after the chips (and on hover of a comment with none) opens a single row of the eight emoji in a small popover. Clicking a chip toggles your own reaction.
 - The reply field is a single line that grows, at the bottom of the card, with a round 28 px send button in `--stet-strong` that appears once there is text.
 - The composer is the same card with only the field. "Cancel" is a text button, "Comment" a `--stet-strong` button.
 - Cards open with opacity 0 to 1 and scale 0.98 to 1 over 120 ms, from the pin's corner. No motion under `prefers-reduced-motion`.
 
 **Comments list: a floating card, not a full-height panel** (from Magnific and Sketch).
 - A 340 px card anchored 16 px from the top-right corner, at most 70% of the viewport height, scrolling inside. It leaves the prototype visible around it. On viewports under 640 px it is a bottom sheet, full width, at most 70% of the height.
-- Top: a search field, then a two-part segmented control "Open" and "Resolved" (this is the "Show resolved" switch from Task 8, in a clearer form), and an "Only mine" switch on the same row.
-- Each row quotes the element it's about, the way Notion and Confluence quote the commented text: a 2 px `--stet-line` bar on the left with the element text in meta style, one line, truncated. Above it the author and time, below it the first line of the latest comment. Count and size label sit on the right in meta style. Unread is a 6 px `--stet-strong` dot before the author name.
+- Top: a search field, then a two-part segmented control "Open" and "Resolved" (this is the "Show resolved" switch from Task 9, in a clearer form), and an "Only mine" switch on the same row.
+- Each row quotes the element it's about, the way Notion and Confluence quote the commented text: a 2 px `--stet-line` bar on the left with the element text in meta style, one line, truncated. Above it the author's 20 px avatar, name and time, below it the first line of the latest comment. Count and size label sit on the right in meta style. Unread is a 6 px `--stet-strong` dot before the author name.
 - Group headings "Not on screen" and "Other pages" are 12 px meta text with a top divider.
 
 **Icons.** Inline SVG, 20 px, 1.5 px stroke, drawn in the widget's own bundle. No icon font, no external requests.
 
-References, for whoever restyles this later: Framer comments, Sketch comments, Jitter comments, Magnific comments, Notion and Confluence comment panels, Claude artifact comment mode, all on Mobbin.
+References, for whoever restyles this later: Framer comments, Sketch comments, Jitter comments, Magnific comments, Miro reactions, Notion and Confluence comment panels, Claude artifact comment mode, all on Mobbin.
 
 ## Review Focus
 
-- A prototype whose own CSS sets `* { all: unset }`, `button { display: none }` or a huge `z-index` on its header must not change how the widget looks or stacks. Test in Task 5.
-- Typing `c` inside the prototype's own input, textarea or contenteditable must never toggle comment mode. Test in Task 5.
-- A comment made on an element that is later removed must still be listed, under "Not on screen", with its saved text. Test in Task 8.
-- A thread from another page of the same prototype must be listed with a link to its exact saved URL, and must not draw a pin on this page. Test in Task 8.
-- When the API is unreachable or returns 401 (review code replaced), the widget must show one quiet message in its own UI and never throw into the page or retry in a tight loop. Test in Task 9.
+- A prototype whose own CSS sets `* { all: unset }`, `button { display: none }` or a huge `z-index` on its header must not change how the widget looks or stacks. Test in Task 6.
+- Typing `c` inside the prototype's own input, textarea or contenteditable must never toggle comment mode. Test in Task 6.
+- A comment made on an element that is later removed must still be listed, under "Not on screen", with its saved text. Test in Task 9.
+- A thread from another page of the same prototype must be listed with a link to its exact saved URL, and must not draw a pin on this page. Test in Task 9.
+- When the API is unreachable or returns 401 (review code replaced), the widget must show one quiet message in its own UI and never throw into the page or retry in a tight loop. Test in Task 10.
 
 ## File Structure
 
@@ -170,7 +178,65 @@ expect(readConfig(s)).toMatchObject({ deployVersion: 'v12', shortcut: false })
 
 ---
 
-### Task 2: Storage and the API client
+### Task 2: Reactions and an agent flag in the backend
+
+**Files:**
+- Modify: `packages/shared/src/types.ts`, `packages/api/src/db/schema.ts`, `packages/api/src/services/{threads,comments}.ts`, `packages/api/src/routes/public.ts`, `packages/api/src/mcp.ts`
+- Create: `packages/shared/src/reactions.ts`, `packages/api/src/services/reactions.ts`, a new generated migration in `packages/api/migrations/`
+- Test: `packages/api/test/reactions.test.ts`, plus updates to `mcp.test.ts`
+
+**Interfaces:**
+- Produces, in `@stet/shared`:
+  - `REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🤔', '🔥'] as const` and `type ReactionEmoji`
+  - `Person` becomes `{ id: string; name: string; isAgent: boolean }` everywhere it appears (`createdBy`, `resolvedBy`, comment `author`, event `actor`). `isAgent` is true when the author row has a `tokenId`.
+  - `Comment` gains `reactions: { emoji: ReactionEmoji; count: number; mine: boolean; names: string[] }[]`, in `REACTIONS` order, only for emoji with at least one reaction. `names` holds at most 10 names.
+- New table `reactions`: `id` pk, `commentId`, `authorId`, `emoji`, `createdAt`; unique on (`commentId`, `authorId`, `emoji`); index on `commentId`.
+- Service: `setReaction(env, project, actor, commentId, emoji, on: boolean): Promise<Comment>`. Project-scoped like every other lookup, 404 `not_found` for a missing, deleted or other-project comment. Adding twice or removing a reaction that isn't there is a no-op. A device actor with no author row needs a name: the route takes an optional `authorName` and returns 400 `invalid_input` when the device has no author and no name is sent.
+- Routes: `PUT /v1/comments/:id/reactions` with `{ emoji, authorName? }` and `DELETE /v1/comments/:id/reactions` with `{ emoji }`. Both return the `Comment`. An emoji outside `REACTIONS` returns 400 `invalid_input`.
+- Reactions write no event and do not change `lastActivityAt`, so they never make a thread unread.
+- Removing a reaction deletes its row. A deleted comment's reactions are simply not returned.
+- MCP: `get_thread` returns reactions on each comment. New tool `react` `{ projectId, commentId, emoji, on?: boolean }` (default true), returning the comment. The tool list becomes 11.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+const c = t.comments[0].id
+let r = await (await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, deviceA)).json()
+expect(r.reactions).toEqual([{ emoji: '👍', count: 1, mine: true, names: ['Rodrigo'] }])
+await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, deviceA)                      // twice is a no-op
+await put(`/v1/comments/${c}/reactions`, { emoji: '👍', authorName: 'Nico' }, deviceB)  // new device, name sent
+await put(`/v1/comments/${c}/reactions`, { emoji: '🎉', authorName: 'Nico' }, deviceB)
+const d = await getJson(`/v1/threads/${t.id}`, deviceB)
+expect(d.comments[0].reactions).toEqual([
+  { emoji: '👍', count: 2, mine: true, names: ['Rodrigo', 'Nico'] },
+  { emoji: '🎉', count: 1, mine: true, names: ['Nico'] },
+])
+expect(d.lastActivityAt).toBe(t.lastActivityAt)
+expect(d.events.map(e => e.type)).toEqual(['created'])
+
+r = await (await del(`/v1/comments/${c}/reactions`, { emoji: '👍' }, deviceA)).json()
+expect(r.reactions.find(x => x.emoji === '👍')).toMatchObject({ count: 1, mine: false })
+
+expect((await put(`/v1/comments/${c}/reactions`, { emoji: '🍕' }, deviceA)).status).toBe(400)
+expect((await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, deviceWithNoAuthor)).status).toBe(400)
+expect((await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, otherProjectDevice)).status).toBe(404)
+
+expect(t.createdBy.isAgent).toBe(false)
+// through the MCP
+const reacted = json(await client.callTool({ name: 'react', arguments: { projectId, commentId: c, emoji: '👀' } }))
+expect(reacted.reactions.find(x => x.emoji === '👀')).toMatchObject({ count: 1, names: ['Claude, for Afnizar'] })
+const replied = json(await client.callTool({ name: 'reply', arguments: { projectId, threadId: t.id, body: 'On it' } }))
+expect(replied.author.isAgent).toBe(true)
+```
+
+- [ ] **Step 2: Run them.** Expected: FAIL.
+- [ ] **Step 3: Implement.** Generate the migration with `bunx drizzle-kit generate`. Update existing tests whose expected `Person` objects now carry `isAgent`.
+- [ ] **Step 4: Run the full api suite, the type check and Biome.** Expected: all clean.
+- [ ] **Step 5: Commit.** `git commit -m "feat(api): reactions and agent flag"`. The new migration is applied to the live database in the final task, not here.
+
+---
+
+### Task 3: Storage and the API client
 
 **Files:**
 - Create: `packages/widget/src/{storage.ts,api.ts}`
@@ -192,6 +258,7 @@ expect(readConfig(s)).toMatchObject({ deployVersion: 'v12', shortcut: false })
     - `deleteThread(id): Promise<void>`
     - `resolve(threadId, authorName?): Promise<ThreadDetail>`
     - `reopen(threadId, authorName?): Promise<ThreadDetail>`
+    - `react(commentId, emoji: ReactionEmoji, on: boolean, authorName?): Promise<Comment>`
   - A non-2xx response throws `ApiError` with the body's `error` as `code` (or `network` when fetch itself fails, status 0).
 
 - [ ] **Step 1: Write the failing tests** with a stubbed `fetch`:
@@ -222,7 +289,7 @@ Plus one test that every storage function still works when `localStorage.setItem
 
 ---
 
-### Task 3: Anchors
+### Task 4: Anchors
 
 **Files:**
 - Create: `packages/widget/src/anchor/{selector.ts,build.ts,resolve.ts}`
@@ -278,7 +345,7 @@ expect(resolveAnchor({ ...a, selector: '::::' }, document)).toBeNull()
 
 ---
 
-### Task 4: Element records with private content removed
+### Task 5: Element records with private content removed
 
 **Files:**
 - Create: `packages/widget/src/record.ts`
@@ -330,7 +397,7 @@ expect(buildRecord(big).text.length).toBe(500)
 
 ---
 
-### Task 5: Host, launcher, comment mode and the end-to-end harness
+### Task 6: Host, launcher, comment mode and the end-to-end harness
 
 **Files:**
 - Create: `packages/widget/src/{host.ts,state.ts}`, `packages/widget/src/ui/{App.tsx,Launcher.tsx,Picker.tsx,styles.css}`, `packages/widget/playwright.config.ts`, `packages/widget/e2e/fixtures/{basic.html,hostile.html}`, `packages/widget/e2e/{helpers.ts,mode.spec.ts}`, `packages/api/scripts/seed-local.ts`
@@ -341,7 +408,7 @@ expect(buildRecord(big).text.length).toBe(500)
 - Produces:
   - `mountHost(): { host: HTMLElement; root: ShadowRoot }`. Creates `<stet-root popover="manual">`, appends it to `document.documentElement`, calls `showPopover()` so it sits in the top layer, and resets it with `all: initial; position: fixed; inset: 0; pointer-events: none; overflow: visible; background: transparent; border: 0; padding: 0; margin: 0`. Children that need clicks set `pointer-events: auto`.
   - `state.mode: Signal<'idle' | 'comment'>`, `state.error: Signal<string | null>`, `state.project`, `state.me` (author or null), `state.name`.
-  - `state.pick(el: Element, clientX: number, clientY: number): void`. In this task it only leaves comment mode. Task 6 makes it open the composer.
+  - `state.pick(el: Element, clientX: number, clientY: number): void`. In this task it only leaves comment mode. Task 7 makes it open the composer.
   - `main.ts` boot order: read config, device id, review code; `api.boot()`; on success mount and render `App`; on `ApiError` 401 clear the stored review code and stop without mounting; on any other error mount and show the error line.
   - Launcher: the bottom-centre pill from the Look section, with a button labelled "Comment" whose `aria-pressed` reflects the mode.
   - Shortcut: `C` toggles the mode and `Escape` leaves it. Ignored when `config.shortcut` is false, when a modifier key is held, or when the event target (using `composedPath()[0]`) is an `input`, `textarea`, `select` or inside `[contenteditable]`.
@@ -420,7 +487,7 @@ test('the widget changes nothing in the page', async ({ page }) => {
 
 ---
 
-### Task 6: Composer, creating a thread, and pins that stay put
+### Task 7: Composer, creating a thread, and pins that stay put
 
 **Files:**
 - Create: `packages/widget/src/track.ts`, `packages/widget/src/ui/{Composer.tsx,Pins.tsx}`, `packages/widget/e2e/pins.spec.ts`
@@ -436,7 +503,7 @@ test('the widget changes nothing in the page', async ({ page }) => {
   - `startTracking(onChange: () => void): () => void`. Calls `onChange` at most once per animation frame on `scroll` (capture, so inner scrollers count), `resize`, a `ResizeObserver` on `document.documentElement`, and a `MutationObserver` on `document.body` (childList, subtree, attributes), ignoring mutations inside `<stet-root>`.
   - Composer: a card placed next to the picked point, flipped to stay inside the viewport. A name field shown only when `storage.name()` is null, a textarea, "Cancel" (secondary) and "Comment" (primary, black). `Enter` with Cmd or Ctrl submits. Submitting with an empty body does nothing.
   - On submit the widget sends: `pageUrl` (current `location.href` cut to 2000), `anchor`, `element` from `buildRecord`, `viewport` (`innerWidth`, `innerHeight`), `theme` (`dark` when `matchMedia('(prefers-color-scheme: dark)')` matches, else `light`), `userAgent` (cut to 512), `deployVersion`, `kind: null`, `body`, `authorName`. On success it saves the name, adds the thread to `state.threads`, leaves comment mode and opens the new thread.
-  - Pins: one 24 px round marker per open thread on this page (`thread.pagePath === pagePath(location.href)`) whose anchor resolves and is visible, showing the author's first initial, or the count for a cluster. Each is a button labelled `Comment by <name>`.
+  - Pins: one 24 px round marker per open thread on this page (`thread.pagePath === pagePath(location.href)`) whose anchor resolves and is visible, in the author's colour with their initials, or the count for a cluster. Each is a button labelled `Comment by <name>`.
 
 - [ ] **Step 1: Write the failing unit tests**
 
@@ -482,7 +549,7 @@ Each `/* */` body is to be written out as real assertions following its descript
 
 ---
 
-### Task 7: The thread card
+### Task 8: The thread card
 
 **Files:**
 - Create: `packages/widget/src/ui/ThreadCard.tsx`, `packages/widget/e2e/thread.spec.ts`
@@ -493,6 +560,7 @@ Each `/* */` body is to be written out as real assertions following its descript
 - Produces:
   - `state.openThreadId: Signal<string | null>`, `state.openDetail: Signal<ThreadDetail | null>`, `state.open(id)`, `state.close()`.
   - Clicking a pin opens a card beside it, kept inside the viewport: the author, relative time ("2h ago", "Dec 21"), each comment, "edited" beside an edited one, a reply field, and "Resolve". For a cluster the card first lists its threads.
+  - Reactions under each comment as described in the Look section, using `api.react`. The change shows at once and is rolled back with the card's error line if the request fails. If the viewer has no saved name yet, the first reaction asks for it in the card the same way the composer does.
   - A comment the viewer wrote (`mine`) has "Edit" and "Delete". Deleting asks once in the card ("Delete this comment?" with "Cancel" and "Delete"), never with `window.confirm`.
   - Resolving closes the card and removes the pin. A resolved thread opened from the sidebar shows "Reopen" in place of "Resolve".
   - A collapsed "History" line at the bottom of the card lists events in order as plain sentences: "Rodrigo commented", "Nico replied", "Nico resolved", each with its time.
@@ -510,6 +578,11 @@ test('reply, edit, delete, resolve and reopen', async ({ browser }) => {
   // B resolves: the pin disappears for B and, after reload, for A.
   // History lists: commented, replied, edited, deleted, resolved — in that order.
 })
+test('react, see someone else's reaction, and take yours back', async ({ browser }) => {
+  // A reacts 👍 on a comment: chip "👍 1" with the active border. B opens the thread: sees "👍 1" without the border, clicks it: "👍 2".
+  // A reloads: "👍 2". A clicks the chip: "👍 1", no border. Hovering the chip shows B's name.
+  // The thread is not marked unread for A by B's reaction.
+})
 test('a failed save keeps the typed text', async ({ page }) => {
   // route POST **/comments to abort, type a reply, submit, expect the error line and the textarea still holding the text
 })
@@ -525,7 +598,7 @@ Write each out as real assertions.
 
 ---
 
-### Task 8: The sidebar
+### Task 9: The sidebar
 
 **Files:**
 - Create: `packages/widget/src/ui/Sidebar.tsx`, `packages/widget/e2e/sidebar.spec.ts`, `packages/widget/e2e/fixtures/other.html`
@@ -569,7 +642,7 @@ Write each out as real assertions.
 
 ---
 
-### Task 9: Staying in sync, and failing quietly
+### Task 10: Staying in sync, and failing quietly
 
 **Files:**
 - Create: `packages/widget/src/sync.ts`, `packages/widget/e2e/sync.spec.ts`, `packages/widget/e2e/fixtures/spa.html`
@@ -614,7 +687,7 @@ Write each out as real assertions.
 
 ---
 
-### Task 10: Dialogs and touch
+### Task 11: Dialogs and touch
 
 **Files:**
 - Modify: `packages/widget/src/{host.ts,ui/Picker.tsx,ui/Composer.tsx,ui/styles.css}`
@@ -649,20 +722,20 @@ Write each out as real assertions.
 
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the whole end-to-end suite.** Expected: PASS, including Task 5's "changes nothing in the page" test.
+- [ ] **Step 4: Run the whole end-to-end suite.** Expected: PASS, including Task 6's "changes nothing in the page" test.
 - [ ] **Step 5: Commit.** `git commit -m "feat(widget): dialogs and touch"`
 
 ---
 
-### Task 11: Ship it and try it on a real page
+### Task 12: Ship it and try it on a real page
 
 **Files:**
 - Modify: `README.md`, `packages/api/package.json` (deploy script builds the widget first)
 
 - [ ] **Step 1: Check sizes.** `bun run build`, then `gzip -c packages/widget/dist/widget.js | wc -c` is under 61440 and `wc -c packages/widget/dist/loader.js` is under 2048.
 - [ ] **Step 2: Run everything.** `bun run test`, the Playwright suite, the type check and Biome. All clean.
-- [ ] **Step 3: Ask the user to confirm** deploying the Worker with the widget to `https://stet.afnizarnur.workers.dev`.
-- [ ] **Step 4: Deploy.** `bun run --cwd packages/api deploy`. Then `curl -I https://stet.afnizarnur.workers.dev/loader.js` returns 200 with `content-type` JavaScript, and `/health` still answers.
+- [ ] **Step 3: Ask the user to confirm** applying the new migration to the live database and deploying the Worker with the widget to `https://stet.afnizarnur.workers.dev`.
+- [ ] **Step 4: Deploy.** First apply the reactions migration to the live database: `bunx wrangler d1 migrations apply stet --remote` in `packages/api`. Then `bun run --cwd packages/api deploy`. Then `curl -I https://stet.afnizarnur.workers.dev/loader.js` returns 200 with `content-type` JavaScript, and `/health` still answers.
 - [ ] **Step 5: Try it on a throwaway page.** Through the MCP, `create_project` named "Stet demo" with the allowed origin of one static test page (a fixture copied to any static host the user chooses, or `localhost`). Paste the snippet, open the review link, leave a comment, then `list_threads` through the MCP shows it and `resolve` removes its pin on the next focus.
 - [ ] **Step 6: Update the README.** How to add Stet to a prototype (the snippet, the optional `data-stet-version` and `data-stet-shortcut="off"`, `data-stet-ignore`), what a reviewer does, and the known limits from the spec's "left out on purpose" list.
 - [ ] **Step 7: Commit.** `git commit -m "docs: widget usage"`. Ask before pushing and before opening a pull request.
@@ -672,6 +745,7 @@ Write each out as real assertions.
 ## Set aside for now, not planned
 
 - Design values and token names on a comment (`element.values`).
+- Uploaded avatar pictures, which need sign-in.
 - The kind picker, the "keep this" pin and filtering by kind.
 - Before and after: the live comparison, saving `resolved-changes`, and running it only when size and theme match.
 - The size filter in the list and the "Made at phone size" message for elements hidden at the current width.
