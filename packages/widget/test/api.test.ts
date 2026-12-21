@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError, createApi } from '../src/api'
 
 const config = { apiBase: 'https://s.dev', projectKey: 'pk_1', deployVersion: null, shortcut: true }
@@ -158,5 +158,53 @@ describe('api client', () => {
       expect(JSON.parse(init.body)).toEqual(body)
       expect(init.headers['Content-Type']).toBe('application/json')
     }
+  })
+})
+
+describe('request timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('a fetch that never resolves rejects as network after 15 seconds', async () => {
+    vi.useFakeTimers()
+    let signal: AbortSignal | undefined
+    fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined
+      return new Promise(() => {})
+    })
+    const result = make()
+      .boot()
+      .catch((e) => e)
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(signal?.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    const err = await result
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ status: 0, code: 'network' })
+    expect(signal?.aborted).toBe(true)
+  })
+
+  test('a request that settles in time leaves no timer behind', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValueOnce(json({ threads: [] }))
+    await expect(make().listThreads('all')).resolves.toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+    fetchMock.mockRejectedValueOnce(new TypeError('failed'))
+    await make()
+      .boot()
+      .catch(() => {})
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('a body that never finishes also times out', async () => {
+    vi.useFakeTimers()
+    const stalled = new Response(new ReadableStream({ start() {} }), { status: 200 })
+    fetchMock.mockResolvedValueOnce(stalled)
+    const result = make()
+      .boot()
+      .catch((e) => e)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(await result).toMatchObject({ status: 0, code: 'network' })
   })
 })

@@ -222,6 +222,35 @@ describe('draft capture and in-flight saves', () => {
     expect(state.focusRequest.value).toEqual({ kind: 'pin', id: 't1' })
   })
 
+  it('does not enter comment mode while a save is in flight', async () => {
+    let finish: (value: ThreadDetail) => void = () => {}
+    const createThread = vi.fn(() => new Promise<ThreadDetail>((resolve) => (finish = resolve)))
+    const { state, el } = setup(createThread as never)
+    state.pick(el, 25, 10)
+    const saving = state.submitDraft('Body', 'Nico')
+    state.toggleMode()
+    expect(state.mode.value).toBe('idle')
+    finish(detail())
+    await saving
+    state.toggleMode()
+    expect(state.mode.value).toBe('comment')
+  })
+
+  it('counts the request size in bytes', async () => {
+    const { state, el, createThread } = setup()
+    state.pick(el, 25, 10)
+    const body = 'é'.repeat(30000)
+    expect(body.length).toBe(30000)
+    const draft = state.draft.value
+    if (!draft) throw new Error('no draft')
+    state.draft.value = { ...draft, record: { ...draft.record, markup: body } }
+    expect(await state.submitDraft('Body', 'Nico')).toBe(false)
+    expect(createThread).not.toHaveBeenCalled()
+    expect(state.saveError.value).toBe(
+      'This element is too large to comment on. Try a smaller one inside it.',
+    )
+  })
+
   it('asks for focus on the launcher when a draft is cancelled', () => {
     const { state, el } = setup()
     state.pick(el, 25, 10)

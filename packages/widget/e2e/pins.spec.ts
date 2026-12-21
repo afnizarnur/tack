@@ -703,9 +703,7 @@ test('a route change with a draft open still saves the page it was picked on', a
   expect(new URL(thread.pageUrl).pathname).toBe('/pins.html')
 })
 
-test('Cancel is disabled and a second pick is ignored while a save is in flight', async ({
-  page,
-}) => {
+test('Cancel, comment mode and picking are all off while a save is in flight', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)
   let posts = 0
@@ -726,9 +724,14 @@ test('Cancel is disabled and a second pick is ignored while a save is in flight'
   await expect(stet(page).getByRole('button', { name: 'Cancel' })).toBeDisabled()
   await bodyField(page).press('Escape')
   await expect(composer(page)).toBeVisible()
+  await page.mouse.click(8, 500)
+  await page.keyboard.press('c')
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
   await commentButton(page).click()
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
   const coffee = await boxOf(page.locator('[data-testid=card-coffee]'))
   await page.mouse.click(coffee.x + coffee.width / 2, coffee.y + coffee.height / 2)
+  await expect(page.locator('#counter')).toHaveText('0')
   const target = await boxOf(stet(page).locator('.target'))
   expect(Math.abs(target.x - books.x)).toBeLessThan(2)
   expect(Math.abs(target.y - books.y)).toBeLessThan(2)
@@ -841,4 +844,52 @@ test('the composer fits a phone-width viewport', async ({ page }) => {
   const card = await boxOf(composer(page))
   expect(inside(card, { width: 390, height: 844 })).toBe(true)
   expect(overlaps(card, await boxOf(page.locator('#phone')))).toBe(false)
+})
+
+test('a stalled save times out, shows the error and unlocks the composer', async ({ page }) => {
+  await page.clock.install()
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  let posts = 0
+  await page.route('http://localhost:8787/v1/threads', (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts++
+  })
+  await pick(page, '[data-testid=card-books]')
+  await nameField(page).fill('Rodrigo')
+  await bodyField(page).fill('Stalled')
+  await postButton(page).click()
+  await expect(postButton(page)).toHaveAttribute('aria-busy', 'true')
+  const cancel = stet(page).getByRole('button', { name: 'Cancel' })
+  await expect(cancel).toBeDisabled()
+  await page.clock.runFor(14_000)
+  await expect(cancel).toBeDisabled()
+  await page.clock.runFor(1_000)
+  await expect(stet(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
+  await expect(cancel).toBeEnabled()
+  await expect(bodyField(page)).toHaveValue('Stalled')
+  await expect(bodyField(page)).toBeFocused()
+  expect(posts).toBe(1)
+  await cancel.click()
+  await expect(composer(page)).toHaveCount(0)
+})
+
+test('Escape with keyCode 229 does not close the composer', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-books]')
+  await bodyField(page).fill('IME text')
+  await bodyField(page).evaluate((el) => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    })
+    Object.defineProperty(event, 'keyCode', { value: 229 })
+    el.dispatchEvent(event)
+  })
+  await page.waitForTimeout(100)
+  await expect(composer(page)).toBeVisible()
+  await expect(bodyField(page)).toHaveValue('IME text')
 })

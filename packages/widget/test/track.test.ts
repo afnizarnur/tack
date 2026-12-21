@@ -372,4 +372,28 @@ describe('createAnchorCache', () => {
     expect(cache.points(threads, true).map((p) => p.id)).toEqual(['t-a', 't-b', 't-missing'])
     expect(resolve).toHaveBeenCalledTimes(3)
   })
+
+  it('corrects a connected but stale element on the next full pass', () => {
+    const { resolve, threads, cache, els } = setupCache()
+    cache.points(threads, false)
+    const old = els.get('a') as Element
+    old.id = 'renamed'
+    const fresh = document.createElement('div')
+    fresh.id = 'a'
+    document.body.append(fresh)
+    box(fresh, 500, 500, 100, 40)
+    resolve.mockClear()
+    expect(cache.points(threads, false)[0]).toEqual({ id: 't-a', x: 60, y: 30 })
+    expect(resolve).not.toHaveBeenCalled()
+    expect(cache.points(threads, true)[0]).toEqual({ id: 't-a', x: 550, y: 520 })
+  })
+
+  it('prunes threads that left the list', () => {
+    const { resolve, threads, cache } = setupCache()
+    cache.points(threads, false)
+    cache.points([threads[1]], false)
+    resolve.mockClear()
+    cache.points(threads, false)
+    expect(resolve.mock.calls.map(([a]) => a.selector)).toEqual(['#a', '#nope'])
+  })
 })

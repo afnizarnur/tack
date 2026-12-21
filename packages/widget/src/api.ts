@@ -18,6 +18,20 @@ export class ApiError extends Error {
   }
 }
 
+export const REQUEST_TIMEOUT_MS = 15000
+
+function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new ApiError(0, 'network'))
+    }, REQUEST_TIMEOUT_MS)
+  })
+  return Promise.race([work(controller.signal), timeout]).finally(() => clearTimeout(timer))
+}
+
 export type BootResponse = {
   project: { id: string; name: string }
   author: { id: string; name: string } | null
@@ -35,24 +49,26 @@ export function createApi(config: Config, reviewCode: string, deviceId: string) 
       headers['Content-Type'] = 'application/json'
       init.body = JSON.stringify(body)
     }
-    let res: Response
-    try {
-      res = await fetch(`${config.apiBase}/v1${path}`, init)
-    } catch {
-      throw new ApiError(0, 'network')
-    }
-    if (res.status === 204) return undefined as T
-    let data: unknown
-    try {
-      data = await res.json()
-    } catch {
-      throw new ApiError(res.status, 'bad_response')
-    }
-    if (!res.ok) {
-      const code = (data as { error?: unknown } | null)?.error
-      throw new ApiError(res.status, typeof code === 'string' ? code : 'bad_response')
-    }
-    return data as T
+    return withTimeout(async (signal) => {
+      let res: Response
+      try {
+        res = await fetch(`${config.apiBase}/v1${path}`, { ...init, signal })
+      } catch {
+        throw new ApiError(0, 'network')
+      }
+      if (res.status === 204) return undefined as T
+      let data: unknown
+      try {
+        data = await res.json()
+      } catch {
+        throw new ApiError(res.status, 'bad_response')
+      }
+      if (!res.ok) {
+        const code = (data as { error?: unknown } | null)?.error
+        throw new ApiError(res.status, typeof code === 'string' ? code : 'bad_response')
+      }
+      return data as T
+    })
   }
 
   const id = encodeURIComponent

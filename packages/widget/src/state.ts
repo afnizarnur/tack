@@ -105,6 +105,7 @@ export function createState() {
       deployVersion = version
     },
     toggleMode() {
+      if (saving.value && mode.value !== 'comment') return
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
     },
     leaveMode() {
@@ -155,7 +156,7 @@ export function createState() {
         body: body.trim(),
         authorName: authorName.trim(),
       }
-      if (JSON.stringify(input).length >= MAX_REQUEST) {
+      if (new TextEncoder().encode(JSON.stringify(input)).length >= MAX_REQUEST) {
         saveError.value = TOO_LARGE
         return false
       }
