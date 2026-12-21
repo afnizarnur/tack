@@ -193,6 +193,10 @@ function inspectAncestors(el: Element): 'ignored' | 'editable' | 'plain' {
   return editable ? 'editable' : 'plain'
 }
 
+export function isIgnored(el: Element): boolean {
+  return inspectAncestors(el) === 'ignored'
+}
+
 export function sanitizedClone(el: Element): Element | null {
   const context = inspectAncestors(el)
   if (context === 'ignored') return null

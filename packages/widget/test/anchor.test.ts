@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { anchorTarget, buildAnchor } from '../src/anchor/build'
 import { identifies, resolveAnchor } from '../src/anchor/resolve'
 import { isOwnSelector, selectorFor, stableIdFor } from '../src/anchor/selector'
-import { safeText } from '../src/sanitize'
+import { isIgnored, safeText } from '../src/sanitize'
 
 const page = `
   <main data-testid="page">
@@ -308,6 +308,58 @@ describe('buildAnchor', () => {
     expect(a.selector.length).toBeLessThanOrEqual(2000)
     expect(Number.isInteger(a.index)).toBe(true)
     expect(a.index).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('anchors inside data-stet-ignore', () => {
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <main id="account">
+        <section data-stet-ignore id="wallet-0xabc">
+          <p data-testid="balance-0xabc">Balance</p>
+          <span id="secret-1" data-id="row-9" data-stet-id="keep-9">0xABCDEF</span>
+        </section>
+      </main>`
+  })
+
+  test('isIgnored covers the marked element and everything inside it', () => {
+    document.body.insertAdjacentHTML('beforeend', '<div DATA-STET-IGNORE><b>x</b></div><i>y</i>')
+    expect(isIgnored(document.querySelector('[data-stet-ignore]') as Element)).toBe(true)
+    expect(isIgnored(document.querySelector('#secret-1') as Element)).toBe(true)
+    expect(isIgnored(document.querySelector('b') as Element)).toBe(true)
+    expect(isIgnored(document.querySelector('i') as Element)).toBe(false)
+    expect(isIgnored(document.querySelector('main') as Element)).toBe(false)
+  })
+
+  test('uses no id from inside the ignored part and omits the stable id', () => {
+    for (const el of [
+      document.querySelector('#secret-1') as Element,
+      document.querySelector('[data-testid]') as Element,
+      document.querySelector('section') as Element,
+    ]) {
+      const anchor = buildAnchor(el, 0, 0)
+      expect(anchor.stableId).toBeUndefined()
+      expect(anchor.selector).not.toMatch(/secret|row-9|keep-9|balance|wallet/)
+      expect(anchor.text).toBe('')
+      expect(resolveAnchor(anchor, document)).toBe(el)
+    }
+  })
+
+  test('starts the path from the nearest anchor outside the ignored part', () => {
+    const el = document.querySelector('#secret-1') as Element
+    expect(buildAnchor(el, 0, 0).selector).toBe(
+      '#account > section:nth-of-type(1) > span:nth-of-type(1)',
+    )
+  })
+
+  test('falls back to a path from body when no outer anchor exists', () => {
+    document.body.innerHTML = '<div><div data-stet-ignore id="x1"><b id="x2">0x1</b></div></div>'
+    const el = document.querySelector('b') as Element
+    const anchor = buildAnchor(el, 0, 0)
+    expect(anchor.selector).toBe(
+      'body > div:nth-of-type(1) > div:nth-of-type(1) > b:nth-of-type(1)',
+    )
+    expect(resolveAnchor(anchor, document)).toBe(el)
   })
 })
 

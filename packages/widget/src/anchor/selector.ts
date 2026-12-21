@@ -1,3 +1,5 @@
+import { isIgnored } from '../sanitize'
+
 export const STABLE_ATTRIBUTES = ['data-stet-id', 'data-testid', 'data-id'] as const
 
 const GENERATED_ID = /^(:r|«r|_r_|radix-|headlessui-|react-aria|mui-)|\d{4,}/i
@@ -92,7 +94,8 @@ export function selectorFor(el: Element): string {
   if (!el.isConnected || el.getRootNode() !== el.ownerDocument) return ''
   if (el.localName === 'html' || el.localName === 'body') return el.localName
 
-  const own = ownAnchor(el)
+  const ignored = isIgnored(el)
+  const own = ignored ? undefined : ownAnchor(el)
   if (own) return own
 
   const steps: string[] = []
@@ -101,7 +104,7 @@ export function selectorFor(el: Element): string {
     steps.unshift(step(node))
     node = node.parentElement
     if (!node || node.localName === 'body' || node.localName === 'html') break
-    const anchor = ownAnchor(node)
+    const anchor = ignored && isIgnored(node) ? undefined : ownAnchor(node)
     if (anchor) {
       const candidate = `${anchor} > ${steps.join(' > ')}`
       if (candidate.length <= MAX_SELECTOR && isUnique(el, candidate)) return candidate

@@ -1,5 +1,5 @@
 import type { Anchor } from '@stet/shared'
-import { safeText } from '../sanitize'
+import { isIgnored, safeText } from '../sanitize'
 import { isInsideStetRoot, queryAll, selectorFor, stableIdFor } from './selector'
 
 export function anchorTarget(el: Element): Element {
@@ -26,7 +26,7 @@ export function buildAnchor(el: Element, clientX: number, clientY: number): Anch
   const selector = selectorFor(target)
   const rect = target.getBoundingClientRect()
   const position = queryAll(target.ownerDocument, selector).indexOf(target)
-  const stableId = stableIdFor(target, 0)
+  const stableId = isIgnored(target) ? undefined : stableIdFor(target, 0)
   return {
     selector,
     ...(stableId ? { stableId } : {}),
