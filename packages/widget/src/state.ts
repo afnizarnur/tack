@@ -109,8 +109,13 @@ export function validName(name: string): boolean {
   return length >= 1 && length <= MAX_NAME
 }
 
+function withoutPlainHash(href: string): string {
+  const at = href.indexOf('#')
+  return at < 0 || href.startsWith('#/', at) ? href : href.slice(0, at)
+}
+
 export function pageUrlFor(href: string): string {
-  const clean = takeReviewCode(href).cleanHref
+  const clean = withoutPlainHash(takeReviewCode(href).cleanHref)
   if (clean.length <= MAX_URL) return clean
   const cut = clean.slice(0, MAX_URL)
   try {

@@ -291,7 +291,14 @@ describe('draft capture and in-flight saves', () => {
 describe('pageUrlFor', () => {
   it('keeps a normal url and drops a review parameter', () => {
     expect(pageUrlFor('https://a.test/p?x=1')).toBe('https://a.test/p?x=1')
-    expect(pageUrlFor('https://a.test/p?review=abc&x=1#h')).toBe('https://a.test/p?x=1#h')
+    expect(pageUrlFor('https://a.test/p?review=abc&x=1#/h')).toBe('https://a.test/p?x=1#/h')
+  })
+
+  it('keeps a hash only when it is used for routing', () => {
+    expect(pageUrlFor('https://a.test/p?x=1#access_token=abc')).toBe('https://a.test/p?x=1')
+    expect(pageUrlFor('https://a.test/app#/settings')).toBe('https://a.test/app#/settings')
+    expect(pageUrlFor('https://a.test/p#section')).toBe('https://a.test/p')
+    expect(pageUrlFor('https://a.test/p?review=abc#section')).toBe('https://a.test/p')
   })
 
   it('cuts a long url to 2000 characters', () => {
@@ -302,7 +309,7 @@ describe('pageUrlFor', () => {
   })
 
   it('falls back to origin and path when the cut is not a valid url', () => {
-    const long = `https://a.test/path?q=1#${'b'.repeat(100)}`
+    const long = `https://a.test/path?q=1#/${'b'.repeat(100)}`
     const original = URL
     vi.stubGlobal(
       'URL',
