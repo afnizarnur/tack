@@ -244,7 +244,7 @@ export function createServer(ctx: McpContext): McpServer {
     'delete_comment',
     {
       description:
-        'Delete any comment in a project by its id, including comments written by reviewers.',
+        "Delete any comment in a project by its id, including comments written by reviewers. Deleting a thread's last comment deletes the thread.",
       inputSchema: { projectId: z.string(), commentId: z.string() },
     },
     ({ projectId, commentId }) =>

@@ -58,6 +58,9 @@ describe('mcp server', () => {
       'update_project',
     ])
     for (const t of tools.tools) expect(t.description?.length).toBeGreaterThan(20)
+    expect(tools.tools.find((t) => t.name === 'delete_comment')?.description).toContain(
+      "Deleting a thread's last comment deletes the thread.",
+    )
     const readOnly = tools.tools
       .filter((t) => t.annotations?.readOnlyHint)
       .map((t) => t.name)
