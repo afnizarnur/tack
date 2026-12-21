@@ -284,33 +284,48 @@ export async function resolveThread(
 
   const now = Date.now()
   const d = db(env)
-  const updated = await d
-    .update(threads)
-    .set({
-      status: 'resolved',
-      resolvedBy: author.id,
-      resolvedAt: now,
-      resolvedVersion: opts.deployVersion ?? null,
-      resolvedChanges: opts.changes ?? null,
-      lastActivityAt: now,
-    })
-    .where(
-      and(
-        eq(threads.id, threadId),
-        eq(threads.projectId, project.id),
-        eq(threads.status, 'open'),
-        isNull(threads.deletedAt),
-      ),
-    )
-    .returning({ id: threads.id })
+  const [, updated] = await d.batch([
+    d.insert(events).select(
+      d
+        .select({
+          id: sql<string>`${newId()}`.as('id'),
+          threadId: sql<string>`${threadId}`.as('thread_id'),
+          actorId: sql<string>`${author.id}`.as('actor_id'),
+          type: sql<string>`'resolved'`.as('type'),
+          meta: sql<null>`null`.as('meta'),
+          createdAt: sql<number>`${now}`.as('created_at'),
+        })
+        .from(threads)
+        .where(
+          and(
+            eq(threads.id, threadId),
+            eq(threads.projectId, project.id),
+            eq(threads.status, 'open'),
+            isNull(threads.deletedAt),
+          ),
+        ),
+    ),
+    d
+      .update(threads)
+      .set({
+        status: 'resolved',
+        resolvedBy: author.id,
+        resolvedAt: now,
+        resolvedVersion: opts.deployVersion?.trim() || null,
+        resolvedChanges: opts.changes ?? null,
+        lastActivityAt: now,
+      })
+      .where(
+        and(
+          eq(threads.id, threadId),
+          eq(threads.projectId, project.id),
+          eq(threads.status, 'open'),
+          isNull(threads.deletedAt),
+        ),
+      )
+      .returning({ id: threads.id }),
+  ])
   if (!updated[0]) throw alreadyResolved()
-  await d.insert(events).values({
-    id: newId(),
-    threadId,
-    actorId: author.id,
-    type: 'resolved',
-    createdAt: now,
-  })
   return detailOrThrow(env, project.id, threadId, author)
 }
 
@@ -326,33 +341,50 @@ export async function reopenThread(
 
   const now = Date.now()
   const d = db(env)
-  const updated = await d
-    .update(threads)
-    .set({
-      status: 'open',
-      resolvedBy: null,
-      resolvedAt: null,
-      resolvedVersion: null,
-      resolvedChanges: null,
-      lastActivityAt: now,
-    })
-    .where(
-      and(
-        eq(threads.id, threadId),
-        eq(threads.projectId, project.id),
-        eq(threads.status, 'resolved'),
-        isNull(threads.deletedAt),
-      ),
-    )
-    .returning({ id: threads.id })
+  const [, updated] = await d.batch([
+    d.insert(events).select(
+      d
+        .select({
+          id: sql<string>`${newId()}`.as('id'),
+          threadId: sql<string>`${threadId}`.as('thread_id'),
+          actorId: sql<string>`${author.id}`.as('actor_id'),
+          type: sql<string>`'reopened'`.as('type'),
+          meta: sql<string>`json_object('resolvedVersion', ${threads.resolvedVersion}, 'resolvedChanges', json(${threads.resolvedChanges}))`.as(
+            'meta',
+          ),
+          createdAt: sql<number>`${now}`.as('created_at'),
+        })
+        .from(threads)
+        .where(
+          and(
+            eq(threads.id, threadId),
+            eq(threads.projectId, project.id),
+            eq(threads.status, 'resolved'),
+            isNull(threads.deletedAt),
+          ),
+        ),
+    ),
+    d
+      .update(threads)
+      .set({
+        status: 'open',
+        resolvedBy: null,
+        resolvedAt: null,
+        resolvedVersion: null,
+        resolvedChanges: null,
+        lastActivityAt: now,
+      })
+      .where(
+        and(
+          eq(threads.id, threadId),
+          eq(threads.projectId, project.id),
+          eq(threads.status, 'resolved'),
+          isNull(threads.deletedAt),
+        ),
+      )
+      .returning({ id: threads.id }),
+  ])
   if (!updated[0]) throw notResolved()
-  await d.insert(events).values({
-    id: newId(),
-    threadId,
-    actorId: author.id,
-    type: 'reopened',
-    createdAt: now,
-  })
   return detailOrThrow(env, project.id, threadId, author)
 }
 

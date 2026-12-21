@@ -87,6 +87,16 @@ const deviceActor = (c: Ctx, name = ''): Actor => ({
   name,
 })
 
+async function optionalJson(c: Ctx): Promise<unknown> {
+  const text = await c.req.text()
+  if (!text.trim()) return {}
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
 async function guarded(c: Ctx, run: () => Promise<Response>): Promise<Response> {
   try {
     return await run()
@@ -142,8 +152,7 @@ publicRoutes.delete('/threads/:id', (c) =>
 
 publicRoutes.post('/threads/:id/resolve', (c) =>
   guarded(c, async () => {
-    const body = await c.req.json().catch(() => ({}))
-    const parsed = ResolveThreadInput.safeParse(body)
+    const parsed = ResolveThreadInput.safeParse(await optionalJson(c))
     if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
     const { authorName, ...opts } = parsed.data
     const thread = await resolveThread(
@@ -159,7 +168,7 @@ publicRoutes.post('/threads/:id/resolve', (c) =>
 
 publicRoutes.post('/threads/:id/reopen', (c) =>
   guarded(c, async () => {
-    const parsed = ReopenThreadInput.safeParse(await c.req.json().catch(() => ({})))
+    const parsed = ReopenThreadInput.safeParse(await optionalJson(c))
     if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
     const thread = await reopenThread(
       c.env,

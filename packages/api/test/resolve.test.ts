@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers'
 import type { Thread, ThreadDetail } from '@stet/shared'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
 import { comments, events } from '../src/db/schema'
@@ -20,6 +21,14 @@ async function setup() {
   const thread = async (overrides: Record<string, unknown> = {}, h = deviceA) =>
     (await post('/v1/threads', validInput(overrides), h)).json() as Promise<Json>
   return { project, deviceA, deviceB, post, put, getJson, thread }
+}
+
+async function eventRows(threadId: string, type: string) {
+  return db(env)
+    .select()
+    .from(events)
+    .where(eq(events.threadId, threadId))
+    .then((rows) => rows.filter((e) => e.type === type))
 }
 
 const changes = [{ property: 'padding', before: '12px', after: '16px' }]
@@ -174,5 +183,70 @@ describe('resolve, reopen and saved changes', () => {
     const d = await getJson(`/v1/threads/${t.id}`, deviceA)
     expect(d.events.map((e) => e.type)).toEqual(['created', 'resolved', 'reopened'])
     expect(d.comments.map((c) => c.body)).toEqual(['Needs work', 'first', 'second'])
+  })
+
+  it('writes exactly one resolved event, even after a failed second resolve', async () => {
+    const { post, thread } = await setup()
+    const t = await thread()
+    await post(`/v1/threads/${t.id}/resolve`, {})
+    expect((await post(`/v1/threads/${t.id}/resolve`, {})).status).toBe(409)
+    expect(await eventRows(t.id, 'resolved')).toHaveLength(1)
+  })
+
+  it('writes one reopened event when two reopens race', async () => {
+    const { deviceA, deviceB, post, thread } = await setup()
+    const t = await thread()
+    await post(`/v1/threads/${t.id}/resolve`, {})
+    await post(`/v1/threads/${t.id}/resolve`, { authorName: 'Nico' }, deviceB).catch(() => {})
+    const results = await Promise.all([
+      post(`/v1/threads/${t.id}/reopen`, {}, deviceA),
+      post(`/v1/threads/${t.id}/reopen`, { authorName: 'Nico' }, deviceB),
+    ])
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(await eventRows(t.id, 'reopened')).toHaveLength(1)
+  })
+
+  it('keeps what reopen clears in the reopened event meta', async () => {
+    const { post, thread } = await setup()
+    const t = await thread()
+    await post(`/v1/threads/${t.id}/resolve`, { changes, deployVersion: 'v2' })
+    const o = (await (await post(`/v1/threads/${t.id}/reopen`, {})).json()) as Json
+    expect(o).toMatchObject({ resolvedVersion: null, resolvedChanges: null })
+    const [row] = await eventRows(t.id, 'reopened')
+    expect(row.meta).toEqual({ resolvedVersion: 'v2', resolvedChanges: changes })
+    expect(JSON.stringify(o.events)).not.toContain('meta')
+
+    await post(`/v1/threads/${t.id}/resolve`, {})
+    await post(`/v1/threads/${t.id}/reopen`, {})
+    const rows = await eventRows(t.id, 'reopened')
+    expect(rows[1].meta).toEqual({ resolvedVersion: null, resolvedChanges: null })
+  })
+
+  it('rejects malformed JSON but accepts no body', async () => {
+    const { deviceA, thread } = await setup()
+    const t = await thread()
+    for (const path of ['resolve', 'reopen']) {
+      const r = await call(`/v1/threads/${t.id}/${path}`, {
+        method: 'POST',
+        headers: deviceA,
+        body: '{nope',
+      })
+      expect(r.status).toBe(400)
+      expect(((await r.json()) as Json).error).toBe('invalid_input')
+    }
+    expect(await eventRows(t.id, 'resolved')).toHaveLength(0)
+    const none = await call(`/v1/threads/${t.id}/resolve`, { method: 'POST', headers: deviceA })
+    expect(none.status).toBe(200)
+    const reopen = await call(`/v1/threads/${t.id}/reopen`, { method: 'POST', headers: deviceA })
+    expect(reopen.status).toBe(200)
+  })
+
+  it('stores a blank deployVersion as null', async () => {
+    const { post, thread } = await setup()
+    const t = await thread()
+    const r = (await (
+      await post(`/v1/threads/${t.id}/resolve`, { deployVersion: '  ' })
+    ).json()) as Json
+    expect(r.resolvedVersion).toBeNull()
   })
 })
