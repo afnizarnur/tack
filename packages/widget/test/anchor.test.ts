@@ -1,0 +1,439 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { buildAnchor } from '../src/anchor/build'
+import { resolveAnchor } from '../src/anchor/resolve'
+import { selectorFor, stableIdFor } from '../src/anchor/selector'
+import { elementText } from '../src/anchor/text'
+
+const page = `
+  <main data-testid="page">
+    <h1 id="title">Profile</h1>
+    <ul><li class="card">Alpha</li><li class="card">Beta</li><li class="card">Gamma</li></ul>
+    <button id=":r3:">Save</button>
+  </main>`
+
+beforeEach(() => {
+  document.body.innerHTML = page
+})
+
+function stubRect(el: Element, rect: Partial<DOMRect>) {
+  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    ...rect,
+  } as DOMRect)
+}
+
+function mountStetRoot() {
+  const host = document.createElement('stet-root')
+  document.body.append(host)
+  const shadow = host.attachShadow({ mode: 'open' })
+  const inner = document.createElement('button')
+  inner.textContent = 'Beta'
+  shadow.append(inner)
+  const light = document.createElement('button')
+  light.id = 'stet-light'
+  light.textContent = 'Beta'
+  host.append(light)
+  return { host, inner, light }
+}
+
+describe('elementText', () => {
+  test('collapses whitespace and trims', () => {
+    const p = document.createElement('p')
+    p.textContent = '  a \n\n  b\t c  '
+    expect(elementText(p)).toBe('a b c')
+  })
+
+  test('falls back to textContent when innerText is empty or missing', () => {
+    const p = document.createElement('p')
+    p.textContent = 'hello'
+    Object.defineProperty(p, 'innerText', { value: '', configurable: true })
+    expect(elementText(p)).toBe('hello')
+    Object.defineProperty(p, 'innerText', { value: undefined, configurable: true })
+    expect(elementText(p)).toBe('hello')
+  })
+
+  test('prefers innerText when present', () => {
+    const p = document.createElement('p')
+    p.textContent = 'raw'
+    Object.defineProperty(p, 'innerText', { value: ' shown   text ', configurable: true })
+    expect(elementText(p)).toBe('shown text')
+  })
+})
+
+describe('selectorFor', () => {
+  test('uses a unique non-generated id', () => {
+    expect(selectorFor(document.querySelector('h1') as Element)).toBe('#title')
+  })
+
+  test('does not use a generated id', () => {
+    const button = document.querySelector('button') as Element
+    const selector = selectorFor(button)
+    expect(selector).not.toContain(':r3:')
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(document.querySelector(selector)).toBe(button)
+  })
+
+  test.each(['radix-:r1:', 'input-12345', 'headlessui-menu-1', 'react-aria123'])(
+    'ignores the generated id %s',
+    (id) => {
+      document.body.innerHTML = `<div><span>x</span><section id="${id}"><b>y</b></section></div>`
+      const el = document.querySelector('section') as Element
+      const selector = selectorFor(el)
+      expect(selector).not.toContain(id)
+      expect(document.querySelectorAll(selector)).toHaveLength(1)
+      expect(document.querySelector(selector)).toBe(el)
+    },
+  )
+
+  test('does not use a duplicated id', () => {
+    document.body.innerHTML = '<div id="dup">a</div><div id="dup">b</div>'
+    const second = document.querySelectorAll('div')[1]
+    const selector = selectorFor(second)
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(document.querySelector(selector)).toBe(second)
+  })
+
+  test('uses a data attribute on the element', () => {
+    document.body.innerHTML = '<div><p data-testid="intro">a</p></div>'
+    expect(selectorFor(document.querySelector('p') as Element)).toBe('[data-testid="intro"]')
+  })
+
+  test('prefers data-stet-id over data-testid over data-id', () => {
+    document.body.innerHTML = '<p data-id="c" data-testid="b" data-stet-id="a">x</p>'
+    expect(selectorFor(document.querySelector('p') as Element)).toBe('[data-stet-id="a"]')
+  })
+
+  test('paths from the nearest ancestor that has a stable attribute', () => {
+    const beta = document.querySelectorAll('li')[1]
+    const selector = selectorFor(beta)
+    expect(selector.startsWith('[data-testid="page"] > ')).toBe(true)
+    expect(selector.split(' > ').length - 1).toBeLessThanOrEqual(6)
+    expect(document.querySelector(selector)).toBe(beta)
+  })
+
+  test('falls back to a unique path from body when the attribute is duplicated', () => {
+    document.body.innerHTML = `
+      <div data-testid="row"><p>a</p></div>
+      <div data-testid="row"><p>b</p></div>`
+    const p = document.querySelectorAll('p')[1]
+    const selector = selectorFor(p)
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(document.querySelector(selector)).toBe(p)
+  })
+
+  test('uses the full path from body when no ancestor is stable, however long', () => {
+    let html = '<span id="leaf">leaf</span>'
+    for (let i = 0; i < 10; i++) html = `<div>${html}<i></i></div>`
+    document.body.innerHTML = html.replace('id="leaf"', '')
+    const leaf = document.querySelector('span') as Element
+    const selector = selectorFor(leaf)
+    expect(selector.startsWith('body > ')).toBe(true)
+    expect(selector.split(' > ')).toHaveLength(12)
+    expect(document.querySelector(selector)).toBe(leaf)
+  })
+
+  test('never uses class names for utility-class-only elements', () => {
+    document.body.innerHTML = `
+      <div class="flex gap-2 p-4"><p class="text-sm font-bold mt-2">one</p></div>
+      <div class="flex gap-2 p-4"><p class="text-sm font-bold mt-2">two</p></div>`
+    const second = document.querySelectorAll('p')[1]
+    const selector = selectorFor(second)
+    expect(selector).not.toContain('.')
+    expect(selector).not.toMatch(/flex|gap-2|text-sm|font-bold|mt-2/)
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(document.querySelector(selector)).toBe(second)
+  })
+
+  test('returns html and body for themselves', () => {
+    expect(selectorFor(document.documentElement)).toBe('html')
+    expect(selectorFor(document.body)).toBe('body')
+  })
+
+  test('returns an empty string inside stet-root', () => {
+    const { host, inner, light } = mountStetRoot()
+    expect(selectorFor(host)).toBe('')
+    expect(selectorFor(inner)).toBe('')
+    expect(selectorFor(light)).toBe('')
+  })
+
+  test('caps the selector at 2000 characters and keeps it valid and matching', () => {
+    let html = '<span>deep</span>'
+    for (let i = 0; i < 300; i++) html = `<div>${html}</div>`
+    document.body.innerHTML = html
+    const deep = document.querySelector('span') as Element
+    const selector = selectorFor(deep)
+    expect(selector.length).toBeLessThanOrEqual(2000)
+    expect(selector.length).toBeGreaterThan(1500)
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(document.querySelector(selector)).toBe(deep)
+  })
+
+  test('keeps working for characters that need escaping in attributes', () => {
+    document.body.innerHTML = '<p data-testid="a b:c">x</p>'
+    const p = document.querySelector('p') as Element
+    expect(document.querySelector(selectorFor(p))).toBe(p)
+  })
+})
+
+describe('stableIdFor', () => {
+  test('prefers data-stet-id, then data-testid, then data-id, then a clean id', () => {
+    document.body.innerHTML =
+      '<a id="x1" data-id="c" data-testid="b" data-stet-id="a"></a><b id="plain" data-id="c"></b><i id="plain2"></i>'
+    const [a, b, i] = Array.from(document.body.children)
+    expect(stableIdFor(a)).toBe('a')
+    expect(stableIdFor(b)).toBe('c')
+    expect(stableIdFor(i)).toBe('plain2')
+  })
+
+  test('ignores a generated id', () => {
+    document.body.innerHTML = '<p id="input-12345">x</p>'
+    expect(stableIdFor(document.querySelector('p') as Element)).toBeUndefined()
+  })
+
+  test('looks up to 3 ancestors, nearest first', () => {
+    document.body.innerHTML =
+      '<div data-testid="far"><div data-testid="near"><i><b><u id="leaf">x</u></b></i></div></div>'
+    const leaf = document.querySelector('#leaf') as Element
+    expect(stableIdFor(leaf)).toBe('leaf')
+    document.body.innerHTML =
+      '<div data-testid="far"><div data-testid="near"><i><b><u>x</u></b></i></div></div>'
+    expect(stableIdFor(document.querySelector('u') as Element)).toBe('near')
+    document.body.innerHTML = '<div data-testid="far"><div><i><b><u>x</u></b></i></div></div>'
+    expect(stableIdFor(document.querySelector('u') as Element)).toBeUndefined()
+  })
+
+  test('ignores a value over 200 characters and tries the next attribute', () => {
+    const long = 'a'.repeat(201)
+    document.body.innerHTML = `<p data-stet-id="${long}" data-testid="ok">x</p>`
+    expect(stableIdFor(document.querySelector('p') as Element)).toBe('ok')
+    document.body.innerHTML = `<p data-stet-id="${'a'.repeat(200)}">x</p>`
+    expect(stableIdFor(document.querySelector('p') as Element)).toHaveLength(200)
+  })
+})
+
+describe('buildAnchor', () => {
+  test('records selector, text, index and stable id', () => {
+    const beta = document.querySelectorAll('li')[1]
+    stubRect(beta, { left: 10, top: 20, width: 100, height: 50 })
+    const a = buildAnchor(beta, 35, 30)
+    expect(a.text).toBe('Beta')
+    expect(a.selector).toBe(selectorFor(beta))
+    expect(a.stableId).toBeUndefined()
+    expect(a.index).toBe(Array.from(document.querySelectorAll(a.selector)).indexOf(beta))
+    expect(a.offsetX).toBe(25)
+    expect(a.offsetY).toBe(20)
+  })
+
+  test('records the stable id of the element itself, never an ancestor', () => {
+    document.body.innerHTML = '<div data-testid="outer"><p data-stet-id="inner">x</p><b>y</b></div>'
+    expect(buildAnchor(document.querySelector('p') as Element, 0, 0).stableId).toBe('inner')
+    expect(buildAnchor(document.querySelector('b') as Element, 0, 0).stableId).toBeUndefined()
+  })
+
+  test('truncates text to 500 characters', () => {
+    const p = document.createElement('p')
+    p.textContent = 'x'.repeat(900)
+    document.body.append(p)
+    expect(buildAnchor(p, 0, 0).text).toHaveLength(500)
+  })
+
+  test('rounds offsets to two decimals', () => {
+    const h1 = document.querySelector('h1') as Element
+    stubRect(h1, { left: 0, top: 0, width: 3, height: 3 })
+    const a = buildAnchor(h1, 1, 2)
+    expect(a.offsetX).toBe(33.33)
+    expect(a.offsetY).toBe(66.67)
+  })
+
+  test('clamps clicks outside the box to 0 or 100', () => {
+    const h1 = document.querySelector('h1') as Element
+    stubRect(h1, { left: 100, top: 100, width: 50, height: 20 })
+    expect(buildAnchor(h1, 0, 500)).toMatchObject({ offsetX: 0, offsetY: 100 })
+    expect(buildAnchor(h1, 999, -5)).toMatchObject({ offsetX: 100, offsetY: 0 })
+  })
+
+  test('uses 50 and 50 for a zero-size element', () => {
+    const h1 = document.querySelector('h1') as Element
+    stubRect(h1, {})
+    expect(buildAnchor(h1, 40, 40)).toMatchObject({ offsetX: 50, offsetY: 50 })
+  })
+
+  test('index ignores matching elements inside stet-root', () => {
+    document.body.innerHTML = '<p>one</p>'
+    const host = document.createElement('stet-root')
+    const ghost = document.createElement('p')
+    ghost.textContent = 'ghost'
+    host.append(ghost)
+    document.body.prepend(host)
+    const p = document.querySelector('body > p') as Element
+    expect(buildAnchor(p, 0, 0).index).toBe(0)
+  })
+
+  test('produces a valid Anchor shape', () => {
+    const a = buildAnchor(document.querySelector('h1') as Element, 0, 0)
+    expect(a.selector.length).toBeLessThanOrEqual(2000)
+    expect(Number.isInteger(a.index)).toBe(true)
+    expect(a.index).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('resolveAnchor', () => {
+  test('round trip, reorder, text change, removal and invalid selector', () => {
+    const title = document.querySelector('h1') as Element
+    expect(selectorFor(title)).toBe('#title')
+    const beta = document.querySelectorAll('li')[1]
+    expect(document.querySelector(selectorFor(beta))).toBe(beta)
+    expect(selectorFor(document.querySelector('button') as Element)).not.toContain(':r3:')
+
+    const a = buildAnchor(beta, 0, 0)
+    expect(a.text).toBe('Beta')
+    expect(resolveAnchor(a, document)).toBe(beta)
+
+    const ul = document.querySelector('ul') as Element
+    ul.prepend(ul.lastElementChild as Element)
+    expect(resolveAnchor(a, document)?.textContent).toBe('Beta')
+
+    beta.textContent = 'Beta 2'
+    expect(resolveAnchor(a, document)).not.toBeNull()
+
+    ul.remove()
+    expect(resolveAnchor(a, document)).toBeNull()
+
+    expect(resolveAnchor({ ...a, selector: '::::' }, document)).toBeNull()
+  })
+
+  test('with several matches and no text match, uses the index', () => {
+    document.body.innerHTML = '<p>a</p><p>b</p><p>c</p>'
+    const anchor = { selector: 'p', text: 'zzz', index: 2, offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)?.textContent).toBe('c')
+  })
+
+  test('with several matches, no text match and index out of range, returns the first', () => {
+    document.body.innerHTML = '<p>a</p><p>b</p>'
+    const anchor = { selector: 'p', text: 'zzz', index: 9, offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)?.textContent).toBe('a')
+  })
+
+  test('with several matches and no index, returns the first', () => {
+    document.body.innerHTML = '<p>a</p><p>b</p>'
+    const anchor = { selector: 'p', text: 'zzz', offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)?.textContent).toBe('a')
+  })
+
+  test('a single positional match with other text yields to the element that still has the saved text', () => {
+    document.body.innerHTML = '<ul><li>Alpha</li><li>Beta</li></ul>'
+    const anchor = {
+      selector: 'ul:nth-of-type(1) > li:nth-of-type(2)',
+      text: 'Alpha',
+      index: 0,
+      offsetX: 0,
+      offsetY: 0,
+    }
+    expect(resolveAnchor(anchor, document)?.textContent).toBe('Alpha')
+  })
+
+  test('a single match is returned even when its text is completely different', () => {
+    document.body.innerHTML = '<p id="price">Total: 41</p>'
+    const anchor = { selector: '#price', text: 'Total: 9000', index: 0, offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)).toBe(document.querySelector('#price'))
+  })
+
+  test('an empty or invalid selector never throws and ends in null without a stable id', () => {
+    for (const selector of ['', '   ', '::::', '[', '#', 'p >']) {
+      const anchor = { selector, text: '', offsetX: 0, offsetY: 0 }
+      expect(() => resolveAnchor(anchor, document)).not.toThrow()
+      expect(resolveAnchor(anchor, document)).toBeNull()
+    }
+  })
+
+  test('an invalid selector still falls back to the stable id', () => {
+    document.body.innerHTML = '<p data-testid="hero">x</p>'
+    const anchor = { selector: '::::', stableId: 'hero', text: '', offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)).toBe(document.querySelector('p'))
+  })
+
+  test('the stable id fallback finds the element after its path changed', () => {
+    document.body.innerHTML = '<section><p data-stet-id="hero">x</p></section>'
+    const p = document.querySelector('p') as Element
+    stubRect(p, { width: 10, height: 10 })
+    const a = buildAnchor(p, 1, 1)
+    expect(a.stableId).toBe('hero')
+    const wrapper = document.createElement('div')
+    const section = document.querySelector('section') as Element
+    section.replaceWith(wrapper)
+    wrapper.append(p)
+    expect(document.querySelector(a.selector)).toBe(p)
+    wrapper.remove()
+    const moved = document.createElement('div')
+    moved.innerHTML = '<article><main><p data-stet-id="hero">x</p></main></article>'
+    document.body.append(moved)
+    const newP = moved.querySelector('p')
+    expect(resolveAnchor({ ...a, selector: 'section > p' }, document)).toBe(newP)
+  })
+
+  test('the stable id fallback tries attributes in order and needs a single match', () => {
+    document.body.innerHTML = `
+      <p data-testid="k" id="first">1</p>
+      <p data-testid="k">2</p>
+      <p data-id="k" id="second">3</p>`
+    const anchor = { selector: 'nope', stableId: 'k', text: '', offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)?.id).toBe('second')
+    document.body.innerHTML = '<p data-stet-id="k">1</p><p id="k">2</p>'
+    expect(resolveAnchor(anchor, document)?.textContent).toBe('1')
+    document.body.innerHTML = '<p id="k">2</p>'
+    expect(resolveAnchor(anchor, document)?.textContent).toBe('2')
+    document.body.innerHTML = '<p data-id="k">1</p><p data-id="k">2</p>'
+    expect(resolveAnchor(anchor, document)).toBeNull()
+  })
+
+  test('escapes the stable id', () => {
+    document.body.innerHTML = '<p data-testid="a b:c">x</p>'
+    const anchor = { selector: 'nope', stableId: 'a b:c', text: '', offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)).toBe(document.querySelector('p'))
+  })
+
+  test('a selector over the length limit still resolves', () => {
+    let html = '<span>deep</span>'
+    for (let i = 0; i < 300; i++) html = `<div>${html}</div>`
+    document.body.innerHTML = html
+    const deep = document.querySelector('span') as Element
+    const a = buildAnchor(deep, 0, 0)
+    expect(a.selector.length).toBeLessThanOrEqual(2000)
+    expect(resolveAnchor(a, document)).toBe(deep)
+  })
+
+  test('never returns elements inside stet-root', () => {
+    const { inner, light } = mountStetRoot()
+    expect(
+      resolveAnchor({ selector: '#stet-light', text: 'Beta', offsetX: 0, offsetY: 0 }, document),
+    ).toBeNull()
+    expect(
+      resolveAnchor(
+        {
+          selector: 'stet-root button',
+          stableId: 'stet-light',
+          text: 'Beta',
+          offsetX: 0,
+          offsetY: 0,
+        },
+        document,
+      ),
+    ).toBeNull()
+    const result = resolveAnchor(
+      { selector: 'button', text: 'Beta', offsetX: 0, offsetY: 0 },
+      document,
+    )
+    expect(result).not.toBe(light)
+    expect(result).not.toBe(inner)
+    expect(result?.textContent).toBe('Save')
+  })
+
+  test('searches inside the given root', () => {
+    const ul = document.querySelector('ul') as Element
+    const anchor = { selector: 'li', text: 'Gamma', index: 0, offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, ul)?.textContent).toBe('Gamma')
+  })
+})
