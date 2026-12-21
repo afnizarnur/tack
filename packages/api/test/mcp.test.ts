@@ -47,6 +47,7 @@ describe('mcp server', () => {
     expect(tools.tools.map((t) => t.name).sort()).toEqual([
       'create_project',
       'delete_comment',
+      'delete_thread',
       'get_thread',
       'list_projects',
       'list_threads',
@@ -61,6 +62,32 @@ describe('mcp server', () => {
       .map((t) => t.name)
       .sort()
     expect(readOnly).toEqual(['get_thread', 'list_projects', 'list_threads'])
+  })
+
+  it('deletes a reviewer thread and bounds list limits', async () => {
+    const { run, json } = await connect()
+    const made = json(
+      await run('create_project', { name: 'Demo', allowedOrigins: ['https://demo.pages.dev'] }),
+    )
+    const keep = await seedThread(made)
+    const gone = await seedThread(made)
+    expect(json(await run('delete_thread', { projectId: made.id, threadId: gone.id }))).toEqual({
+      deleted: true,
+    })
+    const after = await run('get_thread', { projectId: made.id, threadId: gone.id })
+    expect(after.isError).toBe(true)
+    expect(json(after)).toEqual({ error: 'not_found' })
+    const ids = json(await run('list_threads', { projectId: made.id })).threads.map(
+      (t: { id: string }) => t.id,
+    )
+    expect(ids).toEqual([keep.id])
+
+    const one = await run('list_threads', { projectId: made.id, limit: 1 })
+    expect(json(one).threads).toHaveLength(1)
+    expect(json(one).threads[0].element).not.toHaveProperty('markup')
+    for (const limit of [0, 201, 1.5]) {
+      expect((await run('list_threads', { projectId: made.id, limit })).isError).toBe(true)
+    }
   })
 
   it('manages projects with setup snippets', async () => {
@@ -269,6 +296,6 @@ describe('/mcp over http', () => {
     })
     expect(init.result.serverInfo.name).toBe('stet')
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-    expect(list.result.tools).toHaveLength(9)
+    expect(list.result.tools).toHaveLength(10)
   })
 })

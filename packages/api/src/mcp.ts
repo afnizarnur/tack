@@ -14,7 +14,13 @@ import {
   projectSetup,
   updateProject,
 } from './services/projects'
-import { getThread, listThreads, reopenThread, resolveThread } from './services/threads'
+import {
+  deleteThread,
+  getThread,
+  listThreads,
+  reopenThread,
+  resolveThread,
+} from './services/threads'
 
 export type McpContext = {
   env: Env
@@ -114,10 +120,11 @@ export function createServer(ctx: McpContext): McpServer {
         status: z.enum(['open', 'resolved', 'all']).optional(),
         pagePath: z.string().optional(),
         kind: Kind.optional(),
+        limit: z.number().int().min(1).max(200).optional(),
       },
       annotations: readOnly,
     },
-    ({ projectId, url, status, pagePath: path, kind }) =>
+    ({ projectId, url, status, pagePath: path, kind, limit }) =>
       guard(async () => {
         if ((projectId === undefined) === (url === undefined)) throw invalidInput()
         let id = projectId
@@ -148,7 +155,7 @@ export function createServer(ctx: McpContext): McpServer {
         const project = await projectOrThrow(id as string)
         return {
           project: { id: project.id, name: project.name },
-          threads: await listThreads(env, project.id, { status, pagePath: page, kind }),
+          threads: await listThreads(env, project.id, { status, pagePath: page, kind, limit: limit ?? 50 }),
         }
       }),
   )
@@ -219,6 +226,19 @@ export function createServer(ctx: McpContext): McpServer {
     ({ projectId, commentId }) =>
       guard(async () => {
         await deleteComment(env, await projectOrThrow(projectId), actor, commentId)
+        return { deleted: true }
+      }),
+  )
+
+  server.registerTool(
+    'delete_thread',
+    {
+      description: 'Delete a thread in a project by its id, including threads left by reviewers.',
+      inputSchema: { projectId: z.string(), threadId: z.string() },
+    },
+    ({ projectId, threadId }) =>
+      guard(async () => {
+        await deleteThread(env, await projectOrThrow(projectId), actor, threadId)
         return { deleted: true }
       }),
   )
