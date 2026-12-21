@@ -22,7 +22,7 @@ import {
 } from './drafts'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
-import { markSeen, setName } from './storage'
+import { markSeen, seen as readSeen, setName } from './storage'
 import { mergeReaction, toggleReaction } from './thread'
 
 export type Mode = 'idle' | 'comment'
@@ -38,7 +38,11 @@ export type Draft = {
   theme: NewThreadInput['theme']
 }
 
-export type FocusRequest = { kind: 'launcher' } | { kind: 'pin'; id: string } | null
+export type FocusRequest =
+  { kind: 'launcher' } | { kind: 'comments' } | { kind: 'pin'; id: string } | null
+
+export type ListStatus = 'open' | 'resolved'
+export type Docked = 'hidden' | 'missing' | null
 
 export type ThreadApi = Pick<
   ReturnType<typeof createApi>,
@@ -116,6 +120,9 @@ function prefersDark(): boolean {
 export function createState() {
   const mode = signal<Mode>('idle')
   const listOpen = signal(false)
+  const listStatus = signal<ListStatus>('open')
+  const docked = signal<Docked>(null)
+  const seenMap = signal<Record<string, number>>({})
   const draft = signal<Draft | null>(null)
   const threads = signal<ThreadSummary[]>([])
   const openThreadId = signal<string | null>(null)
@@ -164,6 +171,7 @@ export function createState() {
 
   function seen(id: string, lastActivityAt: number) {
     if (projectKey) markSeen(projectKey, id, lastActivityAt)
+    seenMap.value = { ...seenMap.value, [id]: lastActivityAt }
   }
 
   function show(thread: ThreadDetail) {
@@ -188,9 +196,18 @@ export function createState() {
     openThreadId.value = null
     openCluster.value = null
     openDetail.value = null
+    docked.value = null
     threadBusy.value = false
     threadError.value = null
     if (focusId) focusRequest.value = { kind: 'pin', id: focusId }
+  }
+
+  function closeList(returnFocus: boolean) {
+    if (!listOpen.value) return
+    listOpen.value = false
+    listStatus.value = 'open'
+    if (docked.value) reset(null)
+    if (returnFocus) focusRequest.value = { kind: 'comments' }
   }
 
   function close() {
@@ -218,10 +235,11 @@ export function createState() {
     }
   }
 
-  function open(id: string, preloaded?: ThreadDetail) {
+  function open(id: string, preloaded?: ThreadDetail, dock: Docked = null) {
     generation++
     if (openCluster.value && !openCluster.value.includes(id)) openCluster.value = null
     openThreadId.value = id
+    docked.value = dock
     openDetail.value = preloaded ?? listDetails.value[id] ?? null
     threadBusy.value = false
     threadError.value = null
@@ -238,6 +256,7 @@ export function createState() {
     openCluster.value = ids
     openThreadId.value = null
     openDetail.value = null
+    docked.value = null
     threadBusy.value = false
     threadError.value = null
     listFailed.value = []
@@ -320,6 +339,9 @@ export function createState() {
   return {
     mode,
     listOpen,
+    listStatus,
+    docked,
+    seenMap,
     draft,
     threads,
     openThreadId,
@@ -351,17 +373,38 @@ export function createState() {
       api = client
       deployVersion = version
       projectKey = key
+      seenMap.value = key ? readSeen(key) : {}
     },
     toggleMode() {
       if (saving.value && mode.value !== 'comment') return
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
-      if (mode.value === 'comment') reset(null)
+      if (mode.value === 'comment') {
+        reset(null)
+        closeList(false)
+      }
     },
     leaveMode() {
       mode.value = 'idle'
     },
     toggleList() {
-      listOpen.value = !listOpen.value
+      if (listOpen.value) closeList(true)
+      else listOpen.value = true
+    },
+    closeList(returnFocus = true) {
+      closeList(returnFocus)
+    },
+    setListStatus(status: ListStatus) {
+      listStatus.value = status
+    },
+    openFromList(id: string, where: 'page' | 'hidden' | 'missing') {
+      if (mode.value === 'comment') return
+      openCluster.value = null
+      open(id, undefined, where === 'page' ? null : where)
+    },
+    backToList() {
+      const id = openThreadId.value
+      if (!id || !docked.value) return
+      reset(id)
     },
     pick(el: Element, x: number, y: number) {
       if (saving.value) return
@@ -420,7 +463,7 @@ export function createState() {
         (comment, id, current) => {
           rememberName(authorName)
           drafts.value = afterReplySent(drafts.value, id, body)
-          me.value = { id: comment.author.id, name: comment.author.name }
+          if (comment.mine) me.value = { id: comment.author.id, name: comment.author.name }
           patchSummary(id, (t) => ({
             commentCount: t.commentCount + 1,
             lastActivityAt: comment.createdAt,

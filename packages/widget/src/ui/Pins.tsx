@@ -18,9 +18,13 @@ export function currentPath(): string {
   }
 }
 
-export function threadsHere(threads: ThreadSummary[], path: string): ThreadSummary[] {
+export function threadsHere(
+  threads: ThreadSummary[],
+  path: string,
+  status: ThreadSummary['status'] = 'open',
+): ThreadSummary[] {
   return threads
-    .filter((t) => t.status === 'open' && t.pagePath === path)
+    .filter((t) => t.status === status && t.pagePath === path)
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
@@ -63,11 +67,12 @@ export function Pins({
         if (!first) return null
         const single = cluster.ids.length === 1
         const active = isActive(state, cluster.ids)
+        const resolved = first.status === 'resolved'
         return (
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}`}
             data-ids={cluster.ids.join(' ')}
             aria-expanded={active}
             aria-label={
@@ -77,7 +82,7 @@ export function Pins({
             onClick={() => state.pinClick(cluster.ids)}
           >
             {single ? (
-              <Avatar person={first.createdBy} size={28} />
+              <Avatar person={first.createdBy} size={28} muted={resolved} />
             ) : (
               <span class="avatar count" data-size="28" aria-hidden="true">
                 {cluster.ids.length}

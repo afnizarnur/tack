@@ -16,10 +16,11 @@ import type { AnchorCache } from './Pins'
 
 type Target = { point: { x: number; y: number }; rect: Rect }
 
-const TICK_MS = 60_000
+export const TICK_MS = 60_000
+export const SHEET_BELOW = 640
 const NO_IDS: string[] = []
 
-function composing(event: KeyboardEvent): boolean {
+export function composing(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229
 }
 
@@ -39,6 +40,12 @@ const ICONS = {
   send: 'M10 15.5v-11M5.5 9 10 4.5 14.5 9',
   smile:
     'M16.5 10a6.5 6.5 0 1 1-4-6M7.5 12a3.5 3.5 0 0 0 5 0M7.5 8h.01M12.5 8h.01M15.5 2.5v4M13.5 4.5h4',
+}
+
+function widthBeside(card: HTMLElement): number {
+  const list = (card.getRootNode() as ParentNode).querySelector?.('.list')
+  if (!list || innerWidth < SHEET_BELOW) return innerWidth
+  return Math.min(innerWidth, list.getBoundingClientRect().left)
 }
 
 function union(rects: Rect[]): Rect | null {
@@ -147,7 +154,7 @@ export function ThreadCard({
       at.rect,
       at.point,
       { width: card.offsetWidth, height: card.offsetHeight },
-      { width: innerWidth, height: innerHeight },
+      { width: widthBeside(card), height: innerHeight },
     )
     card.style.left = `${placement.x}px`
     card.style.top = `${placement.y}px`
@@ -252,18 +259,22 @@ type Pending =
   | { kind: 'status' }
   | { kind: 'react'; commentId: string; emoji: ReactionEmoji }
 
-const ThreadView = memo(function ThreadView({
+export const ThreadView = memo(function ThreadView({
   state,
   threadId,
   now,
   focusCard,
   cancelRef,
+  onBack,
+  lead,
 }: {
   state: State
   threadId: string
   now: number
   focusCard: () => void
   cancelRef: { current: (() => boolean) | null }
+  onBack?: () => void
+  lead?: ComponentChildren
 }) {
   const detail = state.openDetail.value?.id === threadId ? state.openDetail.value : null
   const summary = state.threads.value.find((t) => t.id === threadId)
@@ -371,8 +382,13 @@ const ThreadView = memo(function ThreadView({
   return (
     <div class="thread-view">
       <div class="card-head">
-        {state.openCluster.value && (
-          <button type="button" class="icon" aria-label="Back" onClick={() => state.back()}>
+        {(onBack || state.openCluster.value) && (
+          <button
+            type="button"
+            class="icon"
+            aria-label="Back"
+            onClick={() => (onBack ? onBack() : state.back())}
+          >
             <Icon d={ICONS.back} />
           </button>
         )}
@@ -433,6 +449,7 @@ const ThreadView = memo(function ThreadView({
           onConfirm={() => void state.deleteThread()}
         />
       )}
+      {lead}
       <div class="thread-scroll" ref={scrollRef} aria-busy={!detail}>
         {detail?.comments.map((comment) => (
           <CommentRow

@@ -55,14 +55,22 @@ export function Spark() {
   )
 }
 
-export function Avatar({ person, size = 20 }: { person: PersonLike; size?: 20 | 28 }) {
+export function Avatar({
+  person,
+  size = 20,
+  muted = false,
+}: {
+  person: PersonLike
+  size?: 20 | 28
+  muted?: boolean
+}) {
   const agent = !!person.isAgent
   return h(
     'span',
     {
-      class: agent ? 'avatar agent' : 'avatar',
+      class: `avatar${agent ? ' agent' : ''}${muted ? ' muted' : ''}`,
       'data-size': String(size),
-      style: agent ? undefined : { background: personColor(person.id) },
+      style: agent || muted ? undefined : { background: personColor(person.id) },
       'aria-hidden': 'true',
     },
     agent ? h(Spark, null) : initials(person.name),

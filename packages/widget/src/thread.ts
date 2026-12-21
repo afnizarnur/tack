@@ -62,7 +62,7 @@ export const MAX_LINK = 2000
 const MAX_TRIM = 10
 const TRAILING = '.,;:!?]}'
 
-function safeHref(text: string): string | null {
+export function safeHref(text: string): string | null {
   try {
     const url = new URL(text)
     return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null

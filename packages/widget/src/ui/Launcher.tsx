@@ -18,6 +18,7 @@ function ListIcon() {
 
 export function Launcher({ state, shortcut }: { state: State; shortcut: boolean }) {
   const commenting = state.mode.value === 'comment'
+  const open = state.threads.value.filter((t) => t.status === 'open').length
   return (
     <div class="bar" role="toolbar" aria-label="Stet">
       <button
@@ -32,12 +33,19 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
       </button>
       <button
         type="button"
-        aria-label="Comments"
-        aria-pressed={state.listOpen.value}
+        class={open > 0 ? 'with-count' : undefined}
+        aria-label={open > 0 ? `Comments, ${open} open` : 'Comments'}
+        aria-expanded={state.listOpen.value}
+        data-launcher="comments"
         title="Comments"
         onClick={() => state.toggleList()}
       >
         <ListIcon />
+        {open > 0 && (
+          <span class="count" aria-hidden="true">
+            {open}
+          </span>
+        )}
       </button>
     </div>
   )

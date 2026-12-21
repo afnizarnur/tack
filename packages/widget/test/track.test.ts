@@ -388,6 +388,18 @@ describe('createAnchorCache', () => {
     expect(cache.points(threads, true)[0]).toEqual({ id: 't-a', x: 550, y: 520 })
   })
 
+  it('reports each thread as pinned, hidden or missing from the last pass', () => {
+    const { threads, cache, els } = setupCache()
+    ;(els.get('b') as HTMLElement).style.visibility = 'hidden'
+    cache.points(threads, false)
+    expect(cache.status('t-a')).toBe('pinned')
+    expect(cache.status('t-b')).toBe('hidden')
+    expect(cache.status('t-missing')).toBe('missing')
+    expect(cache.status('never-tracked')).toBe('missing')
+    ;(els.get('a') as Element).remove()
+    expect(cache.status('t-a')).toBe('missing')
+  })
+
   it('prunes threads that left the list', () => {
     const { resolve, threads, cache } = setupCache()
     cache.points(threads, false)

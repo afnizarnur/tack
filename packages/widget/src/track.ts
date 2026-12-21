@@ -179,15 +179,23 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
 
 export type Tracked = { id: string; anchor: Anchor }
 
+export type AnchorStatus = 'pinned' | 'hidden' | 'missing'
+
 export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const cache = new Map<string, Element | null>()
+  const visible = new Set<string>()
   return {
     element(id: string): Element | null {
       const el = cache.get(id)
       return el?.isConnected ? el : null
     },
+    status(id: string): AnchorStatus {
+      if (!cache.get(id)?.isConnected) return 'missing'
+      return visible.has(id) ? 'pinned' : 'hidden'
+    },
     points(threads: Tracked[], full: boolean): { id: string; x: number; y: number }[] {
       if (full) cache.clear()
+      visible.clear()
       const live = new Set<string>()
       const points: { id: string; x: number; y: number }[] = []
       for (const thread of threads) {
@@ -200,7 +208,9 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
           }
           if (!el) continue
           const point = pinPoint(thread.anchor, el)
-          if (point.visible) points.push({ id: thread.id, x: point.x, y: point.y })
+          if (!point.visible) continue
+          visible.add(thread.id)
+          points.push({ id: thread.id, x: point.x, y: point.y })
         } catch {}
       }
       for (const id of cache.keys()) if (!live.has(id)) cache.delete(id)

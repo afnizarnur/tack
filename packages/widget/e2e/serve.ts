@@ -13,6 +13,14 @@ function projectKey(index: number) {
   return `pk_e2e_${String(index).padStart(21, '0')}`
 }
 
+const TEST_ID = /^[\w-]{1,60}$/
+
+function removeScript(params: URLSearchParams) {
+  const id = params.get('stet-remove') ?? ''
+  if (!TEST_ID.test(id)) return ''
+  return `<script>document.querySelector('[data-testid="${id}"]')?.remove()</script>\n`
+}
+
 function loaderTag(params: URLSearchParams) {
   const key = params.get('stet-key') ?? ''
   const attrs = [
@@ -39,7 +47,9 @@ Bun.serve({
     if (!(await file.exists())) return new Response('not found', { status: 404 })
     const headers = { 'Cache-Control': 'no-store', 'Content-Type': file.type }
     if (!path.endsWith('.html')) return new Response(file, { headers })
-    const html = (await file.text()).replace(LOADER, () => loaderTag(url.searchParams))
+    const html = (await file.text())
+      .replace(LOADER, () => loaderTag(url.searchParams))
+      .replace('</body>', () => `${removeScript(url.searchParams)}</body>`)
     return new Response(html, { headers })
   },
 })
