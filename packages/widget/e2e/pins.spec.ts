@@ -196,6 +196,61 @@ test('the pin rides along with an element moved by a CSS transition', async ({ p
   expect(Math.abs(p.y + p.height - (c.y + c.height * 0.5))).toBeLessThanOrEqual(1)
 })
 
+async function sweepTiles(page: Page, ms: number) {
+  const tiles = page.locator('.tile')
+  const boxes = []
+  for (let i = 0; i < (await tiles.count()); i++) boxes.push(await boxOf(tiles.nth(i)))
+  const end = Date.now() + ms
+  for (let i = 0; Date.now() < end; i++) {
+    const box = boxes[i % boxes.length]
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
+    await page.waitForTimeout(60)
+  }
+}
+
+const widgetFrames = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __stetFrames: number }).__stetFrames)
+
+test('page motion that moves no pin stays within the follow budget and stops', async ({ page }) => {
+  const project = await openWithReview(page, 'busy-motion.html')
+  await created(
+    createThread(page.request, project, {
+      path: '/busy-motion.html',
+      selector: '[data-testid="note"]',
+      authorName: 'Nico',
+    }),
+  )
+  await page.reload()
+  await expect(pinBy(page, 'Nico')).toBeVisible()
+  await page.waitForTimeout(800)
+  const idle = await widgetFrames(page)
+  await page.waitForTimeout(3000)
+  expect((await widgetFrames(page)) - idle).toBeLessThan(10)
+  const before = await widgetFrames(page)
+  const started = Date.now()
+  await sweepTiles(page, 3000)
+  const seconds = (Date.now() - started) / 1000
+  expect((await widgetFrames(page)) - before).toBeLessThanOrEqual(Math.ceil(seconds * 62))
+  const settledAt = await widgetFrames(page)
+  await page.waitForTimeout(1000)
+  expect((await widgetFrames(page)) - settledAt).toBeLessThan(10)
+})
+
+test('busy page motion requests no widget frames when no pins are on the page', async ({
+  page,
+}) => {
+  await openWithReview(page, 'busy-motion.html')
+  await expect(commentButton(page)).toBeVisible()
+  await stet(page)
+    .getByRole('button', { name: /^Comments/ })
+    .click()
+  await expect(stet(page).getByRole('dialog', { name: 'Comments' })).toBeVisible()
+  await page.waitForTimeout(800)
+  const before = await widgetFrames(page)
+  await sweepTiles(page, 3000)
+  expect((await widgetFrames(page)) - before).toBe(0)
+})
+
 test('the name is asked once', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)

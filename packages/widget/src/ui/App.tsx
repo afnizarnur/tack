@@ -1,3 +1,4 @@
+import type { ThreadSummary } from '@stet/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Config } from '../config'
 import { startDialogWatch } from '../dialogs'
@@ -6,26 +7,43 @@ import { personIndex } from '../people'
 import type { FocusRequest, State } from '../state'
 import { safe } from '../sync'
 import { watchPointerKind } from '../touch'
-import { clusterPins, startTracking } from '../track'
+import { clusterPins, type Follower, pointsMoved, startTracking } from '../track'
 import { Composer } from './Composer'
 import { canFocus } from './focus'
 import { Launcher } from './Launcher'
 import { Picker } from './Picker'
-import { type Layout, Pins, threadsHere, usePinPoints } from './Pins'
+import { type AnchorCache, type Layout, Pins, threadsHere, usePinPoints } from './Pins'
 import { Sidebar } from './Sidebar'
 import { composing, ThreadCard } from './ThreadCard'
 
-function useLayout(active: boolean): Layout {
+type Shown = {
+  threads: ThreadSummary[]
+  points: { id: string; x: number; y: number }[]
+  cache: AnchorCache | null
+}
+
+function useLayout(active: boolean, shown: { current: Shown }): Layout {
   const [layout, setLayout] = useState<Layout>({ tick: 0, structure: 0 })
   useEffect(() => {
     if (!active) return
-    return startTracking((full) =>
-      setLayout((prev) => ({
-        tick: prev.tick + 1,
-        structure: prev.structure + (full ? 1 : 0),
-      })),
+    const follower: Follower = {
+      pinned: () => shown.current.threads.length > 0,
+      moved() {
+        const { threads, points, cache } = shown.current
+        if (!cache || !pointsMoved(points, cache.points(threads, false))) return false
+        setLayout((prev) => ({ ...prev, tick: prev.tick + 1 }))
+        return true
+      },
+    }
+    return startTracking(
+      (full) =>
+        setLayout((prev) => ({
+          tick: prev.tick + 1,
+          structure: prev.structure + (full ? 1 : 0),
+        })),
+      follower,
     )
-  }, [active])
+  }, [active, shown])
   return layout
 }
 
@@ -123,8 +141,11 @@ export function App({ state, config }: { state: State; config: Config }) {
       : []
   const threads = [...threadsHere(state.threads.value, path), ...fadedHere]
   const cardOpen = !state.docked.value && (!!state.openThreadId.value || !!state.openCluster.value)
-  const layout = useLayout(booted && (!!draft || cardOpen || listOpen || threads.length > 0))
-  const { points, cache } = usePinPoints(booted ? threads : [], layout.structure)
+  const shown = useRef<Shown>({ threads: [], points: [], cache: null })
+  const layout = useLayout(booted && (!!draft || cardOpen || listOpen || threads.length > 0), shown)
+  const tracked = booted ? threads : []
+  const { points, cache } = usePinPoints(tracked, layout.structure)
+  shown.current = { threads: tracked, points, cache }
   useEscape(appRef, state)
   useSheetYieldsToCard(state, cardOpen && listOpen)
   const faded = new Set(fadedHere.map((t) => t.id))

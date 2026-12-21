@@ -84,9 +84,35 @@ function concernsPage(record: MutationRecord): boolean {
 }
 
 export const FULL_PASS_MS = 500
-const FOLLOW_MS = 2000
+export const FOLLOW_MS = 2000
+export const FOLLOW_BUDGET_MS = 10_000
+export const FOLLOW_WINDOW_MS = 60_000
+const STILL_FRAMES = 2
+const FOLLOW_GAP_MS = 100
+const MOVE_PX = 0.5
 
-const MOTION_STARTS = ['transitionrun', 'animationstart'] as const
+export type Follower = { pinned(): boolean; moved(): boolean }
+
+type Point = { id: string; x: number; y: number }
+
+export function pointsMoved(before: Point[], after: Point[]): boolean {
+  if (before.length !== after.length) return true
+  const old = new Map(before.map((p) => [p.id, p]))
+  return after.some((p) => {
+    const was = old.get(p.id)
+    return !was || Math.abs(was.x - p.x) >= MOVE_PX || Math.abs(was.y - p.y) >= MOVE_PX
+  })
+}
+
+type Span = { start: number; end: number }
+
+function followedWithin(spans: Span[], now: number): number {
+  const from = now - FOLLOW_WINDOW_MS
+  while (spans.length > 0 && spans[0].end < from) spans.shift()
+  return spans.reduce((sum, span) => sum + Math.max(0, span.end - Math.max(span.start, from)), 0)
+}
+
+const MOTION_STARTS = ['transitionrun', 'transitionstart', 'animationstart'] as const
 const MOTION_ENDS = [
   'transitionend',
   'transitioncancel',
@@ -111,14 +137,16 @@ function whenIdle(cb: () => void): () => void {
   return () => clearTimeout(id)
 }
 
-export function startTracking(onChange: (full: boolean) => void): () => void {
+export function startTracking(onChange: (full: boolean) => void, follower?: Follower): () => void {
   let frame = 0
   let full = false
   let connected = false
   let fullTimer: ReturnType<typeof setTimeout> | 0 = 0
   let cancelIdle: (() => void) | null = null
-  let moving = 0
+  let followFrame = 0
   let followUntil = 0
+  let still = 0
+  const spans: Span[] = []
 
   const schedule = () => {
     if (connected && !frame) frame = requestAnimationFrame(flush)
@@ -129,8 +157,29 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
     full = false
     checkRoute()
     onChange(wasFull)
-    if (moving > 0 && performance.now() < followUntil) schedule()
   })
+  const followStep = safe(() => {
+    followFrame = 0
+    if (!follower) return
+    const now = performance.now()
+    spans[spans.length - 1].end = now
+    still = follower.moved() ? 0 : still + 1
+    const spent = followedWithin(spans, now) >= FOLLOW_BUDGET_MS
+    if (still >= STILL_FRAMES || now >= followUntil || spent) return
+    followFrame = requestAnimationFrame(followStep)
+  })
+  const follow = (until: number) => {
+    if (!connected || !follower?.pinned()) return
+    followUntil = followFrame ? Math.max(followUntil, until) : until
+    still = 0
+    if (followFrame) return
+    const now = performance.now()
+    if (followedWithin(spans, now) >= FOLLOW_BUDGET_MS) return
+    const last = spans[spans.length - 1]
+    if (last && now - last.end < FOLLOW_GAP_MS) last.end = now
+    else spans.push({ start: now, end: now })
+    followFrame = requestAnimationFrame(followStep)
+  }
   const runFullPass = () => {
     cancelIdle = null
     full = true
@@ -148,15 +197,10 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
   }
   const onLayout = safe(() => schedule())
   const onMotionStart = safe((event: Event) => {
-    if (fromStet(event)) return
-    moving++
-    followUntil = performance.now() + FOLLOW_MS
-    schedule()
+    if (!fromStet(event)) follow(performance.now() + FOLLOW_MS)
   })
   const onMotionEnd = safe((event: Event) => {
-    if (fromStet(event)) return
-    moving = Math.max(0, moving - 1)
-    schedule()
+    if (!fromStet(event)) follow(performance.now())
   })
   const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(onLayout) : null
   const mutations = new MutationObserver(
@@ -189,7 +233,8 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
     window.removeEventListener('resize', onLayout)
     for (const type of MOTION_STARTS) document.removeEventListener(type, onMotionStart, true)
     for (const type of MOTION_ENDS) document.removeEventListener(type, onMotionEnd, true)
-    moving = 0
+    if (followFrame) cancelAnimationFrame(followFrame)
+    followFrame = 0
     resizes?.disconnect()
     mutations.disconnect()
     if (frame) cancelAnimationFrame(frame)

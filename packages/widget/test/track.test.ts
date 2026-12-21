@@ -1,6 +1,13 @@
 import type { Anchor } from '@stet/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clusterPins, createAnchorCache, FULL_PASS_MS, pinPoint, startTracking } from '../src/track'
+import {
+  clusterPins,
+  createAnchorCache,
+  FULL_PASS_MS,
+  pinPoint,
+  pointsMoved,
+  startTracking,
+} from '../src/track'
 
 const anchor = (offsetX: number, offsetY: number): Anchor => ({
   selector: 'div',
@@ -161,78 +168,142 @@ describe('startTracking', () => {
     stop()
   })
 
-  it('re-measures without a page pass when a transition or animation ends', async () => {
-    const raf = frames()
-    const panel = document.createElement('div')
-    document.body.append(panel)
-    const onChange = vi.fn()
-    const stop = startTracking(onChange)
-    await settle()
-    raf.run()
-    onChange.mockClear()
-    for (const type of ['transitionend', 'animationend']) {
-      panel.dispatchEvent(new Event(type, { bubbles: true }))
-      expect(raf.run()).toBe(1)
-      expect(onChange).toHaveBeenLastCalledWith(false)
-    }
-    expect(onChange).toHaveBeenCalledTimes(2)
-    stop()
-  })
-
-  it('follows every frame while a page transition runs, for at most two seconds', async () => {
-    const raf = frames()
+  function motion() {
     let now = 1000
     vi.spyOn(performance, 'now').mockImplementation(() => now)
     const panel = document.createElement('div')
     document.body.append(panel)
+    const follower = { pinned: vi.fn(() => true), moved: vi.fn(() => true) }
     const onChange = vi.fn()
-    const stop = startTracking(onChange)
+    return {
+      panel,
+      follower,
+      onChange,
+      advance(ms: number) {
+        now += ms
+      },
+      fire(type: string, target: Element = panel) {
+        target.dispatchEvent(new Event(type, { bubbles: true, composed: true }))
+      },
+    }
+  }
+
+  async function started(raf: ReturnType<typeof frames>, m: ReturnType<typeof motion>) {
+    const stop = startTracking(m.onChange, m.follower)
     await settle()
     raf.run()
-    onChange.mockClear()
-    panel.dispatchEvent(new Event('transitionrun', { bubbles: true }))
+    m.onChange.mockClear()
+    return stop
+  }
+
+  it('follows page motion frame by frame without re-measuring through onChange', async () => {
+    const raf = frames()
+    const m = motion()
+    const stop = await started(raf, m)
+    m.fire('transitionrun')
     for (let i = 0; i < 5; i++) {
-      now += 16
+      m.advance(16)
       expect(raf.run()).toBe(1)
     }
-    expect(onChange).toHaveBeenCalledTimes(5)
-    expect(onChange.mock.calls.every(([full]) => full === false)).toBe(true)
-    panel.dispatchEvent(new Event('transitionend', { bubbles: true }))
-    expect(raf.run()).toBe(1)
-    expect(raf.run()).toBe(0)
+    expect(m.follower.moved).toHaveBeenCalledTimes(5)
+    expect(m.onChange).not.toHaveBeenCalled()
+    stop()
+  })
 
-    onChange.mockClear()
-    panel.dispatchEvent(new Event('animationstart', { bubbles: true }))
-    now += 1999
+  it('stops after two frames in a row with no pin movement', async () => {
+    const raf = frames()
+    const m = motion()
+    const stop = await started(raf, m)
+    m.follower.moved.mockReturnValueOnce(true).mockReturnValue(false)
+    m.fire('animationstart')
     expect(raf.run()).toBe(1)
-    now += 2
+    expect(raf.run()).toBe(1)
     expect(raf.run()).toBe(1)
     expect(raf.run()).toBe(0)
-    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(m.follower.moved).toHaveBeenCalledTimes(3)
+    stop()
+  })
+
+  it('follows a single start for at most two seconds even while pins keep moving', async () => {
+    const raf = frames()
+    const m = motion()
+    const stop = await started(raf, m)
+    m.fire('transitionrun')
+    let count = 0
+    while (raf.run() > 0 && count < 1000) {
+      count++
+      m.advance(16)
+    }
+    expect(count).toBeGreaterThan(100)
+    expect(count).toBeLessThanOrEqual(Math.ceil(2000 / 16) + 1)
+    stop()
+  })
+
+  it('an end event measures once', async () => {
+    const raf = frames()
+    const m = motion()
+    const stop = await started(raf, m)
+    m.fire('transitionend')
+    expect(raf.run()).toBe(1)
+    expect(raf.run()).toBe(0)
+    expect(m.follower.moved).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('follows at most ten seconds in any sixty, then refills', async () => {
+    const raf = frames()
+    const m = motion()
+    const stop = await started(raf, m)
+    let followed = 0
+    for (let start = 0; start < 10; start++) {
+      m.fire('animationstart')
+      while (raf.run() > 0) {
+        m.advance(16)
+        followed += 16
+      }
+    }
+    expect(followed).toBeGreaterThanOrEqual(10_000)
+    expect(followed).toBeLessThanOrEqual(10_100)
+    m.fire('animationstart')
+    m.fire('transitionend')
+    expect(raf.run()).toBe(0)
+    m.advance(60_000)
+    m.fire('animationstart')
+    expect(raf.run()).toBe(1)
+    stop()
+  })
+
+  it('requests no frames for page motion when no pins are on the page', async () => {
+    const raf = frames()
+    const m = motion()
+    m.follower.pinned.mockReturnValue(false)
+    const stop = await started(raf, m)
+    for (const type of ['transitionrun', 'transitionstart', 'animationstart', 'transitionend']) {
+      m.fire(type)
+    }
+    expect(raf.run()).toBe(0)
+    expect(m.follower.moved).not.toHaveBeenCalled()
     stop()
   })
 
   it('ignores motion inside the widget and stops listening on teardown', async () => {
     const raf = frames()
+    const m = motion()
     const host = document.createElement('stet-root')
     document.body.append(host)
     const inner = document.createElement('div')
     host.attachShadow({ mode: 'open' }).append(inner)
-    const panel = document.createElement('div')
-    document.body.append(panel)
-    const onChange = vi.fn()
-    const stop = startTracking(onChange)
-    await settle()
-    raf.run()
-    onChange.mockClear()
-    inner.dispatchEvent(new Event('transitionrun', { bubbles: true, composed: true }))
-    host.dispatchEvent(new Event('animationend', { bubbles: true }))
+    const stop = await started(raf, m)
+    m.fire('transitionrun', inner)
+    m.fire('animationend', host)
     expect(raf.run()).toBe(0)
+    m.fire('transitionrun')
     stop()
-    panel.dispatchEvent(new Event('transitionrun', { bubbles: true }))
-    panel.dispatchEvent(new Event('transitionend', { bubbles: true }))
     expect(raf.run()).toBe(0)
-    expect(onChange).not.toHaveBeenCalled()
+    m.fire('transitionrun')
+    m.fire('transitionend')
+    expect(raf.run()).toBe(0)
+    expect(m.follower.moved).not.toHaveBeenCalled()
   })
 
   it('counts scrolls of inner elements', async () => {
@@ -386,6 +457,17 @@ describe('startTracking', () => {
     await settle()
     expect(raf.run()).toBe(0)
     expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('pointsMoved', () => {
+  it('counts a move of half a pixel or more, and a pin appearing or going', () => {
+    const a = [{ id: 'a', x: 10, y: 10 }]
+    expect(pointsMoved(a, [{ id: 'a', x: 10.4, y: 9.6 }])).toBe(false)
+    expect(pointsMoved(a, [{ id: 'a', x: 10.5, y: 10 }])).toBe(true)
+    expect(pointsMoved(a, [{ id: 'a', x: 10, y: 9.5 }])).toBe(true)
+    expect(pointsMoved(a, [])).toBe(true)
+    expect(pointsMoved(a, [{ id: 'b', x: 10, y: 10 }])).toBe(true)
   })
 })
 
