@@ -1,0 +1,217 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { PERSON_COLORS } from '../src/people'
+import * as metrics from '../src/ui/metrics'
+
+const UI = join(import.meta.dirname, '..', 'src', 'ui')
+const css = readFileSync(join(UI, 'styles.css'), 'utf8')
+
+function block(source: string, start: number): string {
+  const open = source.indexOf('{', start)
+  let depth = 0
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++
+    if (source[i] === '}' && --depth === 0) return source.slice(open + 1, i)
+  }
+  throw new Error('unbalanced block')
+}
+
+function props(source: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const match of source.matchAll(/(--stet-[\w-]+)\s*:\s*([^;]+);/g)) {
+    out[match[1]] = match[2].replace(/\s+/g, ' ').trim()
+  }
+  return out
+}
+
+const NEUTRAL_VIEWER = { '--stet-me': 'var(--stet-me-neutral)' }
+const app = (source: string) => props(block(source, source.search(/^\s*\.app \{/m)))
+const light = { ...props(block(css, css.indexOf(':host'))), ...app(css) }
+const darkMedia = block(css, css.indexOf('@media (prefers-color-scheme: dark)'))
+const dark = {
+  ...light,
+  ...props(block(darkMedia, darkMedia.indexOf(':host'))),
+  ...app(darkMedia),
+}
+
+type Rgba = [number, number, number, number]
+
+function resolve(theme: Record<string, string>, value: string): string {
+  let out = value
+  for (let i = 0; i < 10 && out.includes('var('); i++) {
+    out = out.replace(/var\((--stet-[\w-]+)(?:,[^)]*)?\)/g, (_, name: string) => {
+      const found = theme[name]
+      if (found === undefined) throw new Error(`unknown token ${name}`)
+      return found
+    })
+  }
+  return out
+}
+
+function parse(value: string): Rgba {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value)
+  if (hex) {
+    const n = Number.parseInt(hex[1], 16)
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]
+  }
+  const rgba = /^rgba?\(([^)]+)\)$/.exec(value)
+  if (rgba) {
+    const [r, g, b, a = '1'] = rgba[1].split(',').map((part) => part.trim())
+    return [Number(r), Number(g), Number(b), Number(a)]
+  }
+  throw new Error(`not a colour: ${value}`)
+}
+
+function colour(theme: Record<string, string>, token: string): Rgba {
+  return parse(resolve(theme, `var(${token})`))
+}
+
+function over(top: Rgba, bottom: Rgba): Rgba {
+  const a = top[3]
+  return [0, 1, 2].map((i) => top[i] * a + bottom[i] * (1 - a)).concat(1) as Rgba
+}
+
+function luminance([r, g, b]: Rgba): number {
+  const lin = (c: number) => {
+    const v = c / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+function contrast(a: Rgba, b: Rgba): number {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m)
+  return (x + 0.05) / (y + 0.05)
+}
+
+function ratio(theme: Record<string, string>, fg: string, ...layers: string[]): number {
+  const base = colour(theme, layers[0])
+  const bg = layers.slice(1).reduce((acc, token) => over(colour(theme, token), acc), base)
+  return contrast(over(colour(theme, fg), bg), bg)
+}
+
+const TEXT = 4.5
+const GRAPHIC = 3
+
+const pairs: [fg: string, layers: string[], min: number][] = [
+  ...['--stet-text-1', '--stet-text-2', '--stet-text-3'].flatMap((fg) =>
+    [
+      ['--stet-surface'],
+      ['--stet-surface-2'],
+      ['--stet-surface', '--stet-hover'],
+      ['--stet-raised'],
+    ].map((layers) => [fg, layers, TEXT] as [string, string[], number]),
+  ),
+  ['--stet-text-2', ['--stet-surface', '--stet-press'], TEXT],
+  ['--stet-text-1', ['--stet-surface', '--stet-segment-on'], TEXT],
+  ['--stet-danger', ['--stet-surface'], TEXT],
+  ['--stet-inverse-text', ['--stet-inverse'], TEXT],
+  ['--stet-inverse-text', ['--stet-inverse-hover'], TEXT],
+  ['--stet-tool-text', ['--stet-tool'], TEXT],
+  ['--stet-tool-text-1', ['--stet-tool'], TEXT],
+  ['--stet-tool-text-1', ['--stet-tool', '--stet-tool-hover'], TEXT],
+  ['--stet-tool-on-text', ['--stet-tool-on'], TEXT],
+  ['--stet-tool-text-1', ['--stet-tool', '--stet-tool-key'], TEXT],
+  ['--stet-tip-text', ['--stet-tip'], TEXT],
+  ['--stet-tip-text', ['--stet-tip', '--stet-tip-key'], TEXT],
+  ['--stet-agent-text', ['--stet-agent'], TEXT],
+  ['--stet-cluster-text', ['--stet-cluster'], TEXT],
+  ['--stet-badge-text', ['--stet-badge'], GRAPHIC],
+  ['--stet-unread', ['--stet-surface'], GRAPHIC],
+  ['--stet-me-neutral', ['--stet-surface'], GRAPHIC],
+  ['--stet-focus', ['--stet-surface'], GRAPHIC],
+  ['--stet-text-2', ['--stet-surface'], GRAPHIC],
+  ...PERSON_COLORS.map(
+    (_, i) => ['--stet-avatar-text', [`--stet-person-${i}`], TEXT] as [string, string[], number],
+  ),
+]
+
+describe('the stylesheet', () => {
+  it('agrees with every size the code relies on', () => {
+    const inCss: Record<string, string> = {
+      CARD_WIDTH: '--stet-card-width',
+      COMPOSER_WIDTH: '--stet-composer-width',
+      LIST_WIDTH: '--stet-list-width',
+      LIST_INSET: '--stet-list-inset',
+      PIN_SIZE: '--stet-pin-size',
+      LABEL_ROOM: '--stet-label-room',
+    }
+    const logicOnly = ['PHONE_BELOW', 'CLUSTER_RADIUS', 'TIP_GAP', 'TIP_EDGE']
+    const values: Record<string, number> = { ...metrics }
+    expect(Object.keys(values).sort()).toEqual([...Object.keys(inCss), ...logicOnly].sort())
+    for (const [name, prop] of Object.entries(inCss)) {
+      expect(light[prop], prop).toBe(`${values[name]}px`)
+      expect(dark[prop], prop).toBe(light[prop])
+    }
+  })
+
+  it('draws avatars from the same eight person colours as the code', () => {
+    PERSON_COLORS.forEach((hex, i) => {
+      expect(light[`--stet-person-${i}`]?.toLowerCase()).toBe(hex.toLowerCase())
+    })
+    expect(light[`--stet-person-${PERSON_COLORS.length}`]).toBeUndefined()
+  })
+
+  for (const [name, theme] of [
+    ['light', light],
+    ['dark', dark],
+  ] as const) {
+    it(`meets contrast for every text and icon pair in ${name}`, () => {
+      const viewers = PERSON_COLORS.map((_, i) => ({ '--stet-me': `var(--stet-person-${i})` }))
+      const meCases = [NEUTRAL_VIEWER, ...viewers].map((me) => ({ ...theme, ...me }))
+      const failures = meCases.flatMap((withMe) =>
+        pairs.flatMap(([fg, layers, min]) => {
+          const value = ratio(withMe, fg, ...layers)
+          return value >= min
+            ? []
+            : [
+                `${fg} on ${layers.join(' + ')} (${withMe['--stet-me']}): ${value.toFixed(2)} < ${min}`,
+              ]
+        }),
+      )
+      expect([...new Set(failures)]).toEqual([])
+    })
+  }
+
+  it('turns movement off under reduced motion and leaves fades', () => {
+    const at = css.indexOf('@media (prefers-reduced-motion: reduce)')
+    expect(at).toBeGreaterThan(-1)
+    const reduced = props(block(css, at))
+    expect(reduced).toMatchObject({
+      '--stet-move': '0ms',
+      '--stet-press-scale': '1',
+      '--stet-enter-scale': '1',
+      '--stet-enter-shift': '0px',
+      '--stet-list-shift': '0px',
+      '--stet-sheet-shift': '0px',
+      '--stet-pop-scale': '1',
+    })
+    const neutral = new Set(Object.keys(reduced))
+    for (const match of css.matchAll(/@keyframes\s+([\w-]+)/g)) {
+      const frames = block(css, match.index ?? 0)
+      for (const transform of frames.matchAll(/transform:\s*([^;]+);/g)) {
+        const used = [...transform[1].matchAll(/var\((--stet-[\w-]+)\)/g)].map((m) => m[1])
+        expect(used.length, match[1]).toBeGreaterThan(0)
+        for (const token of used) expect(neutral.has(token), `${match[1]} ${token}`).toBe(true)
+      }
+    }
+    for (const transition of css.matchAll(/transition:([^;]+);/g)) {
+      for (const part of transition[1].split(',')) {
+        if (part.includes('transform')) expect(part).toContain('var(--stet-move)')
+      }
+    }
+  })
+
+  it('keeps every visual value out of the components', () => {
+    const files = readdirSync(UI).filter((file) => file.endsWith('.tsx'))
+    expect(files.length).toBeGreaterThan(5)
+    for (const file of files) {
+      const source = readFileSync(join(UI, file), 'utf8')
+      expect(source, file).not.toMatch(/#[0-9a-f]{3,8}\b(?!\])/i)
+      expect(source, file).not.toMatch(/\brgba?\(/)
+      expect(source, file).not.toMatch(/\b\d+(\.\d+)?(px|rem|em)\b/)
+      expect(source, file).not.toMatch(/style=\{\{\s*(color|background|font|margin|padding)/)
+    }
+  })
+})

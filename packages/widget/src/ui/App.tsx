@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Config } from '../config'
 import { isSheet } from '../layout'
+import { personIndex } from '../people'
 import type { FocusRequest, State } from '../state'
 import { clusterPins, startTracking } from '../track'
 import { Composer } from './Composer'
@@ -115,8 +116,9 @@ export function App({ state, config }: { state: State; config: Config }) {
       </div>
     )
   }
+  const me = state.me.value
   return (
-    <div class="app" ref={appRef}>
+    <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
       <Pins state={state} threads={threads} clusters={clusters} />
       {draft && <Composer state={state} draft={draft} />}
       {listOpen && <Sidebar state={state} cache={cache} />}

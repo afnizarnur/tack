@@ -1,10 +1,11 @@
+import { PIN_SIZE as PIN } from './ui/metrics'
+
 export type Rect = { left: number; top: number; width: number; height: number }
 export type Side = 'right' | 'left' | 'below' | 'above' | 'point'
 export type Placement = { x: number; y: number; side: Side }
 
 const GAP = 12
 export const MARGIN = 8
-const PIN = 28
 const POINT_GAP = 8
 
 function clamp(value: number, min: number, max: number): number {

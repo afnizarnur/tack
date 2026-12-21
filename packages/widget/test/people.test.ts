@@ -1,6 +1,6 @@
 import { h, render } from 'preact'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Avatar, initials, PERSON_COLORS, personColor } from '../src/people'
+import { Avatar, initials, PERSON_COLORS, personColor, personIndex } from '../src/people'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -24,7 +24,7 @@ describe('personColor', () => {
       '#7C3AED',
       '#DB2777',
       '#DC2626',
-      '#EA580C',
+      '#C2410C',
       '#B45309',
       '#0369A1',
       '#4F46E5',
@@ -64,9 +64,9 @@ describe('Avatar', () => {
   it('shows initials on the person colour', () => {
     const el = mount(h(Avatar, { person: { id: 'p1', name: 'rodrigo n', isAgent: false } }))
     expect(el.textContent).toBe('RN')
-    expect(el.style.background.toLowerCase()).toMatch(
-      new RegExp(personColor('p1').slice(1).toLowerCase()),
-    )
+    expect(el.dataset.color).toBe(String(personIndex('p1')))
+    expect(PERSON_COLORS[personIndex('p1')]).toBe(personColor('p1'))
+    expect(el.getAttribute('style')).toBeNull()
   })
 
   it('shows a spark instead of initials for an agent', () => {
@@ -75,5 +75,6 @@ describe('Avatar', () => {
     expect(el.textContent).toBe('')
     expect(el.querySelector('svg')).not.toBeNull()
     expect(el.style.background).toBe('')
+    expect(el.dataset.color).toBeUndefined()
   })
 })

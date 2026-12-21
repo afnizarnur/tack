@@ -1,9 +1,5 @@
 import { MARGIN } from './place'
-
-export const CARD_WIDTH = 300
-export const LIST_WIDTH = 340
-export const LIST_INSET = 16
-export const PHONE_BELOW = 640
+import { CARD_WIDTH, LIST_INSET, LIST_WIDTH, PHONE_BELOW } from './ui/metrics'
 
 export function sheetBelow(): number {
   return Math.max(PHONE_BELOW, CARD_WIDTH + 2 * MARGIN + LIST_WIDTH + LIST_INSET)

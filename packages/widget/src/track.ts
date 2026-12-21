@@ -1,5 +1,6 @@
 import type { Anchor } from '@stet/shared'
 import { isInsideStetRoot } from './anchor/selector'
+import { CLUSTER_RADIUS } from './ui/metrics'
 
 export type PinPoint = { x: number; y: number; visible: boolean; clipped?: true }
 
@@ -36,7 +37,7 @@ export type Cluster = { ids: string[]; x: number; y: number }
 
 export function clusterPins(
   points: { id: string; x: number; y: number }[],
-  radius = 14,
+  radius = CLUSTER_RADIUS,
 ): Cluster[] {
   const parent = points.map((_, i) => i)
   const find = (i: number): number => {

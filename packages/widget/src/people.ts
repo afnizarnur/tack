@@ -5,7 +5,7 @@ export const PERSON_COLORS = [
   '#7C3AED',
   '#DB2777',
   '#DC2626',
-  '#EA580C',
+  '#C2410C',
   '#B45309',
   '#0369A1',
   '#4F46E5',
@@ -13,13 +13,17 @@ export const PERSON_COLORS = [
 
 export type PersonLike = { id: string; name: string; isAgent?: boolean }
 
-export function personColor(id: string): string {
+export function personIndex(id: string): number {
   let hash = 0x811c9dc5
   for (const byte of new TextEncoder().encode(id)) {
     hash ^= byte
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
-  return PERSON_COLORS[hash % PERSON_COLORS.length]
+  return hash % PERSON_COLORS.length
+}
+
+export function personColor(id: string): string {
+  return PERSON_COLORS[personIndex(id)]
 }
 
 function firstCharacter(text: string): string {
@@ -48,9 +52,9 @@ export function initials(name: string): string {
 export function Spark() {
   return h(
     'svg',
-    { class: 'spark', viewBox: '0 0 12 12', 'aria-hidden': 'true' },
+    { class: 'spark', viewBox: '0 0 16 16', 'aria-hidden': 'true' },
     h('path', {
-      d: 'M6 0.5C6.4 3.6 8.4 5.6 11.5 6 8.4 6.4 6.4 8.4 6 11.5 5.6 8.4 3.6 6.4 0.5 6 3.6 5.6 5.6 3.6 6 0.5Z',
+      d: 'M8 1.75C8.45 5.6 10.4 7.55 14.25 8 10.4 8.45 8.45 10.4 8 14.25 7.55 10.4 5.6 8.45 1.75 8 5.6 7.55 7.55 5.6 8 1.75Z',
     }),
   )
 }
@@ -70,9 +74,22 @@ export function Avatar({
     {
       class: `avatar${agent ? ' agent' : ''}${muted ? ' muted' : ''}`,
       'data-size': String(size),
-      style: agent || muted ? undefined : { background: personColor(person.id) },
+      'data-color': agent ? undefined : String(personIndex(person.id)),
       'aria-hidden': 'true',
     },
     agent ? h(Spark, null) : initials(person.name),
+  )
+}
+
+const AGENT_FOR = ', for '
+
+export function PersonName({ person }: { person: PersonLike }) {
+  const at = person.isAgent ? person.name.indexOf(AGENT_FOR) : -1
+  if (at <= 0) return h('span', { class: 'name' }, person.name)
+  return h(
+    'span',
+    { class: 'name' },
+    person.name.slice(0, at),
+    h('span', { class: 'name-sub' }, person.name.slice(at)),
   )
 }
