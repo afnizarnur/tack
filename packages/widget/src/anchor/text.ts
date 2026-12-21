@@ -4,3 +4,13 @@ export function elementText(el: Element): string {
   const raw = typeof inner === 'string' && inner !== '' ? inner : (el.textContent ?? '')
   return raw.replace(/\s+/g, ' ').trim()
 }
+
+const MAX_TEXT = 500
+
+export function clipText(text: string): string {
+  return text.length <= MAX_TEXT ? text : Array.from(text).slice(0, MAX_TEXT).join('')
+}
+
+export function anchorText(el: Element): string {
+  return clipText(elementText(el))
+}

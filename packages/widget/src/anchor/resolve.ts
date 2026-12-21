@@ -1,14 +1,32 @@
 import type { Anchor } from '@stet/shared'
-import { queryAll, STABLE_ATTRIBUTES } from './selector'
-import { elementText } from './text'
+import { isOwnSelector, queryAll, STABLE_ATTRIBUTES } from './selector'
+import { anchorText, clipText } from './text'
 
-function pick(matches: Element[], anchor: Anchor): Element {
-  const sameText = matches.filter((el) => elementText(el) === anchor.text)
+interface Saved {
+  selector: string
+  text: string
+  index: number | undefined
+  stableId: string | undefined
+}
+
+function normalise(anchor: unknown): Saved {
+  const a = (typeof anchor === 'object' && anchor !== null ? anchor : {}) as Record<string, unknown>
+  const index = a.index
+  return {
+    selector: typeof a.selector === 'string' ? a.selector : '',
+    text: typeof a.text === 'string' ? clipText(a.text) : '',
+    index: typeof index === 'number' && Number.isInteger(index) && index >= 0 ? index : undefined,
+    stableId: typeof a.stableId === 'string' && a.stableId !== '' ? a.stableId : undefined,
+  }
+}
+
+function pick(matches: Element[], saved: Saved): Element {
+  const atIndex = saved.index === undefined ? undefined : matches[saved.index]
+  const sameText = matches.filter((el) => anchorText(el) === saved.text)
   if (sameText.length > 0) {
-    const atIndex = anchor.index === undefined ? undefined : matches[anchor.index]
     return atIndex && sameText.includes(atIndex) ? atIndex : sameText[0]
   }
-  return (anchor.index === undefined ? undefined : matches[anchor.index]) ?? matches[0]
+  return atIndex ?? matches[0]
 }
 
 function byStableId(stableId: string, root: ParentNode): Element | null {
@@ -22,22 +40,21 @@ function byStableId(stableId: string, root: ParentNode): Element | null {
 }
 
 export function identifies(text: string): boolean {
-  return (text.match(/\p{L}/gu)?.length ?? 0) >= 3
+  return typeof text === 'string' && (text.match(/\p{L}/gu)?.length ?? 0) >= 3
 }
 
-function movedSibling(match: Element, anchor: Anchor): Element | null {
-  if (!identifies(anchor.text) || elementText(match) === anchor.text) return null
-  const loose = anchor.selector.replace(/:nth-of-type\(\d+\)\s*$/, '')
-  if (loose === anchor.selector) return null
-  const sameText = queryAll(match.ownerDocument, loose).filter(
-    (el) => elementText(el) === anchor.text,
-  )
+function movedSibling(match: Element, saved: Saved, root: ParentNode): Element | null {
+  if (!identifies(saved.text) || anchorText(match) === saved.text) return null
+  const loose = saved.selector.replace(/:nth-of-type\(\d+\)$/, '')
+  if (loose === saved.selector) return null
+  const sameText = queryAll(root, loose).filter((el) => anchorText(el) === saved.text)
   return sameText.length === 1 ? sameText[0] : null
 }
 
 export function resolveAnchor(anchor: Anchor, root: ParentNode): Element | null {
-  const matches = queryAll(root, anchor.selector)
-  if (matches.length === 1) return movedSibling(matches[0], anchor) ?? matches[0]
-  if (matches.length > 1) return pick(matches, anchor)
-  return anchor.stableId ? byStableId(anchor.stableId, root) : null
+  const saved = normalise(anchor)
+  const matches = isOwnSelector(saved.selector) ? queryAll(root, saved.selector) : []
+  if (matches.length === 1) return movedSibling(matches[0], saved, root) ?? matches[0]
+  if (matches.length > 1) return pick(matches, saved)
+  return saved.stableId ? byStableId(saved.stableId, root) : null
 }

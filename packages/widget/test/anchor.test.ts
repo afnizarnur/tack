@@ -1,7 +1,8 @@
+import type { Anchor } from '@stet/shared'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { buildAnchor } from '../src/anchor/build'
+import { anchorTarget, buildAnchor } from '../src/anchor/build'
 import { identifies, resolveAnchor } from '../src/anchor/resolve'
-import { selectorFor, stableIdFor } from '../src/anchor/selector'
+import { isOwnSelector, selectorFor, stableIdFor } from '../src/anchor/selector'
 import { elementText } from '../src/anchor/text'
 
 const page = `
@@ -262,14 +263,17 @@ describe('buildAnchor', () => {
   })
 
   test('index ignores matching elements inside stet-root', () => {
-    document.body.innerHTML = '<p>one</p>'
+    document.body.innerHTML = '<p data-testid="dup">one</p>'
     const host = document.createElement('stet-root')
     const ghost = document.createElement('p')
+    ghost.setAttribute('data-testid', 'dup')
     ghost.textContent = 'ghost'
     host.append(ghost)
     document.body.prepend(host)
     const p = document.querySelector('body > p') as Element
-    expect(buildAnchor(p, 0, 0).index).toBe(0)
+    const a = buildAnchor(p, 0, 0)
+    expect(a.selector).toBe('[data-testid="dup"]')
+    expect(a.index).toBe(0)
   })
 
   test('produces a valid Anchor shape', () => {
@@ -306,27 +310,40 @@ describe('resolveAnchor', () => {
   })
 
   test('with several matches and no text match, uses the index', () => {
-    document.body.innerHTML = '<p>a</p><p>b</p><p>c</p>'
-    const anchor = { selector: 'p', text: 'zzz', index: 2, offsetX: 0, offsetY: 0 }
+    document.body.innerHTML =
+      '<p data-testid="row">a</p><p data-testid="row">b</p><p data-testid="row">c</p>'
+    const anchor = {
+      selector: '[data-testid="row"]',
+      text: 'zzz',
+      index: 2,
+      offsetX: 0,
+      offsetY: 0,
+    }
     expect(resolveAnchor(anchor, document)?.textContent).toBe('c')
   })
 
   test('with several matches, no text match and index out of range, returns the first', () => {
-    document.body.innerHTML = '<p>a</p><p>b</p>'
-    const anchor = { selector: 'p', text: 'zzz', index: 9, offsetX: 0, offsetY: 0 }
+    document.body.innerHTML = '<p data-testid="row">a</p><p data-testid="row">b</p>'
+    const anchor = {
+      selector: '[data-testid="row"]',
+      text: 'zzz',
+      index: 9,
+      offsetX: 0,
+      offsetY: 0,
+    }
     expect(resolveAnchor(anchor, document)?.textContent).toBe('a')
   })
 
   test('with several matches and no index, returns the first', () => {
-    document.body.innerHTML = '<p>a</p><p>b</p>'
-    const anchor = { selector: 'p', text: 'zzz', offsetX: 0, offsetY: 0 }
+    document.body.innerHTML = '<p data-testid="row">a</p><p data-testid="row">b</p>'
+    const anchor = { selector: '[data-testid="row"]', text: 'zzz', offsetX: 0, offsetY: 0 }
     expect(resolveAnchor(anchor, document)?.textContent).toBe('a')
   })
 
   test('a single positional match with other text yields to the element that still has the saved text', () => {
     document.body.innerHTML = '<ul><li>Alpha</li><li>Beta</li></ul>'
     const anchor = {
-      selector: 'ul:nth-of-type(1) > li:nth-of-type(2)',
+      selector: 'body > ul:nth-of-type(1) > li:nth-of-type(2)',
       text: 'Alpha',
       index: 0,
       offsetX: 0,
@@ -445,34 +462,211 @@ describe('resolveAnchor', () => {
   })
 
   test('never returns elements inside stet-root', () => {
-    const { inner, light } = mountStetRoot()
+    document.body.innerHTML = '<button data-testid="b">Beta</button>'
+    const { host, inner, light } = mountStetRoot()
+    light.setAttribute('data-testid', 'b')
+    inner.setAttribute('data-testid', 'b')
+    const real = document.querySelector('body > button') as Element
     expect(
       resolveAnchor({ selector: '#stet-light', text: 'Beta', offsetX: 0, offsetY: 0 }, document),
     ).toBeNull()
     expect(
       resolveAnchor(
-        {
-          selector: 'stet-root button',
-          stableId: 'stet-light',
-          text: 'Beta',
-          offsetX: 0,
-          offsetY: 0,
-        },
+        { selector: '[data-testid="b"]', text: 'Beta', index: 1, offsetX: 0, offsetY: 0 },
+        document,
+      ),
+    ).toBe(real)
+    expect(
+      resolveAnchor(
+        { selector: 'nope', stableId: 'stet-light', text: '', offsetX: 0, offsetY: 0 },
         document,
       ),
     ).toBeNull()
-    const result = resolveAnchor(
-      { selector: 'button', text: 'Beta', offsetX: 0, offsetY: 0 },
+    const loose = resolveAnchor(
+      { selector: '[data-testid="b"]', text: 'Beta', offsetX: 0, offsetY: 0 },
       document,
     )
-    expect(result).not.toBe(light)
-    expect(result).not.toBe(inner)
-    expect(result?.textContent).toBe('Save')
+    expect(host.contains(loose)).toBe(false)
   })
 
   test('searches inside the given root', () => {
+    document.body.innerHTML =
+      '<ul data-testid="u"><li data-testid="row">Gamma</li></ul><p data-testid="row">Gamma</p>'
     const ul = document.querySelector('ul') as Element
-    const anchor = { selector: 'li', text: 'Gamma', index: 0, offsetX: 0, offsetY: 0 }
-    expect(resolveAnchor(anchor, ul)?.textContent).toBe('Gamma')
+    const anchor = {
+      selector: '[data-testid="row"]',
+      text: 'Gamma',
+      index: 0,
+      offsetX: 0,
+      offsetY: 0,
+    }
+    expect(resolveAnchor(anchor, ul)?.tagName).toBe('LI')
+  })
+})
+
+describe('hardening', () => {
+  function shadowPage() {
+    document.body.innerHTML = '<div><my-card id="card"></my-card></div><div>Other</div>'
+    const host = document.querySelector('my-card') as Element
+    const shadow = host.attachShadow({ mode: 'open' })
+    const button = document.createElement('button')
+    button.textContent = 'Inside'
+    shadow.append(button)
+    return { host, shadow, button }
+  }
+
+  test('anchorTarget returns the page shadow host and selectorFor is empty inside', () => {
+    const { host, button } = shadowPage()
+    expect(anchorTarget(button)).toBe(host)
+    expect(selectorFor(button)).toBe('')
+    const a = buildAnchor(button, 0, 0)
+    expect(a.selector).toBe('#card')
+    expect(resolveAnchor(a, document)).toBe(host)
+  })
+
+  test('nested shadow roots resolve to the outermost host', () => {
+    const { host, shadow } = shadowPage()
+    const inner = document.createElement('div')
+    shadow.append(inner)
+    const innerShadow = inner.attachShadow({ mode: 'open' })
+    const deep = document.createElement('span')
+    innerShadow.append(deep)
+    expect(anchorTarget(deep)).toBe(host)
+    expect(resolveAnchor(buildAnchor(deep, 0, 0), document)).toBe(host)
+  })
+
+  test('anchorTarget leaves normal and stet-root elements alone', () => {
+    const li = document.querySelector('li') as Element
+    expect(anchorTarget(li)).toBe(li)
+    const { inner, host } = mountStetRoot()
+    expect(anchorTarget(inner)).toBe(inner)
+    expect(anchorTarget(host)).toBe(host)
+  })
+
+  test('selectorFor is empty for detached elements', () => {
+    expect(selectorFor(document.createElement('div'))).toBe('')
+  })
+
+  test('selectorFor results start with html, body, # or [', () => {
+    for (const el of Array.from(document.body.querySelectorAll('*'))) {
+      expect(selectorFor(el)).toMatch(/^(html|body|#|\[)/)
+    }
+  })
+
+  test('a 5000 character data-testid never yields a selector over 2000', () => {
+    document.body.innerHTML = `<div><p data-testid="${'x'.repeat(5000)}">a</p><p>b</p></div>`
+    const p = document.querySelector('p') as Element
+    const selector = selectorFor(p)
+    expect(selector.length).toBeLessThanOrEqual(2000)
+    expect(selector).not.toBe('')
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(document.querySelector(selector)).toBe(p)
+  })
+
+  test('over-length paths still start with body and stay valid', () => {
+    let html = '<span>deep</span>'
+    for (let i = 0; i < 300; i++) html = `<div>${html}</div>`
+    document.body.innerHTML = html
+    const selector = selectorFor(document.querySelector('span') as Element)
+    expect(selector.startsWith('body ')).toBe(true)
+    expect(isOwnSelector(selector)).toBe(true)
+  })
+
+  test('malformed anchors never throw', () => {
+    expect(resolveAnchor({} as Anchor, document)).toBeNull()
+    expect(resolveAnchor(null as unknown as Anchor, document)).toBeNull()
+    expect(resolveAnchor({ selector: 123 } as unknown as Anchor, document)).toBeNull()
+    const odd = { selector: '#title', text: 5, index: 'x', stableId: 7 } as unknown as Anchor
+    expect(resolveAnchor(odd, document)).toBe(document.querySelector('#title'))
+    expect(resolveAnchor({ stableId: 7 } as unknown as Anchor, document)).toBeNull()
+  })
+
+  test('text over 500 characters still matches after a reorder', () => {
+    const long = `${'word '.repeat(200)}end`
+    document.body.innerHTML = `<div><p>Alpha</p><p>${long}</p><p>Gamma</p></div>`
+    const target = document.querySelectorAll('p')[1]
+    const anchor = buildAnchor(target, 0, 0)
+    expect(anchor.text.length).toBe(500)
+    const div = document.querySelector('div') as Element
+    div.prepend(div.lastElementChild as Element)
+    expect(resolveAnchor(anchor, document)).toBe(target)
+  })
+
+  test('an emoji straddling the 500 boundary does not break the match', () => {
+    const text = `${'a'.repeat(499)}😀tail`
+    document.body.innerHTML = `<div><p>Alpha</p><p>${text}</p><p>Gamma</p></div>`
+    const target = document.querySelectorAll('p')[1]
+    const anchor = buildAnchor(target, 0, 0)
+    expect(Array.from(anchor.text)).toHaveLength(500)
+    expect(anchor.text.endsWith('😀')).toBe(true)
+    expect(anchor.text.charCodeAt(anchor.text.length - 1)).toBeGreaterThanOrEqual(0xdc00)
+    const div = document.querySelector('div') as Element
+    div.prepend(div.lastElementChild as Element)
+    expect(resolveAnchor(anchor, document)).toBe(target)
+  })
+
+  test('isOwnSelector accepts what selectorFor produces', () => {
+    document.body.innerHTML = `
+      <main data-testid="page"><h1 id="title">T</h1><ul><li>a</li><li>b</li></ul>
+      <button id=":r3:">S</button><p data-testid="a b:c">x</p><i id="1abc">y</i></main>
+      <div class="x"><div><span>z</span></div></div>`
+    const els = Array.from(document.querySelectorAll('*'))
+    expect(els.length).toBeGreaterThan(8)
+    for (const el of [...els, document.documentElement]) {
+      const selector = selectorFor(el)
+      expect(isOwnSelector(selector), selector).toBe(true)
+    }
+  })
+
+  test('isOwnSelector rejects anything else', () => {
+    for (const bad of [
+      'div:has(a)',
+      'a, b',
+      '*',
+      'body > div',
+      '',
+      'x'.repeat(2001),
+      '#',
+      '[data-foo="x"]',
+      'body > p:nth-of-type(1) > ',
+      'body > p:nth-of-type(x)',
+      'body > p:nth-of-type(1):has(a)',
+    ]) {
+      expect(isOwnSelector(bad), bad).toBe(false)
+    }
+  })
+
+  test('a foreign selector falls through to the stable id', () => {
+    document.body.innerHTML = '<div><p data-testid="t">x</p></div>'
+    const anchor = { selector: 'div:has(*)', stableId: 't', text: '', offsetX: 0, offsetY: 0 }
+    expect(resolveAnchor(anchor, document)).toBe(document.querySelector('p'))
+    expect(resolveAnchor({ ...anchor, stableId: undefined }, document)).toBeNull()
+  })
+
+  test('the text rescue stays inside the given root', () => {
+    document.body.innerHTML = `
+      <section data-testid="w"><ul>Alpha one</ul></section>
+      <section data-testid="w"><ul>Beta two</ul></section>`
+    const [first, second] = Array.from(document.querySelectorAll('section'))
+    const anchor = {
+      selector: '[data-testid="w"] > ul:nth-of-type(1)',
+      text: 'Alpha one',
+      index: 0,
+      offsetX: 0,
+      offsetY: 0,
+    }
+    const inSecond = resolveAnchor(anchor, second)
+    expect(inSecond).toBe(second.querySelector('ul'))
+    expect(first.contains(inSecond)).toBe(false)
+    expect(resolveAnchor(anchor, first)).toBe(first.querySelector('ul'))
+  })
+
+  test('NaN and infinite coordinates give 50', () => {
+    const h1 = document.querySelector('h1') as Element
+    stubRect(h1, { left: 0, top: 0, width: 10, height: 10 })
+    expect(buildAnchor(h1, Number.NaN, Number.POSITIVE_INFINITY)).toMatchObject({
+      offsetX: 50,
+      offsetY: 50,
+    })
   })
 })

@@ -1,24 +1,36 @@
 import type { Anchor } from '@stet/shared'
-import { queryAll, selectorFor, stableIdFor } from './selector'
-import { elementText } from './text'
+import { isInsideStetRoot, queryAll, selectorFor, stableIdFor } from './selector'
+import { anchorText } from './text'
 
-const MAX_TEXT = 500
+export function anchorTarget(el: Element): Element {
+  if (isInsideStetRoot(el)) return el
+  let target = el
+  let root = target.getRootNode()
+  while (root instanceof ShadowRoot) {
+    target = root.host
+    root = target.getRootNode()
+  }
+  return target
+}
 
 function percent(value: number, start: number, size: number): number {
-  if (!(size > 0)) return 50
+  if (!Number.isFinite(value) || !Number.isFinite(start) || !(size > 0) || !Number.isFinite(size)) {
+    return 50
+  }
   const raw = ((value - start) / size) * 100
   return Math.round(Math.min(100, Math.max(0, raw)) * 100) / 100
 }
 
 export function buildAnchor(el: Element, clientX: number, clientY: number): Anchor {
-  const selector = selectorFor(el)
-  const rect = el.getBoundingClientRect()
-  const position = queryAll(el.ownerDocument, selector).indexOf(el)
-  const stableId = stableIdFor(el, 0)
+  const target = anchorTarget(el)
+  const selector = selectorFor(target)
+  const rect = target.getBoundingClientRect()
+  const position = queryAll(target.ownerDocument, selector).indexOf(target)
+  const stableId = stableIdFor(target, 0)
   return {
     selector,
     ...(stableId ? { stableId } : {}),
-    text: elementText(el).slice(0, MAX_TEXT),
+    text: anchorText(target),
     index: Math.max(0, position),
     offsetX: percent(clientX, rect.left, rect.width),
     offsetY: percent(clientY, rect.top, rect.height),

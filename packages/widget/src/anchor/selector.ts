@@ -17,8 +17,8 @@ export function isInsideStetRoot(el: Element): boolean {
 }
 
 export function queryAll(root: ParentNode, selector: string): Element[] {
-  if (!selector.trim()) return []
   try {
+    if (!selector.trim()) return []
     return Array.from(root.querySelectorAll(selector)).filter((el) => !isInsideStetRoot(el))
   } catch {
     return []
@@ -57,7 +57,7 @@ function ownAnchor(el: Element): string | undefined {
   }
   for (const attr of STABLE_ATTRIBUTES) {
     const value = el.getAttribute(attr)
-    if (!value) continue
+    if (!value || value.length > MAX_STABLE_ID) continue
     const selector = `[${attr}="${CSS.escape(value)}"]`
     if (isUnique(el, selector)) return selector
   }
@@ -80,17 +80,16 @@ function pathFromTop(el: Element): string {
     steps.unshift(step(node))
     node = node.parentElement
   }
-  if (node) steps.unshift(node.localName)
-  let joined = steps.join(' > ')
-  while (joined.length > MAX_SELECTOR && steps.length > 1) {
-    steps.shift()
-    joined = steps.join(' > ')
-  }
-  return joined
+  const top = node?.localName ?? 'body'
+  const full = [top, ...steps].join(' > ')
+  if (full.length <= MAX_SELECTOR) return full
+  while (steps.length > 1 && `${top} ${steps.join(' > ')}`.length > MAX_SELECTOR) steps.shift()
+  return `${top} ${steps.join(' > ')}`
 }
 
 export function selectorFor(el: Element): string {
   if (isInsideStetRoot(el)) return ''
+  if (!el.isConnected || el.getRootNode() !== el.ownerDocument) return ''
   if (el.localName === 'html' || el.localName === 'body') return el.localName
 
   const own = ownAnchor(el)
@@ -110,4 +109,70 @@ export function selectorFor(el: Element): string {
   }
 
   return pathFromTop(el)
+}
+
+const HEX = /[0-9a-fA-F]/
+
+function skipEscaped(s: string, i: number): number {
+  if (s[i] !== '\\') return i + 1
+  let j = i + 1
+  if (j >= s.length) return j
+  if (HEX.test(s[j])) {
+    let digits = 0
+    while (j < s.length && digits < 6 && HEX.test(s[j])) {
+      j++
+      digits++
+    }
+    if (s[j] === ' ') j++
+    return j
+  }
+  return j + 1
+}
+
+function skipIdent(s: string, i: number, stops: string): number {
+  let j = i
+  while (j < s.length && !stops.includes(s[j])) j = skipEscaped(s, j)
+  return j
+}
+
+function skipFirst(s: string): number {
+  for (const tag of ['html', 'body']) {
+    if (s.startsWith(tag) && (s.length === tag.length || s[tag.length] === ' ')) return tag.length
+  }
+  if (s[0] === '#') {
+    const end = skipIdent(s, 1, ' ')
+    return end > 1 ? end : -1
+  }
+  for (const attr of STABLE_ATTRIBUTES) {
+    const open = `[${attr}="`
+    if (!s.startsWith(open)) continue
+    const end = skipIdent(s, open.length, '"')
+    return s.startsWith('"]', end) ? end + 2 : -1
+  }
+  return -1
+}
+
+function skipStep(s: string, i: number): number {
+  const nameEnd = skipIdent(s, i, ':')
+  if (nameEnd === i || !s.startsWith(':nth-of-type(', nameEnd)) return -1
+  let j = nameEnd + ':nth-of-type('.length
+  const digitsStart = j
+  while (j < s.length && s[j] >= '0' && s[j] <= '9') j++
+  return j > digitsStart && s[j] === ')' ? j + 1 : -1
+}
+
+export function isOwnSelector(selector: string): boolean {
+  if (typeof selector !== 'string' || selector.length === 0 || selector.length > MAX_SELECTOR) {
+    return false
+  }
+  let i = skipFirst(selector)
+  if (i < 0) return false
+  while (i < selector.length) {
+    if (selector.startsWith(' > ', i)) i += 3
+    else if (selector[i] === ' ') i += 1
+    else return false
+    i = skipStep(selector, i)
+    if (i < 0) return false
+  }
+  return true
 }
