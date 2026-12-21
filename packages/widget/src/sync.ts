@@ -1,0 +1,239 @@
+import type { ThreadSummary } from '@stet/shared'
+import { pagePath } from '@stet/shared/page-path'
+import { ApiError } from './api'
+
+export const SYNC_INTERVAL_MS = 30_000
+export const FOCUS_GUARD_MS = 5_000
+export const FAILING_FOCUS_MS = 30_000
+export const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000]
+export const ROUTE_POLL_MS = 500
+export const UNREACHABLE = "Can't reach Stet. Retrying."
+
+const logged = new Set<string>()
+
+function messageOf(error: unknown): string {
+  try {
+    return error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+  } catch {
+    return 'unknown'
+  }
+}
+
+export function report(error: unknown): void {
+  const message = messageOf(error)
+  if (logged.has(message)) return
+  logged.add(message)
+  try {
+    console.warn('[stet]', error)
+  } catch {}
+}
+
+export function safe<A extends unknown[]>(fn: (...args: A) => unknown): (...args: A) => void {
+  return (...args: A) => {
+    try {
+      const result = fn(...args)
+      if (result instanceof Promise) result.catch(report)
+    } catch (e) {
+      report(e)
+    }
+  }
+}
+
+export function createTeardown() {
+  const steps: (() => void)[] = []
+  let done = false
+  const runStep = safe((step: () => void) => step())
+  return {
+    add(step: () => void) {
+      if (done) runStep(step)
+      else steps.push(step)
+    },
+    run() {
+      if (done) return
+      done = true
+      for (const step of steps.splice(0).reverse()) runStep(step)
+    },
+  }
+}
+
+const hidden = () => document.visibilityState === 'hidden'
+
+function isRateLimited(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 429
+}
+
+export function startSync(
+  refresh: () => Promise<void>,
+  opts: { intervalMs?: number } = {},
+): () => void {
+  const interval = opts.intervalMs ?? SYNC_INTERVAL_MS
+  let stopped = false
+  let running = false
+  let failures = 0
+  let lastEnd = Date.now()
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const wait = () =>
+    failures === 0 ? interval : BACKOFF_MS[Math.min(failures, BACKOFF_MS.length) - 1]
+
+  function clear() {
+    clearTimeout(timer)
+    timer = undefined
+  }
+
+  function schedule() {
+    clear()
+    if (stopped || running || hidden()) return
+    timer = setTimeout(tick, Math.max(0, wait() - (Date.now() - lastEnd)))
+  }
+
+  async function run() {
+    if (stopped || running) return
+    running = true
+    clear()
+    try {
+      await refresh()
+      failures = 0
+    } catch (e) {
+      failures = isRateLimited(e) ? Math.max(failures + 1, 2) : failures + 1
+    }
+    running = false
+    lastEnd = Date.now()
+    schedule()
+  }
+
+  const tick = safe(() => {
+    timer = undefined
+    if (!hidden()) return run()
+  })
+
+  const wake = safe(() => {
+    if (stopped || running || hidden()) return
+    const since = Date.now() - lastEnd
+    const due = failures > 0 ? since >= FAILING_FOCUS_MS : since > FOCUS_GUARD_MS
+    if (due) return run()
+    schedule()
+  })
+
+  const onVisibility = safe(() => {
+    if (hidden()) clear()
+    else wake()
+  })
+
+  window.addEventListener('focus', wake)
+  document.addEventListener('visibilitychange', onVisibility)
+  schedule()
+  return () => {
+    stopped = true
+    clear()
+    window.removeEventListener('focus', wake)
+    document.removeEventListener('visibilitychange', onVisibility)
+  }
+}
+
+type FailureKind = 'forget' | 'end' | 'rate' | 'retry'
+
+function failureKind(error: unknown): FailureKind {
+  if (!(error instanceof ApiError)) return 'retry'
+  if (error.status === 401) return 'forget'
+  if (error.status === 404 && error.code === 'unknown_project') return 'forget'
+  if (error.status === 403) return 'end'
+  if (error.status === 429) return 'rate'
+  return 'retry'
+}
+
+export function createRefresher(
+  run: () => Promise<unknown>,
+  on: { end(forget: boolean): void; status(text: string | null): void },
+): () => Promise<void> {
+  let failures = 0
+  return async () => {
+    try {
+      await run()
+    } catch (e) {
+      const kind = failureKind(e)
+      if (kind === 'forget' || kind === 'end') {
+        on.end(kind === 'forget')
+        return
+      }
+      if (kind === 'retry' && ++failures >= 2) on.status(UNREACHABLE)
+      throw e
+    }
+    failures = 0
+    on.status(null)
+  }
+}
+
+const routeChecks = new Set<() => void>()
+
+export function checkRoute(): void {
+  for (const check of routeChecks) check()
+}
+
+function pathOf(href: string): string {
+  try {
+    return pagePath(href)
+  } catch {
+    return href
+  }
+}
+
+export function watchRoute(onChange: (href: string) => void): () => void {
+  let href = location.href
+  let path = pathOf(href)
+  let timer: ReturnType<typeof setInterval> | undefined
+
+  const check = safe(() => {
+    const next = location.href
+    if (next === href) return
+    href = next
+    const nextPath = pathOf(next)
+    if (nextPath === path) return
+    path = nextPath
+    onChange(next)
+  })
+
+  function poll() {
+    if (hidden()) {
+      clearInterval(timer)
+      timer = undefined
+    } else if (!timer) {
+      timer = setInterval(check, ROUTE_POLL_MS)
+    }
+  }
+
+  const onVisibility = safe(() => {
+    check()
+    poll()
+  })
+
+  window.addEventListener('popstate', check)
+  window.addEventListener('hashchange', check)
+  document.addEventListener('visibilitychange', onVisibility)
+  routeChecks.add(check)
+  poll()
+  return () => {
+    routeChecks.delete(check)
+    clearInterval(timer)
+    timer = undefined
+    window.removeEventListener('popstate', check)
+    window.removeEventListener('hashchange', check)
+    document.removeEventListener('visibilitychange', onVisibility)
+  }
+}
+
+export function mergeThreads(
+  local: ThreadSummary[],
+  server: ThreadSummary[],
+  localIsNewer: (id: string) => boolean,
+): ThreadSummary[] {
+  const byId = new Map(local.map((t) => [t.id, t]))
+  const listed = new Set(server.map((t) => t.id))
+  const added = local.filter((t) => !listed.has(t.id) && localIsNewer(t.id))
+  const merged = server.flatMap((t) => {
+    if (!localIsNewer(t.id)) return [t]
+    const kept = byId.get(t.id)
+    return kept ? [kept] : []
+  })
+  return [...added, ...merged]
+}

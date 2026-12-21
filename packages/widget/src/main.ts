@@ -1,10 +1,11 @@
-import { h, render } from 'preact'
+import { Component, type ComponentChildren, h, render } from 'preact'
 import { ApiError, createApi } from './api'
-import { hostRule, mountHost } from './host'
+import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
 import { state } from './state'
 import { clearReviewCode, deviceId, name } from './storage'
+import { createRefresher, createTeardown, report, startSync, UNREACHABLE, watchRoute } from './sync'
 import { App } from './ui/App'
 import styles from './ui/styles.css?inline'
 
@@ -33,6 +34,17 @@ function adoptStyles(root: ShadowRoot) {
   }
 }
 
+class Guard extends Component<{ children: ComponentChildren }, { failed: boolean }> {
+  componentDidCatch(error: unknown) {
+    report(error)
+    this.setState({ failed: true })
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 async function boot() {
   if (document.querySelector('stet-root')) return
   const config = script && readConfig(script)
@@ -56,21 +68,39 @@ async function boot() {
   }
   if (state.booted.value) {
     try {
-      state.threads.value = await api.listThreads('all')
-      state.pruneSeen()
+      await state.refresh()
     } catch {
       state.error.value = BOOT_ERROR
     }
   }
   if (document.querySelector('stet-root')) return
+  const teardown = createTeardown()
   const { root } = mountHost()
+  teardown.add(unmountHost)
   adoptStyles(root)
   const container = document.createElement('div')
   root.append(container)
-  render(h(App, { state, config }), container)
-  if (state.booted.value) installShortcut(state, config.shortcut)
+  render(h(Guard, null, h(App, { state, config })), container)
+  teardown.add(() => render(null, container))
+  if (!state.booted.value) return
+  teardown.add(installShortcut(state, config.shortcut))
+  const refresh = createRefresher(() => state.refresh(), {
+    end(forget) {
+      if (forget) clearReviewCode(config.projectKey)
+      teardown.run()
+    },
+    status(text) {
+      if (text) state.error.value = text
+      else if (state.error.value === UNREACHABLE || state.error.value === BOOT_ERROR)
+        state.error.value = null
+    },
+  })
+  teardown.add(startSync(refresh))
+  teardown.add(watchRoute(() => state.routeChanged()))
 }
 
 try {
-  boot().catch(() => {})
-} catch {}
+  boot().catch(report)
+} catch (e) {
+  report(e)
+}

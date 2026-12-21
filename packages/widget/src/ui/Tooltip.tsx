@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { safe } from '../sync'
 import { Keys } from './Keys'
 import { TIP_EDGE as EDGE, TIP_GAP as GAP } from './metrics'
 
@@ -69,11 +70,14 @@ export function Tip({
       setShown(true)
       return
     }
-    timer.current = window.setTimeout(() => {
-      timer.current = 0
-      setInstant(false)
-      setShown(true)
-    }, TOOLTIP_DELAY_MS)
+    timer.current = window.setTimeout(
+      safe(() => {
+        timer.current = 0
+        setInstant(false)
+        setShown(true)
+      }),
+      TOOLTIP_DELAY_MS,
+    )
   }
 
   function hide() {
@@ -90,9 +94,9 @@ export function Tip({
     if (!shown) return
     const root = wrapRef.current?.getRootNode()
     if (!root) return
-    const onKey = (event: Event) => {
+    const onKey = safe((event: Event) => {
       if (event instanceof KeyboardEvent && event.key === 'Escape') hide()
-    }
+    })
     root.addEventListener('keydown', onKey, true)
     return () => root.removeEventListener('keydown', onKey, true)
   }, [shown])

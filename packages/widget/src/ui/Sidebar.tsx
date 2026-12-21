@@ -5,11 +5,11 @@ import { raiseHost } from '../host'
 import { isSheet } from '../layout'
 import { Avatar, PersonName } from '../people'
 import { type Docked, type ListStatus, pageUrlFor, type State } from '../state'
+import { safe } from '../sync'
 import { quoteFor, safeHref } from '../thread'
 
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
-import { currentPath } from './Pins'
 import { composing, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
@@ -319,7 +319,10 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const seen = state.seenMap.value
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
+    const timer = setInterval(
+      safe(() => setNow(Date.now())),
+      TICK_MS,
+    )
     return () => clearInterval(timer)
   }, [])
 
@@ -350,7 +353,10 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
 
   useEffect(() => {
     if (!waiting) return
-    const timer = setTimeout(() => openOnPage(waiting), SCROLL_WAIT_MS)
+    const timer = setTimeout(
+      safe(() => openOnPage(waiting)),
+      SCROLL_WAIT_MS,
+    )
     return () => clearTimeout(timer)
   }, [waiting])
 
@@ -386,7 +392,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const threads = state.threads.value
   const places = threads.map((t) => cache.status(t.id))
   const placeKey = places.join(' ')
-  const path = currentPath()
+  const path = state.path.value
   const view = useMemo(() => {
     const options = { query, onlyMine, myId }
     const filtered = filterThreads(threads, { ...options, status })

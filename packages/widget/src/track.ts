@@ -1,5 +1,6 @@
 import type { Anchor } from '@stet/shared'
 import { isInsideStetRoot } from './anchor/selector'
+import { checkRoute, safe } from './sync'
 import { CLUSTER_RADIUS } from './ui/metrics'
 
 export type PinPoint = { x: number; y: number; visible: boolean; clipped?: true }
@@ -89,11 +90,11 @@ type Idle = (cb: () => void, options: { timeout: number }) => number
 function whenIdle(cb: () => void): () => void {
   const idle = (window as unknown as { requestIdleCallback?: Idle }).requestIdleCallback
   if (typeof idle === 'function') {
-    const id = idle(cb, { timeout: 200 })
+    const id = idle(safe(cb), { timeout: 200 })
     return () =>
       (window as unknown as { cancelIdleCallback(id: number): void }).cancelIdleCallback(id)
   }
-  const id = setTimeout(cb, 0)
+  const id = setTimeout(safe(cb), 0)
   return () => clearTimeout(id)
 }
 
@@ -104,12 +105,13 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
   let fullTimer: ReturnType<typeof setTimeout> | 0 = 0
   let cancelIdle: (() => void) | null = null
 
-  const flush = () => {
+  const flush = safe(() => {
     frame = 0
     const wasFull = full
     full = false
+    checkRoute()
     onChange(wasFull)
-  }
+  })
   const schedule = () => {
     if (connected && !frame) frame = requestAnimationFrame(flush)
   }
@@ -120,18 +122,23 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
   }
   const scheduleFullPass = () => {
     if (fullTimer || cancelIdle) return
-    fullTimer = setTimeout(() => {
-      fullTimer = 0
-      if (connected) cancelIdle = whenIdle(runFullPass)
-    }, FULL_PASS_MS)
+    fullTimer = setTimeout(
+      safe(() => {
+        fullTimer = 0
+        if (connected) cancelIdle = whenIdle(runFullPass)
+      }),
+      FULL_PASS_MS,
+    )
   }
-  const onLayout = () => schedule()
+  const onLayout = safe(() => schedule())
   const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(onLayout) : null
-  const mutations = new MutationObserver((records) => {
-    if (!connected || !records.some(concernsPage)) return
-    schedule()
-    scheduleFullPass()
-  })
+  const mutations = new MutationObserver(
+    safe((records: MutationRecord[]) => {
+      if (!connected || !records.some(concernsPage)) return
+      schedule()
+      scheduleFullPass()
+    }),
+  )
 
   const connect = () => {
     if (connected) return
@@ -160,7 +167,7 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
     cancelIdle?.()
     cancelIdle = null
   }
-  const onVisibility = () => {
+  const onVisibility = safe(() => {
     if (document.visibilityState === 'hidden') {
       disconnect()
       return
@@ -168,7 +175,7 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
     if (connected) return
     connect()
     runFullPass()
-  }
+  })
 
   document.addEventListener('visibilitychange', onVisibility)
   if (document.visibilityState !== 'hidden') connect()

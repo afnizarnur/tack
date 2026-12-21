@@ -19,6 +19,7 @@ export class ApiError extends Error {
 }
 
 export const REQUEST_TIMEOUT_MS = 15000
+export const LIST_LIMIT = 500
 
 function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController()
@@ -77,8 +78,12 @@ export function createApi(config: Config, reviewCode: string, deviceId: string) 
   return {
     boot: () => request<BootResponse>('GET', '/boot'),
     listThreads: async (status: 'open' | 'resolved' | 'all') =>
-      (await request<{ threads: ThreadSummary[] }>('GET', `/threads?status=${status}&limit=500`))
-        .threads,
+      (
+        await request<{ threads: ThreadSummary[] }>(
+          'GET',
+          `/threads?status=${status}&limit=${LIST_LIMIT}`,
+        )
+      ).threads,
     getThread: (threadId: string) => request<ThreadDetail>('GET', `/threads/${id(threadId)}`),
     createThread: (input: NewThreadInput) => request<ThreadDetail>('POST', '/threads', input),
     reply: (threadId: string, body: string, authorName: string) =>

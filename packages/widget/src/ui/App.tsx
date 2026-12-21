@@ -3,11 +3,12 @@ import type { Config } from '../config'
 import { isSheet } from '../layout'
 import { personIndex } from '../people'
 import type { FocusRequest, State } from '../state'
+import { safe } from '../sync'
 import { clusterPins, startTracking } from '../track'
 import { Composer } from './Composer'
 import { Launcher } from './Launcher'
 import { Picker } from './Picker'
-import { currentPath, type Layout, Pins, threadsHere, usePinPoints } from './Pins'
+import { type Layout, Pins, threadsHere, usePinPoints } from './Pins'
 import { Sidebar } from './Sidebar'
 import { composing, ThreadCard } from './ThreadCard'
 
@@ -52,11 +53,11 @@ function useEscape(ref: { current: HTMLDivElement | null }, state: State) {
   useEffect(() => {
     const root = ref.current?.getRootNode()
     if (!root) return
-    const onKeyDown = (event: Event) => {
+    const onKeyDown = safe((event: Event) => {
       if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') return
       if (event.defaultPrevented || composing(event)) return
       if (state.escape()) event.preventDefault()
-    }
+    })
     root.addEventListener('keydown', onKeyDown)
     return () => root.removeEventListener('keydown', onKeyDown)
   }, [booted, state])
@@ -88,7 +89,7 @@ export function App({ state, config }: { state: State; config: Config }) {
   const booted = state.booted.value
   const error = state.error.value
   const draft = state.draft.value
-  const path = currentPath()
+  const path = state.path.value
   const listOpen = state.listOpen.value
   const fadedHere =
     listOpen && state.listStatus.value === 'resolved'

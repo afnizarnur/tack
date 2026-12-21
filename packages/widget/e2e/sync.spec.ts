@@ -1,0 +1,331 @@
+import { randomUUID } from 'node:crypto'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
+import {
+  apiClient,
+  commentButton,
+  FIXTURES,
+  fixtureUrl,
+  newProject,
+  type Project,
+  stet,
+} from './helpers'
+
+type Person = { device: ReturnType<typeof randomUUID>; name: string }
+
+const person = (name: string): Person => ({ device: randomUUID(), name })
+
+const card = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
+const list = (page: Page) => stet(page).getByRole('dialog', { name: 'Comments' })
+const comments = (page: Page) => card(page).locator('article.comment')
+const replyField = (page: Page) => card(page).getByRole('textbox', { name: 'Reply' })
+const composer = (page: Page) => stet(page).locator('.composer')
+const composerField = (page: Page) =>
+  stet(page).getByRole('textbox', { name: 'Comment', exact: true })
+const pins = (page: Page) => stet(page).locator('.pin')
+const pinBy = (page: Page, name: string) =>
+  stet(page).getByRole('button', { name: `Comment by ${name}` })
+const statusLine = (page: Page) => stet(page).getByRole('status')
+const UNREACHABLE = "Can't reach Stet. Retrying."
+
+const GARDEN = '[data-testid="card-garden"]'
+const PANEL = '[data-testid="panel"]'
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('element has no box')
+  return box
+}
+
+async function openAs(page: Page, project: Project, who: Person, fixture = 'basic.html') {
+  await page.addInitScript(
+    ({ device, name }) => {
+      localStorage.setItem('stet:device', device)
+      localStorage.setItem('stet:name', name)
+    },
+    { device: who.device, name: who.name },
+  )
+  await page.goto(fixtureUrl(fixture, project))
+  await expect(commentButton(page)).toBeVisible()
+}
+
+async function seedThread(
+  request: APIRequestContext,
+  project: Project,
+  who: Person,
+  options: { selector?: string; path?: string; body?: string } = {},
+) {
+  const res = await apiClient(request, project, who.device).post('/threads', {
+    pageUrl: `${FIXTURES}${options.path ?? '/basic.html'}`,
+    anchor: {
+      selector: options.selector ?? GARDEN,
+      text: '',
+      index: 0,
+      offsetX: 20,
+      offsetY: 50,
+    },
+    element: { text: '', values: {}, markup: '' },
+    viewport: { width: 1280, height: 800 },
+    theme: 'light',
+    userAgent: 'e2e',
+    body: options.body ?? 'Too tight',
+    authorName: who.name,
+  })
+  expect(res.status()).toBe(201)
+  return (await res.json()) as { id: string }
+}
+
+async function refreshOnFocus(page: Page) {
+  await page.clock.runFor(6_000)
+  const listed = page.waitForResponse(
+    (r) => r.url().startsWith('http://localhost:8787/v1/threads?') && r.status() === 200,
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await listed
+}
+
+async function openCardWithDraft(page: Page, author: string, draft: string) {
+  await pinBy(page, author).click()
+  await expect(comments(page)).toHaveCount(1)
+  await replyField(page).fill(draft)
+}
+
+test('a comment from someone else appears without a reload', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await expect(pins(page)).toHaveCount(0)
+  await seedThread(page.request, project, person('Ben'))
+  await refreshOnFocus(page)
+  await expect(pinBy(page, 'Ben')).toBeVisible()
+})
+
+test("a reply from someone else appears in the open card and keeps the viewer's draft", async ({
+  page,
+}) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const thread = await seedThread(page.request, project, ben)
+  await openAs(page, project, person('Ann'))
+  await openCardWithDraft(page, 'Ben', 'Half typed')
+  const res = await apiClient(page.request, project, ben.device).post(
+    `/threads/${thread.id}/comments`,
+    { body: 'Fixed it', authorName: 'Ben' },
+  )
+  expect(res.status()).toBe(201)
+  await refreshOnFocus(page)
+  await expect(comments(page)).toHaveCount(2)
+  await expect(comments(page).nth(1)).toContainText('Fixed it')
+  await expect(replyField(page)).toHaveValue('Half typed')
+})
+
+test('a thread resolved by someone else loses its pin, the open card shows it resolved', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const thread = await seedThread(page.request, project, ben)
+  await seedThread(page.request, project, person('Cleo'), {
+    selector: '[data-testid="card-coffee"]',
+  })
+  await openAs(page, project, person('Ann'))
+  await expect(pins(page)).toHaveCount(2)
+  await openCardWithDraft(page, 'Ben', 'Not sent yet')
+  const res = await apiClient(page.request, project, ben.device).post(
+    `/threads/${thread.id}/resolve`,
+    { authorName: 'Ben' },
+  )
+  expect(res.status()).toBe(200)
+  await refreshOnFocus(page)
+  await expect(card(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
+  await expect(pins(page)).toHaveCount(1)
+  await expect(replyField(page)).toHaveValue('Not sent yet')
+})
+
+test('a thread deleted by someone else closes the open card quietly', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const thread = await seedThread(page.request, project, ben)
+  await openAs(page, project, person('Ann'))
+  await openCardWithDraft(page, 'Ben', 'About to reply')
+  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+  expect(res.ok()).toBe(true)
+  await refreshOnFocus(page)
+  await expect(card(page)).toHaveCount(0)
+  await expect(pins(page)).toHaveCount(0)
+  await expect(stet(page).getByRole('alert')).toHaveCount(0)
+  await expect(statusLine(page)).toHaveCount(0)
+})
+
+test('a draft composer survives a refresh', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await commentButton(page).click()
+  const box = await boxOf(page.locator(GARDEN))
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await composerField(page).fill('Still writing')
+  await seedThread(page.request, project, person('Ben'), { selector: '[data-testid="card-books"]' })
+  await refreshOnFocus(page)
+  await expect(pinBy(page, 'Ben')).toBeVisible()
+  await expect(composer(page)).toBeVisible()
+  await expect(composerField(page)).toHaveValue('Still writing')
+})
+
+test('pins follow a client-side route change', async ({ page }) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'), 'spa.html')
+  await page.getByRole('link', { name: 'Route A' }).click()
+  await expect(page).toHaveURL(`${FIXTURES}/spa/a`)
+  await commentButton(page).click()
+  const box = await boxOf(page.locator(PANEL))
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await composerField(page).fill('On route A')
+  const posted = page.waitForResponse(
+    (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
+  )
+  await stet(page).getByRole('button', { name: 'Post' }).click()
+  expect((await posted).status()).toBe(201)
+  await expect(card(page)).toBeVisible()
+  await replyField(page).fill('Draft on A')
+  await expect(pins(page)).toHaveCount(1)
+
+  await page.getByRole('link', { name: 'Route B' }).click()
+  await expect(page.locator('#title')).toHaveText('/spa/b')
+  await expect(pins(page)).toHaveCount(0)
+  await expect(card(page)).toHaveCount(0)
+  await stet(page)
+    .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+    .click()
+  await expect(list(page).getByRole('heading', { name: 'Other pages' })).toBeVisible()
+  await expect(list(page).getByRole('link', { name: /^Ann,/ })).toContainText('/spa/a')
+
+  await page.goBack()
+  await expect(page.locator('#title')).toHaveText('/spa/a')
+  await expect(pins(page)).toHaveCount(1)
+  await expect(list(page)).toBeVisible()
+  await expect(list(page).getByRole('heading', { name: 'Other pages' })).toHaveCount(0)
+  await pinBy(page, 'Ann').click()
+  await expect(replyField(page)).toHaveValue('Draft on A')
+})
+
+test('a query or hash change on the same page closes nothing', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), { selector: PANEL, path: '/spa/a' })
+  await openAs(page, project, person('Ann'), 'spa.html')
+  await page.getByRole('link', { name: 'Route A' }).click()
+  await openCardWithDraft(page, 'Ben', 'Keep me')
+  await page.evaluate(() => history.pushState({}, '', '/spa/a?tab=2'))
+  await page.evaluate(() => {
+    location.hash = 'details'
+  })
+  await expect(page).toHaveURL(`${FIXTURES}/spa/a?tab=2#details`)
+  await page.waitForTimeout(1_200)
+  await expect(card(page)).toBeVisible()
+  await expect(replyField(page)).toHaveValue('Keep me')
+  await expect(pins(page)).toHaveCount(1)
+})
+
+test('an unreachable api shows one quiet line only after two failures, and clears', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.clock.install()
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  let aborted = 0
+  const abort = async (route: import('@playwright/test').Route) => {
+    aborted++
+    await route.abort()
+  }
+  await page.route('**/v1/**', abort)
+  await page.clock.runFor(6_000)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect.poll(() => aborted).toBe(1)
+  await page.waitForTimeout(200)
+  await expect(statusLine(page)).toHaveCount(0)
+  await expect(commentButton(page)).toBeEnabled()
+
+  await page.clock.runFor(31_000)
+  await expect.poll(() => aborted).toBe(2)
+  await expect(stet(page).getByText(UNREACHABLE)).toBeVisible()
+  await expect(statusLine(page)).toHaveText(UNREACHABLE)
+  expect(await statusLine(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none')
+  const line = await boxOf(statusLine(page))
+  const bar = await boxOf(stet(page).getByRole('toolbar', { name: 'Stet' }))
+  expect(line.y + line.height).toBeLessThanOrEqual(bar.y)
+
+  await page.unroute('**/v1/**', abort)
+  const recovered = page.waitForResponse(
+    (r) => r.url().startsWith('http://localhost:8787/v1/threads?') && r.status() === 200,
+  )
+  await page.clock.runFor(65_000)
+  await recovered
+  await expect(statusLine(page)).toHaveCount(0)
+  expect(aborted).toBe(2)
+  expect(errors).toEqual([])
+  expect(await page.evaluate(() => (window as unknown as { __errors: string[] }).__errors)).toEqual(
+    [],
+  )
+})
+
+test('a replaced review code removes the widget and forgets the code', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/v1/')) requests.push(r.url())
+  })
+  await page.route('**/v1/**', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'review_code_required' }),
+    }),
+  )
+  await page.clock.runFor(6_000)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(stet(page)).toHaveCount(0)
+  expect(
+    await page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key),
+  ).toBeNull()
+  expect(requests).toHaveLength(1)
+  await page.clock.runFor(60_000)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.waitForTimeout(200)
+  expect(requests).toHaveLength(1)
+
+  await page.goto(`${FIXTURES}/basic.html?stet-key=${project.key}`)
+  await page.waitForLoadState('load')
+  await page.waitForTimeout(500)
+  await expect(stet(page)).toHaveCount(0)
+  expect(requests).toHaveLength(1)
+  expect(await page.evaluate(() => (window as unknown as { __errors: string[] }).__errors)).toEqual(
+    [],
+  )
+})
+
+test("the page's own history methods stay native", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    w.__push = history.pushState
+    w.__replace = history.replaceState
+  })
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await expect(pins(page)).toHaveCount(0)
+  const same = await page.evaluate(() => {
+    const w = window as unknown as Record<string, unknown>
+    return {
+      push: history.pushState === w.__push,
+      replace: history.replaceState === w.__replace,
+      own: Object.hasOwn(history, 'pushState') || Object.hasOwn(history, 'replaceState'),
+      native: /\[native code\]/.test(Function.prototype.toString.call(history.pushState)),
+    }
+  })
+  expect(same).toEqual({ push: true, replace: true, own: false, native: true })
+})

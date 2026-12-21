@@ -83,3 +83,8 @@ export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
   mounted = host
   return { host, root }
 }
+
+export function unmountHost(): void {
+  mounted?.remove()
+  mounted = null
+}

@@ -1,5 +1,4 @@
 import type { ThreadSummary } from '@stet/shared'
-import { pagePath } from '@stet/shared/page-path'
 import { useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
 import { Avatar } from '../people'
@@ -8,14 +7,6 @@ import { type Cluster, createAnchorCache } from '../track'
 import { PIN_SIZE } from './metrics'
 
 export type Layout = { tick: number; structure: number }
-
-export function currentPath(): string {
-  try {
-    return pagePath(location.href)
-  } catch {
-    return ''
-  }
-}
 
 export function threadsHere(
   threads: ThreadSummary[],

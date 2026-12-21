@@ -1,4 +1,5 @@
 import type { Mode, State } from './state'
+import { safe } from './sync'
 
 const TEXT_TAGS = new Set(['input', 'textarea', 'select'])
 
@@ -32,22 +33,20 @@ export function pageEscape(event: KeyboardEvent): boolean {
 }
 
 export function installShortcut(state: State, enabled: boolean): () => void {
-  function onKeyDown(event: KeyboardEvent) {
-    try {
-      const action = shortcutAction(event, state.mode.value, enabled)
-      if (!action) {
-        if (pageEscape(event) && state.escape()) {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-        return
+  const onKeyDown = safe((event: KeyboardEvent) => {
+    const action = shortcutAction(event, state.mode.value, enabled)
+    if (!action) {
+      if (pageEscape(event) && state.escape()) {
+        event.preventDefault()
+        event.stopPropagation()
       }
-      event.preventDefault()
-      event.stopPropagation()
-      if (action === 'toggle') state.toggleMode()
-      else state.leaveMode()
-    } catch {}
-  }
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    if (action === 'toggle') state.toggleMode()
+    else state.leaveMode()
+  })
   window.addEventListener('keydown', onKeyDown, true)
   return () => window.removeEventListener('keydown', onKeyDown, true)
 }

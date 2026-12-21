@@ -8,8 +8,9 @@ import type {
   ThreadDetail,
   ThreadSummary,
 } from '@stet/shared'
+import { pagePath } from '@stet/shared/page-path'
 import { anchorTarget, buildAnchor } from './anchor/build'
-import { ApiError, type BootResponse, type createApi } from './api'
+import { ApiError, type BootResponse, type createApi, LIST_LIMIT } from './api'
 import {
   afterEditSaved,
   afterReplySent,
@@ -23,6 +24,7 @@ import {
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
 import { markSeen, pruneSeen, seen as readSeen, setName } from './storage'
+import { mergeThreads } from './sync'
 import { mergeReaction, toggleReaction } from './thread'
 
 export type Mode = 'idle' | 'comment'
@@ -46,6 +48,7 @@ export type Docked = 'hidden' | 'missing' | 'sheet' | null
 
 export type ThreadApi = Pick<
   ReturnType<typeof createApi>,
+  | 'listThreads'
   | 'createThread'
   | 'getThread'
   | 'reply'
@@ -65,6 +68,14 @@ const MAX_BODY = 5000
 const MAX_NAME = 60
 const MAX_URL = 2000
 const MAX_USER_AGENT = 512
+
+export function currentPath(): string {
+  try {
+    return pagePath(location.href)
+  } catch {
+    return ''
+  }
+}
 
 export function validBody(body: string): boolean {
   const length = body.trim().length
@@ -98,7 +109,7 @@ function sameIds(a: string[], b: string[]): boolean {
 }
 
 function isMissing(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404
+  return error instanceof ApiError && error.status === 404 && error.code !== 'unknown_project'
 }
 
 function isRace(error: unknown): boolean {
@@ -138,11 +149,35 @@ export function createState() {
   const saving = signal(false)
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
+  const path = signal(currentPath())
   let api: ThreadApi | null = null
   let deployVersion: string | null = null
   let projectKey = ''
   let generation = 0
   const reacting = new Set<string>()
+  let clock = 0
+  const writes = new Map<string, number>()
+  const inFlight = new Map<string, number>()
+
+  function touch(id: string) {
+    writes.set(id, ++clock)
+  }
+
+  function begin(id: string) {
+    inFlight.set(id, (inFlight.get(id) ?? 0) + 1)
+    touch(id)
+  }
+
+  function end(id: string) {
+    const left = (inFlight.get(id) ?? 1) - 1
+    if (left > 0) inFlight.set(id, left)
+    else inFlight.delete(id)
+    touch(id)
+  }
+
+  function newerThan(started: number) {
+    return (id: string) => inFlight.has(id) || (writes.get(id) ?? 0) > started
+  }
 
   function upsertSummary(thread: ThreadDetail) {
     const summary = toSummary(thread)
@@ -167,6 +202,10 @@ export function createState() {
       const left = openCluster.value.filter((other) => other !== id)
       openCluster.value = left.length > 0 ? left : null
     }
+  }
+
+  function keepSeen(ids: Set<string>) {
+    if (projectKey) seenMap.value = pruneSeen(projectKey, ids)
   }
 
   function seen(id: string, lastActivityAt: number) {
@@ -325,6 +364,7 @@ export function createState() {
     const gen = generation
     threadBusy.value = true
     threadError.value = null
+    begin(id)
     try {
       const result = await run(api, id)
       apply(result, id, gen === generation && openThreadId.value === id)
@@ -333,6 +373,7 @@ export function createState() {
       if (gen === generation) await recover(e, id, gen)
       return false
     } finally {
+      end(id)
       if (gen === generation) threadBusy.value = false
     }
   }
@@ -369,6 +410,7 @@ export function createState() {
     saving,
     saveError,
     focusRequest,
+    path,
     booted: signal(false),
     error: signal<string | null>(null),
     project: signal<BootResponse['project'] | null>(null),
@@ -437,7 +479,46 @@ export function createState() {
       return true
     },
     pruneSeen() {
-      if (projectKey) seenMap.value = pruneSeen(projectKey, new Set(threads.value.map((t) => t.id)))
+      keepSeen(new Set(threads.value.map((t) => t.id)))
+    },
+    async refresh(): Promise<void> {
+      if (!api) return
+      const started = ++clock
+      const newer = newerThan(started)
+      const list = await api.listThreads('all')
+      const before = threads.value
+      threads.value = mergeThreads(before, list, newer)
+      const live = new Set(threads.value.map((t) => t.id))
+      for (const t of before) if (!live.has(t.id)) removeThread(t.id)
+      if (list.length < LIST_LIMIT) {
+        for (const id of Object.keys(drafts.value)) {
+          if (!live.has(id)) drafts.value = withoutThread(drafts.value, id)
+        }
+        keepSeen(live)
+      }
+      const id = openThreadId.value
+      if (!id) return
+      if (!live.has(id)) {
+        reset(null)
+        return
+      }
+      if (newer(id)) return
+      const gen = generation
+      let thread: ThreadDetail
+      try {
+        thread = await api.getThread(id)
+      } catch (e) {
+        if (!isMissing(e)) throw e
+        removeThread(id)
+        if (gen === generation && openThreadId.value === id) reset(null)
+        return
+      }
+      if (gen !== generation || openThreadId.value !== id || newer(id)) return
+      show(thread)
+    },
+    routeChanged() {
+      path.value = currentPath()
+      if (openThreadId.value || openCluster.value) reset(null)
     },
     pick(el: Element, x: number, y: number) {
       if (saving.value) return
@@ -633,6 +714,7 @@ export function createState() {
       if (on && !label) return false
       const gen = generation
       reacting.add(key)
+      begin(id)
       threadError.value = null
       setReactions(id, commentId, (list) => toggleReaction(list, emoji, on, label))
       try {
@@ -652,6 +734,7 @@ export function createState() {
         return false
       } finally {
         reacting.delete(key)
+        end(id)
       }
     },
     async submitDraft(body: string, authorName: string): Promise<boolean> {
@@ -682,6 +765,7 @@ export function createState() {
         setName(input.authorName)
         name.value = input.authorName
         me.value = { id: thread.createdBy.id, name: thread.createdBy.name }
+        touch(thread.id)
         threads.value = [toSummary(thread), ...threads.value.filter((t) => t.id !== thread.id)]
         if (draft.value !== current) return true
         draft.value = null

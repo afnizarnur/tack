@@ -4,6 +4,7 @@ import { isInsideStetRoot, selectorFor } from '../anchor/selector'
 import { raiseHost } from '../host'
 import { clipCodePoints, safeText } from '../sanitize'
 import type { State } from '../state'
+import { safe } from '../sync'
 import { LABEL_ROOM } from './metrics'
 
 const LABEL_TEXT = 24
@@ -62,30 +63,30 @@ export function Picker({ state }: { state: State }) {
     }
   }
 
+  const safeMeasure = safe(measure)
+
   function schedule() {
-    if (!frame.current) frame.current = requestAnimationFrame(measure)
+    if (!frame.current) frame.current = requestAnimationFrame(safeMeasure)
   }
 
   useLayoutEffect(() => {
     raiseHost()
     const layer = layerRef.current
     if (!layer) return
-    const onMove = (event: PointerEvent) => {
+    const onMove = safe((event: PointerEvent) => {
       pointer.current = { x: event.clientX, y: event.clientY }
       schedule()
-    }
-    const onLeave = () => {
+    })
+    const onLeave = safe(() => {
       pointer.current = null
       schedule()
-    }
-    const onClick = (event: MouseEvent) => {
+    })
+    const onClick = safe((event: MouseEvent) => {
       swallow(event)
-      try {
-        const el = targetAt(event.clientX, event.clientY)
-        if (el) state.pick(el, event.clientX, event.clientY)
-      } catch {}
-    }
-    const onChange = () => schedule()
+      const el = targetAt(event.clientX, event.clientY)
+      if (el) state.pick(el, event.clientX, event.clientY)
+    })
+    const onChange = safe(() => schedule())
     layer.addEventListener('pointermove', onMove)
     layer.addEventListener('pointerleave', onLeave)
     layer.addEventListener('click', onClick)

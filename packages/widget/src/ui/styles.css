@@ -558,6 +558,7 @@ kbd + kbd {
 }
 
 .error.notice {
+  pointer-events: none;
   bottom: calc(
     var(--stet-bar-inset) +
     var(--stet-bar-height) +
