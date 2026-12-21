@@ -622,6 +622,32 @@ test('the list restores its scroll position after Back from a docked thread', as
   ).toBe(before)
 })
 
+test('the list scrolls under the wheel on a page that cancels wheel events', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  for (let i = 0; i < 12; i++) {
+    await seedThread(page.request, project, ben, {
+      selector: COFFEE,
+      body: `Note ${i}`,
+      pageUrl: `${FIXTURES}/wheel.html`,
+    })
+  }
+  await openAs(page, project, person('Ann'), 'wheel.html')
+  await openList(page)
+  await expect(rows(page)).toHaveCount(12)
+  const scroller = list(page).locator('.list-scroll')
+  expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  const box = await boxOf(scroller)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.wheel(0, 400)
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
+  await page.mouse.move(box.x - 200, box.y + box.height / 2)
+  await page.mouse.wheel(0, 100)
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __wheels: number }).__wheels))
+    .toBeGreaterThan(0)
+})
+
 test.describe('between phone and wide', () => {
   test.use({ viewport: { width: 660, height: 800 } })
 

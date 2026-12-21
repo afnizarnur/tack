@@ -48,6 +48,7 @@ export const CONTAINED_EVENTS = [
   'touchmove',
   'touchend',
   'touchcancel',
+  'wheel',
   'mousedown',
   'mouseup',
   'click',
@@ -122,7 +123,7 @@ export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
   if (popover) host.setAttribute('popover', 'manual')
   for (const [name, value] of LAYOUT) host.style.setProperty(name, value, 'important')
   const root = host.attachShadow({ mode: 'open' })
-  for (const type of CONTAINED_EVENTS) host.addEventListener(type, stopAtHost)
+  for (const type of CONTAINED_EVENTS) host.addEventListener(type, stopAtHost, { passive: true })
   for (const type of RELAYED_FOCUS) window.addEventListener(type, relayFocus, true)
   document.addEventListener('focusout', hideLeavingDialog)
   document.documentElement.appendChild(host)

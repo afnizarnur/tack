@@ -155,6 +155,7 @@ describe('event containment', () => {
         'click',
         'focusin',
         'focusout',
+        'wheel',
       ]),
     )
   })
