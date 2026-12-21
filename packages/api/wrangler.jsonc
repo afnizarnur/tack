@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "stet",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ed04ff88-bb18-4d4c-8dd4-20612a177756",
       "migrations_dir": "migrations"
     }
   ],
