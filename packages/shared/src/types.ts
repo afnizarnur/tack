@@ -54,6 +54,31 @@ export type NewCommentInput = z.infer<typeof NewCommentInput>
 export const EditCommentInput = z.object({ body: z.string().trim().min(1).max(5000) })
 export type EditCommentInput = z.infer<typeof EditCommentInput>
 
+const ChangeList = z
+  .array(
+    z.object({
+      property: z.string().max(100),
+      before: z.string().max(2000),
+      after: z.string().max(2000),
+    }),
+  )
+  .max(50)
+
+export const ResolveThreadInput = z.object({
+  changes: ChangeList.optional(),
+  deployVersion: z.string().max(200).optional(),
+  authorName: z.string().trim().min(1).max(60).optional(),
+})
+export type ResolveThreadInput = z.infer<typeof ResolveThreadInput>
+
+export const ReopenThreadInput = z.object({
+  authorName: z.string().trim().min(1).max(60).optional(),
+})
+export type ReopenThreadInput = z.infer<typeof ReopenThreadInput>
+
+export const SaveChangesInput = z.object({ changes: ChangeList })
+export type SaveChangesInput = z.infer<typeof SaveChangesInput>
+
 export const Thread = z.object({
   id: z.string(),
   pagePath: z.string(),

@@ -1,7 +1,16 @@
+export type ServiceErrorCode =
+  | 'not_found'
+  | 'not_yours'
+  | 'invalid_input'
+  | 'keep_cannot_resolve'
+  | 'already_resolved'
+  | 'not_resolved'
+  | 'changes_already_saved'
+
 export class ServiceError extends Error {
   constructor(
-    readonly code: 'not_found' | 'not_yours',
-    readonly status: 403 | 404,
+    readonly code: ServiceErrorCode,
+    readonly status: 400 | 403 | 404 | 409,
   ) {
     super(code)
   }
@@ -9,3 +18,8 @@ export class ServiceError extends Error {
 
 export const notFound = () => new ServiceError('not_found', 404)
 export const notYours = () => new ServiceError('not_yours', 403)
+export const invalidInput = () => new ServiceError('invalid_input', 400)
+export const keepCannotResolve = () => new ServiceError('keep_cannot_resolve', 409)
+export const alreadyResolved = () => new ServiceError('already_resolved', 409)
+export const notResolved = () => new ServiceError('not_resolved', 409)
+export const changesAlreadySaved = () => new ServiceError('changes_already_saved', 409)

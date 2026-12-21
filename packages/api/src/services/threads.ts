@@ -1,4 +1,5 @@
 import {
+  type Change,
   type Kind,
   type NewThreadInput,
   pagePath,
@@ -11,9 +12,17 @@ import { alias } from 'drizzle-orm/sqlite-core'
 import { db } from '../db/client'
 import { authors, comments, events, threads } from '../db/schema'
 import type { Env } from '../env'
-import { notFound, notYours } from '../lib/errors'
+import {
+  alreadyResolved,
+  changesAlreadySaved,
+  invalidInput,
+  keepCannotResolve,
+  notFound,
+  notResolved,
+  notYours,
+} from '../lib/errors'
 import { newId } from '../lib/ids'
-import { type Actor, ensureAuthor } from './authors'
+import { type Actor, type AuthorRef, ensureAuthor, findDeviceAuthor } from './authors'
 import { resolveActorAuthor } from './comments'
 import type { ProjectRow } from './projects'
 
@@ -172,13 +181,13 @@ export async function getThread(
       .from(comments)
       .leftJoin(authors, eq(authors.id, comments.authorId))
       .where(and(eq(comments.threadId, threadId), isNull(comments.deletedAt)))
-      .orderBy(asc(comments.createdAt), asc(comments.id)),
+      .orderBy(asc(comments.createdAt), sql`comments.rowid asc`),
     d
       .select({ e: events, actorName: authors.name })
       .from(events)
       .leftJoin(authors, eq(authors.id, events.actorId))
       .where(eq(events.threadId, threadId))
-      .orderBy(asc(events.createdAt), asc(events.id)),
+      .orderBy(asc(events.createdAt), sql`events.rowid asc`),
   ])
 
   return {
@@ -230,4 +239,148 @@ export async function deleteThread(
       createdAt: now,
     }),
   ])
+}
+
+async function liveThread(env: Env, projectId: string, threadId: string) {
+  const rows = await db(env)
+    .select({
+      status: threads.status,
+      kind: threads.kind,
+      resolvedChanges: threads.resolvedChanges,
+    })
+    .from(threads)
+    .where(
+      and(eq(threads.id, threadId), eq(threads.projectId, projectId), isNull(threads.deletedAt)),
+    )
+    .limit(1)
+  if (!rows[0]) throw notFound()
+  return rows[0]
+}
+
+async function actionAuthor(env: Env, project: ProjectRow, actor: Actor): Promise<AuthorRef> {
+  if (actor.kind === 'token' || actor.name) return ensureAuthor(env, project.id, actor)
+  const author = await findDeviceAuthor(env, project.id, actor.deviceId)
+  if (!author) throw invalidInput()
+  return author
+}
+
+async function detailOrThrow(env: Env, projectId: string, threadId: string, author: AuthorRef) {
+  const detail = await getThread(env, projectId, threadId, { authorId: author.id })
+  if (!detail) throw notFound()
+  return detail
+}
+
+export async function resolveThread(
+  env: Env,
+  project: ProjectRow,
+  actor: Actor,
+  threadId: string,
+  opts: { changes?: Change[]; deployVersion?: string } = {},
+): Promise<ThreadDetail> {
+  const found = await liveThread(env, project.id, threadId)
+  const author = await actionAuthor(env, project, actor)
+  if (found.kind === 'keep') throw keepCannotResolve()
+  if (found.status === 'resolved') throw alreadyResolved()
+
+  const now = Date.now()
+  const d = db(env)
+  const updated = await d
+    .update(threads)
+    .set({
+      status: 'resolved',
+      resolvedBy: author.id,
+      resolvedAt: now,
+      resolvedVersion: opts.deployVersion ?? null,
+      resolvedChanges: opts.changes ?? null,
+      lastActivityAt: now,
+    })
+    .where(
+      and(
+        eq(threads.id, threadId),
+        eq(threads.projectId, project.id),
+        eq(threads.status, 'open'),
+        isNull(threads.deletedAt),
+      ),
+    )
+    .returning({ id: threads.id })
+  if (!updated[0]) throw alreadyResolved()
+  await d.insert(events).values({
+    id: newId(),
+    threadId,
+    actorId: author.id,
+    type: 'resolved',
+    createdAt: now,
+  })
+  return detailOrThrow(env, project.id, threadId, author)
+}
+
+export async function reopenThread(
+  env: Env,
+  project: ProjectRow,
+  actor: Actor,
+  threadId: string,
+): Promise<ThreadDetail> {
+  const found = await liveThread(env, project.id, threadId)
+  const author = await actionAuthor(env, project, actor)
+  if (found.status !== 'resolved') throw notResolved()
+
+  const now = Date.now()
+  const d = db(env)
+  const updated = await d
+    .update(threads)
+    .set({
+      status: 'open',
+      resolvedBy: null,
+      resolvedAt: null,
+      resolvedVersion: null,
+      resolvedChanges: null,
+      lastActivityAt: now,
+    })
+    .where(
+      and(
+        eq(threads.id, threadId),
+        eq(threads.projectId, project.id),
+        eq(threads.status, 'resolved'),
+        isNull(threads.deletedAt),
+      ),
+    )
+    .returning({ id: threads.id })
+  if (!updated[0]) throw notResolved()
+  await d.insert(events).values({
+    id: newId(),
+    threadId,
+    actorId: author.id,
+    type: 'reopened',
+    createdAt: now,
+  })
+  return detailOrThrow(env, project.id, threadId, author)
+}
+
+export async function saveResolvedChanges(
+  env: Env,
+  project: ProjectRow,
+  threadId: string,
+  changes: Change[],
+): Promise<ThreadDetail> {
+  const found = await liveThread(env, project.id, threadId)
+  if (found.status !== 'resolved') throw notResolved()
+  if (found.resolvedChanges !== null) throw changesAlreadySaved()
+
+  const updated = await db(env)
+    .update(threads)
+    .set({ resolvedChanges: changes })
+    .where(
+      and(
+        eq(threads.id, threadId),
+        eq(threads.projectId, project.id),
+        eq(threads.status, 'resolved'),
+        isNull(threads.resolvedChanges),
+        isNull(threads.deletedAt),
+      ),
+    )
+    .returning({ id: threads.id })
+  if (!updated[0]) throw changesAlreadySaved()
+  const detail = await getThread(env, project.id, threadId)
+  if (!detail) throw notFound()
+  return detail
 }

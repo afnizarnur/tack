@@ -1,4 +1,12 @@
-import { EditCommentInput, Kind, NewCommentInput, NewThreadInput } from '@stet/shared'
+import {
+  EditCommentInput,
+  Kind,
+  NewCommentInput,
+  NewThreadInput,
+  ReopenThreadInput,
+  ResolveThreadInput,
+  SaveChangesInput,
+} from '@stet/shared'
 import { type Context, Hono } from 'hono'
 import type { Env } from '../env'
 import { ServiceError } from '../lib/errors'
@@ -10,6 +18,9 @@ import {
   deleteThread,
   getThread,
   listThreads,
+  reopenThread,
+  resolveThread,
+  saveResolvedChanges,
   type ThreadFilter,
 } from '../services/threads'
 
@@ -126,5 +137,50 @@ publicRoutes.delete('/threads/:id', (c) =>
   guarded(c, async () => {
     await deleteThread(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
     return c.body(null, 204)
+  }),
+)
+
+publicRoutes.post('/threads/:id/resolve', (c) =>
+  guarded(c, async () => {
+    const body = await c.req.json().catch(() => ({}))
+    const parsed = ResolveThreadInput.safeParse(body)
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const { authorName, ...opts } = parsed.data
+    const thread = await resolveThread(
+      c.env,
+      c.get('project'),
+      deviceActor(c, authorName),
+      c.req.param('id'),
+      opts,
+    )
+    return c.json(thread)
+  }),
+)
+
+publicRoutes.post('/threads/:id/reopen', (c) =>
+  guarded(c, async () => {
+    const parsed = ReopenThreadInput.safeParse(await c.req.json().catch(() => ({})))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const thread = await reopenThread(
+      c.env,
+      c.get('project'),
+      deviceActor(c, parsed.data.authorName),
+      c.req.param('id'),
+    )
+    return c.json(thread)
+  }),
+)
+
+publicRoutes.put('/threads/:id/resolved-changes', (c) =>
+  guarded(c, async () => {
+    const parsed = SaveChangesInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const thread = await saveResolvedChanges(
+      c.env,
+      c.get('project'),
+      c.req.param('id'),
+      parsed.data.changes,
+    )
+    return c.json(thread)
   }),
 )
