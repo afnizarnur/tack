@@ -1,7 +1,7 @@
 import type { ThreadDetail } from '@stet/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, pageUrlFor } from '../src/state'
+import { createState, pageUrlFor, type ThreadApi } from '../src/state'
 import { name as storedName } from '../src/storage'
 
 afterEach(() => {
@@ -82,7 +82,7 @@ function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
 
 function setup(createThread = vi.fn(async () => detail())) {
   const state = createState()
-  state.attach({ createThread }, 'v42')
+  state.attach({ createThread } as unknown as ThreadApi, 'v42')
   const card = document.createElement('div')
   card.innerHTML = '<h1>Hello there</h1><input value="typed secret">'
   document.body.append(card)
@@ -134,6 +134,7 @@ describe('drafts', () => {
     expect(state.draft.value).toBeNull()
     expect(state.mode.value).toBe('idle')
     expect(state.openThreadId.value).toBe('t1')
+    expect(state.openDetail.value?.id).toBe('t1')
     expect(state.threads.value.map((t) => t.id)).toEqual(['t1'])
     expect('markup' in state.threads.value[0].element).toBe(false)
     expect(state.name.value).toBe('Rodrigo')
@@ -144,7 +145,7 @@ describe('drafts', () => {
   it('leaves deployVersion out when there is none', async () => {
     const createThread = vi.fn(async () => detail())
     const state = createState()
-    state.attach({ createThread }, null)
+    state.attach({ createThread } as unknown as ThreadApi, null)
     const el = document.createElement('p')
     el.textContent = 'Some text'
     document.body.append(el)
@@ -219,7 +220,7 @@ describe('draft capture and in-flight saves', () => {
     finish(detail())
     expect(await saving).toBe(true)
     expect(state.draft.value).toBeNull()
-    expect(state.focusRequest.value).toEqual({ kind: 'pin', id: 't1' })
+    expect(state.openThreadId.value).toBe('t1')
   })
 
   it('does not enter comment mode while a save is in flight', async () => {

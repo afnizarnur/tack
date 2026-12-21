@@ -16,6 +16,7 @@
     ".": "./src/index.ts",
     "./page-path": "./src/page-path.ts",
     "./size": "./src/size.ts",
-    "./reactions": "./src/reactions.ts"
+    "./reactions": "./src/reactions.ts",
+    "./reaction-list": "./src/reaction-list.ts"
   }
 }

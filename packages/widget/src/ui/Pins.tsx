@@ -4,7 +4,7 @@ import { useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
 import { Avatar } from '../people'
 import type { State } from '../state'
-import { clusterPins, createAnchorCache } from '../track'
+import { type Cluster, createAnchorCache } from '../track'
 
 export const PIN_SIZE = 28
 
@@ -28,20 +28,33 @@ export function pinTransform(x: number, y: number): string {
   return `translate(${x}px, ${y - PIN_SIZE}px)`
 }
 
-function usePinPoints(threads: ThreadSummary[], structure: number) {
-  const cache = useRef<ReturnType<typeof createAnchorCache> | null>(null)
+export type AnchorCache = ReturnType<typeof createAnchorCache>
+
+export function usePinPoints(threads: ThreadSummary[], structure: number) {
+  const cache = useRef<AnchorCache | null>(null)
   cache.current ??= createAnchorCache((anchor) => resolveAnchor(anchor, document))
   const generation = useRef(structure)
   const full = generation.current !== structure
   generation.current = structure
-  return cache.current.points(threads, full)
+  return { points: cache.current.points(threads, full), cache: cache.current }
 }
 
-export function Pins({ state, layout }: { state: State; layout: Layout }) {
-  const threads = threadsHere(state.threads.value, currentPath())
-  const points = usePinPoints(threads, layout.structure)
+function isActive(state: State, ids: string[]): boolean {
+  const openId = state.openThreadId.value
+  const cluster = state.openCluster.value
+  return ids.some((id) => id === openId || !!cluster?.includes(id))
+}
+
+export function Pins({
+  state,
+  threads,
+  clusters,
+}: {
+  state: State
+  threads: ThreadSummary[]
+  clusters: Cluster[]
+}) {
   const byId = new Map(threads.map((t) => [t.id, t]))
-  const clusters = clusterPins(points)
   const passive = state.mode.value === 'comment'
   return (
     <div class={passive ? 'pins passive' : 'pins'}>
@@ -49,19 +62,19 @@ export function Pins({ state, layout }: { state: State; layout: Layout }) {
         const first = byId.get(cluster.ids[0])
         if (!first) return null
         const single = cluster.ids.length === 1
+        const active = isActive(state, cluster.ids)
         return (
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={single ? 'pin' : 'pin cluster'}
+            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}`}
             data-ids={cluster.ids.join(' ')}
+            aria-expanded={active}
             aria-label={
               single ? `Comment by ${first.createdBy.name}` : `${cluster.ids.length} comments`
             }
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
-            onClick={() => {
-              if (state.mode.value !== 'comment') state.openThread(first.id)
-            }}
+            onClick={() => state.pinClick(cluster.ids)}
           >
             {single ? (
               <Avatar person={first.createdBy} size={28} />

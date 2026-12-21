@@ -355,9 +355,423 @@ textarea.field {
   cursor: default;
 }
 
+.pin.active .avatar {
+  transform: scale(1.08);
+}
+
+.card.thread {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  padding: 0;
+  outline: none;
+}
+
+.thread-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.card-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--stet-line);
+}
+
+.card-head .title {
+  font-weight: 600;
+}
+
+.head-text,
+.row-line {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--stet-ink-2);
+  white-space: nowrap;
+}
+
+.head-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+
+button.icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.menu-wrap,
+.picker-wrap,
+.chip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu,
+.picker,
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid var(--stet-line);
+  background: var(--stet-surface);
+  box-shadow: var(--stet-shadow);
+}
+
+.menu {
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 160px;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.menu button {
+  width: 100%;
+  height: 32px;
+  justify-content: flex-start;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+.thread-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 0;
+}
+
+.comment {
+  padding: 8px 12px;
+}
+
+.comment-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.comment:hover .comment-actions,
+.comment:focus-within .comment-actions {
+  opacity: 1;
+}
+
+button.text {
+  width: auto;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--stet-ink-2);
+}
+
+button.text.small {
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.comment-body {
+  margin-top: 4px;
+  padding-left: 28px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-body a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.edit,
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  margin-left: 28px;
+}
+
+.card-head + .confirm {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--stet-line);
+}
+
+.confirm .actions button,
+.edit .actions button {
+  height: 28px;
+}
+
+.confirm .actions .text,
+.edit .actions .text {
+  font-weight: 400;
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding-left: 28px;
+}
+
+.chip {
+  width: auto;
+  height: 24px;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--stet-surface-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chip:hover {
+  border-color: var(--stet-line);
+  background: var(--stet-surface-2);
+}
+
+.chip.mine,
+.chip.mine:hover {
+  border-color: var(--stet-strong);
+}
+
+.tooltip {
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.tooltip[hidden] {
+  display: none;
+}
+
+.add-reaction {
+  width: 24px;
+  height: 24px;
+  color: var(--stet-ink-2);
+}
+
+.add-reaction svg {
+  width: 16px;
+  height: 16px;
+}
+
+.reactions.empty {
+  margin-top: 0;
+  height: 0;
+  overflow: visible;
+}
+
+.reactions.empty .add-reaction {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  opacity: 0;
+}
+
+.comment {
+  position: relative;
+}
+
+.comment:hover .reactions.empty .add-reaction,
+.comment:focus-within .reactions.empty .add-reaction,
+.reactions.empty .add-reaction[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.picker-wrap {
+  position: static;
+}
+
+.picker {
+  top: calc(100% - 4px);
+  right: 12px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.picker .emoji {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+}
+
+.history {
+  padding: 4px 12px 8px;
+}
+
+.history-toggle {
+  width: auto;
+  height: 24px;
+  padding: 0 4px;
+  margin-left: -4px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--stet-ink-2);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.history-list li {
+  display: flex;
+  gap: 8px;
+}
+
+.reply {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--stet-line);
+}
+
+.reply-row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+}
+
+textarea.reply-field {
+  min-height: 34px;
+  max-height: 120px;
+  padding-right: 40px;
+}
+
+.send,
+.send:hover {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 28px;
+  height: 28px;
+  background: var(--stet-strong);
+  color: var(--stet-on-strong);
+}
+
+.send svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--stet-ink-2);
+}
+
+.card-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--stet-ink-2);
+}
+
+.thread-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.thread-row {
+  width: 100%;
+  height: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.row-excerpt {
+  overflow-wrap: anywhere;
+  color: var(--stet-ink);
+}
+
+@media (hover: none) {
+  .comment-actions,
+  .reactions.empty .add-reaction {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   button,
-  .pin .avatar {
+  .pin .avatar,
+  .comment-actions {
     transition: none;
   }
 

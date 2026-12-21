@@ -182,6 +182,10 @@ export type Tracked = { id: string; anchor: Anchor }
 export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const cache = new Map<string, Element | null>()
   return {
+    element(id: string): Element | null {
+      const el = cache.get(id)
+      return el?.isConnected ? el : null
+    },
     points(threads: Tracked[], full: boolean): { id: string; x: number; y: number }[] {
       if (full) cache.clear()
       const live = new Set<string>()

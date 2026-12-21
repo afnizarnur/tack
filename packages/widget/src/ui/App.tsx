@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Config } from '../config'
 import type { State } from '../state'
-import { startTracking } from '../track'
+import { clusterPins, startTracking } from '../track'
 import { Composer } from './Composer'
 import { Launcher } from './Launcher'
 import { Picker } from './Picker'
-import { currentPath, type Layout, Pins, threadsHere } from './Pins'
+import { currentPath, type Layout, Pins, threadsHere, usePinPoints } from './Pins'
+import { ThreadCard } from './ThreadCard'
 
 function useLayout(active: boolean): Layout {
   const [layout, setLayout] = useState<Layout>({ tick: 0, structure: 0 })
@@ -46,8 +47,11 @@ export function App({ state, config }: { state: State; config: Config }) {
   const booted = state.booted.value
   const error = state.error.value
   const draft = state.draft.value
-  const hasPins = threadsHere(state.threads.value, currentPath()).length > 0
-  const layout = useLayout(booted && (!!draft || hasPins))
+  const threads = threadsHere(state.threads.value, currentPath())
+  const cardOpen = !!state.openThreadId.value || !!state.openCluster.value
+  const layout = useLayout(booted && (!!draft || cardOpen || threads.length > 0))
+  const { points, cache } = usePinPoints(booted ? threads : [], layout.structure)
+  const clusters = clusterPins(points)
   if (!booted) {
     return (
       <div class="app">
@@ -61,8 +65,11 @@ export function App({ state, config }: { state: State; config: Config }) {
   }
   return (
     <div class="app" ref={appRef}>
-      <Pins state={state} layout={layout} />
+      <Pins state={state} threads={threads} clusters={clusters} />
       {draft && <Composer state={state} draft={draft} />}
+      {cardOpen && (
+        <ThreadCard state={state} clusters={clusters} cache={cache} structure={layout.structure} />
+      )}
       {state.mode.value === 'comment' && <Picker state={state} />}
       {error && (
         <div class="error notice" role="status">

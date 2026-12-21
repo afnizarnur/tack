@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { REACTIONS } from './reaction-list'
 
-export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🤔', '🔥'] as const
+export { REACTIONS }
 
 export const ReactionEmoji = z.enum(REACTIONS)
 export type ReactionEmoji = z.infer<typeof ReactionEmoji>

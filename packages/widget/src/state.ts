@@ -1,16 +1,19 @@
 import { signal } from '@preact/signals'
 import type {
   Anchor,
+  Comment,
   ElementRecord,
   NewThreadInput,
+  ReactionEmoji,
   ThreadDetail,
   ThreadSummary,
 } from '@stet/shared'
 import { anchorTarget, buildAnchor } from './anchor/build'
-import type { BootResponse } from './api'
+import { ApiError, type BootResponse, type createApi } from './api'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
-import { setName } from './storage'
+import { markSeen, setName } from './storage'
+import { mergeReaction, toggleReaction } from './thread'
 
 export type Mode = 'idle' | 'comment'
 
@@ -27,9 +30,21 @@ export type Draft = {
 
 export type FocusRequest = { kind: 'launcher' } | { kind: 'pin'; id: string } | null
 
-export type ThreadApi = { createThread: (input: NewThreadInput) => Promise<ThreadDetail> }
+export type ThreadApi = Pick<
+  ReturnType<typeof createApi>,
+  | 'createThread'
+  | 'getThread'
+  | 'reply'
+  | 'editComment'
+  | 'deleteComment'
+  | 'deleteThread'
+  | 'resolve'
+  | 'reopen'
+  | 'react'
+>
 
 export const SAVE_ERROR = "Couldn't save. Try again."
+export const LOAD_ERROR = "Couldn't load this thread. Try again."
 export const TOO_LARGE = 'This element is too large to comment on. Try a smaller one inside it.'
 export const MAX_REQUEST = 60000
 const MAX_BODY = 5000
@@ -64,6 +79,22 @@ function toSummary({ comments: _c, events: _e, element, ...thread }: ThreadDetai
   return { ...thread, element: { text: element.text, values: element.values } }
 }
 
+function sameIds(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id))
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
+function isRace(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    (error.code === 'already_resolved' || error.code === 'not_resolved')
+  )
+}
+
 function prefersDark(): boolean {
   try {
     return matchMedia('(prefers-color-scheme: dark)').matches
@@ -78,6 +109,11 @@ export function createState() {
   const draft = signal<Draft | null>(null)
   const threads = signal<ThreadSummary[]>([])
   const openThreadId = signal<string | null>(null)
+  const openCluster = signal<string[] | null>(null)
+  const openDetail = signal<ThreadDetail | null>(null)
+  const listDetails = signal<Record<string, ThreadDetail>>({})
+  const threadBusy = signal(false)
+  const threadError = signal<string | null>(null)
   const name = signal<string | null>(null)
   const me = signal<BootResponse['author']>(null)
   const saving = signal(false)
@@ -85,6 +121,178 @@ export function createState() {
   const focusRequest = signal<FocusRequest>(null)
   let api: ThreadApi | null = null
   let deployVersion: string | null = null
+  let projectKey = ''
+  let generation = 0
+  const reacting = new Set<string>()
+
+  function upsertSummary(thread: ThreadDetail) {
+    const summary = toSummary(thread)
+    const found = threads.value.some((t) => t.id === thread.id)
+    threads.value = found
+      ? threads.value.map((t) => (t.id === thread.id ? summary : t))
+      : [summary, ...threads.value]
+  }
+
+  function patchSummary(id: string, patch: (t: ThreadSummary) => Partial<ThreadSummary>) {
+    threads.value = threads.value.map((t) => (t.id === id ? { ...t, ...patch(t) } : t))
+  }
+
+  function removeThread(id: string) {
+    threads.value = threads.value.filter((t) => t.id !== id)
+    if (listDetails.value[id]) {
+      const { [id]: _gone, ...rest } = listDetails.value
+      listDetails.value = rest
+    }
+    if (openCluster.value?.includes(id)) {
+      const left = openCluster.value.filter((other) => other !== id)
+      openCluster.value = left.length > 0 ? left : null
+    }
+  }
+
+  function seen(id: string, lastActivityAt: number) {
+    if (projectKey) markSeen(projectKey, id, lastActivityAt)
+  }
+
+  function show(thread: ThreadDetail) {
+    openDetail.value = thread
+    upsertSummary(thread)
+    seen(thread.id, thread.lastActivityAt)
+  }
+
+  function rememberName(authorName: string | null | undefined) {
+    if (!authorName || name.value !== null) return
+    setName(authorName)
+    name.value = authorName.trim()
+  }
+
+  function reset(focusId: string | null) {
+    generation++
+    openThreadId.value = null
+    openCluster.value = null
+    openDetail.value = null
+    threadBusy.value = false
+    threadError.value = null
+    if (focusId) focusRequest.value = { kind: 'pin', id: focusId }
+  }
+
+  function close() {
+    const focusId = openThreadId.value ?? openCluster.value?.[0] ?? null
+    if (!focusId) return
+    reset(focusId)
+  }
+
+  async function load(id: string, gen: number) {
+    if (!api) return
+    try {
+      const thread = await api.getThread(id)
+      if (gen !== generation) {
+        upsertSummary(thread)
+        return
+      }
+      show(thread)
+    } catch (e) {
+      if (isMissing(e)) {
+        removeThread(id)
+        if (gen === generation && openThreadId.value === id) reset(null)
+        return
+      }
+      if (gen === generation) threadError.value = LOAD_ERROR
+    }
+  }
+
+  function open(id: string, preloaded?: ThreadDetail) {
+    generation++
+    if (openCluster.value && !openCluster.value.includes(id)) openCluster.value = null
+    openThreadId.value = id
+    openDetail.value = preloaded ?? listDetails.value[id] ?? null
+    threadBusy.value = false
+    threadError.value = null
+    if (preloaded) {
+      show(preloaded)
+      return
+    }
+    void load(id, generation)
+  }
+
+  function openList(ids: string[]) {
+    generation++
+    const gen = generation
+    openCluster.value = ids
+    openThreadId.value = null
+    openDetail.value = null
+    threadBusy.value = false
+    threadError.value = null
+    if (!api) return
+    for (const id of ids) {
+      api.getThread(id).then(
+        (thread) => {
+          upsertSummary(thread)
+          if (gen === generation) listDetails.value = { ...listDetails.value, [id]: thread }
+        },
+        (e) => {
+          if (isMissing(e)) removeThread(id)
+        },
+      )
+    }
+  }
+
+  async function recover(error: unknown, id: string, gen: number) {
+    if (!api || (!isMissing(error) && !isRace(error))) {
+      threadError.value = SAVE_ERROR
+      return
+    }
+    try {
+      const thread = await api.getThread(id)
+      if (gen === generation) show(thread)
+      else upsertSummary(thread)
+    } catch (e) {
+      if (isMissing(e)) {
+        removeThread(id)
+        if (gen === generation) reset(null)
+      } else if (gen === generation) {
+        threadError.value = SAVE_ERROR
+      }
+    }
+  }
+
+  async function act<T>(
+    run: (client: ThreadApi, id: string) => Promise<T>,
+    apply: (result: T, id: string, current: boolean) => void,
+  ): Promise<boolean> {
+    const id = openThreadId.value
+    if (!id || !api || threadBusy.value) return false
+    const gen = generation
+    threadBusy.value = true
+    threadError.value = null
+    try {
+      const result = await run(api, id)
+      apply(result, id, gen === generation && openThreadId.value === id)
+      return true
+    } catch (e) {
+      if (gen === generation) await recover(e, id, gen)
+      return false
+    } finally {
+      if (gen === generation) threadBusy.value = false
+    }
+  }
+
+  function updateDetail(id: string, change: (thread: ThreadDetail) => ThreadDetail) {
+    const current = openDetail.value
+    if (current?.id === id) openDetail.value = change(current)
+  }
+
+  function setReactions(
+    id: string,
+    commentId: string,
+    change: (list: Comment['reactions']) => Comment['reactions'],
+  ) {
+    updateDetail(id, (thread) => ({
+      ...thread,
+      comments: thread.comments.map((c) =>
+        c.id === commentId ? { ...c, reactions: change(c.reactions) } : c,
+      ),
+    }))
+  }
 
   return {
     mode,
@@ -100,13 +308,20 @@ export function createState() {
     booted: signal(false),
     error: signal<string | null>(null),
     project: signal<BootResponse['project'] | null>(null),
-    attach(client: ThreadApi, version: string | null) {
+    openCluster,
+    openDetail,
+    listDetails,
+    threadBusy,
+    threadError,
+    attach(client: ThreadApi, version: string | null, key = '') {
       api = client
       deployVersion = version
+      projectKey = key
     },
     toggleMode() {
       if (saving.value && mode.value !== 'comment') return
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
+      if (mode.value === 'comment') reset(null)
     },
     leaveMode() {
       mode.value = 'idle'
@@ -136,8 +351,189 @@ export function createState() {
       saveError.value = null
       focusRequest.value = { kind: 'launcher' }
     },
-    openThread(id: string) {
-      openThreadId.value = id
+    open(id: string) {
+      open(id)
+    },
+    close,
+    back() {
+      if (!openCluster.value || !openThreadId.value) return
+      const thread = openDetail.value
+      if (thread) listDetails.value = { ...listDetails.value, [thread.id]: thread }
+      generation++
+      openThreadId.value = null
+      openDetail.value = null
+      threadBusy.value = false
+      threadError.value = null
+    },
+    pinClick(ids: string[]) {
+      if (mode.value === 'comment' || ids.length === 0) return
+      if (ids.length === 1) {
+        if (openThreadId.value === ids[0]) {
+          close()
+          return
+        }
+        openCluster.value = null
+        open(ids[0])
+        return
+      }
+      if (openCluster.value && sameIds(openCluster.value, ids)) close()
+      else openList(ids)
+    },
+    reply(body: string, authorName: string) {
+      if (!validBody(body) || !validName(authorName)) return Promise.resolve(false)
+      return act(
+        (client, id) => client.reply(id, body.trim(), authorName.trim()),
+        (comment, id, current) => {
+          rememberName(authorName)
+          me.value = { id: comment.author.id, name: comment.author.name }
+          patchSummary(id, (t) => ({
+            commentCount: t.commentCount + 1,
+            lastActivityAt: comment.createdAt,
+          }))
+          seen(id, comment.createdAt)
+          if (!current) return
+          updateDetail(id, (thread) => ({
+            ...thread,
+            commentCount: thread.commentCount + 1,
+            lastActivityAt: comment.createdAt,
+            comments: [...thread.comments, comment],
+            events: [
+              ...thread.events,
+              {
+                id: `local-${comment.id}`,
+                type: 'replied',
+                actor: comment.author,
+                createdAt: comment.createdAt,
+              },
+            ],
+          }))
+        },
+      )
+    },
+    editComment(commentId: string, body: string) {
+      if (!validBody(body)) return Promise.resolve(false)
+      return act(
+        (client) => client.editComment(commentId, body.trim()),
+        (comment, id, current) => {
+          const at = comment.editedAt ?? Date.now()
+          patchSummary(id, () => ({ lastActivityAt: at }))
+          seen(id, at)
+          if (!current) return
+          updateDetail(id, (thread) => ({
+            ...thread,
+            lastActivityAt: at,
+            comments: thread.comments.map((c) => (c.id === commentId ? comment : c)),
+            events: [
+              ...thread.events,
+              {
+                id: `local-edit-${commentId}-${at}`,
+                type: 'edited',
+                actor: comment.author,
+                createdAt: at,
+              },
+            ],
+          }))
+        },
+      )
+    },
+    deleteComment(commentId: string) {
+      return act(
+        async (client, id) => {
+          await client.deleteComment(commentId)
+          return client.getThread(id).catch(() => null)
+        },
+        (thread, id, current) => {
+          if (thread) {
+            if (current) show(thread)
+            else upsertSummary(thread)
+            return
+          }
+          const at = Date.now()
+          patchSummary(id, (t) => ({
+            commentCount: Math.max(0, t.commentCount - 1),
+            lastActivityAt: at,
+          }))
+          seen(id, at)
+          if (current) {
+            updateDetail(id, (t) => ({
+              ...t,
+              commentCount: Math.max(0, t.commentCount - 1),
+              lastActivityAt: at,
+              comments: t.comments.filter((c) => c.id !== commentId),
+            }))
+          }
+        },
+      )
+    },
+    deleteThread() {
+      return act(
+        (client, id) => client.deleteThread(id),
+        (_, id, current) => {
+          removeThread(id)
+          if (!current) return
+          reset(null)
+          focusRequest.value = { kind: 'launcher' }
+        },
+      )
+    },
+    resolve(authorName: string | null) {
+      return act(
+        (client, id) => client.resolve(id, authorName?.trim() || undefined),
+        (thread, _id, current) => {
+          rememberName(authorName)
+          if (thread.resolvedBy)
+            me.value ??= { id: thread.resolvedBy.id, name: thread.resolvedBy.name }
+          upsertSummary(thread)
+          seen(thread.id, thread.lastActivityAt)
+          if (current) reset(thread.id)
+        },
+      )
+    },
+    reopen(authorName: string | null) {
+      return act(
+        (client, id) => client.reopen(id, authorName?.trim() || undefined),
+        (thread, _id, current) => {
+          rememberName(authorName)
+          if (current) show(thread)
+          else upsertSummary(thread)
+        },
+      )
+    },
+    async react(
+      commentId: string,
+      emoji: ReactionEmoji,
+      authorName: string | null,
+    ): Promise<boolean> {
+      const id = openThreadId.value
+      const comment = openDetail.value?.comments.find((c) => c.id === commentId)
+      const key = `${commentId} ${emoji}`
+      if (!api || !id || !comment || reacting.has(key)) return false
+      const before = comment.reactions
+      const on = !before.find((r) => r.emoji === emoji)?.mine
+      const label = authorName?.trim() || name.value || me.value?.name || ''
+      if (on && !label) return false
+      const gen = generation
+      reacting.add(key)
+      threadError.value = null
+      setReactions(id, commentId, (list) => toggleReaction(list, emoji, on, label))
+      try {
+        const result = await api.react(commentId, emoji, on, on ? label : undefined)
+        rememberName(authorName)
+        if (gen === generation) {
+          setReactions(id, commentId, (list) => mergeReaction(list, result.reactions, emoji))
+          const thread = openDetail.value
+          if (thread?.id === id) seen(id, thread.lastActivityAt)
+        }
+        return true
+      } catch (e) {
+        if (gen === generation) {
+          setReactions(id, commentId, (list) => mergeReaction(list, before, emoji))
+          await recover(e, id, gen)
+        }
+        return false
+      } finally {
+        reacting.delete(key)
+      }
     },
     async submitDraft(body: string, authorName: string): Promise<boolean> {
       const current = draft.value
@@ -171,8 +567,8 @@ export function createState() {
         if (draft.value !== current) return true
         draft.value = null
         mode.value = 'idle'
-        openThreadId.value = thread.id
-        focusRequest.value = { kind: 'pin', id: thread.id }
+        openCluster.value = null
+        open(thread.id, thread)
         return true
       } catch {
         if (draft.value === current) saveError.value = SAVE_ERROR

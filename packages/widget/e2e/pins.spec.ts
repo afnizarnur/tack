@@ -12,6 +12,7 @@ import {
 } from './helpers'
 
 const composer = (page: Page) => stet(page).getByRole('dialog', { name: 'New comment' })
+const threadCard = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
 const nameField = (page: Page) => stet(page).getByRole('textbox', { name: 'Your name' })
 const bodyField = (page: Page) => stet(page).getByRole('textbox', { name: 'Comment', exact: true })
 const postButton = (page: Page) => stet(page).getByRole('button', { name: 'Post' })
@@ -771,9 +772,10 @@ test('events from inside the widget never reach page listeners', async ({ page }
   await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Picked again')
   await postButton(page).click()
+  await expect(threadCard(page)).toBeFocused()
   const pin = pinBy(page, 'Rodrigo')
-  await expect(pin).toBeFocused()
   await pin.click()
+  await expect(threadCard(page)).toHaveCount(0)
   expect(await seen()).toEqual([])
 })
 
@@ -795,6 +797,8 @@ test('Enter in the name field moves to the comment field and posts nothing', asy
   expect(posts).toEqual([])
   await expect(composer(page)).toBeVisible()
   await bodyField(page).press('Control+Enter')
+  await expect(threadCard(page)).toBeFocused()
+  await page.keyboard.press('Escape')
   await expect(pinBy(page, 'Rodrigo')).toBeFocused()
 })
 

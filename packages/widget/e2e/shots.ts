@@ -139,3 +139,116 @@ test.describe('composer and pins', () => {
     })
   }
 })
+
+async function threadProject(request: APIRequestContext) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const project = await newProject(request)
+    const [rodrigo, nico] = [randomUUID(), randomUUID()]
+    const res = await apiClient(request, project, rodrigo).post('/threads', {
+      pageUrl: 'http://localhost:4173/basic.html',
+      anchor: {
+        selector: '[data-testid="card-garden"]',
+        text: '',
+        index: 0,
+        offsetX: 8,
+        offsetY: 30,
+      },
+      element: { text: '', values: {}, markup: '' },
+      viewport: { width: 1280, height: 800 },
+      theme: 'light',
+      userAgent: 'shots',
+      body: 'The card padding feels tight next to the heading. Could it match the coffee card?',
+      authorName: 'Rodrigo N',
+    })
+    expect(res.status()).toBe(201)
+    const thread = (await res.json()) as {
+      id: string
+      createdBy: { id: string }
+      comments: { id: string }[]
+    }
+    const reply = async (device: string, authorName: string, body: string) => {
+      const r = await apiClient(request, project, device as typeof rodrigo).post(
+        `/threads/${thread.id}/comments`,
+        { body, authorName },
+      )
+      expect(r.status()).toBe(201)
+      return (await r.json()) as { author: { id: string } }
+    }
+    const nicoId = (await reply(nico, 'Nico', 'Agreed. 16px would line it up with the grid.'))
+      .author.id
+    if (personColor(thread.createdBy.id) === personColor(nicoId)) continue
+    await reply(rodrigo, 'Rodrigo N', 'Great, I’ll update the spec.\nSee https://example.com/spec')
+    const first = thread.comments[0].id
+    for (const [device, name, emoji] of [
+      [nico, 'Nico', '👍'],
+      [rodrigo, 'Rodrigo N', '👍'],
+      [nico, 'Nico', '🎉'],
+    ] as const) {
+      const r = await apiClient(request, project, device).put(`/comments/${first}/reactions`, {
+        emoji,
+        authorName: name,
+      })
+      expect(r.status()).toBe(200)
+    }
+    return { project, rodrigo }
+  }
+  throw new Error('could not seed two people with different colours')
+}
+
+async function openThread(page: Page, scheme: 'light' | 'dark') {
+  await page.emulateMedia({ colorScheme: scheme })
+  const { project, rodrigo } = await threadProject(page.request)
+  await page.addInitScript((device) => {
+    localStorage.setItem('stet:device', device)
+    localStorage.setItem('stet:name', 'Rodrigo N')
+  }, rodrigo)
+  await openWithReview(page, 'basic.html', { project })
+  await stet(page).getByRole('button', { name: 'Comment by Rodrigo N' }).click()
+  const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+  await expect(card.locator('article.comment')).toHaveCount(3)
+  await card.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  return card
+}
+
+test.describe('thread card', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`thread card, ${scheme}`, async ({ page }) => {
+      await openThread(page, scheme)
+      const file = scheme === 'light' ? '10-thread-card.png' : '11-thread-card-dark.png'
+      await page.screenshot({ animations: 'disabled', path: join(dir, file) })
+    })
+  }
+
+  test('reaction picker', async ({ page }) => {
+    const card = await openThread(page, 'light')
+    const last = card.locator('article.comment').last()
+    await last.hover()
+    await last.getByRole('button', { name: 'Add reaction' }).click()
+    await expect(card.getByRole('toolbar', { name: 'Reactions' })).toBeVisible()
+    await page.screenshot({ animations: 'disabled', path: join(dir, '12-reaction-picker.png') })
+  })
+
+  test('thread history', async ({ page }) => {
+    const card = await openThread(page, 'light')
+    await card.getByRole('button', { name: 'History' }).click()
+    await expect(card.locator('.history-list li')).toHaveCount(3)
+    await card.locator('.thread-scroll').evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await page.screenshot({ animations: 'disabled', path: join(dir, '13-thread-history.png') })
+  })
+
+  test('cluster list', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    const project = await twoPeopleProject(page.request)
+    await openWithReview(page, 'basic.html', { project })
+    await stet(page).getByRole('button', { name: '2 comments' }).click()
+    const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+    await expect(card.locator('.thread-row')).toHaveCount(2)
+    await expect(card.locator('.row-excerpt').first()).toHaveText('Seeded for screenshots')
+    await card.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    await page.screenshot({ animations: 'disabled', path: join(dir, '14-cluster-list.png') })
+  })
+})
