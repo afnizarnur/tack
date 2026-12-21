@@ -66,6 +66,59 @@ describe('startSync', () => {
     expect(refresh).toHaveBeenCalledTimes(5)
   })
 
+  it('refreshes once when the browser comes back online, never two at once', async () => {
+    const slow = deferred()
+    const refresh = vi.fn(() =>
+      refresh.mock.calls.length === 1 ? slow.promise : Promise.resolve(),
+    )
+    const stop = startSync(refresh)
+    await vi.advanceTimersByTimeAsync(1_000)
+    window.dispatchEvent(new Event('online'))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new Event('online'))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    slow.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+    window.dispatchEvent(new Event('online'))
+    expect(refresh).toHaveBeenCalledTimes(2)
+    stop()
+    window.dispatchEvent(new Event('online'))
+    expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('comes back online without waiting for the back-off', async () => {
+    const refresh = vi.fn(async (): Promise<void> => {
+      throw new ApiError(0, 'network')
+    })
+    const stop = startSync(refresh)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    refresh.mockImplementation(async () => {})
+    window.dispatchEvent(new Event('online'))
+    expect(refresh).toHaveBeenCalledTimes(3)
+    stop()
+  })
+
+  it('keeps polling when the system clock jumps', async () => {
+    const refresh = vi.fn(async () => {})
+    const stop = startSync(refresh)
+    await vi.advanceTimersByTimeAsync(10_000)
+    vi.setSystemTime(Date.now() - 86_400_000)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    vi.setSystemTime(Date.now() - 86_400_000)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    vi.setSystemTime(Date.now() - 86_400_000)
+    window.dispatchEvent(new Event('focus'))
+    expect(refresh).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(5_001)
+    window.dispatchEvent(new Event('focus'))
+    expect(refresh).toHaveBeenCalledTimes(3)
+    stop()
+  })
+
   it('waits 30 seconds after a slow refresh ends before the next one', async () => {
     const slow = deferred()
     const refresh = vi.fn(() =>
@@ -216,7 +269,7 @@ describe('startSync', () => {
     }))
     const refresh = vi.fn(async () => {})
     const stop = startSync(refresh)
-    expect(spies[0].added.mock.calls.map((c) => c[0])).toEqual(['focus'])
+    expect(spies[0].added.mock.calls.map((c) => c[0])).toEqual(['focus', 'online'])
     expect(spies[1].added.mock.calls.map((c) => c[0])).toEqual(['visibilitychange'])
     stop()
     for (const { added, removed } of spies) {

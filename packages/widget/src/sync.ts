@@ -72,7 +72,7 @@ export function startSync(
   let stopped = false
   let running = false
   let failures = 0
-  let lastEnd = Date.now()
+  let lastEnd = performance.now()
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const wait = () =>
@@ -86,7 +86,7 @@ export function startSync(
   function schedule() {
     clear()
     if (stopped || running || hidden()) return
-    timer = setTimeout(tick, Math.max(0, wait() - (Date.now() - lastEnd)))
+    timer = setTimeout(tick, Math.max(0, wait() - (performance.now() - lastEnd)))
   }
 
   async function run() {
@@ -100,7 +100,7 @@ export function startSync(
       failures = isRateLimited(e) ? Math.max(failures + 1, 2) : failures + 1
     }
     running = false
-    lastEnd = Date.now()
+    lastEnd = performance.now()
     schedule()
   }
 
@@ -111,7 +111,7 @@ export function startSync(
 
   const wake = safe(() => {
     if (stopped || running || hidden()) return
-    const since = Date.now() - lastEnd
+    const since = performance.now() - lastEnd
     const due = failures > 0 ? since >= FAILING_FOCUS_MS : since > FOCUS_GUARD_MS
     if (due) return run()
     schedule()
@@ -122,13 +122,19 @@ export function startSync(
     else wake()
   })
 
+  const onOnline = safe(() => {
+    if (!stopped && !running && !hidden()) return run()
+  })
+
   window.addEventListener('focus', wake)
+  window.addEventListener('online', onOnline)
   document.addEventListener('visibilitychange', onVisibility)
   schedule()
   return () => {
     stopped = true
     clear()
     window.removeEventListener('focus', wake)
+    window.removeEventListener('online', onOnline)
     document.removeEventListener('visibilitychange', onVisibility)
   }
 }
