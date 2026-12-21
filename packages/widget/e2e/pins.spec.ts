@@ -163,6 +163,39 @@ test('the pin follows its element on scroll and reflow', async ({ page }) => {
   expect(p.x).toBeLessThanOrEqual(c.x + c.width)
 })
 
+test('the pin rides along with an element moved by a CSS transition', async ({ page }) => {
+  const project = await openWithReview(page, 'motion.html')
+  await created(
+    createThread(page.request, project, {
+      path: '/motion.html',
+      selector: '[data-testid="slider"]',
+      offsetX: 25,
+      offsetY: 50,
+      authorName: 'Nico',
+    }),
+  )
+  await page.reload()
+  const pin = pinBy(page, 'Nico')
+  await expect(pin).toBeVisible()
+  const slider = page.locator('[data-testid=slider]')
+  const before = await boxOf(slider)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const panel = document.getElementById('panel') as HTMLElement
+        panel.addEventListener('transitionend', () => resolve(), { once: true })
+        panel.classList.add('moved')
+      }),
+  )
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
+  const [p, c] = [await boxOf(pin), await boxOf(slider)]
+  expect(Math.round(c.x - before.x)).toBe(200)
+  expect(Math.abs(p.x - (c.x + c.width * 0.25))).toBeLessThanOrEqual(1)
+  expect(Math.abs(p.y + p.height - (c.y + c.height * 0.5))).toBeLessThanOrEqual(1)
+})
+
 test('the name is asked once', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)

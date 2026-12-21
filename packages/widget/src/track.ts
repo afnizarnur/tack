@@ -84,6 +84,19 @@ function concernsPage(record: MutationRecord): boolean {
 }
 
 export const FULL_PASS_MS = 500
+export const FOLLOW_MS = 2000
+
+const MOTION_STARTS = ['transitionrun', 'animationstart'] as const
+const MOTION_ENDS = [
+  'transitionend',
+  'transitioncancel',
+  'animationend',
+  'animationcancel',
+] as const
+
+function fromStet(event: Event): boolean {
+  return event.target instanceof Node && isStet(event.target)
+}
 
 type Idle = (cb: () => void, options: { timeout: number }) => number
 
@@ -104,17 +117,20 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
   let connected = false
   let fullTimer: ReturnType<typeof setTimeout> | 0 = 0
   let cancelIdle: (() => void) | null = null
+  let moving = 0
+  let followUntil = 0
 
+  const schedule = () => {
+    if (connected && !frame) frame = requestAnimationFrame(flush)
+  }
   const flush = safe(() => {
     frame = 0
     const wasFull = full
     full = false
     checkRoute()
     onChange(wasFull)
+    if (moving > 0 && performance.now() < followUntil) schedule()
   })
-  const schedule = () => {
-    if (connected && !frame) frame = requestAnimationFrame(flush)
-  }
   const runFullPass = () => {
     cancelIdle = null
     full = true
@@ -131,6 +147,17 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
     )
   }
   const onLayout = safe(() => schedule())
+  const onMotionStart = safe((event: Event) => {
+    if (fromStet(event)) return
+    moving++
+    followUntil = performance.now() + FOLLOW_MS
+    schedule()
+  })
+  const onMotionEnd = safe((event: Event) => {
+    if (fromStet(event)) return
+    moving = Math.max(0, moving - 1)
+    schedule()
+  })
   const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(onLayout) : null
   const mutations = new MutationObserver(
     safe((records: MutationRecord[]) => {
@@ -145,6 +172,8 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
     connected = true
     window.addEventListener('scroll', onLayout, { capture: true, passive: true })
     window.addEventListener('resize', onLayout, { passive: true })
+    for (const type of MOTION_STARTS) document.addEventListener(type, onMotionStart, true)
+    for (const type of MOTION_ENDS) document.addEventListener(type, onMotionEnd, true)
     resizes?.observe(document.documentElement)
     mutations.observe(document.documentElement, {
       childList: true,
@@ -158,6 +187,9 @@ export function startTracking(onChange: (full: boolean) => void): () => void {
     connected = false
     window.removeEventListener('scroll', onLayout, { capture: true })
     window.removeEventListener('resize', onLayout)
+    for (const type of MOTION_STARTS) document.removeEventListener(type, onMotionStart, true)
+    for (const type of MOTION_ENDS) document.removeEventListener(type, onMotionEnd, true)
+    moving = 0
     resizes?.disconnect()
     mutations.disconnect()
     if (frame) cancelAnimationFrame(frame)

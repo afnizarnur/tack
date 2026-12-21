@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 24px; }
+  #panel { width: 240px; transition: transform 300ms linear; }
+  #panel.moved { transform: translateX(200px); }
+  .box { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+</style>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main>
+  <h1>Motion fixture</h1>
+  <div id="panel"><div class="box" data-testid="slider">Sliding card</div></div>
+</main>
+</body>
+</html>

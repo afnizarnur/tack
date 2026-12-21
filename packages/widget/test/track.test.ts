@@ -161,6 +161,80 @@ describe('startTracking', () => {
     stop()
   })
 
+  it('re-measures without a page pass when a transition or animation ends', async () => {
+    const raf = frames()
+    const panel = document.createElement('div')
+    document.body.append(panel)
+    const onChange = vi.fn()
+    const stop = startTracking(onChange)
+    await settle()
+    raf.run()
+    onChange.mockClear()
+    for (const type of ['transitionend', 'animationend']) {
+      panel.dispatchEvent(new Event(type, { bubbles: true }))
+      expect(raf.run()).toBe(1)
+      expect(onChange).toHaveBeenLastCalledWith(false)
+    }
+    expect(onChange).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it('follows every frame while a page transition runs, for at most two seconds', async () => {
+    const raf = frames()
+    let now = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const panel = document.createElement('div')
+    document.body.append(panel)
+    const onChange = vi.fn()
+    const stop = startTracking(onChange)
+    await settle()
+    raf.run()
+    onChange.mockClear()
+    panel.dispatchEvent(new Event('transitionrun', { bubbles: true }))
+    for (let i = 0; i < 5; i++) {
+      now += 16
+      expect(raf.run()).toBe(1)
+    }
+    expect(onChange).toHaveBeenCalledTimes(5)
+    expect(onChange.mock.calls.every(([full]) => full === false)).toBe(true)
+    panel.dispatchEvent(new Event('transitionend', { bubbles: true }))
+    expect(raf.run()).toBe(1)
+    expect(raf.run()).toBe(0)
+
+    onChange.mockClear()
+    panel.dispatchEvent(new Event('animationstart', { bubbles: true }))
+    now += 1999
+    expect(raf.run()).toBe(1)
+    now += 2
+    expect(raf.run()).toBe(1)
+    expect(raf.run()).toBe(0)
+    expect(onChange).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it('ignores motion inside the widget and stops listening on teardown', async () => {
+    const raf = frames()
+    const host = document.createElement('stet-root')
+    document.body.append(host)
+    const inner = document.createElement('div')
+    host.attachShadow({ mode: 'open' }).append(inner)
+    const panel = document.createElement('div')
+    document.body.append(panel)
+    const onChange = vi.fn()
+    const stop = startTracking(onChange)
+    await settle()
+    raf.run()
+    onChange.mockClear()
+    inner.dispatchEvent(new Event('transitionrun', { bubbles: true, composed: true }))
+    host.dispatchEvent(new Event('animationend', { bubbles: true }))
+    expect(raf.run()).toBe(0)
+    stop()
+    panel.dispatchEvent(new Event('transitionrun', { bubbles: true }))
+    panel.dispatchEvent(new Event('transitionend', { bubbles: true }))
+    expect(raf.run()).toBe(0)
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('counts scrolls of inner elements', async () => {
     const raf = frames()
     const scroller = document.createElement('div')
