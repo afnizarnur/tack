@@ -1,0 +1,94 @@
+import { z } from 'zod'
+
+export const Kind = z.enum(['copy', 'layout', 'visual', 'motion', 'question', 'keep'])
+export type Kind = z.infer<typeof Kind>
+
+export const Theme = z.enum(['light', 'dark'])
+export type Theme = z.infer<typeof Theme>
+
+const Person = z.object({ id: z.string(), name: z.string() })
+const Viewport = z.object({ width: z.number(), height: z.number() })
+const Size = z.enum(['phone', 'tablet', 'desktop'])
+const percent = z.number().min(0).max(100)
+
+export const Anchor = z.object({
+  selector: z.string(),
+  stableId: z.string().optional(),
+  text: z.string(),
+  index: z.number().int().optional(),
+  offsetX: percent,
+  offsetY: percent,
+})
+export type Anchor = z.infer<typeof Anchor>
+
+export const ElementRecord = z.object({
+  text: z.string(),
+  values: z.record(z.string(), z.object({ value: z.string(), token: z.string().optional() })),
+  markup: z.string(),
+})
+export type ElementRecord = z.infer<typeof ElementRecord>
+
+export const Change = z.object({ property: z.string(), before: z.string(), after: z.string() })
+export type Change = z.infer<typeof Change>
+
+export const NewThreadInput = z.object({
+  pageUrl: z.string(),
+  anchor: Anchor,
+  element: ElementRecord,
+  viewport: Viewport,
+  theme: Theme,
+  userAgent: z.string(),
+  deployVersion: z.string().optional(),
+  kind: Kind.optional(),
+  body: z.string().min(1).max(5000),
+  authorName: z.string().min(1).max(60),
+})
+export type NewThreadInput = z.infer<typeof NewThreadInput>
+
+export const Thread = z.object({
+  id: z.string(),
+  pagePath: z.string(),
+  pageUrl: z.string(),
+  anchor: Anchor,
+  element: ElementRecord,
+  viewport: Viewport,
+  size: Size,
+  theme: Theme,
+  deployVersion: z.string().nullable(),
+  kind: Kind.nullable(),
+  status: z.enum(['open', 'resolved']),
+  createdBy: Person,
+  createdAt: z.number(),
+  resolvedBy: Person.nullable(),
+  resolvedAt: z.number().nullable(),
+  resolvedVersion: z.string().nullable(),
+  resolvedChanges: z.array(Change).nullable(),
+  commentCount: z.number(),
+  lastActivityAt: z.number(),
+})
+export type Thread = z.infer<typeof Thread>
+
+export const Comment = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  author: Person,
+  body: z.string(),
+  createdAt: z.number(),
+  editedAt: z.number().nullable(),
+  mine: z.boolean(),
+})
+export type Comment = z.infer<typeof Comment>
+
+export const ThreadEvent = z.object({
+  id: z.string(),
+  type: z.enum(['created', 'replied', 'resolved', 'reopened', 'edited', 'deleted']),
+  actor: Person,
+  createdAt: z.number(),
+})
+export type ThreadEvent = z.infer<typeof ThreadEvent>
+
+export const ThreadDetail = Thread.extend({
+  comments: z.array(Comment),
+  events: z.array(ThreadEvent),
+})
+export type ThreadDetail = z.infer<typeof ThreadDetail>
