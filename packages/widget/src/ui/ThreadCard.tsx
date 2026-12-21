@@ -1,9 +1,9 @@
 import type { Comment, ReactionEmoji, ReactionSummary } from '@stet/shared'
 import { REACTIONS } from '@stet/shared/reaction-list'
 import type { ComponentChildren } from 'preact'
-import { memo } from 'preact/compat'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
+import { draftFor } from '../drafts'
 import { raiseHost } from '../host'
 import { Avatar } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
@@ -11,6 +11,7 @@ import { type State, validBody, validName } from '../state'
 import { bodyParts, excerpt, historySentence, reactionNames } from '../thread'
 import { relativeTime } from '../time'
 import { type Cluster, pinPoint } from '../track'
+import { memo } from './memo'
 import type { AnchorCache } from './Pins'
 
 type Target = { point: { x: number; y: number }; rect: Rect }
@@ -157,10 +158,7 @@ export function ThreadCard({
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || composing(event)) return
     event.preventDefault()
-    if (cancelRef.current?.()) {
-      cardRef.current?.focus({ preventScroll: true })
-      return
-    }
+    if (cancelRef.current?.()) return
     state.close()
   }
 
@@ -201,6 +199,7 @@ const ListView = memo(function ListView({
   now: number
 }) {
   const details = state.listDetails.value
+  const failed = state.listFailed.value
   const summaries = ids.flatMap((id) => {
     const found = state.threads.value.find((t) => t.id === id)
     return found ? [found] : []
@@ -215,8 +214,9 @@ const ListView = memo(function ListView({
       <ul class="thread-list">
         {summaries.map((thread) => {
           const first = details[thread.id]?.comments[0]
+          const broken = !first && failed.includes(thread.id)
           return (
-            <li key={thread.id}>
+            <li key={thread.id} class="thread-item">
               <button type="button" class="thread-row" onClick={() => state.open(thread.id)}>
                 <Avatar person={thread.createdBy} />
                 <span class="row-text">
@@ -224,9 +224,20 @@ const ListView = memo(function ListView({
                     <span class="name">{thread.createdBy.name}</span>
                     <span class="meta">{relativeTime(thread.createdAt, now)}</span>
                   </span>
-                  <span class="row-excerpt">{first ? excerpt(first.body) : '…'}</span>
+                  <span class={broken ? 'row-excerpt meta' : 'row-excerpt'}>
+                    {first ? excerpt(first.body) : broken ? "Couldn't load" : '…'}
+                  </span>
                 </span>
               </button>
+              {broken && (
+                <button
+                  type="button"
+                  class="text small retry"
+                  onClick={() => state.retryListItem(thread.id)}
+                >
+                  Retry
+                </button>
+              )}
             </li>
           )
         })}
@@ -236,6 +247,10 @@ const ListView = memo(function ListView({
 })
 
 type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
+type Pending =
+  | { kind: 'reply' }
+  | { kind: 'status' }
+  | { kind: 'react'; commentId: string; emoji: ReactionEmoji }
 
 const ThreadView = memo(function ThreadView({
   state,
@@ -257,53 +272,88 @@ const ThreadView = memo(function ThreadView({
   const error = state.threadError.value
   const known = state.name.value ?? state.me.value?.name ?? null
   const askName = known === null
-  const [reply, setReply] = useState('')
+  const draft = draftFor(state.drafts.value, threadId)
+  const reply = draft.reply
+  const ids = detail?.comments.map((c) => c.id) ?? []
+  const editing = draft.editing && ids.includes(draft.editing.commentId) ? draft.editing : null
   const [nameText, setNameText] = useState('')
-  const [needName, setNeedName] = useState(false)
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
-  const [confirm, setConfirm] = useState<Confirm>(null)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [rawConfirm, setConfirm] = useState<Confirm>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [pickerFor, setPickerFor] = useState<string | null>(null)
+  const [rawPicker, setPickerFor] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const pending = useRef<((name: string) => unknown) | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const count = detail?.comments.length ?? 0
+  const shown = useRef<string[] | null>(null)
+  const confirm = rawConfirm?.kind === 'comment' && !ids.includes(rawConfirm.id) ? null : rawConfirm
+  const pickerFor = rawPicker && ids.includes(rawPicker) ? rawPicker : null
   const creator = !!head && head.createdBy.id === state.me.value?.id
   const resolved = head?.status === 'resolved'
+  const onlyComment = ids.length === 1
+  const lastId = ids[ids.length - 1] ?? null
 
   useLayoutEffect(() => {
+    if (!detail) return
+    const before = shown.current
+    shown.current = ids
+    const appended = !before || (lastId !== null && !before.includes(lastId))
     const scroller = scrollRef.current
-    if (scroller) scroller.scrollTop = scroller.scrollHeight
-  }, [count])
+    if (appended && scroller) scroller.scrollTop = scroller.scrollHeight
+  }, [lastId, !!detail])
 
-  function withName(run: (name: string) => unknown) {
+  useLayoutEffect(() => {
+    const cancel = () => {
+      if (editing) state.setEditing(threadId, null)
+      else if (confirm) setConfirm(null)
+      else if (pickerFor) {
+        setPickerFor(null)
+        scrollRef.current
+          ?.querySelector<HTMLElement>(`[data-comment="${CSS.escape(pickerFor)}"] .add-reaction`)
+          ?.focus({ preventScroll: true })
+        return true
+      } else if (menuOpen) setMenuOpen(false)
+      else return false
+      focusCard()
+      return true
+    }
+    cancelRef.current = cancel
+    return () => {
+      if (cancelRef.current === cancel) cancelRef.current = null
+    }
+  })
+
+  function run(action: Pending, name: string) {
+    if (action.kind === 'reply') {
+      const text = draftFor(state.drafts.value, threadId).reply
+      if (validBody(text)) void state.reply(text, name)
+    } else if (action.kind === 'status') {
+      void (resolved ? state.reopen(name) : state.resolve(name))
+    } else {
+      void state.react(action.commentId, action.emoji, name)
+    }
+  }
+
+  function withName(action: Pending) {
     const name = askName ? nameText.trim() : known
     if (name && validName(name)) {
-      pending.current = null
-      setNeedName(false)
-      run(name)
+      setPending(null)
+      run(action, name)
       return
     }
-    pending.current = run
-    setNeedName(true)
+    setPending(action)
     nameRef.current?.focus({ preventScroll: true })
   }
 
   function continueWithName() {
-    const run = pending.current
-    if (!run || !validName(nameText)) return
-    pending.current = null
-    setNeedName(false)
-    run(nameText.trim())
+    if (!pending || !validName(nameText)) return
+    setPending(null)
+    run(pending, nameText.trim())
   }
 
   function send() {
     if (busy || !validBody(reply)) return
-    withName(async (name) => {
-      if (await state.reply(reply, name)) setReply('')
-    })
+    withName({ kind: 'reply' })
   }
 
   function react(comment: Comment, emoji: ReactionEmoji) {
@@ -313,17 +363,10 @@ const ThreadView = memo(function ThreadView({
       void state.react(comment.id, emoji, null)
       return
     }
-    withName((name) => state.react(comment.id, emoji, name))
+    withName({ kind: 'react', commentId: comment.id, emoji })
   }
 
-  cancelRef.current = () => {
-    if (pickerFor) setPickerFor(null)
-    else if (menuOpen) setMenuOpen(false)
-    else if (confirm) setConfirm(null)
-    else if (editing) setEditing(null)
-    else return false
-    return true
-  }
+  const menuId = `more-${threadId}`
 
   return (
     <div class="thread-view">
@@ -346,9 +389,7 @@ const ThreadView = memo(function ThreadView({
             aria-label={resolved ? 'Reopen' : 'Resolve'}
             title={resolved ? 'Reopen' : 'Resolve'}
             disabled={busy || !head}
-            onClick={() =>
-              withName((name) => (resolved ? state.reopen(name) : state.resolve(name)))
-            }
+            onClick={() => withName({ kind: 'status' })}
           >
             <Icon d={resolved ? ICONS.reopen : ICONS.check} />
           </button>
@@ -358,17 +399,16 @@ const ThreadView = memo(function ThreadView({
                 type="button"
                 class="icon"
                 aria-label="More"
-                aria-haspopup="menu"
                 aria-expanded={menuOpen}
+                aria-controls={menuId}
                 onClick={() => setMenuOpen(!menuOpen)}
               >
                 <Icon d={ICONS.more} />
               </button>
               {menuOpen && (
-                <div class="menu" role="menu">
+                <div class="menu" id={menuId}>
                   <button
                     type="button"
-                    role="menuitem"
                     onClick={() => {
                       setMenuOpen(false)
                       setConfirm({ kind: 'thread' })
@@ -400,28 +440,26 @@ const ThreadView = memo(function ThreadView({
             comment={comment}
             now={now}
             busy={busy}
-            editing={editing?.id === comment.id ? editing.text : null}
+            editing={editing?.commentId === comment.id ? editing.text : null}
             confirming={confirm?.kind === 'comment' && confirm.id === comment.id}
+            confirmText={onlyComment ? 'Delete this thread?' : 'Delete this comment?'}
             locked={confirm !== null}
             pickerOpen={pickerFor === comment.id}
             onEdit={() => {
               setConfirm(null)
-              setEditing({ id: comment.id, text: comment.body })
+              state.setEditing(threadId, { commentId: comment.id, text: comment.body })
             }}
-            onEditText={(text) => setEditing({ id: comment.id, text })}
+            onEditText={(text) => state.setEditing(threadId, { commentId: comment.id, text })}
             onSave={async () => {
               if (!editing || !validBody(editing.text)) return
-              if (await state.editComment(comment.id, editing.text)) {
-                setEditing(null)
-                focusCard()
-              }
+              if (await state.editComment(comment.id, editing.text)) focusCard()
             }}
             onCancelEdit={() => {
-              setEditing(null)
+              state.setEditing(threadId, null)
               focusCard()
             }}
             onDelete={() => {
-              setEditing(null)
+              state.setEditing(threadId, null)
               setConfirm({ kind: 'comment', id: comment.id })
             }}
             onCancelDelete={() => {
@@ -481,12 +519,12 @@ const ThreadView = memo(function ThreadView({
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || composing(event)) return
               event.preventDefault()
-              if (pending.current) continueWithName()
+              if (pending) continueWithName()
               else replyRef.current?.focus({ preventScroll: true })
             }}
           />
         )}
-        {askName && needName && (
+        {askName && pending && (
           <p class="hint">
             <span>Add your name to continue.</span>
             <button
@@ -507,7 +545,7 @@ const ThreadView = memo(function ThreadView({
             placeholder="Reply"
             rows={1}
             value={reply}
-            onInput={(event) => setReply(event.currentTarget.value)}
+            onInput={(event) => state.setReply(threadId, event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.shiftKey || composing(event)) return
               event.preventDefault()
@@ -585,6 +623,7 @@ export type CommentRowProps = {
   busy?: boolean
   editing?: string | null
   confirming?: boolean
+  confirmText?: string
   locked?: boolean
   pickerOpen?: boolean
   onEdit?: () => void
@@ -606,6 +645,7 @@ export function CommentRow({
   busy = false,
   editing = null,
   confirming = false,
+  confirmText = 'Delete this comment?',
   locked = false,
   pickerOpen = false,
   onEdit = noop,
@@ -678,7 +718,7 @@ export function CommentRow({
       )}
       {confirming && (
         <ConfirmRow
-          text="Delete this comment?"
+          text={confirmText}
           busy={busy}
           onCancel={onCancelDelete}
           onConfirm={onConfirmDelete}
@@ -694,6 +734,24 @@ export function CommentRow({
   )
 }
 
+function placePicker(picker: HTMLElement) {
+  const scroller = picker.closest('.thread-scroll')
+  const row = picker.closest('.reactions')
+  if (!scroller || !row) return
+  picker.classList.remove('up')
+  const area = scroller.getBoundingClientRect()
+  const history = scroller.querySelector('.history')?.getBoundingClientRect()
+  const limit = history ? Math.min(area.bottom, history.top) : area.bottom
+  const below = picker.getBoundingClientRect()
+  if (below.bottom <= limit) return
+  const above = row.getBoundingClientRect().top - 4 - below.height
+  if (above >= area.top) {
+    picker.classList.add('up')
+    return
+  }
+  scroller.scrollTop += below.bottom - limit
+}
+
 function Reactions({
   comment,
   pickerOpen,
@@ -706,6 +764,10 @@ function Reactions({
   onReact: (emoji: ReactionEmoji) => void
 }) {
   const empty = comment.reactions.length === 0
+  const pickerRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    if (pickerOpen && pickerRef.current) placePicker(pickerRef.current)
+  }, [pickerOpen])
   return (
     <div class={empty ? 'reactions empty' : 'reactions'}>
       {comment.reactions.map((reaction) => (
@@ -727,7 +789,7 @@ function Reactions({
           <Icon d={ICONS.smile} />
         </button>
         {pickerOpen && (
-          <span class="picker" role="toolbar" aria-label="Reactions">
+          <span class="picker" role="toolbar" aria-label="Reactions" ref={pickerRef}>
             {REACTIONS.map((emoji) => (
               <button
                 key={emoji}

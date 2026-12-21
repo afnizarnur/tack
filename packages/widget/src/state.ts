@@ -10,6 +10,16 @@ import type {
 } from '@stet/shared'
 import { anchorTarget, buildAnchor } from './anchor/build'
 import { ApiError, type BootResponse, type createApi } from './api'
+import {
+  afterEditSaved,
+  afterReplySent,
+  type Drafts,
+  pruneEditing,
+  type ThreadDraft,
+  withEditing,
+  withoutThread,
+  withReply,
+} from './drafts'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
 import { markSeen, setName } from './storage'
@@ -112,6 +122,8 @@ export function createState() {
   const openCluster = signal<string[] | null>(null)
   const openDetail = signal<ThreadDetail | null>(null)
   const listDetails = signal<Record<string, ThreadDetail>>({})
+  const listFailed = signal<string[]>([])
+  const drafts = signal<Drafts>({})
   const threadBusy = signal(false)
   const threadError = signal<string | null>(null)
   const name = signal<string | null>(null)
@@ -139,6 +151,7 @@ export function createState() {
 
   function removeThread(id: string) {
     threads.value = threads.value.filter((t) => t.id !== id)
+    drafts.value = withoutThread(drafts.value, id)
     if (listDetails.value[id]) {
       const { [id]: _gone, ...rest } = listDetails.value
       listDetails.value = rest
@@ -155,6 +168,11 @@ export function createState() {
 
   function show(thread: ThreadDetail) {
     openDetail.value = thread
+    drafts.value = pruneEditing(
+      drafts.value,
+      thread.id,
+      thread.comments.map((c) => c.id),
+    )
     upsertSummary(thread)
     seen(thread.id, thread.lastActivityAt)
   }
@@ -222,18 +240,23 @@ export function createState() {
     openDetail.value = null
     threadBusy.value = false
     threadError.value = null
+    listFailed.value = []
+    for (const id of ids) fetchListItem(id, gen)
+  }
+
+  function fetchListItem(id: string, gen: number) {
     if (!api) return
-    for (const id of ids) {
-      api.getThread(id).then(
-        (thread) => {
-          upsertSummary(thread)
-          if (gen === generation) listDetails.value = { ...listDetails.value, [id]: thread }
-        },
-        (e) => {
-          if (isMissing(e)) removeThread(id)
-        },
-      )
-    }
+    listFailed.value = listFailed.value.filter((other) => other !== id)
+    api.getThread(id).then(
+      (thread) => {
+        upsertSummary(thread)
+        if (gen === generation) listDetails.value = { ...listDetails.value, [id]: thread }
+      },
+      (e) => {
+        if (isMissing(e)) removeThread(id)
+        else if (gen === generation) listFailed.value = [...listFailed.value, id]
+      },
+    )
   }
 
   async function recover(error: unknown, id: string, gen: number) {
@@ -311,6 +334,17 @@ export function createState() {
     openCluster,
     openDetail,
     listDetails,
+    listFailed,
+    drafts,
+    retryListItem(id: string) {
+      if (openCluster.value?.includes(id)) fetchListItem(id, generation)
+    },
+    setReply(threadId: string, text: string) {
+      drafts.value = withReply(drafts.value, threadId, text)
+    },
+    setEditing(threadId: string, editing: ThreadDraft['editing']) {
+      drafts.value = withEditing(drafts.value, threadId, editing)
+    },
     threadBusy,
     threadError,
     attach(client: ThreadApi, version: string | null, key = '') {
@@ -385,6 +419,7 @@ export function createState() {
         (client, id) => client.reply(id, body.trim(), authorName.trim()),
         (comment, id, current) => {
           rememberName(authorName)
+          drafts.value = afterReplySent(drafts.value, id, body)
           me.value = { id: comment.author.id, name: comment.author.name }
           patchSummary(id, (t) => ({
             commentCount: t.commentCount + 1,
@@ -416,6 +451,7 @@ export function createState() {
         (client) => client.editComment(commentId, body.trim()),
         (comment, id, current) => {
           const at = comment.editedAt ?? Date.now()
+          drafts.value = afterEditSaved(drafts.value, id, commentId, body)
           patchSummary(id, () => ({ lastActivityAt: at }))
           seen(id, at)
           if (!current) return
@@ -440,9 +476,16 @@ export function createState() {
       return act(
         async (client, id) => {
           await client.deleteComment(commentId)
-          return client.getThread(id).catch(() => null)
+          return client.getThread(id).catch((e) => (isMissing(e) ? 'gone' : null))
         },
         (thread, id, current) => {
+          if (thread === 'gone') {
+            removeThread(id)
+            if (!current) return
+            reset(null)
+            focusRequest.value = { kind: 'launcher' }
+            return
+          }
           if (thread) {
             if (current) show(thread)
             else upsertSummary(thread)

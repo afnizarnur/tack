@@ -4,6 +4,8 @@ import {
   bodyParts,
   excerpt,
   historySentence,
+  linkEnd,
+  MAX_LINK,
   mergeReaction,
   reactionNames,
   toggleReaction,
@@ -132,6 +134,49 @@ describe('bodyParts', () => {
       { text: 'http://a.test/x', href: 'http://a.test/x' },
       { text: ').' },
     ])
+  })
+
+  it('keeps a closing bracket that belongs to the URL', () => {
+    expect(bodyParts('https://en.wikipedia.org/wiki/Stet_(disambiguation)')).toEqual([
+      {
+        text: 'https://en.wikipedia.org/wiki/Stet_(disambiguation)',
+        href: 'https://en.wikipedia.org/wiki/Stet_(disambiguation)',
+      },
+    ])
+    expect(bodyParts('(see https://example.com/a)')).toEqual([
+      { text: '(see ' },
+      { text: 'https://example.com/a', href: 'https://example.com/a' },
+      { text: ')' },
+    ])
+  })
+
+  it('trims at most ten trailing characters', () => {
+    expect(linkEnd('https://a.test/x...')).toBe('https://a.test/x'.length)
+    const dots = `https://a.test/x${'.'.repeat(30)}`
+    expect(linkEnd(dots)).toBe(dots.length - 10)
+  })
+
+  it('leaves a link longer than 2000 characters as text', () => {
+    const long = `https://a.test/${'a'.repeat(MAX_LINK)}`
+    expect(bodyParts(`go ${long}`)).toEqual([{ text: `go ${long}` }])
+    const ok = `https://a.test/${'a'.repeat(MAX_LINK - 20)}`
+    expect(bodyParts(ok)).toEqual([{ text: ok, href: ok }])
+  })
+
+  it('stays fast on crafted 5000-character bodies', () => {
+    const bodies = [
+      `https://a.test/${'('.repeat(4985)}`,
+      `https://a.test/${')'.repeat(4985)}`,
+      'https://a.test/ '.repeat(312),
+      `https://a.test/${'.)'.repeat(2492)}`,
+      'http://'.repeat(714),
+    ]
+    for (const body of bodies) bodyParts(body)
+    const runs = 20
+    const start = performance.now()
+    for (let i = 0; i < runs; i++) for (const body of bodies) bodyParts(body)
+    const average = (performance.now() - start) / (runs * bodies.length)
+    expect(average).toBeLessThan(5)
   })
 
   it('keeps markup as text', () => {

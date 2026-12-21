@@ -58,7 +58,9 @@ export function reactionNames(reaction: ReactionSummary): string {
 export type BodyPart = { text: string; href?: string }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi
-const TRAILING = /[.,;:!?)\]}]+$/
+export const MAX_LINK = 2000
+const MAX_TRIM = 10
+const TRAILING = '.,;:!?]}'
 
 function safeHref(text: string): string | null {
   try {
@@ -67,6 +69,27 @@ function safeHref(text: string): string | null {
   } catch {
     return null
   }
+}
+
+function count(text: string, char: string): number {
+  let n = 0
+  for (let i = 0; i < text.length; i++) if (text[i] === char) n++
+  return n
+}
+
+export function linkEnd(link: string): number {
+  let end = link.length
+  for (let steps = 0; steps < MAX_TRIM && end > 0; steps++) {
+    const char = link[end - 1]
+    if (char === ')') {
+      const before = link.slice(0, end - 1)
+      if (count(before, '(') > count(before, ')')) break
+    } else if (!TRAILING.includes(char)) {
+      break
+    }
+    end--
+  }
+  return end
 }
 
 export function bodyParts(body: string): BodyPart[] {
@@ -80,11 +103,13 @@ export function bodyParts(body: string): BodyPart[] {
   }
   for (const match of body.matchAll(URL_PATTERN)) {
     const start = match.index ?? 0
-    const link = match[0].replace(TRAILING, '')
+    const raw = match[0]
+    if (raw.length > MAX_LINK) continue
+    const link = raw.slice(0, linkEnd(raw))
     const href = link.length > 'https://'.length ? safeHref(link) : null
+    if (!href) continue
     push(body.slice(last, start))
-    if (href) parts.push({ text: link, href: link })
-    else push(link)
+    parts.push({ text: link, href: link })
     last = start + link.length
   }
   push(body.slice(last))

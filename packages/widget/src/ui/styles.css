@@ -549,6 +549,7 @@ button.text.small {
 }
 
 .reactions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -633,12 +634,17 @@ button.text.small {
 }
 
 .picker {
-  top: calc(100% - 4px);
-  right: 12px;
+  top: calc(100% + 4px);
+  right: 0;
   display: flex;
   gap: 2px;
   padding: 4px;
   border-radius: 999px;
+}
+
+.picker.up {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .picker .emoji {
@@ -736,6 +742,16 @@ textarea.reply-field {
   padding: 4px;
   overflow-y: auto;
   list-style: none;
+}
+
+.thread-item {
+  position: relative;
+}
+
+.retry {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
 }
 
 .thread-row {

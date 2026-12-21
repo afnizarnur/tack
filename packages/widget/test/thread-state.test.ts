@@ -341,3 +341,94 @@ describe('reactions', () => {
     expect(api.react).not.toHaveBeenCalled()
   })
 })
+
+describe('drafts in state', () => {
+  it('keeps a reply across close and switching threads', async () => {
+    const { state } = setup()
+    state.pinClick(['t1'])
+    state.setReply('t1', 'Half written')
+    state.pinClick(['t1'])
+    state.pinClick(['t2'])
+    state.toggleMode()
+    expect(state.drafts.value.t1.reply).toBe('Half written')
+    expect(state.drafts.value.t2).toBeUndefined()
+  })
+
+  it('clears the sent reply but keeps text typed during the request', async () => {
+    const slow = deferred<Comment>()
+    const { state, api } = setup()
+    api.reply.mockImplementationOnce(() => slow.promise)
+    state.pinClick(['t1'])
+    await flush()
+    state.setReply('t1', 'First')
+    const sending = state.reply('First', 'Ben')
+    state.setReply('t1', 'First, and more')
+    slow.resolve(comment({ id: 'c2', author: ben, body: 'First', createdAt: 40 }))
+    expect(await sending).toBe(true)
+    expect(state.drafts.value.t1.reply).toBe('First, and more')
+    state.setReply('t1', 'Second')
+    expect(await state.reply('Second', 'Ben')).toBe(true)
+    expect(state.drafts.value.t1).toBeUndefined()
+  })
+
+  it('keeps the reply after a failed send and after resolving', async () => {
+    const { state, api } = setup()
+    api.reply.mockRejectedValueOnce(new ApiError(0, 'network'))
+    state.pinClick(['t1'])
+    await flush()
+    state.setReply('t1', 'Keep me')
+    expect(await state.reply('Keep me', 'Ben')).toBe(false)
+    expect(await state.resolve('Ben')).toBe(true)
+    expect(state.drafts.value.t1.reply).toBe('Keep me')
+  })
+
+  it('drops an edit whose comment disappeared', async () => {
+    const { state, threads, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    state.setEditing('t1', { commentId: 'c1', text: 'Edited' })
+    threads.t1 = detail({ comments: [comment({ id: 'c5' })] })
+    api.deleteComment.mockResolvedValueOnce(undefined)
+    expect(await state.deleteComment('c1')).toBe(true)
+    expect(state.drafts.value.t1).toBeUndefined()
+  })
+
+  it('forgets the drafts of a thread that is gone', async () => {
+    const { state, threads } = setup()
+    state.setReply('t1', 'Hello')
+    delete threads.t1
+    state.pinClick(['t1'])
+    await flush()
+    expect(state.drafts.value.t1).toBeUndefined()
+  })
+})
+
+describe('deleting the last comment', () => {
+  it('removes the thread, closes the card and focuses the launcher', async () => {
+    const { state, threads, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    api.deleteComment.mockImplementationOnce(async () => {
+      delete threads.t1
+    })
+    expect(await state.deleteComment('c1')).toBe(true)
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.threads.value.map((t) => t.id)).toEqual(['t2'])
+    expect(state.focusRequest.value).toEqual({ kind: 'launcher' })
+  })
+})
+
+describe('cluster list failures', () => {
+  it('marks a row that failed to load and retries it', async () => {
+    const { state, api } = setup()
+    api.getThread.mockRejectedValueOnce(new ApiError(0, 'network'))
+    state.pinClick(['t1', 't2'])
+    await flush()
+    expect(state.listFailed.value).toEqual(['t1'])
+    expect(Object.keys(state.listDetails.value)).toEqual(['t2'])
+    state.retryListItem('t1')
+    expect(state.listFailed.value).toEqual([])
+    await flush()
+    expect(Object.keys(state.listDetails.value).sort()).toEqual(['t1', 't2'])
+  })
+})

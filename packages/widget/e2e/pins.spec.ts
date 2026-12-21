@@ -386,11 +386,18 @@ test('two people see each other’s pins in their own colours', async ({ page, b
   let other = { id: b.createdBy.id, name: 'Ben' }
   for (let i = 0; personColor(other.id) === personColor(a.createdBy.id) && i < 20; i++) {
     const name = `Extra ${i}`
+    const spots = [
+      '[data-testid="card-garden"]',
+      '[data-testid="card-private"]',
+      '#long',
+      'body > main:nth-of-type(1) > h1:nth-of-type(1)',
+    ]
     const res = await created(
       createThread(page.request, project, {
         path: '/basic.html',
-        selector: '[data-testid="card-garden"]',
-        offsetX: 10 + i * 4,
+        selector: spots[i % spots.length],
+        offsetX: 10 + Math.floor(i / spots.length) * 20,
+        offsetY: 50,
         authorName: name,
       }),
     )
