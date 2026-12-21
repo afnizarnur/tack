@@ -28,7 +28,9 @@ function props(source: string): Record<string, string> {
 const NEUTRAL_VIEWER = { '--stet-me': 'var(--stet-me-neutral)' }
 const app = (source: string) => props(block(source, source.search(/^\s*\.app \{/m)))
 const light = { ...props(block(css, css.indexOf(':host'))), ...app(css) }
-const darkMedia = block(css, css.indexOf('@media (prefers-color-scheme: dark)'))
+const darkMedia = [...css.matchAll(/@media \(prefers-color-scheme: dark\)/g)]
+  .map((m) => block(css, m.index ?? 0))
+  .join('\n')
 const dark = {
   ...light,
   ...props(block(darkMedia, darkMedia.indexOf(':host'))),

@@ -231,10 +231,6 @@
     --stet-badge-text: #161618;
     --stet-scrollbar: rgba(255, 255, 255, 0.13);
   }
-
-  .app {
-    --stet-unread: var(--stet-text-1);
-  }
 }
 
 *,
@@ -269,6 +265,12 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  .app {
+    --stet-unread: var(--stet-text-1);
+  }
 }
 
 .app[data-me="0"] {
