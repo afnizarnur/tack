@@ -530,6 +530,7 @@ export function createState() {
     focusRequest,
     path,
     booted: signal(false),
+    reviewCode: signal(''),
     error,
     notice: noticeText,
     cardFocus,

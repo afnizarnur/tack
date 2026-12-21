@@ -370,6 +370,49 @@ describe('other-page hosts', () => {
     expect(link.getAttribute('aria-label')).toContain('preview-x.vercel.app/checkout')
   })
 
+  it('attaches the review code to a cross-origin row and leaves a same-origin one alone', () => {
+    const remoteRoot = mount(
+      h(ThreadRow, {
+        thread: thread({
+          pageUrl: 'https://preview-x.vercel.app/checkout?step=2&q=a+b#/pay',
+          pagePath: '/checkout#/pay',
+        }),
+        now,
+        unread: false,
+        place: 'other',
+        origin: ORIGIN,
+        reviewCode: 'code 1&2',
+      }),
+    )
+    expect(remoteRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(
+      'https://preview-x.vercel.app/checkout?step=2&q=a+b&review=code%201%262#/pay',
+    )
+    const bare = mount(
+      h(ThreadRow, {
+        thread: thread({ pageUrl: 'https://preview-x.vercel.app/checkout', pagePath: '/checkout' }),
+        now,
+        unread: false,
+        place: 'other',
+        origin: ORIGIN,
+        reviewCode: 'abc',
+      }),
+    )
+    expect(bare.querySelector('a.list-row')?.getAttribute('href')).toBe(
+      'https://preview-x.vercel.app/checkout?review=abc',
+    )
+    const localRoot = mount(
+      h(ThreadRow, {
+        thread: local,
+        now,
+        unread: false,
+        place: 'other',
+        origin: ORIGIN,
+        reviewCode: 'abc',
+      }),
+    )
+    expect(localRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(`${ORIGIN}/checkout`)
+  })
+
   it('shows only the path on a same-origin row', () => {
     const root = mount(
       h(ThreadRow, { thread: local, now, unread: false, place: 'other', origin: ORIGIN }),

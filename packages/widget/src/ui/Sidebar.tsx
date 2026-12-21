@@ -84,6 +84,20 @@ export function pageLabel(t: ThreadSummary, origin: string): string {
   }
 }
 
+export function otherPageHref(pageUrl: string, origin: string, reviewCode: string): string | null {
+  const href = safeHref(pageUrl)
+  if (!href || !reviewCode) return href
+  try {
+    const url = new URL(href)
+    if (url.origin === origin) return href
+    const review = `review=${encodeURIComponent(reviewCode)}`
+    url.search = url.search ? `${url.search}&${review}` : `?${review}`
+    return url.href
+  } catch {
+    return href
+  }
+}
+
 export function variantHref(pageUrl: string, currentHref: string): string | null {
   const href = safeHref(pageUrl)
   if (!href) return null
@@ -169,6 +183,7 @@ export function ThreadRow({
   unread,
   place,
   origin = location.origin,
+  reviewCode = '',
   onChoose,
 }: {
   thread: ThreadSummary
@@ -176,6 +191,7 @@ export function ThreadRow({
   unread: boolean
   place: RowPlace
   origin?: string
+  reviewCode?: string
   onChoose?: () => void
 }) {
   const other = place === 'other'
@@ -209,7 +225,7 @@ export function ThreadRow({
     </>
   )
   if (other) {
-    const href = safeHref(thread.pageUrl)
+    const href = otherPageHref(thread.pageUrl, origin, reviewCode)
     if (!href) {
       return (
         <div class="list-row static" data-thread={thread.id}>
@@ -441,6 +457,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           now={now}
           unread={isUnread(thread, seen, myId)}
           place={place}
+          reviewCode={state.reviewCode.value}
           onChoose={place === 'other' ? undefined : () => choose(thread, place)}
         />
         {variant && (

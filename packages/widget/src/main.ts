@@ -65,6 +65,7 @@ async function boot() {
   window.__stet = { version: __STET_VERSION__ }
   const api = createApi(config, code, deviceId())
   state.name.value = name()
+  state.reviewCode.value = code
   state.attach(api, config.deployVersion, config.projectKey)
   try {
     const res = await api.boot()
