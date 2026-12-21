@@ -6,12 +6,11 @@
   "scripts": {
     "test": "vitest run",
     "generate": "drizzle-kit generate",
-    "token": "bun scripts/token.ts"
+    "token": "bun scripts/token.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scripts.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@modelcontextprotocol/server": "^2.6.0",
     "@stet/shared": "workspace:*",
     "agents": "^0.37.1",
     "drizzle-orm": "^0.45.4",
