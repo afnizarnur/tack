@@ -91,17 +91,30 @@ describe('selectorFor', () => {
     expect(document.querySelector(selector)).toBe(button)
   })
 
-  test.each(['radix-:r1:', 'input-12345', 'headlessui-menu-1', 'react-aria123'])(
-    'ignores the generated id %s',
-    (id) => {
-      document.body.innerHTML = `<div><span>x</span><section id="${id}"><b>y</b></section></div>`
-      const el = document.querySelector('section') as Element
-      const selector = selectorFor(el)
-      expect(selector).not.toContain(id)
-      expect(document.querySelectorAll(selector)).toHaveLength(1)
-      expect(document.querySelector(selector)).toBe(el)
-    },
-  )
+  test.each([
+    'radix-:r1:',
+    'input-12345',
+    'headlessui-menu-1',
+    'react-aria123',
+    ':R1a:',
+    '«r1»',
+    '_r_1_',
+    '_R_1_',
+    'mui-123',
+    'headlessui-menu-button-5',
+  ])('ignores the generated id %s', (id) => {
+    document.body.innerHTML = `<div><span>x</span><section id="${id}"><b>y</b></section></div>`
+    const el = document.querySelector('section') as Element
+    const selector = selectorFor(el)
+    expect(selector).not.toContain(id)
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(document.querySelector(selector)).toBe(el)
+  })
+
+  test.each(['pricing', 'card-2', 'nav_main'])('uses the ordinary id %s', (id) => {
+    document.body.innerHTML = `<div><span>x</span><section id="${id}"><b>y</b></section></div>`
+    expect(selectorFor(document.querySelector('section') as Element)).toBe(`#${id}`)
+  })
 
   test('does not use a duplicated id', () => {
     document.body.innerHTML = '<div id="dup">a</div><div id="dup">b</div>'
