@@ -12,6 +12,7 @@ import { type State, validBody, validName } from '../state'
 import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
 import { relativeTime } from '../time'
 import { type Cluster, pinPoint } from '../track'
+import { inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
@@ -256,6 +257,8 @@ const ListView = memo(function ListView({
   ids: string[]
   now: number
 }) {
+  const viewRef = useRef<HTMLUListElement>(null)
+  useFocusKeeper(viewRef)
   const details = state.listDetails.value
   const failed = state.listFailed.value
   const summaries = ids.flatMap((id) => {
@@ -269,7 +272,7 @@ const ListView = memo(function ListView({
           {`${summaries.length} ${summaries.length === 1 ? 'comment' : 'comments'}`}
         </span>
       </div>
-      <ul class="thread-list">
+      <ul class="thread-list" ref={viewRef}>
         {summaries.map((thread) => {
           const first = details[thread.id]?.comments[0]
           const broken = !first && failed.includes(thread.id)
@@ -374,6 +377,10 @@ export const ThreadView = memo(function ThreadView({
   const nameRef = useRef<HTMLInputElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const replyBoxRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<HTMLDivElement>(null)
+  const { focusSoon, pick } = useFocusKeeper(viewRef)
+  const replyField = (view: HTMLElement) => view.querySelector<HTMLElement>('.reply-field')
+  const moreButton = (view: HTMLElement) => view.querySelector<HTMLElement>('[aria-label="More"]')
   const scrollRef = useRef<HTMLDivElement>(null)
   const shown = useRef<string[] | null>(null)
   const confirm = rawConfirm?.kind === 'comment' && !ids.includes(rawConfirm.id) ? null : rawConfirm
@@ -402,8 +409,11 @@ export const ThreadView = memo(function ThreadView({
           ?.querySelector<HTMLElement>(`[data-comment="${CSS.escape(pickerFor)}"] .add-reaction`)
           ?.focus({ preventScroll: true })
         return true
-      } else if (menuOpen) setMenuOpen(false)
-      else return false
+      } else if (menuOpen) {
+        setMenuOpen(false)
+        focusSoon(moreButton)
+        return true
+      } else return false
       focusCard()
       return true
     }
@@ -443,12 +453,14 @@ export const ThreadView = memo(function ThreadView({
 
   function send() {
     if (busy || !validBody(reply)) return
+    focusSoon(replyField, true)
     withName({ kind: 'reply' })
   }
 
-  function react(comment: Comment, emoji: ReactionEmoji) {
+  function react(comment: Comment, emoji: ReactionEmoji, keyboard = false) {
     setPickerFor(null)
     const on = !comment.reactions.find((r) => r.emoji === emoji)?.mine
+    pick.current = { emoji, keyboard, on }
     if (!on) {
       void state.react(comment.id, emoji, null)
       return
@@ -471,7 +483,7 @@ export const ThreadView = memo(function ThreadView({
   const statusLabel = resolved ? 'Reopen' : 'Resolve'
 
   return (
-    <div class="thread-view">
+    <div class="thread-view" ref={viewRef}>
       <div class="card-head">
         {(onBack || state.openCluster.value) && (
           <Tip label="Back" side="bottom">
@@ -520,6 +532,9 @@ export const ThreadView = memo(function ThreadView({
                     onClick={() => {
                       setMenuOpen(false)
                       setConfirm({ kind: 'thread' })
+                      focusSoon((view) =>
+                        view.querySelector<HTMLElement>(':scope > .confirm .text'),
+                      )
                     }}
                   >
                     Delete thread
@@ -536,7 +551,7 @@ export const ThreadView = memo(function ThreadView({
           busy={busy}
           onCancel={() => {
             setConfirm(null)
-            focusCard()
+            focusSoon(moreButton)
           }}
           onConfirm={() => void state.deleteThread()}
         />
@@ -561,28 +576,30 @@ export const ThreadView = memo(function ThreadView({
             onEditText={(text) => state.setEditing(threadId, { commentId: comment.id, text })}
             onSave={async () => {
               if (!editing || !validBody(editing.text)) return
-              if (await state.editComment(comment.id, editing.text)) focusCard()
+              const editButton = (view: HTMLElement) =>
+                inComment(view, comment.id, '[aria-label="Edit"]')
+              focusSoon(editButton, true)
+              await state.editComment(comment.id, editing.text)
             }}
             onCancelEdit={() => {
               state.setEditing(threadId, null)
-              focusCard()
+              focusSoon((view) => inComment(view, comment.id, '[aria-label="Edit"]'))
             }}
             onDelete={() => {
               state.setEditing(threadId, null)
               setConfirm({ kind: 'comment', id: comment.id })
+              focusSoon((view) => inComment(view, comment.id, '.confirm .text'))
             }}
             onCancelDelete={() => {
               setConfirm(null)
-              focusCard()
+              focusSoon((view) => inComment(view, comment.id, '[aria-label="Delete"]'))
             }}
             onConfirmDelete={async () => {
-              if (await state.deleteComment(comment.id)) {
-                setConfirm(null)
-                focusCard()
-              }
+              focusSoon(replyField, true)
+              if (await state.deleteComment(comment.id)) setConfirm(null)
             }}
             onTogglePicker={() => setPickerFor(pickerFor === comment.id ? null : comment.id)}
-            onReact={(emoji) => react(comment, emoji)}
+            onReact={(emoji, keyboard) => react(comment, emoji, keyboard)}
           />
         ))}
         {detail && detail.events.length > 0 && (
@@ -754,7 +771,7 @@ export type CommentRowProps = {
   onCancelDelete?: () => void
   onConfirmDelete?: () => void
   onTogglePicker?: () => void
-  onReact?: (emoji: ReactionEmoji) => void
+  onReact?: (emoji: ReactionEmoji, keyboard?: boolean) => void
 }
 
 const noop = () => {}
@@ -919,7 +936,7 @@ function EmojiPicker({
   onReact,
 }: {
   focusFirst: boolean
-  onReact: (emoji: ReactionEmoji) => void
+  onReact: (emoji: ReactionEmoji, keyboard: boolean) => void
 }) {
   const ref = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
@@ -947,7 +964,7 @@ function EmojiPicker({
           type="button"
           class="emoji"
           aria-label={emoji}
-          onClick={() => onReact(emoji)}
+          onClick={(event) => onReact(emoji, event.detail === 0)}
         >
           {emoji}
         </button>

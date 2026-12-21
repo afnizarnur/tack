@@ -1043,3 +1043,187 @@ test('a tooltip shows for keyboard focus but not for focus moved by script after
   expect(await focusedLabel(page)).toBe('More')
   await expect(card(page).getByRole('tooltip')).toHaveText('More')
 })
+
+const focusedName = (page: Page) =>
+  page.evaluate(() => {
+    const active = document.querySelector('stet-root')?.shadowRoot?.activeElement
+    return active ? (active.getAttribute('aria-label') ?? active.textContent?.trim() ?? '') : null
+  })
+
+const focusInCard = (page: Page) =>
+  page.evaluate(() => {
+    const active = document.querySelector('stet-root')?.shadowRoot?.activeElement
+    return !!active?.closest('[role="dialog"][aria-label="Comment thread"]')
+  })
+
+async function tabTo(page: Page, name: string) {
+  for (let i = 0; i < 25 && (await focusedName(page)) !== name; i++) {
+    await page.keyboard.press('Tab')
+  }
+  expect(await focusedName(page)).toBe(name)
+}
+
+test('picking an emoji with the keyboard lands on its chip, and removing it lands on Add reaction', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await settled(page)
+  await tabTo(page, 'Add reaction')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('👍')
+  const added = page.waitForResponse((r) => r.url().endsWith('/reactions'))
+  await page.keyboard.press('Enter')
+  await expect(card(page).getByRole('button', { name: '👍 1, you reacted' })).toBeVisible()
+  expect(await focusedName(page)).toBe('👍 1, you reacted')
+  expect((await added).status()).toBe(200)
+  await page.keyboard.press('Enter')
+  await expect(card(page).getByRole('button', { name: /^👍/ })).toHaveCount(0)
+  expect(await focusedName(page)).toBe('Add reaction')
+
+  await page.keyboard.press('Enter')
+  const party = page.waitForResponse((r) => r.url().endsWith('/reactions'))
+  await card(page).getByRole('button', { name: '🎉', exact: true }).click()
+  await expect(card(page).getByRole('button', { name: '🎉 1, you reacted' })).toBeVisible()
+  expect(await focusInCard(page)).toBe(true)
+  expect((await party).status()).toBe(200)
+  await card(page).getByRole('button', { name: 'Add reaction' }).focus()
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('👍 1, you reacted')
+  await page.keyboard.press('Escape')
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('edit, delete, the More list and Send keep keyboard focus inside the card', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  const thread = await seedThread(page.request, project, ann, { body: 'First' })
+  await seedReply(page.request, project, ann, thread.id, 'Second')
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await settled(page)
+  await expect(comments(page)).toHaveCount(2)
+
+  await tabTo(page, 'Edit')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('Edit comment')
+  await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Cancel')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('Edit')
+  expect(await focusInCard(page)).toBe(true)
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(' edited')
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(comments(page).first().locator('.comment-body')).toHaveText('First edited')
+  await expect.poll(() => focusedName(page)).toBe('Edit')
+
+  await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Delete')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('Cancel')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('Delete')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Delete')
+  await page.keyboard.press('Enter')
+  await expect(comments(page)).toHaveCount(1)
+  await expect.poll(() => focusedName(page)).toBe('Reply')
+
+  await tabTo(page, 'More')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Delete thread')
+  await page.keyboard.press('Escape')
+  expect(await focusedName(page)).toBe('More')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('Cancel')
+  await page.keyboard.press('Enter')
+  expect(await focusedName(page)).toBe('More')
+
+  await tabTo(page, 'Reply')
+  await page.keyboard.type('Third')
+  await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Send')
+  await page.keyboard.press('Enter')
+  await expect(comments(page)).toHaveCount(2)
+  await expect.poll(() => focusedName(page)).toBe('Reply')
+})
+
+test('Continue after the name prompt and Back in a cluster keep focus inside the card', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'), {
+    path: '/pins.html',
+    selector: '#near-a',
+  })
+  await seedThread(page.request, project, person('Cat'), {
+    path: '/pins.html',
+    selector: '#near-b',
+  })
+  await openAs(page, project, person(null), 'pins.html')
+  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  await card(page).locator('.thread-row').first().click()
+  await expect(comments(page)).toHaveCount(1)
+  await tabTo(page, 'Reply')
+  await page.keyboard.type('Hello')
+  await page.keyboard.press('Enter')
+  await expect(nameField(page)).toBeFocused()
+  await page.keyboard.type('Ben')
+  await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Continue')
+  await page.keyboard.press('Enter')
+  await expect(comments(page)).toHaveCount(2)
+  expect(await focusInCard(page)).toBe(true)
+  await expect.poll(() => focusedName(page)).toBe('Reply')
+
+  await tabTo(page, 'Back')
+  await page.keyboard.press('Enter')
+  await expect(card(page).locator('.thread-row')).toHaveCount(2)
+  expect(await focusInCard(page)).toBe(true)
+})
+
+test('clicking the empty part of the reply box focuses the field, clicking Send does not', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await settled(page)
+  const box = await boxOf(card(page).locator('.reply-box'))
+  await page.mouse.click(box.x + box.width - 60, box.y + box.height - 12)
+  await expect(replyField(page)).toBeFocused()
+  await replyField(page).fill('From the mouse')
+  await page.evaluate(() => {
+    const root = document.querySelector('stet-root')?.shadowRoot
+    const seen: string[] = []
+    ;(window as unknown as { __focused: string[] }).__focused = seen
+    root?.addEventListener('focusin', (event) =>
+      seen.push((event.target as Element).getAttribute('aria-label') ?? ''),
+    )
+  })
+  await page.mouse.move(1, 1)
+  const response = page.waitForResponse(
+    (r) => r.url().endsWith('/comments') && r.request().method() === 'POST',
+  )
+  await sendButton(page).click()
+  expect((await response).status()).toBe(201)
+  await expect(comments(page)).toHaveCount(2)
+  const order = await page.evaluate(() => (window as unknown as { __focused: string[] }).__focused)
+  expect(order[0]).toBe('Send')
+  expect(order.indexOf('Reply')).not.toBe(0)
+})
