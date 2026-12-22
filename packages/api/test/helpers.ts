@@ -21,7 +21,7 @@ export async function seedProject(
 }
 
 export function call(path: string, init?: RequestInit): Promise<Response> {
-  return exports.default.fetch(new Request(`http://stet.test${path}`, init))
+  return exports.default.fetch(new Request(`http://tack.test${path}`, init))
 }
 
 export type TestProject = { id: string; key: string; reviewCode: string }
@@ -31,9 +31,9 @@ export function headersFor(
   opts: { device?: string; ip?: string; origin?: string } = {},
 ): Record<string, string> {
   return {
-    'X-Stet-Key': p.key,
-    'X-Stet-Review': p.reviewCode,
-    'X-Stet-Device': opts.device ?? crypto.randomUUID(),
+    'X-Tack-Key': p.key,
+    'X-Tack-Review': p.reviewCode,
+    'X-Tack-Device': opts.device ?? crypto.randomUUID(),
     Origin: opts.origin ?? 'https://proto.pages.dev',
     'CF-Connecting-IP': opts.ip ?? crypto.randomUUID(),
     'Content-Type': 'application/json',

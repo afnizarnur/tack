@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import type { ThreadDetail } from '@stet/shared'
+import type { ThreadDetail } from '@tack/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'

@@ -15,7 +15,7 @@ function d1(sql: string, remote: boolean, json = false): string {
     'wrangler',
     'd1',
     'execute',
-    'stet',
+    'tack',
     '--command',
     sql,
     remote ? '--remote' : '--local',

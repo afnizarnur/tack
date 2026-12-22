@@ -2,10 +2,18 @@ import { createLegacyMcpHandler } from 'agents/mcp'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
+import { z } from 'zod'
 import type { Env } from './env'
+import { ServiceError } from './lib/errors'
 import { createServer } from './mcp'
 import { requireToken, type TokenVariables } from './middleware/token'
 import { publicRoutes } from './routes/public'
+import { createProject, listProjects, withSetup } from './services/projects'
+
+const NewProjectInput = z.object({
+  name: z.string(),
+  allowedOrigins: z.array(z.string()).optional(),
+})
 
 const app = new Hono<{ Bindings: Env; Variables: Partial<TokenVariables> }>()
 
@@ -15,7 +23,7 @@ app.use(
   '/v1/*',
   cors({
     origin: (origin) => origin,
-    allowHeaders: ['X-Stet-Key', 'X-Stet-Review', 'X-Stet-Device', 'Content-Type'],
+    allowHeaders: ['X-Tack-Key', 'X-Tack-Review', 'X-Tack-Device', 'Content-Type'],
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     maxAge: 600,
   }),
@@ -32,6 +40,18 @@ app.route('/v1', publicRoutes)
 app.use('/admin/*', requireToken)
 app.get('/admin/whoami', (c) => c.json({ ownerName: c.var.token?.ownerName }))
 
+app.get('/admin/projects', async (c) => {
+  const baseUrl = new URL(c.req.url).origin
+  const projects = await listProjects(c.env)
+  return c.json({ projects: projects.map((project) => withSetup(project, baseUrl)) })
+})
+app.post('/admin/projects', async (c) => {
+  const parsed = NewProjectInput.safeParse(await c.req.json().catch(() => undefined))
+  if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+  const project = await createProject(c.env, parsed.data)
+  return c.json(withSetup(project, new URL(c.req.url).origin), 201)
+})
+
 app.use('/mcp', requireToken)
 app.all('/mcp', (c) => {
   const token = c.var.token
@@ -43,6 +63,7 @@ app.all('/mcp', (c) => {
 })
 
 app.onError((error, c) => {
+  if (error instanceof ServiceError) return c.json({ error: error.code }, error.status)
   console.error(error)
   return c.json({ error: 'internal_error' }, 500)
 })

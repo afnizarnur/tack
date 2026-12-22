@@ -1,5 +1,5 @@
-import type { Anchor } from '@stet/shared'
-import { isInsideStetRoot } from './anchor/selector'
+import type { Anchor } from '@tack/shared'
+import { isInsideTackRoot } from './anchor/selector'
 import { checkRoute, safe } from './sync'
 import { CLUSTER_RADIUS } from './ui/metrics'
 
@@ -71,16 +71,16 @@ export function clusterPins(
   }))
 }
 
-function isStet(node: Node): boolean {
+function isTack(node: Node): boolean {
   const el = node instanceof Element ? node : node.parentElement
-  return !!el && isInsideStetRoot(el)
+  return !!el && isInsideTackRoot(el)
 }
 
 function concernsPage(record: MutationRecord): boolean {
-  if (isStet(record.target)) return false
+  if (isTack(record.target)) return false
   if (record.type !== 'childList') return true
   const nodes = [...record.addedNodes, ...record.removedNodes]
-  return nodes.length === 0 || nodes.some((node) => !(node instanceof Element && isStet(node)))
+  return nodes.length === 0 || nodes.some((node) => !(node instanceof Element && isTack(node)))
 }
 
 export const FULL_PASS_MS = 500
@@ -120,8 +120,8 @@ const MOTION_ENDS = [
   'animationcancel',
 ] as const
 
-function fromStet(event: Event): boolean {
-  return event.target instanceof Node && isStet(event.target)
+function fromTack(event: Event): boolean {
+  return event.target instanceof Node && isTack(event.target)
 }
 
 type Idle = (cb: () => void, options: { timeout: number }) => number
@@ -197,10 +197,10 @@ export function startTracking(onChange: (full: boolean) => void, follower?: Foll
   }
   const onLayout = safe(() => schedule())
   const onMotionStart = safe((event: Event) => {
-    if (!fromStet(event)) follow(performance.now() + FOLLOW_MS)
+    if (!fromTack(event)) follow(performance.now() + FOLLOW_MS)
   })
   const onMotionEnd = safe((event: Event) => {
-    if (!fromStet(event)) follow(performance.now())
+    if (!fromTack(event)) follow(performance.now())
   })
   const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(onLayout) : null
   const mutations = new MutationObserver(

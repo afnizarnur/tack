@@ -6,15 +6,15 @@ declare global {
   }
 }
 
-const KEY = 'stet:review:pk_abc'
+const KEY = 'tack:review:pk_abc'
 let replaceState: ReturnType<typeof vi.spyOn>
 let setItem: ReturnType<typeof vi.spyOn>
 let getItem: ReturnType<typeof vi.spyOn>
 
 function stubScript() {
   const s = document.createElement('script')
-  s.src = 'https://stet.example.workers.dev/loader.js'
-  s.dataset.stetKey = 'pk_abc'
+  s.src = 'https://tack.example.workers.dev/loader.js'
+  s.dataset.tackKey = 'pk_abc'
   Object.defineProperty(document, 'currentScript', { value: s, configurable: true })
   return s
 }
@@ -59,8 +59,8 @@ describe('loader run', () => {
     const scripts = appended()
     expect(scripts).toHaveLength(1)
     expect(scripts[0].src.endsWith('/widget.js')).toBe(true)
-    expect(scripts[0].dataset.stetKey).toBe('pk_abc')
-    expect(scripts[0].dataset.stetReview).toBe('abc')
+    expect(scripts[0].dataset.tackKey).toBe('pk_abc')
+    expect(scripts[0].dataset.tackReview).toBe('abc')
   })
 
   test('a stored code loads the widget without touching the url', async () => {
@@ -68,7 +68,7 @@ describe('loader run', () => {
     setItem.mockClear()
     await runLoader()
     expect(appended()).toHaveLength(1)
-    expect(appended()[0].dataset.stetReview).toBe('old')
+    expect(appended()[0].dataset.tackReview).toBe('old')
     expect(replaceState).not.toHaveBeenCalled()
   })
 
@@ -82,7 +82,7 @@ describe('loader run', () => {
     window.happyDOM.setURL('https://p.dev/a?review=abc')
     await expect(runLoader()).resolves.toBeUndefined()
     expect(appended()).toHaveLength(1)
-    expect(appended()[0].dataset.stetReview).toBe('abc')
+    expect(appended()[0].dataset.tackReview).toBe('abc')
   })
 
   test('a throwing replaceState never throws and the widget still loads', async () => {

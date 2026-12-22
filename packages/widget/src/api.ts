@@ -5,7 +5,7 @@ import type {
   ReactionEmoji,
   ThreadDetail,
   ThreadSummary,
-} from '@stet/shared'
+} from '@tack/shared'
 import type { Config } from './config'
 
 export class ApiError extends Error {
@@ -42,9 +42,9 @@ export type BootResponse = {
 export function createApi(config: Config, reviewCode: string, deviceId: string) {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {
-      'X-Stet-Key': config.projectKey,
-      'X-Stet-Review': reviewCode,
-      'X-Stet-Device': deviceId,
+      'X-Tack-Key': config.projectKey,
+      'X-Tack-Review': reviewCode,
+      'X-Tack-Device': deviceId,
     }
     const init: RequestInit = { method, headers, credentials: 'omit' }
     if (body !== undefined) {

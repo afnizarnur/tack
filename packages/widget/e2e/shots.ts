@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { personColor } from '../src/people'
-import { apiClient, commentButton, newProject, openWithReview, type Project, stet } from './helpers'
+import { apiClient, commentButton, newProject, openWithReview, type Project, tack } from './helpers'
 
-const dir = process.env.STET_SHOTS_DIR ?? join(import.meta.dirname, '..', 'test-results', 'shots')
+const dir = process.env.TACK_SHOTS_DIR ?? join(import.meta.dirname, '..', 'test-results', 'shots')
 const AGENT = 'Claude, for Rodrigo N'
 const PAGE = 'http://localhost:4173/basic.html'
 const H1 = 'body > main:nth-of-type(1) > h1:nth-of-type(1)'
@@ -50,8 +50,8 @@ async function viewAs(page: Page, scheme: Scheme, who: Who | null, project: Proj
   await markAgent(page)
   if (who) {
     await page.addInitScript(({ device, name }) => {
-      localStorage.setItem('stet:device', device)
-      localStorage.setItem('stet:name', name)
+      localStorage.setItem('tack:device', device)
+      localStorage.setItem('tack:name', name)
     }, who)
   }
   await openWithReview(page, 'basic.html', { project })
@@ -275,14 +275,14 @@ async function openList(
   setup: Awaited<ReturnType<typeof listProject>>,
 ) {
   await page.addInitScript(
-    ({ key, seen }) => localStorage.setItem(`stet:seen:${key}`, JSON.stringify(seen)),
+    ({ key, seen }) => localStorage.setItem(`tack:seen:${key}`, JSON.stringify(seen)),
     { key: setup.project.key, seen: setup.seen },
   )
   await viewAs(page, scheme, setup.who.rodrigo, setup.project)
-  await stet(page)
+  await tack(page)
     .getByRole('button', { name: /^Comments, \d+ open$/ })
     .click()
-  const list = stet(page).getByRole('dialog', { name: 'Comments' })
+  const list = tack(page).getByRole('dialog', { name: 'Comments' })
   await expect(list).toBeVisible()
   await settle(list)
   return list
@@ -291,8 +291,8 @@ async function openList(
 async function openThread(page: Page, scheme: Scheme) {
   const setup = await threadProject(page.request)
   await viewAs(page, scheme, setup.who.rodrigo, setup.project)
-  await stet(page).getByRole('button', { name: 'Comment by Nico' }).click()
-  const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+  await tack(page).getByRole('button', { name: 'Comment by Nico' }).click()
+  const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
   await expect(card.locator('article.comment')).toHaveCount(3)
   await settle(card)
   return card
@@ -311,21 +311,21 @@ for (const scheme of SCHEMES) {
       const box = await page.locator('[data-testid="card-garden"] h2').boundingBox()
       if (!box) throw new Error('heading has no box')
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await expect(stet(page).locator('.label')).toBeVisible()
+      await expect(tack(page).locator('.label')).toBeVisible()
       await shot(page, '02-comment-mode', scheme)
     })
 
     test(`pins, ${scheme}`, async ({ page }) => {
       const setup = await pinsProject(page.request)
       await viewAs(page, scheme, setup.who.rodrigo, setup.project)
-      await expect(stet(page).getByRole('button', { name: '2 comments' })).toBeVisible()
-      await stet(page)
+      await expect(tack(page).getByRole('button', { name: '2 comments' })).toBeVisible()
+      await tack(page)
         .getByRole('button', { name: /^Comments, \d+ open$/ })
         .click()
-      const list = stet(page).getByRole('dialog', { name: 'Comments' })
+      const list = tack(page).getByRole('dialog', { name: 'Comments' })
       await list.getByRole('radio', { name: 'Resolved' }).click()
-      await expect(stet(page).locator('.pin.resolved')).toHaveCount(1)
-      await expect(stet(page).locator('.avatar.agent')).toHaveCount(1)
+      await expect(tack(page).locator('.pin.resolved')).toHaveCount(1)
+      await expect(tack(page).locator('.avatar.agent')).toHaveCount(1)
       await page.mouse.move(1, 1)
       await shot(page, '03-pins', scheme)
     })
@@ -337,11 +337,11 @@ for (const scheme of SCHEMES) {
       const box = await page.locator('[data-testid="card-garden"]').boundingBox()
       if (!box) throw new Error('card has no box')
       await page.mouse.click(box.x + 40, box.y + 30)
-      await stet(page)
+      await tack(page)
         .getByRole('textbox', { name: 'Comment', exact: true })
         .fill('Should this say “Garden starter kit”? “Garden kit” sounds like tools only.')
-      await expect(stet(page).getByRole('textbox', { name: 'Your name' })).toHaveValue('')
-      await settle(stet(page).getByRole('dialog', { name: 'New comment' }))
+      await expect(tack(page).getByRole('textbox', { name: 'Your name' })).toHaveValue('')
+      await settle(tack(page).getByRole('dialog', { name: 'New comment' }))
       await shot(page, '04-composer-first-time', scheme)
     })
 
@@ -383,7 +383,7 @@ for (const scheme of SCHEMES) {
     test(`comments list with a thread, ${scheme}`, async ({ page }) => {
       const list = await openList(page, scheme, await listProject(page.request))
       await list.getByRole('button', { name: /^Nico, .*Garden kit/ }).click()
-      const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+      const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
       await expect(card.locator('article.comment')).toHaveCount(3)
       await settle(card)
       await page.mouse.move(1, 1)
@@ -408,7 +408,7 @@ for (const scheme of SCHEMES) {
     test(`phone toolbar, ${scheme}`, async ({ page }) => {
       const setup = await pinsProject(page.request)
       await viewAs(page, scheme, setup.who.rodrigo, setup.project)
-      await expect(stet(page).getByRole('button', { name: 'Comment by Nico' })).toBeVisible()
+      await expect(tack(page).getByRole('button', { name: 'Comment by Nico' })).toBeVisible()
       await shot(page, '10-phone-toolbar', scheme)
     })
 
@@ -419,7 +419,7 @@ for (const scheme of SCHEMES) {
       const box = await page.locator('[data-testid="card-books"] h2').boundingBox()
       if (!box) throw new Error('heading has no box')
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
-      const composer = stet(page).getByRole('dialog', { name: 'New comment' })
+      const composer = tack(page).getByRole('dialog', { name: 'New comment' })
       await expect(composer).toBeVisible()
       await composer
         .getByRole('textbox', { name: 'Comment', exact: true })
@@ -431,8 +431,8 @@ for (const scheme of SCHEMES) {
     test(`phone thread sheet, ${scheme}`, async ({ page }) => {
       const setup = await threadProject(page.request)
       await viewAs(page, scheme, setup.who.rodrigo, setup.project)
-      await stet(page).getByRole('button', { name: 'Comment by Nico' }).tap()
-      const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+      await tack(page).getByRole('button', { name: 'Comment by Nico' }).tap()
+      const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
       await expect(card.locator('article.comment')).toHaveCount(3)
       await settle(card)
       await shot(page, '12-phone-thread-sheet', scheme)
@@ -441,14 +441,14 @@ for (const scheme of SCHEMES) {
     test(`phone list sheet, ${scheme}`, async ({ page }) => {
       const setup = await listProject(page.request)
       await page.addInitScript(
-        ({ key, seen }) => localStorage.setItem(`stet:seen:${key}`, JSON.stringify(seen)),
+        ({ key, seen }) => localStorage.setItem(`tack:seen:${key}`, JSON.stringify(seen)),
         { key: setup.project.key, seen: setup.seen },
       )
       await viewAs(page, scheme, setup.who.rodrigo, setup.project)
-      await stet(page)
+      await tack(page)
         .getByRole('button', { name: /^Comments, \d+ open$/ })
         .tap()
-      const list = stet(page).getByRole('dialog', { name: 'Comments' })
+      const list = tack(page).getByRole('dialog', { name: 'Comments' })
       await expect(list.locator('.list-row')).toHaveCount(7)
       await settle(list)
       await shot(page, '13-phone-list-sheet', scheme)
@@ -463,8 +463,8 @@ for (const scheme of SCHEMES) {
       const who = people()
       await page.emulateMedia({ colorScheme: scheme })
       await page.addInitScript(({ device, name }) => {
-        localStorage.setItem('stet:device', device)
-        localStorage.setItem('stet:name', name)
+        localStorage.setItem('tack:device', device)
+        localStorage.setItem('tack:name', name)
       }, who.rodrigo)
       await openWithReview(page, 'dialogs.html', { project })
       await expect(commentButton(page)).toBeVisible()
@@ -474,7 +474,7 @@ for (const scheme of SCHEMES) {
       const box = await page.locator('#native-text').boundingBox()
       if (!box) throw new Error('text has no box')
       await page.mouse.click(box.x + 40, box.y + box.height / 2)
-      const composer = stet(page).getByRole('dialog', { name: 'New comment' })
+      const composer = tack(page).getByRole('dialog', { name: 'New comment' })
       await composer
         .getByRole('textbox', { name: 'Comment', exact: true })
         .fill('Which emails? Say “new ventures and results”.')

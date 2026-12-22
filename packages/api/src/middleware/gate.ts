@@ -1,4 +1,4 @@
-import { originAllowed } from '@stet/shared'
+import { originAllowed } from '@tack/shared'
 import { createMiddleware } from 'hono/factory'
 import type { Env } from '../env'
 import { getProjectByKey, type ProjectRow } from '../services/projects'
@@ -26,16 +26,16 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
     const ipLimit = await c.env.IP_LIMITER.limit({ key: ip })
     if (!ipLimit.success) return c.json({ error: 'rate_limited' }, 429)
 
-    const key = c.req.header('X-Stet-Key') ?? ''
+    const key = c.req.header('X-Tack-Key') ?? ''
     const project = key ? await getProjectByKey(c.env, key) : null
     if (!project) return c.json({ error: 'unknown_project' }, 404)
 
-    const review = c.req.header('X-Stet-Review') ?? ''
+    const review = c.req.header('X-Tack-Review') ?? ''
     if (!review || !(await safeEqual(review, project.reviewCode))) {
       return c.json({ error: 'review_code_required' }, 401)
     }
 
-    const deviceId = (c.req.header('X-Stet-Device') ?? '').toLowerCase()
+    const deviceId = (c.req.header('X-Tack-Device') ?? '').toLowerCase()
     if (!UUID.test(deviceId)) return c.json({ error: 'device_required' }, 400)
 
     if (c.req.method !== 'GET') {

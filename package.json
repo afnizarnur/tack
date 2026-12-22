@@ -1,5 +1,5 @@
 {
-  "name": "stet",
+  "name": "tack",
   "private": true,
   "workspaces": [
     "packages/*"

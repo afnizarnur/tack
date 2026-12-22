@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { readConfig, shouldLoad, takeReviewCode } from '../src/loader-lib'
+import { moveStetStorage, readConfig, shouldLoad, takeReviewCode } from '../src/loader-lib'
 
 describe('takeReviewCode', () => {
   test('removes review and keeps other params and hash', () => {
@@ -64,17 +64,30 @@ describe('shouldLoad', () => {
 describe('readConfig', () => {
   test('reads data attributes', () => {
     const s = document.createElement('script')
-    s.src = 'https://stet.example.workers.dev/loader.js'
+    s.src = 'https://tack.example.workers.dev/loader.js'
     expect(readConfig(s)).toBeNull()
-    s.dataset.stetKey = 'pk_abc'
+    s.dataset.tackKey = 'pk_abc'
     expect(readConfig(s)).toEqual({
-      apiBase: 'https://stet.example.workers.dev',
+      apiBase: 'https://tack.example.workers.dev',
       projectKey: 'pk_abc',
       deployVersion: null,
       shortcut: true,
     })
-    s.dataset.stetShortcut = 'off'
-    s.dataset.stetVersion = 'v12'
+    s.dataset.tackShortcut = 'off'
+    s.dataset.tackVersion = 'v12'
     expect(readConfig(s)).toMatchObject({ deployVersion: 'v12', shortcut: false })
+  })
+})
+
+describe('moveStetStorage', () => {
+  test('moves saved data to the new name without replacing newer values', () => {
+    localStorage.clear()
+    localStorage.setItem('stet:device', 'd1')
+    localStorage.setItem('stet:name', 'Old')
+    localStorage.setItem('tack:name', 'New')
+    localStorage.setItem('other', 'x')
+    moveStetStorage(localStorage)
+    expect({ ...localStorage }).toEqual({ 'tack:device': 'd1', 'tack:name': 'New', other: 'x' })
+    localStorage.clear()
   })
 })

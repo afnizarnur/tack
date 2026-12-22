@@ -12,8 +12,8 @@ function visual(): VisualViewport | null {
 
 function fitSheet(sheet: HTMLElement) {
   const { inset, room } = sheetRoom(innerHeight, visual())
-  sheet.style.setProperty('--stet-sheet-inset', `${inset}px`)
-  sheet.style.setProperty('--stet-sheet-room', `${room}px`)
+  sheet.style.setProperty('--tack-sheet-inset', `${inset}px`)
+  sheet.style.setProperty('--tack-sheet-room', `${room}px`)
   if (inset >= KEYBOARD_MIN) sheet.dataset.keyboard = ''
   else delete sheet.dataset.keyboard
 }

@@ -11,7 +11,7 @@ import {
 } from '../scripts/token-lib'
 import { db } from '../src/db/client'
 import { tokens } from '../src/db/schema'
-import { sha256Hex } from '../src/lib/ids'
+import { newId, sha256Hex } from '../src/lib/ids'
 import { createToken, revokeToken, verifyToken } from '../src/services/tokens'
 import { call } from './helpers'
 
@@ -30,7 +30,7 @@ const whoami = (auth?: string, extra: Record<string, string> = {}) =>
 describe('tokens service', () => {
   it('creates, verifies and revokes a token', async () => {
     const { id, token } = await createToken(env, 'Afnizar')
-    expect(token).toMatch(/^stet_[A-Za-z0-9_-]{43}$/)
+    expect(token).toMatch(/^tack_[A-Za-z0-9_-]{43}$/)
     const row = await rawTokenRow(id)
     expect(row.hash).toBe(await sha256Hex(token))
     expect(row.hash).not.toBe(token)
@@ -59,7 +59,7 @@ describe('tokens service', () => {
     await expect(revokeToken(env, crypto.randomUUID())).resolves.toBeUndefined()
   })
 
-  it('returns null for non-stet values', async () => {
+  it('returns null for non-tack values', async () => {
     expect(await verifyToken(env, 'Bearer nope')).toBeNull()
     expect(await verifyToken(env, 'Basic abc')).toBeNull()
   })
@@ -73,7 +73,7 @@ describe('token middleware', () => {
     expect(await ok.json()).toEqual({ ownerName: 'Afnizar' })
     expect((await whoami()).status).toBe(401)
     expect(await (await whoami()).json()).toEqual({ error: 'invalid_token' })
-    expect((await whoami('Bearer stet_wrong')).status).toBe(401)
+    expect((await whoami('Bearer tack_wrong')).status).toBe(401)
     await revokeToken(env, id)
     expect((await whoami(`Bearer ${token}`)).status).toBe(401)
     const mcp = await call('/mcp', {
@@ -89,7 +89,7 @@ describe('token middleware', () => {
     expect((await whoami(`bearer ${token}`)).status).toBe(200)
   })
 
-  it('rejects other schemes and non-stet tokens', async () => {
+  it('rejects other schemes and non-tack tokens', async () => {
     const { token } = await createToken(env, 'Scheme')
     expect((await whoami(`Basic ${btoa('a:b')}`)).status).toBe(401)
     expect((await whoami(`Basic ${token}`)).status).toBe(401)
@@ -144,7 +144,7 @@ describe('token script helpers', () => {
   })
 
   it('builds SQL with the hash and never the token', async () => {
-    const token = 'stet_secretsecretsecretsecretsecretsecretsecret1'
+    const token = 'tack_secretsecretsecretsecretsecretsecretsecret1'
     const hash = await sha256Hex(token)
     const id = crypto.randomUUID()
     const sql = buildCreateSql({ id, ownerName: 'Ana', hash, createdAt: 123 })
@@ -169,5 +169,47 @@ describe('token script helpers', () => {
     expect(countReturnedRows(`⛅️ wrangler\n${unchanged}`)).toBe(0)
     expect(() => countReturnedRows('not json')).toThrow()
     expect(() => countReturnedRows('[{"success":false}]')).toThrow()
+  })
+})
+
+describe('tokens from before the rename', () => {
+  it('still work', async () => {
+    const token = `stet_${'a'.repeat(43)}`
+    const id = newId()
+    await db(env)
+      .insert(tokens)
+      .values({
+        id,
+        workspaceId: 'default',
+        ownerName: 'Early',
+        hash: await sha256Hex(token),
+        createdAt: 0,
+      })
+    expect(await verifyToken(env, `Bearer ${token}`)).toEqual({ tokenId: id, ownerName: 'Early' })
+  })
+})
+
+describe('/admin/projects', () => {
+  it('creates and lists projects with their setup, for token holders only', async () => {
+    const { token } = await createToken(env, 'Afnizar')
+    const send = (method: string, body?: unknown, auth = `Bearer ${token}`) =>
+      call('/admin/projects', {
+        method,
+        headers: { Authorization: auth, 'CF-Connecting-IP': crypto.randomUUID() },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    expect((await send('GET', undefined, 'Bearer nope')).status).toBe(401)
+    expect((await send('POST', { name: 'x' }, 'Bearer nope')).status).toBe(401)
+    expect((await send('POST', { name: ' ' })).status).toBe(400)
+
+    const made = await send('POST', { name: 'card', allowedOrigins: ['https://p.example.com'] })
+    expect(made.status).toBe(201)
+    const project = (await made.json()) as { id: string; key: string; reviewCode: string }
+    const listed = (await (await send('GET')).json()) as { projects: { id: string }[] }
+    expect(listed.projects.find((p) => p.id === project.id)).toMatchObject({
+      name: 'card',
+      key: project.key,
+      reviewParam: `?review=${project.reviewCode}`,
+    })
   })
 })

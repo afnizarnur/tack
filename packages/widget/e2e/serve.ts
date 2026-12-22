@@ -16,20 +16,20 @@ function projectKey(index: number) {
 const TEST_ID = /^[\w-]{1,60}$/
 
 function removeScript(params: URLSearchParams) {
-  const id = params.get('stet-remove') ?? ''
+  const id = params.get('tack-remove') ?? ''
   if (!TEST_ID.test(id)) return ''
   return `<script>document.querySelector('[data-testid="${id}"]')?.remove()</script>\n`
 }
 
 function loaderTag(params: URLSearchParams) {
-  const key = params.get('stet-key') ?? ''
+  const key = params.get('tack-key') ?? ''
   const attrs = [
     'src="http://localhost:8787/loader.js"',
-    `data-stet-key="${KEY.test(key) ? key : projectKey(0)}"`,
+    `data-tack-key="${KEY.test(key) ? key : projectKey(0)}"`,
   ]
-  if (params.get('stet-shortcut') === 'off') attrs.push('data-stet-shortcut="off"')
+  if (params.get('tack-shortcut') === 'off') attrs.push('data-tack-shortcut="off"')
   const tag = `<script ${attrs.join(' ')} defer></script>`
-  return params.get('stet-loaders') === '2' ? `${tag}\n${tag}` : tag
+  return params.get('tack-loaders') === '2' ? `${tag}\n${tag}` : tag
 }
 
 Bun.serve({

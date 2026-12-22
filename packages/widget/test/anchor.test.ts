@@ -1,4 +1,4 @@
-import type { Anchor } from '@stet/shared'
+import type { Anchor } from '@tack/shared'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { anchorTarget, buildAnchor } from '../src/anchor/build'
 import { identifies, resolveAnchor } from '../src/anchor/resolve'
@@ -26,15 +26,15 @@ function stubRect(el: Element, rect: Partial<DOMRect>) {
   } as DOMRect)
 }
 
-function mountStetRoot() {
-  const host = document.createElement('stet-root')
+function mountTackRoot() {
+  const host = document.createElement('tack-root')
   document.body.append(host)
   const shadow = host.attachShadow({ mode: 'open' })
   const inner = document.createElement('button')
   inner.textContent = 'Beta'
   shadow.append(inner)
   const light = document.createElement('button')
-  light.id = 'stet-light'
+  light.id = 'tack-light'
   light.textContent = 'Beta'
   host.append(light)
   return { host, inner, light }
@@ -47,9 +47,9 @@ describe('safeText', () => {
     expect(safeText(p)).toBe('a b c')
   })
 
-  test('is empty inside data-stet-ignore and for contenteditable content', () => {
+  test('is empty inside data-tack-ignore and for contenteditable content', () => {
     document.body.innerHTML =
-      '<div data-stet-ignore><p id="a">secret</p></div><div id="b" contenteditable>typed</div>'
+      '<div data-tack-ignore><p id="a">secret</p></div><div id="b" contenteditable>typed</div>'
     expect(safeText(document.querySelector('#a') as Element)).toBe('')
     expect(safeText(document.querySelector('#b') as Element)).toBe('')
   })
@@ -65,9 +65,9 @@ describe('anchor text is sanitised', () => {
   test('buildAnchor leaves out ignored content and resolveAnchor still matches among siblings', () => {
     document.body.innerHTML = `
       <ul id="l">
-        <li class="card">Alpha <span data-stet-ignore>0xAAA</span></li>
-        <li class="card">Beta <span data-stet-ignore>0xBBB</span></li>
-        <li class="card">Gamma <span data-stet-ignore>0xCCC</span></li>
+        <li class="card">Alpha <span data-tack-ignore>0xAAA</span></li>
+        <li class="card">Beta <span data-tack-ignore>0xBBB</span></li>
+        <li class="card">Gamma <span data-tack-ignore>0xCCC</span></li>
       </ul>`
     const cards = Array.from(document.querySelectorAll('.card'))
     for (const card of cards) stubRect(card, { width: 10, height: 10 })
@@ -129,9 +129,9 @@ describe('selectorFor', () => {
     expect(selectorFor(document.querySelector('p') as Element)).toBe('[data-testid="intro"]')
   })
 
-  test('prefers data-stet-id over data-testid over data-id', () => {
-    document.body.innerHTML = '<p data-id="c" data-testid="b" data-stet-id="a">x</p>'
-    expect(selectorFor(document.querySelector('p') as Element)).toBe('[data-stet-id="a"]')
+  test('prefers data-tack-id over data-testid over data-id', () => {
+    document.body.innerHTML = '<p data-id="c" data-testid="b" data-tack-id="a">x</p>'
+    expect(selectorFor(document.querySelector('p') as Element)).toBe('[data-tack-id="a"]')
   })
 
   test('paths from the nearest ancestor that has a stable attribute', () => {
@@ -180,8 +180,8 @@ describe('selectorFor', () => {
     expect(selectorFor(document.body)).toBe('body')
   })
 
-  test('returns an empty string inside stet-root', () => {
-    const { host, inner, light } = mountStetRoot()
+  test('returns an empty string inside tack-root', () => {
+    const { host, inner, light } = mountTackRoot()
     expect(selectorFor(host)).toBe('')
     expect(selectorFor(inner)).toBe('')
     expect(selectorFor(light)).toBe('')
@@ -207,9 +207,9 @@ describe('selectorFor', () => {
 })
 
 describe('stableIdFor', () => {
-  test('prefers data-stet-id, then data-testid, then data-id, then a clean id', () => {
+  test('prefers data-tack-id, then data-testid, then data-id, then a clean id', () => {
     document.body.innerHTML =
-      '<a id="x1" data-id="c" data-testid="b" data-stet-id="a"></a><b id="plain" data-id="c"></b><i id="plain2"></i>'
+      '<a id="x1" data-id="c" data-testid="b" data-tack-id="a"></a><b id="plain" data-id="c"></b><i id="plain2"></i>'
     const [a, b, i] = Array.from(document.body.children)
     expect(stableIdFor(a)).toBe('a')
     expect(stableIdFor(b)).toBe('c')
@@ -235,9 +235,9 @@ describe('stableIdFor', () => {
 
   test('ignores a value over 200 characters and tries the next attribute', () => {
     const long = 'a'.repeat(201)
-    document.body.innerHTML = `<p data-stet-id="${long}" data-testid="ok">x</p>`
+    document.body.innerHTML = `<p data-tack-id="${long}" data-testid="ok">x</p>`
     expect(stableIdFor(document.querySelector('p') as Element)).toBe('ok')
-    document.body.innerHTML = `<p data-stet-id="${'a'.repeat(200)}">x</p>`
+    document.body.innerHTML = `<p data-tack-id="${'a'.repeat(200)}">x</p>`
     expect(stableIdFor(document.querySelector('p') as Element)).toHaveLength(200)
   })
 })
@@ -256,7 +256,7 @@ describe('buildAnchor', () => {
   })
 
   test('records the stable id of the element itself, never an ancestor', () => {
-    document.body.innerHTML = '<div data-testid="outer"><p data-stet-id="inner">x</p><b>y</b></div>'
+    document.body.innerHTML = '<div data-testid="outer"><p data-tack-id="inner">x</p><b>y</b></div>'
     expect(buildAnchor(document.querySelector('p') as Element, 0, 0).stableId).toBe('inner')
     expect(buildAnchor(document.querySelector('b') as Element, 0, 0).stableId).toBeUndefined()
   })
@@ -289,9 +289,9 @@ describe('buildAnchor', () => {
     expect(buildAnchor(h1, 40, 40)).toMatchObject({ offsetX: 50, offsetY: 50 })
   })
 
-  test('index ignores matching elements inside stet-root', () => {
+  test('index ignores matching elements inside tack-root', () => {
     document.body.innerHTML = '<p data-testid="dup">one</p>'
-    const host = document.createElement('stet-root')
+    const host = document.createElement('tack-root')
     const ghost = document.createElement('p')
     ghost.setAttribute('data-testid', 'dup')
     ghost.textContent = 'ghost'
@@ -311,20 +311,20 @@ describe('buildAnchor', () => {
   })
 })
 
-describe('anchors inside data-stet-ignore', () => {
+describe('anchors inside data-tack-ignore', () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <main id="account">
-        <section data-stet-ignore id="wallet-0xabc">
+        <section data-tack-ignore id="wallet-0xabc">
           <p data-testid="balance-0xabc">Balance</p>
-          <span id="secret-1" data-id="row-9" data-stet-id="keep-9">0xABCDEF</span>
+          <span id="secret-1" data-id="row-9" data-tack-id="keep-9">0xABCDEF</span>
         </section>
       </main>`
   })
 
   test('isIgnored covers the marked element and everything inside it', () => {
-    document.body.insertAdjacentHTML('beforeend', '<div DATA-STET-IGNORE><b>x</b></div><i>y</i>')
-    expect(isIgnored(document.querySelector('[data-stet-ignore]') as Element)).toBe(true)
+    document.body.insertAdjacentHTML('beforeend', '<div DATA-TACK-IGNORE><b>x</b></div><i>y</i>')
+    expect(isIgnored(document.querySelector('[data-tack-ignore]') as Element)).toBe(true)
     expect(isIgnored(document.querySelector('#secret-1') as Element)).toBe(true)
     expect(isIgnored(document.querySelector('b') as Element)).toBe(true)
     expect(isIgnored(document.querySelector('i') as Element)).toBe(false)
@@ -353,7 +353,7 @@ describe('anchors inside data-stet-ignore', () => {
   })
 
   test('falls back to a path from body when no outer anchor exists', () => {
-    document.body.innerHTML = '<div><div data-stet-ignore id="x1"><b id="x2">0x1</b></div></div>'
+    document.body.innerHTML = '<div><div data-tack-ignore id="x1"><b id="x2">0x1</b></div></div>'
     const el = document.querySelector('b') as Element
     const anchor = buildAnchor(el, 0, 0)
     expect(anchor.selector).toBe(
@@ -491,7 +491,7 @@ describe('resolveAnchor', () => {
   })
 
   test('the stable id fallback finds the element after its path changed', () => {
-    document.body.innerHTML = '<section><p data-stet-id="hero">x</p></section>'
+    document.body.innerHTML = '<section><p data-tack-id="hero">x</p></section>'
     const p = document.querySelector('p') as Element
     stubRect(p, { width: 10, height: 10 })
     const a = buildAnchor(p, 1, 1)
@@ -503,7 +503,7 @@ describe('resolveAnchor', () => {
     expect(document.querySelector(a.selector)).toBe(p)
     wrapper.remove()
     const moved = document.createElement('div')
-    moved.innerHTML = '<article><main><p data-stet-id="hero">x</p></main></article>'
+    moved.innerHTML = '<article><main><p data-tack-id="hero">x</p></main></article>'
     document.body.append(moved)
     const newP = moved.querySelector('p')
     expect(resolveAnchor({ ...a, selector: 'section > p' }, document)).toBe(newP)
@@ -516,7 +516,7 @@ describe('resolveAnchor', () => {
       <p data-id="k" id="second">3</p>`
     const anchor = { selector: 'nope', stableId: 'k', text: '', offsetX: 0, offsetY: 0 }
     expect(resolveAnchor(anchor, document)?.id).toBe('second')
-    document.body.innerHTML = '<p data-stet-id="k">1</p><p id="k">2</p>'
+    document.body.innerHTML = '<p data-tack-id="k">1</p><p id="k">2</p>'
     expect(resolveAnchor(anchor, document)?.textContent).toBe('1')
     document.body.innerHTML = '<p id="k">2</p>'
     expect(resolveAnchor(anchor, document)?.textContent).toBe('2')
@@ -540,14 +540,14 @@ describe('resolveAnchor', () => {
     expect(resolveAnchor(a, document)).toBe(deep)
   })
 
-  test('never returns elements inside stet-root', () => {
+  test('never returns elements inside tack-root', () => {
     document.body.innerHTML = '<button data-testid="b">Beta</button>'
-    const { host, inner, light } = mountStetRoot()
+    const { host, inner, light } = mountTackRoot()
     light.setAttribute('data-testid', 'b')
     inner.setAttribute('data-testid', 'b')
     const real = document.querySelector('body > button') as Element
     expect(
-      resolveAnchor({ selector: '#stet-light', text: 'Beta', offsetX: 0, offsetY: 0 }, document),
+      resolveAnchor({ selector: '#tack-light', text: 'Beta', offsetX: 0, offsetY: 0 }, document),
     ).toBeNull()
     expect(
       resolveAnchor(
@@ -557,7 +557,7 @@ describe('resolveAnchor', () => {
     ).toBe(real)
     expect(
       resolveAnchor(
-        { selector: 'nope', stableId: 'stet-light', text: '', offsetX: 0, offsetY: 0 },
+        { selector: 'nope', stableId: 'tack-light', text: '', offsetX: 0, offsetY: 0 },
         document,
       ),
     ).toBeNull()
@@ -615,10 +615,10 @@ describe('hardening', () => {
     expect(resolveAnchor(buildAnchor(deep, 0, 0), document)).toBe(host)
   })
 
-  test('anchorTarget leaves normal and stet-root elements alone', () => {
+  test('anchorTarget leaves normal and tack-root elements alone', () => {
     const li = document.querySelector('li') as Element
     expect(anchorTarget(li)).toBe(li)
-    const { inner, host } = mountStetRoot()
+    const { inner, host } = mountTackRoot()
     expect(anchorTarget(inner)).toBe(inner)
     expect(anchorTarget(host)).toBe(host)
   })

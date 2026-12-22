@@ -1,4 +1,4 @@
-import type { ThreadSummary } from '@stet/shared'
+import type { ThreadSummary } from '@tack/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Config } from '../config'
 import { startDialogWatch } from '../dialogs'

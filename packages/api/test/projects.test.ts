@@ -26,8 +26,8 @@ describe('project services', () => {
       ).status,
     ).toBe(401)
     expect((await call('/v1/boot', { headers: headersFor(rotated, { origin }) })).status).toBe(200)
-    expect(projectSetup(rotated, 'https://stet.example.workers.dev')).toEqual({
-      snippet: `<script src="https://stet.example.workers.dev/loader.js" data-stet-key="${rotated.key}" defer></script>`,
+    expect(projectSetup(rotated, 'https://tack.example.workers.dev')).toEqual({
+      snippet: `<script src="https://tack.example.workers.dev/loader.js" data-tack-key="${rotated.key}" defer></script>`,
       reviewParam: `?review=${rotated.reviewCode}`,
     })
   })

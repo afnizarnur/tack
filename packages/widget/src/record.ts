@@ -1,4 +1,4 @@
-import type { ElementRecord } from '@stet/shared'
+import type { ElementRecord } from '@tack/shared'
 import { anchorTarget } from './anchor/build'
 import { clipText, sanitizedClone, textOf } from './sanitize'
 

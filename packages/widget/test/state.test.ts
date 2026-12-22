@@ -1,4 +1,4 @@
-import type { ThreadDetail } from '@stet/shared'
+import type { ThreadDetail } from '@tack/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
 import { createState, pageUrlFor, saveErrorText, type ThreadApi } from '../src/state'

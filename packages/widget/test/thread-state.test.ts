@@ -1,4 +1,4 @@
-import type { Comment, ThreadDetail } from '@stet/shared'
+import type { Comment, ThreadDetail } from '@tack/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
 import { createState, type ThreadApi } from '../src/state'

@@ -1,5 +1,5 @@
-import type { Comment, ReactionEmoji, ReactionSummary, ThreadSummary } from '@stet/shared'
-import { REACTIONS } from '@stet/shared/reaction-list'
+import type { Comment, ReactionEmoji, ReactionSummary, ThreadSummary } from '@tack/shared'
+import { REACTIONS } from '@tack/shared/reaction-list'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
@@ -319,7 +319,7 @@ export const ListView = memo(function ListView({
           <CloseButton onClose={onClose} />
         </span>
       </div>
-      <ul class="thread-list" ref={viewRef} data-stet-scroll>
+      <ul class="thread-list" ref={viewRef} data-tack-scroll>
         {summaries.map((thread) => {
           const first = details[thread.id]?.comments[0]
           const failedHere = failed.includes(thread.id)
@@ -618,7 +618,7 @@ export const ThreadView = memo(function ThreadView({
         />
       )}
       {lead}
-      <div class="thread-scroll" ref={scrollRef} aria-busy={!detail} data-stet-scroll>
+      <div class="thread-scroll" ref={scrollRef} aria-busy={!detail} data-tack-scroll>
         {detail?.comments.map((comment) => (
           <CommentRow
             key={comment.id}

@@ -52,7 +52,7 @@ function shown(el: Element): boolean {
 
 export function trapDialog(doc: ParentNode): Element | null {
   const found = Array.from(doc.querySelectorAll(TRAPS)).filter(
-    (el) => el.localName !== 'stet-root' && !isInert(el) && shown(el),
+    (el) => el.localName !== 'tack-root' && !isInert(el) && shown(el),
   )
   return found[found.length - 1] ?? null
 }

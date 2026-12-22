@@ -59,7 +59,7 @@ describe('shortcutAction', () => {
   })
 
   it('looks through shadow roots to the real target', () => {
-    const host = document.createElement('stet-root')
+    const host = document.createElement('tack-root')
     document.body.append(host)
     const root = host.attachShadow({ mode: 'open' })
     root.innerHTML = '<textarea></textarea><button type="button">b</button>'
@@ -98,7 +98,7 @@ describe('Escape from the page', () => {
     const input = document.createElement('input')
     document.body.append(input)
     expect(pageEscape(press(input, { key: 'Escape' }))).toBe(false)
-    const host = document.createElement('stet-root')
+    const host = document.createElement('tack-root')
     const inner = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('button'))
     document.body.append(host)
     expect(pageEscape(press(inner, { key: 'Escape' }))).toBe(false)

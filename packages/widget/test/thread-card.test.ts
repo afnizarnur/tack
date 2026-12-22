@@ -1,4 +1,4 @@
-import type { Comment } from '@stet/shared'
+import type { Comment } from '@tack/shared'
 import { type ComponentChild, h, render } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Avatar } from '../src/people'

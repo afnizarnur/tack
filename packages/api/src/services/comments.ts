@@ -1,4 +1,4 @@
-import type { Comment } from '@stet/shared'
+import type { Comment } from '@tack/shared'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { comments, events, threads } from '../db/schema'

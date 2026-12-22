@@ -7,7 +7,7 @@ import {
   type Thread,
   type ThreadDetail,
   type ThreadSummary,
-} from '@stet/shared'
+} from '@tack/shared'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { db } from '../db/client'

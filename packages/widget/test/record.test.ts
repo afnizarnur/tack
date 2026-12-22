@@ -19,7 +19,7 @@ describe('buildRecord', () => {
         <label>Email <input name="email" value="a@b.co"></label>
         <input type="password" value="hunter2">
         <textarea>secret note</textarea>
-        <div data-stet-ignore><span>0xABCDEF wallet</span></div>
+        <div data-tack-ignore><span>0xABCDEF wallet</span></div>
         <button onclick="x()">Send</button>
         <script>var t = 1</script>
       </form>`
@@ -85,8 +85,8 @@ describe('buildRecord', () => {
     expect(r).toEqual({ text: '', values: {}, markup: '<input></input>' })
   })
 
-  test('an element inside a data-stet-ignore ancestor gives an empty record', () => {
-    const el = mount('<section data-stet-ignore><p id="x">0xABCDEF</p></section>')
+  test('an element inside a data-tack-ignore ancestor gives an empty record', () => {
+    const el = mount('<section data-tack-ignore><p id="x">0xABCDEF</p></section>')
     expect(buildRecord(el.querySelector('#x') as Element)).toEqual({
       text: '',
       values: {},
@@ -94,8 +94,8 @@ describe('buildRecord', () => {
     })
   })
 
-  test('the commented element itself marked data-stet-ignore gives an empty record', () => {
-    const el = mount('<section id="x" data-stet-ignore class="a">0xABCDEF</section>')
+  test('the commented element itself marked data-tack-ignore gives an empty record', () => {
+    const el = mount('<section id="x" data-tack-ignore class="a">0xABCDEF</section>')
     expect(buildRecord(el.querySelector('#x') as Element)).toEqual({
       text: '',
       values: {},
@@ -103,8 +103,8 @@ describe('buildRecord', () => {
     })
   })
 
-  test('a nested data-stet-ignore keeps its tag and loses content and attributes', () => {
-    const el = mount('<div data-stet-ignore class="wallet" id="w"><b>0xABCDEF</b></div><p>ok</p>')
+  test('a nested data-tack-ignore keeps its tag and loses content and attributes', () => {
+    const el = mount('<div data-tack-ignore class="wallet" id="w"><b>0xABCDEF</b></div><p>ok</p>')
     const r = buildRecord(el)
     expect(r.markup).toContain('<div></div>')
     expect(r.markup).not.toContain('wallet')
@@ -530,9 +530,9 @@ describe('buildRecord editable regions and urls', () => {
     expect(buildRecord(el.querySelector('#t') as Element).text).toBe('plain text')
   })
 
-  test('an ancestor with an odd-cased data-stet-ignore gives the ignore record', () => {
+  test('an ancestor with an odd-cased data-tack-ignore gives the ignore record', () => {
     const el = mount('<section id="s"><p id="t">0xABCDEF</p></section>')
-    el.querySelector('#s')?.setAttributeNS(null, 'DATA-STET-IGNORE', '')
+    el.querySelector('#s')?.setAttributeNS(null, 'DATA-TACK-IGNORE', '')
     expect(buildRecord(el.querySelector('#t') as Element)).toEqual({
       text: '',
       values: {},

@@ -1,9 +1,9 @@
-import type { Anchor } from '@stet/shared'
+import type { Anchor } from '@tack/shared'
 import { isIgnored, safeText } from '../sanitize'
-import { isInsideStetRoot, queryAll, selectorFor, stableIdFor } from './selector'
+import { isInsideTackRoot, queryAll, selectorFor, stableIdFor } from './selector'
 
 export function anchorTarget(el: Element): Element {
-  if (isInsideStetRoot(el)) return el
+  if (isInsideTackRoot(el)) return el
   let target = el
   let root = target.getRootNode()
   while (root instanceof ShadowRoot) {

@@ -1,14 +1,16 @@
 {
-  "name": "stet",
+  "name": "tack",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "tack.afnizarnur.com", "custom_domain": true }],
+  "workers_dev": false,
   "assets": { "directory": "../widget/dist" },
   "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "stet",
-      "database_id": "ed04ff88-bb18-4d4c-8dd4-20612a177756",
+      "database_name": "tack",
+      "database_id": "32aba6f4-14d0-425d-8345-0e149ce2fe0b",
       "migrations_dir": "migrations"
     }
   ],

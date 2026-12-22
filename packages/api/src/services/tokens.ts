@@ -5,6 +5,8 @@ import type { Env } from '../env'
 import { invalidInput } from '../lib/errors'
 import { newId, newToken, sha256Hex } from '../lib/ids'
 
+const TOKEN_PREFIX = /^(tack|stet)_/
+
 export type VerifiedToken = { tokenId: string; ownerName: string }
 
 export async function createToken(
@@ -37,7 +39,7 @@ export async function revokeToken(env: Env, id: string): Promise<void> {
 export async function verifyToken(env: Env, bearer: string): Promise<VerifiedToken | null> {
   const match = /^bearer +(\S+)$/i.exec(bearer.trim())
   const presented = match?.[1]
-  if (!presented?.startsWith('stet_')) return null
+  if (!presented || !TOKEN_PREFIX.test(presented)) return null
   const rows = await db(env)
     .select()
     .from(tokens)

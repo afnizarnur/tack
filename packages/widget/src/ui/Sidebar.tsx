@@ -1,4 +1,4 @@
-import type { ThreadSummary } from '@stet/shared'
+import type { ThreadSummary } from '@tack/shared'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
@@ -293,7 +293,7 @@ function StatusControl({ state, counts }: { state: State; counts: Record<ListSta
         <label key={s.value} class="segment">
           <input
             type="radio"
-            name="stet-list-status"
+            name="tack-list-status"
             value={s.value}
             checked={current === s.value}
             onChange={() => state.setListStatus(s.value)}
@@ -566,7 +566,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
               <CloseButton onClose={closeList} />
             </span>
           </div>
-          <div class="list-scroll" ref={scrollRef} data-stet-scroll>
+          <div class="list-scroll" ref={scrollRef} data-tack-scroll>
             {body}
           </div>
           {state.name.value !== null && <NameRow state={state} name={state.name.value} />}

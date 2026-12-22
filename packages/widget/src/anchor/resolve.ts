@@ -1,4 +1,4 @@
-import type { Anchor } from '@stet/shared'
+import type { Anchor } from '@tack/shared'
 import { clipText, safeText } from '../sanitize'
 import { isOwnSelector, queryAll, STABLE_ATTRIBUTES } from './selector'
 
