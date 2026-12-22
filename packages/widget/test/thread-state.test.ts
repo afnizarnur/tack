@@ -1,0 +1,528 @@
+import type { Comment, ThreadDetail } from '@stet/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../src/api'
+import { createState, type ThreadApi } from '../src/state'
+import { seen, name as storedName } from '../src/storage'
+
+afterEach(() => {
+  localStorage.clear()
+  vi.restoreAllMocks()
+})
+
+const ann = { id: 'a1', name: 'Ann', isAgent: false }
+const ben = { id: 'b1', name: 'Ben', isAgent: false }
+
+function comment(overrides: Partial<Comment> = {}): Comment {
+  return {
+    id: 'c1',
+    threadId: 't1',
+    author: ann,
+    body: 'First',
+    createdAt: 10,
+    editedAt: null,
+    mine: false,
+    reactions: [],
+    ...overrides,
+  }
+}
+
+function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
+  return {
+    id: 't1',
+    pagePath: '/',
+    pageUrl: 'http://localhost:3000/',
+    anchor: { selector: 'h1', text: '', index: 0, offsetX: 50, offsetY: 50 },
+    element: { text: '', values: {}, markup: '' },
+    viewport: { width: 1024, height: 768 },
+    size: 'desktop',
+    theme: 'light',
+    deployVersion: null,
+    kind: null,
+    status: 'open',
+    createdBy: ann,
+    createdAt: 10,
+    resolvedBy: null,
+    resolvedAt: null,
+    resolvedVersion: null,
+    resolvedChanges: null,
+    commentCount: 1,
+    lastActivityAt: 10,
+    comments: [comment()],
+    events: [{ id: 'e1', type: 'created', actor: ann, createdAt: 10 }],
+    ...overrides,
+  }
+}
+
+function summary(thread: ThreadDetail) {
+  const { comments: _c, events: _e, element, ...rest } = thread
+  return { ...rest, element: { text: element.text, values: element.values } }
+}
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  let reject: (error: unknown) => void = () => {}
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function setup(overrides: Partial<Record<keyof ThreadApi, ReturnType<typeof vi.fn>>> = {}) {
+  const threads: Record<string, ThreadDetail> = { t1: detail(), t2: detail({ id: 't2' }) }
+  const api = {
+    getThread: vi.fn(async (id: string) => {
+      const found = threads[id]
+      if (!found) throw new ApiError(404, 'not_found')
+      return found
+    }),
+    reply: vi.fn(async (_id: string, body: string) =>
+      comment({ id: 'c2', author: ben, body, createdAt: 50, mine: true }),
+    ),
+    editComment: vi.fn(),
+    deleteComment: vi.fn(),
+    deleteThread: vi.fn(async () => undefined),
+    resolve: vi.fn(async () =>
+      detail({ status: 'resolved', resolvedBy: ben, resolvedAt: 60, lastActivityAt: 60 }),
+    ),
+    reopen: vi.fn(),
+    react: vi.fn(),
+    createThread: vi.fn(),
+    ...overrides,
+  }
+  const state = createState()
+  state.attach(api as unknown as ThreadApi, null, 'pk_test')
+  state.threads.value = [summary(threads.t1), summary(threads.t2)]
+  return { state, api, threads }
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('opening and closing', () => {
+  it('opens a thread, loads it and marks it seen', async () => {
+    const { state, api } = setup()
+    state.pinClick(['t1'])
+    expect(state.openThreadId.value).toBe('t1')
+    await flush()
+    expect(api.getThread).toHaveBeenCalledWith('t1')
+    expect(state.openDetail.value?.comments).toHaveLength(1)
+    expect(seen('pk_test')).toEqual({ t1: 10 })
+  })
+
+  it('closes on a second click of the same pin and returns focus to it', async () => {
+    const { state } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    state.pinClick(['t1'])
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.openDetail.value).toBeNull()
+    expect(state.focusRequest.value).toEqual({ kind: 'pin', id: 't1' })
+  })
+
+  it('switches threads and ignores a late load for the first', async () => {
+    const slow = deferred<ThreadDetail>()
+    const { state, api } = setup()
+    api.getThread.mockImplementationOnce(() => slow.promise)
+    state.pinClick(['t1'])
+    state.pinClick(['t2'])
+    await flush()
+    slow.resolve(detail({ comments: [comment({ body: 'late' })] }))
+    await flush()
+    expect(state.openThreadId.value).toBe('t2')
+    expect(state.openDetail.value?.id).toBe('t2')
+  })
+
+  it('lists a cluster, opens one thread and goes back', async () => {
+    const { state } = setup()
+    state.pinClick(['t1', 't2'])
+    expect(state.openCluster.value).toEqual(['t1', 't2'])
+    expect(state.openThreadId.value).toBeNull()
+    await flush()
+    expect(Object.keys(state.listDetails.value).sort()).toEqual(['t1', 't2'])
+    state.open('t2')
+    expect(state.openCluster.value).toEqual(['t1', 't2'])
+    expect(state.openDetail.value?.id).toBe('t2')
+    state.back()
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.openCluster.value).toEqual(['t1', 't2'])
+    state.pinClick(['t2', 't1'])
+    expect(state.openCluster.value).toBeNull()
+  })
+
+  it('closes when comment mode starts', async () => {
+    const { state } = setup()
+    state.pinClick(['t1'])
+    state.toggleMode()
+    expect(state.mode.value).toBe('comment')
+    expect(state.openThreadId.value).toBeNull()
+  })
+
+  it('removes a thread that was deleted elsewhere and closes the card', async () => {
+    const { state, threads } = setup()
+    delete threads.t1
+    state.pinClick(['t1'])
+    await flush()
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.threads.value.map((t) => t.id)).toEqual(['t2'])
+    expect(state.threadError.value).toBeNull()
+  })
+})
+
+describe('actions', () => {
+  it('maps every card action failure through saveErrorText', async () => {
+    const refused = () =>
+      vi.fn(async () => {
+        throw new ApiError(429, 'rate_limited')
+      })
+    const { state } = setup({
+      reply: refused(),
+      editComment: refused(),
+      deleteComment: refused(),
+      deleteThread: refused(),
+      resolve: refused(),
+      reopen: refused(),
+    })
+    state.pinClick(['t1'])
+    await flush()
+    const runs = [
+      () => state.reply('Agree', 'Ben'),
+      () => state.editComment('c1', 'Changed'),
+      () => state.deleteComment('c1'),
+      () => state.deleteThread(),
+      () => state.resolve('Ben'),
+      () => state.reopen('Ben'),
+    ]
+    for (const run of runs) {
+      expect(await run()).toBe(false)
+      expect(state.threadError.value).toBe('Too many changes at once. Try again in a minute.')
+    }
+  })
+
+  it('replies, updates the summary and saves the name after success', async () => {
+    const { state, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.reply('  Agree ', ' Ben ')).toBe(true)
+    expect(api.reply).toHaveBeenCalledWith('t1', 'Agree', 'Ben')
+    expect(state.openDetail.value?.comments.map((c) => c.body)).toEqual(['First', 'Agree'])
+    expect(state.openDetail.value?.events.map((e) => e.type)).toEqual(['created', 'replied'])
+    expect(state.threads.value[0]).toMatchObject({ commentCount: 2, lastActivityAt: 50 })
+    expect(storedName()).toBe('Ben')
+    expect(state.name.value).toBe('Ben')
+    expect(state.me.value).toEqual({ id: 'b1', name: 'Ben' })
+    expect(seen('pk_test').t1).toBe(50)
+  })
+
+  it('shows the error line and saves no name when a reply fails', async () => {
+    const { state } = setup({
+      reply: vi.fn(async () => {
+        throw new ApiError(0, 'network')
+      }),
+    })
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.reply('Agree', 'Ben')).toBe(false)
+    expect(state.threadError.value).toBe("Couldn't save. Try again.")
+    expect(state.threadBusy.value).toBe(false)
+    expect(state.name.value).toBeNull()
+    expect(state.openThreadId.value).toBe('t1')
+  })
+
+  it('runs one action at a time', async () => {
+    const slow = deferred<Comment>()
+    const { state, api } = setup()
+    api.reply.mockImplementationOnce(() => slow.promise)
+    state.pinClick(['t1'])
+    await flush()
+    const first = state.reply('One', 'Ben')
+    expect(await state.reply('Two', 'Ben')).toBe(false)
+    expect(await state.resolve('Ben')).toBe(false)
+    slow.resolve(comment({ id: 'c2', author: ben, body: 'One', createdAt: 40 }))
+    expect(await first).toBe(true)
+    expect(api.reply).toHaveBeenCalledTimes(1)
+    expect(api.resolve).not.toHaveBeenCalled()
+  })
+
+  it('ignores a late reply result once the card moved to another thread', async () => {
+    const slow = deferred<Comment>()
+    const { state, api } = setup()
+    api.reply.mockImplementationOnce(() => slow.promise)
+    state.pinClick(['t1'])
+    await flush()
+    const pending = state.reply('One', 'Ben')
+    state.pinClick(['t2'])
+    await flush()
+    slow.resolve(comment({ id: 'c2', author: ben, body: 'One', createdAt: 40 }))
+    await pending
+    expect(state.openDetail.value?.id).toBe('t2')
+    expect(state.openDetail.value?.comments).toHaveLength(1)
+    expect(state.threads.value.find((t) => t.id === 't1')?.commentCount).toBe(2)
+  })
+
+  it('resolving closes the card and marks the summary resolved', async () => {
+    const { state, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.resolve('Ben')).toBe(true)
+    expect(api.resolve).toHaveBeenCalledWith('t1', 'Ben')
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.threads.value[0]).toMatchObject({ status: 'resolved', resolvedBy: ben })
+    expect(seen('pk_test').t1).toBe(60)
+  })
+
+  it('a 409 on resolve refetches and shows the real state', async () => {
+    const { state, threads } = setup({
+      resolve: vi.fn(async () => {
+        throw new ApiError(409, 'already_resolved')
+      }),
+    })
+    state.pinClick(['t1'])
+    await flush()
+    threads.t1 = detail({ status: 'resolved', resolvedBy: ann })
+    expect(await state.resolve(null)).toBe(false)
+    expect(state.openThreadId.value).toBe('t1')
+    expect(state.openDetail.value?.status).toBe('resolved')
+    expect(state.threads.value[0].status).toBe('resolved')
+    expect(state.threadError.value).toBeNull()
+  })
+
+  it('a 404 on reply closes the card and removes the thread', async () => {
+    const { state, threads } = setup({
+      reply: vi.fn(async () => {
+        throw new ApiError(404, 'not_found')
+      }),
+    })
+    state.pinClick(['t1'])
+    await flush()
+    delete threads.t1
+    expect(await state.reply('Agree', 'Ben')).toBe(false)
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.threads.value.map((t) => t.id)).toEqual(['t2'])
+    expect(state.threadError.value).toBeNull()
+  })
+
+  it('deleting a thread removes it and closes the card', async () => {
+    const { state, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.deleteThread()).toBe(true)
+    expect(api.deleteThread).toHaveBeenCalledWith('t1')
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.threads.value.map((t) => t.id)).toEqual(['t2'])
+  })
+})
+
+describe('reactions', () => {
+  const thumbs = (count: number, mine: boolean, names: string[]) => ({
+    emoji: '👍' as const,
+    count,
+    mine,
+    names,
+  })
+
+  it('shows the change at once and keeps the server result', async () => {
+    const slow = deferred<Comment>()
+    const { state, api } = setup({ react: vi.fn(() => slow.promise) })
+    state.name.value = 'Ben'
+    state.pinClick(['t1'])
+    await flush()
+    const pending = state.react('c1', '👍', null)
+    expect(state.openDetail.value?.comments[0].reactions).toEqual([thumbs(1, true, ['Ben'])])
+    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(api.react).toHaveBeenCalledTimes(1)
+    expect(api.react).toHaveBeenCalledWith('c1', '👍', true, 'Ben')
+    slow.resolve(comment({ reactions: [thumbs(2, true, ['Ann', 'Ben'])] }))
+    expect(await pending).toBe(true)
+    expect(state.openDetail.value?.comments[0].reactions).toEqual([thumbs(2, true, ['Ann', 'Ben'])])
+  })
+
+  it('names the address when a reaction is refused for its origin', async () => {
+    const { state } = setup({
+      react: vi.fn(async () => {
+        throw new ApiError(403, 'origin_not_allowed')
+      }),
+    })
+    state.name.value = 'Ben'
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(state.threadError.value).toContain(`add ${location.origin} to the project`)
+  })
+
+  it('rolls back and shows the error line when the request fails', async () => {
+    const { state } = setup({
+      react: vi.fn(async () => {
+        throw new ApiError(500, 'internal_error')
+      }),
+    })
+    state.name.value = 'Ben'
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(state.openDetail.value?.comments[0].reactions).toEqual([])
+    expect(state.threadError.value).toBe("Couldn't save. Try again.")
+  })
+
+  it('takes a reaction back without a name', async () => {
+    const { state, api, threads } = setup({
+      react: vi.fn(async () => comment({ reactions: [] })),
+    })
+    threads.t1 = detail({ comments: [comment({ reactions: [thumbs(1, true, ['Ben'])] })] })
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.react('c1', '👍', null)).toBe(true)
+    expect(api.react).toHaveBeenCalledWith('c1', '👍', false, undefined)
+    expect(state.openDetail.value?.comments[0].reactions).toEqual([])
+  })
+
+  it('sends nothing for a first reaction with no name at all', async () => {
+    const { state, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(api.react).not.toHaveBeenCalled()
+  })
+})
+
+describe('drafts in state', () => {
+  it('keeps a reply across close and switching threads', async () => {
+    const { state } = setup()
+    state.pinClick(['t1'])
+    state.setReply('t1', 'Half written')
+    state.pinClick(['t1'])
+    state.pinClick(['t2'])
+    state.toggleMode()
+    expect(state.drafts.value.t1.reply).toBe('Half written')
+    expect(state.drafts.value.t2).toBeUndefined()
+  })
+
+  it('clears the sent reply but keeps text typed during the request', async () => {
+    const slow = deferred<Comment>()
+    const { state, api } = setup()
+    api.reply.mockImplementationOnce(() => slow.promise)
+    state.pinClick(['t1'])
+    await flush()
+    state.setReply('t1', 'First')
+    const sending = state.reply('First', 'Ben')
+    state.setReply('t1', 'First, and more')
+    slow.resolve(comment({ id: 'c2', author: ben, body: 'First', createdAt: 40 }))
+    expect(await sending).toBe(true)
+    expect(state.drafts.value.t1.reply).toBe('First, and more')
+    state.setReply('t1', 'Second')
+    expect(await state.reply('Second', 'Ben')).toBe(true)
+    expect(state.drafts.value.t1).toBeUndefined()
+  })
+
+  it('keeps the reply after a failed send and after resolving', async () => {
+    const { state, api } = setup()
+    api.reply.mockRejectedValueOnce(new ApiError(0, 'network'))
+    state.pinClick(['t1'])
+    await flush()
+    state.setReply('t1', 'Keep me')
+    expect(await state.reply('Keep me', 'Ben')).toBe(false)
+    expect(await state.resolve('Ben')).toBe(true)
+    expect(state.drafts.value.t1.reply).toBe('Keep me')
+  })
+
+  it('drops an edit whose comment disappeared', async () => {
+    const { state, threads, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    state.setEditing('t1', { commentId: 'c1', text: 'Edited' })
+    threads.t1 = detail({ comments: [comment({ id: 'c5' })] })
+    api.deleteComment.mockResolvedValueOnce(undefined)
+    expect(await state.deleteComment('c1')).toBe(true)
+    expect(state.drafts.value.t1).toBeUndefined()
+  })
+
+  it('forgets the drafts of a thread that is gone', async () => {
+    const { state, threads } = setup()
+    state.setReply('t1', 'Hello')
+    delete threads.t1
+    state.pinClick(['t1'])
+    await flush()
+    expect(state.drafts.value.t1).toBeUndefined()
+  })
+})
+
+describe('deleting the last comment', () => {
+  it('removes the thread, closes the card and focuses the launcher', async () => {
+    const { state, threads, api } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    api.deleteComment.mockImplementationOnce(async () => {
+      delete threads.t1
+    })
+    expect(await state.deleteComment('c1')).toBe(true)
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.threads.value.map((t) => t.id)).toEqual(['t2'])
+    expect(state.focusRequest.value).toEqual({ kind: 'launcher' })
+  })
+})
+
+describe('cluster list failures', () => {
+  it('fills a row whose fetch returns after the cluster was closed and reopened', async () => {
+    const { state, api, threads } = setup()
+    const slow = deferred<ThreadDetail>()
+    api.getThread.mockImplementation(async (id: string) =>
+      id === 't1' ? slow.promise : threads[id],
+    )
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.close()
+    state.pinClick(['t1', 't2'])
+    await flush()
+    expect(api.getThread.mock.calls.filter(([id]) => id === 't1')).toHaveLength(1)
+    expect(state.listDetails.value.t1).toBeUndefined()
+    slow.resolve(threads.t1)
+    await flush()
+    expect(state.listDetails.value.t1).toBe(threads.t1)
+  })
+
+  it('shows Retry for a row whose fetch fails after the cluster was closed and reopened', async () => {
+    const { state, api, threads } = setup()
+    const slow = deferred<ThreadDetail>()
+    api.getThread.mockImplementation(async (id: string) =>
+      id === 't1' ? slow.promise : threads[id],
+    )
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.close()
+    state.pinClick(['t1', 't2'])
+    slow.reject(new ApiError(0, 'network'))
+    await flush()
+    expect(state.listFailed.value).toEqual(['t1'])
+  })
+
+  it('fetches the rows that have no detail when going back to the cluster', async () => {
+    const { state, api, threads } = setup()
+    const slow = deferred<ThreadDetail>()
+    api.getThread.mockImplementation(async (id: string) =>
+      id === 't1' ? slow.promise : threads[id],
+    )
+    state.pinClick(['t1', 't2'])
+    await flush()
+    state.open('t2')
+    await flush()
+    slow.reject(new ApiError(0, 'network'))
+    await flush()
+    expect(state.listDetails.value.t1).toBeUndefined()
+    api.getThread.mockImplementation(async (id: string) => threads[id])
+    state.back()
+    await flush()
+    expect(state.listDetails.value.t1).toBe(threads.t1)
+  })
+
+  it('marks a row that failed to load and retries it', async () => {
+    const { state, api } = setup()
+    api.getThread.mockRejectedValueOnce(new ApiError(0, 'network'))
+    state.pinClick(['t1', 't2'])
+    await flush()
+    expect(state.listFailed.value).toEqual(['t1'])
+    expect(Object.keys(state.listDetails.value)).toEqual(['t2'])
+    state.retryListItem('t1')
+    expect(state.listFailed.value).toEqual([])
+    await flush()
+    expect(Object.keys(state.listDetails.value).sort()).toEqual(['t1', 't2'])
+  })
+})

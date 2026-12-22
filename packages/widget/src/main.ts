@@ -1,0 +1,124 @@
+import { Component, type ComponentChildren, h, render } from 'preact'
+import { ApiError, createApi } from './api'
+import { hostRule, mountHost, unmountHost } from './host'
+import { installShortcut } from './keys'
+import { readConfig } from './loader-lib'
+import { currentPath, state } from './state'
+import { clearReviewCode, deviceId, name } from './storage'
+import {
+  createRefresher,
+  createTeardown,
+  report,
+  safe,
+  startSync,
+  UNREACHABLE,
+  watchRoute,
+} from './sync'
+import { App } from './ui/App'
+import { guardHandlers } from './ui/handlers'
+import styles from './ui/styles.css?inline'
+
+declare const __STET_VERSION__: string
+
+declare global {
+  interface Window {
+    __stet?: { version: string }
+  }
+}
+
+const BOOT_ERROR = "Comments couldn't load. Try reloading."
+
+const script = document.currentScript as HTMLScriptElement | null
+
+function adoptStyles(root: ShadowRoot) {
+  const css = `${hostRule}\n${styles}`
+  try {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(css)
+    root.adoptedStyleSheets = [sheet]
+  } catch {
+    const style = document.createElement('style')
+    style.textContent = css
+    root.append(style)
+  }
+}
+
+type GuardProps = { children?: ComponentChildren; onCrash: () => void }
+
+class Guard extends Component<GuardProps, { failed: boolean }> {
+  componentDidCatch(error: unknown) {
+    report(error)
+    this.setState({ failed: true })
+    this.props.onCrash()
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+async function boot() {
+  if (document.querySelector('stet-root')) return
+  const config = script && readConfig(script)
+  const code = script?.dataset.stetReview
+  if (!config || !code) return
+  window.__stet = { version: __STET_VERSION__ }
+  const api = createApi(config, code, deviceId())
+  state.name.value = name()
+  state.reviewCode.value = code
+  state.attach(api, config.deployVersion, config.projectKey)
+  try {
+    const res = await api.boot()
+    state.project.value = res.project
+    state.me.value = res.author
+    state.booted.value = true
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      clearReviewCode(config.projectKey)
+      return
+    }
+    state.error.value = BOOT_ERROR
+  }
+  if (state.booted.value) {
+    try {
+      await state.refresh()
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
+      state.error.value = BOOT_ERROR
+    }
+  }
+  if (document.querySelector('stet-root')) return
+  const teardown = createTeardown()
+  teardown.add(() => state.stop())
+  const { root } = mountHost()
+  teardown.add(unmountHost)
+  adoptStyles(root)
+  const container = document.createElement('div')
+  root.append(container)
+  const onCrash = () => queueMicrotask(safe(() => teardown.run()))
+  guardHandlers()
+  render(h(Guard, { onCrash }, h(App, { state, config })), container)
+  teardown.add(() => render(null, container))
+  if (!state.booted.value) return
+  teardown.add(installShortcut(state, config.shortcut))
+  const refresh = createRefresher(() => state.refresh(), {
+    end() {
+      clearReviewCode(config.projectKey)
+      teardown.run()
+    },
+    status(text) {
+      if (text) state.error.value = text
+      else if (state.error.value === UNREACHABLE || state.error.value === BOOT_ERROR)
+        state.error.value = null
+    },
+  })
+  teardown.add(startSync(refresh))
+  state.path.value = currentPath()
+  teardown.add(watchRoute(() => state.routeChanged()))
+}
+
+try {
+  boot().catch(report)
+} catch (e) {
+  report(e)
+}

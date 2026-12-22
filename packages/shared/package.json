@@ -6,9 +6,17 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "test": "bun test"
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "zod": "^4.6.7"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./page-path": "./src/page-path.ts",
+    "./size": "./src/size.ts",
+    "./reactions": "./src/reactions.ts",
+    "./reaction-list": "./src/reaction-list.ts"
   }
 }

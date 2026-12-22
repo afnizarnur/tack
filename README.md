@@ -1,32 +1,90 @@
 # Stet
 
-Stet collects feedback on prototypes. Reviewers leave comments pinned to elements on a page, and an AI assistant reads those threads through an MCP server, makes the fix, and marks the thread resolved. This repository holds the backend; the widget that reviewers use in the browser is not built yet.
+Stet collects feedback on prototypes. Reviewers leave comments pinned to elements on a page, and an AI assistant reads those threads through an MCP server, makes the fix, and marks the thread resolved. This repository holds the widget that runs on the prototype and the backend it talks to.
 
 ## Packages
 
+- `packages/widget`: the browser widget. `loader.js` is the small script the prototype includes; it loads `widget.js` (Preact, inside one shadow root on a `<stet-root>` element) only when a review code is present.
+- `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) that serves the built widget files, the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, and a token script for managing access.
 - `packages/shared`: the Zod schemas and types shared by the API and the widget, plus origin matching, page path and viewport size helpers.
-- `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) with the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, and a token script for managing access.
 
 ## Install and test
 
 ```sh
 bun install
-bun run test
+bun run typecheck
 bun run lint
+bun run test
+bun run build
+bun run test:e2e
 ```
 
-`bun run test` runs the shared tests with `bun test` and the API tests with Vitest inside the Workers runtime. To typecheck the API and its scripts, run `bun run typecheck` in `packages/api`.
+`bun run test` runs the shared tests with `bun test`, the API tests with Vitest inside the Workers runtime, and the widget unit tests with Vitest and happy-dom. `bun run build` builds `loader.js` and `widget.js` into `packages/widget/dist`. `bun run test:e2e` runs the widget's Playwright tests against a local Worker and a fixture server; ports 8787 and 4173 must be free.
+
+## Set up a project
+
+Create a project through the MCP (`create_project`) with the origins the prototype is served from. The response includes the widget key, the review code and the script snippet.
+
+- Add one classic script tag: `<script src="https://<your-stet-address>/loader.js" data-stet-key="…" defer></script>`. Put it early in `<head>`. It must not be `type="module"`. In Next.js use `next/script` or a plain tag in the root layout.
+- Optional attributes: `data-stet-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-stet-shortcut="off"` (keeps the `C` key for your prototype; Escape still leaves comment mode).
+- Add every address the prototype is served from to the project's allowed origins, with wildcards for previews such as `https://myproto-*.vercel.app`. Localhost is always allowed. On an address that is not listed, people can read comments but cannot post, and the widget says so.
+- Pages opened from `file://` cannot save comments.
+- A page with a Content Security Policy must allow the Stet address in `script-src` and `connect-src`. Pages that enforce Trusted Types are not supported.
+- If the prototype runs inside an iframe, the review link must be the iframe's own URL.
+
+The review link is the prototype's address with `?review=<review code>` added.
 
 ## Deploy
 
-All commands run in `packages/api`.
-
-1. Create the database with `bunx wrangler d1 create stet`.
-2. Copy the `database_id` it prints into `wrangler.jsonc`.
-3. Apply the migrations with `bunx wrangler d1 migrations apply stet --remote`.
-4. Deploy with `bunx wrangler deploy`.
+1. In `packages/api`, create the database with `bunx wrangler d1 create stet`.
+2. Copy the `database_id` it prints into `packages/api/wrangler.jsonc`.
+3. In `packages/api`, apply the migrations with `bunx wrangler d1 migrations apply stet --remote`.
+4. From the repository root, deploy with `bun run --cwd packages/api deploy`. It builds the widget first. Do not run a bare `wrangler deploy`: the Worker serves the widget from `packages/widget/dist`, which would then be stale or missing.
 
 For local work, `bunx wrangler d1 migrations apply stet --local` prepares the local database and `bunx wrangler dev` serves the Worker.
+
+## For reviewers
+
+- Open the review link once. The code is saved in that browser for that address and removed from the address bar.
+- Each address is separate. On a new preview URL you need the review link again, your name is asked again, your earlier comments are no longer editable by you, and everything shows as unread. Use a stable branch URL when you can.
+- A row under "Other pages" that shows another host opens that host with the review code attached.
+- Press `C` or the toolbar button, click an element, write, and post. The first comment asks for your name once. To change it later, open the comments list and choose Edit next to your name; your earlier comments follow.
+
+## Privacy
+
+- A comment stores: the page address including its query string (a hash is kept only when it is used for routing, such as `#/settings`), the window size, light or dark, the browser's user agent, your name, the element's visible text (up to 500 characters) and a trimmed copy of its markup.
+- Typed field values and password fields are never stored.
+- The kept attributes are `id`, `class`, `role`, `type`, `name`, `for`, `placeholder`, `alt`, `title`, `aria-label`, `href` and `src` (address and path only), `disabled`, `open`, `lang`, `dir`, and the test and id data attributes (`data-testid`, `data-test`, `data-cy`, `data-qa`, `data-id`, `data-stet-id`).
+- Put `data-stet-ignore` on any part that shows real data, including text your app renders from what someone typed. Stet then stores no text, markup or ids from it, only its position in the page.
+- Do not open a review link on a URL that carries a token in its query string.
+
+## Security
+
+- The project key is public. The review code is a shared, low-secrecy password.
+- The code is kept in the prototype's own `localStorage` and on the widget's script tag, so any script on the prototype can read it. With it, that script can read every comment in the project and post, resolve or react as anyone. It can also edit or delete the comments made from that browser.
+- Analytics that record the first page URL may record the code.
+- If a link leaks, replace the code with `update_project`. Everyone's widget then disappears on its next sync, losing any unsent text, until they get the new link.
+
+## Known limits
+
+- Pins follow elements by a CSS path unless the element has an `id`, `data-testid`, `data-id` or `data-stet-id`. After a layout change a pin can move to "Not on screen" or onto a neighbouring element. Add `data-stet-id` to things that matter.
+- State that is not in the URL is not restored; those threads wait in "Not on screen".
+- Stet cannot see inside iframes, canvas, video or another component's closed shadow root. A comment on a web component is pinned to the component.
+- Dialogs inside a page's shadow root are not detected.
+- Inside an open modal the widget's element is placed in the dialog, where page code can see it (`:last-child`, child counts).
+- Focus traps registered on `window` before Stet loads, and libraries that block `mousedown` outside their dialog, can block the widget.
+- A `document` listener added after Stet mounts, and window listeners, do not see `focusout` when a dialog field loses focus to Stet.
+- Clicking to comment closes a `popover="auto"`; the comment still lands.
+- Retrying after a save that timed out can post a duplicate.
+- Touch: pinch zoom is not handled, inner scrollers do not scroll by finger in comment mode, an 8 px ring around a pin takes taps, and the iOS keyboard is untested on a real device.
+- Field borders are below 3:1 contrast.
+- In Firefox, Tab from the last Stet button returns to the open card instead of moving on to the page.
+- The widget follows the system light or dark setting, not the prototype's.
+- Right-to-left layouts are not mirrored (comment text itself follows its own direction).
+- Hover-only states cannot be commented on.
+- With the mouse wheel over the picker in comment mode, the page scrolls as usual, but an inner scrolling panel under the pointer does not.
+- A typed letter `c` on a focused non-text control of the prototype, such as a custom select, toggles comment mode; use `data-stet-shortcut="off"` if that gets in the way.
+- Design values, feedback kinds and before and after comparison are not built yet.
 
 ## Tokens
 
@@ -46,14 +104,9 @@ The script uses the local database by default. Add `--remote` to act on the depl
 claude mcp add --transport http stet https://<address>/mcp --header "Authorization: Bearer <token>"
 ```
 
-Use the address of your deployed Worker and a token from the script. The assistant can then create projects, list and read threads, reply, resolve, reopen and delete.
+Use the address of your deployed Worker and a token from the script. The assistant can then create and update projects, list and read threads, reply, react, resolve, reopen and delete.
 
-## Add Stet to a prototype
+## Agent
 
-Create a project through the MCP (`create_project`) with the origins the prototype is served from. The response includes the widget key, the review code and a script snippet:
-
-```html
-<script src="https://<address>/loader.js" data-stet-key="<project key>" defer></script>
-```
-
-Reviewers need the review code to take part; it is sent as the `X-Stet-Review` header on every `/v1` call. The widget and `loader.js` are not built yet, so for now the `/v1` routes can only be called directly.
+- Deleting the last comment of a thread deletes the thread, through the widget and the MCP alike.
+- The MCP has a `react` tool.

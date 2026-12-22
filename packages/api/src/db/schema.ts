@@ -97,3 +97,18 @@ export const events = sqliteTable(
   },
   (t) => [index('events_thread').on(t.threadId)],
 )
+
+export const reactions = sqliteTable(
+  'reactions',
+  {
+    id: text('id').primaryKey(),
+    commentId: text('comment_id').notNull(),
+    authorId: text('author_id').notNull(),
+    emoji: text('emoji').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    unique('reactions_comment_author_emoji').on(t.commentId, t.authorId, t.emoji),
+    index('reactions_comment').on(t.commentId),
+  ],
+)

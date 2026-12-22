@@ -1,0 +1,105 @@
+import type { ThreadSummary } from '@stet/shared'
+import { useRef } from 'preact/hooks'
+import { resolveAnchor } from '../anchor/resolve'
+import { isSheet } from '../layout'
+import { Avatar } from '../people'
+import type { State } from '../state'
+import { type Cluster, createAnchorCache } from '../track'
+import { PIN_SIZE } from './metrics'
+
+export type Layout = { tick: number; structure: number }
+
+export function threadsHere(
+  threads: ThreadSummary[],
+  path: string,
+  status: ThreadSummary['status'] = 'open',
+): ThreadSummary[] {
+  return threads
+    .filter((t) => t.status === status && t.pagePath === path)
+    .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+export function pinTransform(x: number, y: number): string {
+  return `translate(${x}px, ${y - PIN_SIZE}px)`
+}
+
+export type AnchorCache = ReturnType<typeof createAnchorCache>
+
+export function usePinPoints(threads: ThreadSummary[], structure: number) {
+  const cache = useRef<AnchorCache | null>(null)
+  cache.current ??= createAnchorCache((anchor) => resolveAnchor(anchor, document))
+  const generation = useRef(structure)
+  const full = generation.current !== structure
+  generation.current = structure
+  return { points: cache.current.points(threads, full), cache: cache.current }
+}
+
+function ResolvedBadge() {
+  return (
+    <span class="badge" aria-hidden="true">
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M3.5 6.1 5.1 7.7 8.5 4.1" />
+      </svg>
+    </span>
+  )
+}
+
+function isActive(state: State, ids: string[]): boolean {
+  const openId = state.openThreadId.value
+  const cluster = state.openCluster.value
+  return ids.some((id) => id === openId || !!cluster?.includes(id))
+}
+
+export function Pins({
+  state,
+  threads,
+  clusters,
+}: {
+  state: State
+  threads: ThreadSummary[]
+  clusters: Cluster[]
+}) {
+  const byId = new Map(threads.map((t) => [t.id, t]))
+  const passive = state.mode.value === 'comment'
+  return (
+    <div class={passive ? 'pins passive' : 'pins'}>
+      {clusters.map((cluster) => {
+        const first = byId.get(cluster.ids[0])
+        if (!first) return null
+        const single = cluster.ids.length === 1
+        const active = isActive(state, cluster.ids)
+        const resolved = first.status === 'resolved'
+        return (
+          <button
+            key={cluster.ids.join(' ')}
+            type="button"
+            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}`}
+            data-ids={cluster.ids.join(' ')}
+            aria-expanded={active}
+            aria-label={
+              single ? `Comment by ${first.createdBy.name}` : `${cluster.ids.length} comments`
+            }
+            style={{ transform: pinTransform(cluster.x, cluster.y) }}
+            onClick={() => {
+              if (resolved && state.listOpen.value && isSheet(innerWidth)) {
+                if (single) state.openFromList(first.id, 'sheet')
+                else state.openClusterDocked(cluster.ids)
+                return
+              }
+              state.pinClick(cluster.ids)
+            }}
+          >
+            {single ? (
+              <Avatar person={first.createdBy} size={28} muted={resolved} />
+            ) : (
+              <span class="avatar count" data-size="28" aria-hidden="true">
+                {cluster.ids.length}
+              </span>
+            )}
+            {resolved && <ResolvedBadge />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

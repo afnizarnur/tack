@@ -1,0 +1,435 @@
+import { randomUUID } from 'node:crypto'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
+import { HIT_SIZE } from '../src/ui/metrics'
+import {
+  apiClient,
+  commentButton,
+  FIXTURES,
+  fixtureUrl,
+  newProject,
+  type Project,
+  stet,
+} from './helpers'
+
+type Person = { device: ReturnType<typeof randomUUID>; name: string }
+type Box = { x: number; y: number; width: number; height: number }
+
+const person = (name: string): Person => ({ device: randomUUID(), name })
+
+const composer = (page: Page) => stet(page).getByRole('dialog', { name: 'New comment' })
+const card = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
+const list = (page: Page) => stet(page).getByRole('dialog', { name: 'Comments' })
+const commentsButton = (page: Page) =>
+  stet(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+const pinBy = (page: Page, name: string) =>
+  stet(page).getByRole('button', { name: `Comment by ${name}` })
+const close = (scope: Locator) => scope.getByRole('button', { name: 'Close' })
+
+const GARDEN = '[data-testid="card-garden"]'
+const BOOKS = '[data-testid="card-books"]'
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('element has no box')
+  return box
+}
+
+async function settled(locator: Locator) {
+  await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+}
+
+async function openAs(page: Page, project: Project, who: Person | null) {
+  if (who) {
+    await page.addInitScript(({ device, name }) => {
+      localStorage.setItem('stet:device', device)
+      localStorage.setItem('stet:name', name)
+    }, who)
+  }
+  await page.goto(fixtureUrl('basic.html', project))
+  await expect(commentButton(page)).toBeVisible()
+}
+
+async function seedThread(
+  request: APIRequestContext,
+  project: Project,
+  who: Person,
+  selector = GARDEN,
+  body = 'Too tight',
+) {
+  const res = await apiClient(request, project, who.device).post('/threads', {
+    pageUrl: `${FIXTURES}/basic.html`,
+    anchor: { selector, text: '', index: 0, offsetX: 20, offsetY: 50 },
+    element: { text: '', values: {}, markup: '' },
+    viewport: { width: 390, height: 664 },
+    theme: 'light',
+    userAgent: 'e2e',
+    body,
+    authorName: who.name,
+  })
+  expect(res.status()).toBe(201)
+  return (await res.json()) as { id: string; comments: { id: string }[] }
+}
+
+async function tapCenter(page: Page, locator: Locator) {
+  const box = await boxOf(locator)
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+}
+
+async function isSheetAtBottom(page: Page, sheet: Locator) {
+  await settled(sheet)
+  const box = await boxOf(sheet)
+  const viewport = page.viewportSize()
+  if (!viewport) throw new Error('no viewport')
+  expect(box.x).toBe(0)
+  expect(box.width).toBe(viewport.width)
+  expect(Math.round(box.y + box.height)).toBe(viewport.height)
+  return box
+}
+
+async function hitTarget(locator: Locator) {
+  const box = await boxOf(locator)
+  const cx = box.x + box.width / 2
+  const cy = box.y + box.height / 2
+  const r = HIT_SIZE / 2 - 1
+  const points = [
+    [cx - r, cy],
+    [cx + r, cy],
+    [cx, cy - r],
+    [cx, cy + r],
+  ]
+  const hits = await locator.evaluate(
+    (el, pts) =>
+      pts.map(([x, y]) => {
+        const root = el.getRootNode() as ShadowRoot
+        const hit = root.elementFromPoint(x, y)
+        return !!hit && (hit === el || el.contains(hit))
+      }),
+    points,
+  )
+  return { hits, box }
+}
+
+test('tap to pick, the element stays in view above the composer sheet, the comment saves', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, null)
+  await commentButton(page).tap()
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(stet(page).locator('.bar-hint')).toHaveText('Tap anything to comment')
+  await tapCenter(page, page.locator(BOOKS))
+  await expect(composer(page)).toBeVisible()
+  await expect(stet(page).locator('.target .label .tag')).toHaveText(/^(li|h2|p)$/)
+  const sheet = await isSheetAtBottom(page, composer(page))
+  const picked = await boxOf(stet(page).locator('.target'))
+  expect(picked.y).toBeGreaterThanOrEqual(0)
+  expect(picked.y + picked.height).toBeLessThanOrEqual(sheet.y)
+  await stet(page).getByRole('textbox', { name: 'Your name' }).tap()
+  await page.keyboard.type('Rodrigo')
+  await stet(page).getByRole('textbox', { name: 'Comment', exact: true }).tap()
+  await page.keyboard.type('Needs a date')
+  const response = page.waitForResponse(
+    (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
+  )
+  await stet(page).getByRole('button', { name: 'Post' }).tap()
+  const res = await response
+  expect(res.status()).toBe(201)
+  const saved = (await res.json()) as { viewport: { width: number }; size: string }
+  expect(saved.viewport.width).toBe(390)
+  expect(saved.size).toBe('phone')
+  await expect(pinBy(page, 'Rodrigo')).toBeVisible()
+  await expect(card(page)).toBeVisible()
+  await close(card(page)).tap()
+  await commentsButton(page).tap()
+  await expect(list(page).locator('.row-size')).toHaveText('phone')
+})
+
+test('a second tap moves an empty composer, and leaves one with text alone', async ({ page }) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await commentButton(page).tap()
+  await tapCenter(page, page.locator(BOOKS))
+  await expect(composer(page)).toBeVisible()
+  const counter = await page.locator('#counter').textContent()
+  await tapCenter(page, page.locator('h1'))
+  await expect(stet(page).locator('.target .label .tag')).toHaveText('h1')
+  const field = stet(page).getByRole('textbox', { name: 'Comment', exact: true })
+  await field.tap()
+  await page.keyboard.type('Warmer title')
+  const button = page.locator('#counter-button')
+  await button.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await tapCenter(page, button)
+  await expect(composer(page)).toBeVisible()
+  await expect(field).toHaveValue('Warmer title')
+  await expect(stet(page).locator('.target .label .tag')).toHaveText('h1')
+  expect(Number(await page.locator('#counter').textContent())).toBe(Number(counter) + 1)
+})
+
+test('a drag scrolls the page in comment mode and selects nothing', async ({ page }) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await commentButton(page).tap()
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
+  const client = await page.context().newCDPSession(page)
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: 200, y: 500 }],
+  })
+  for (let i = 1; i <= 10; i++) {
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: 200, y: 500 - i * 30 }],
+    })
+  }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100)
+  await page.waitForTimeout(300)
+  await expect(composer(page)).toHaveCount(0)
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('pins and toolbar buttons have a 44 px hit area on touch, without growing', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'))
+  await openAs(page, project, person('Ann'))
+  await page.reload()
+  const pin = pinBy(page, 'Ben')
+  await expect(pin).toBeVisible()
+  const pinHit = await hitTarget(pin)
+  expect(pinHit.hits).toEqual([true, true, true, true])
+  expect(pinHit.box.width).toBe(28)
+  const garden = await boxOf(page.locator(GARDEN))
+  expect(Math.abs(pinHit.box.x - (garden.x + garden.width * 0.2))).toBeLessThanOrEqual(1)
+  expect(
+    Math.abs(pinHit.box.y + pinHit.box.height - (garden.y + garden.height / 2)),
+  ).toBeLessThanOrEqual(1)
+  for (const button of [commentButton(page), commentsButton(page)]) {
+    const hit = await hitTarget(button)
+    expect(hit.hits).toEqual([true, true, true, true])
+    expect(hit.box.height).toBe(32)
+  }
+})
+
+test('open a thread from its pin as a sheet, then reply, react and resolve by tap', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'))
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Ben').tap()
+  await expect(card(page)).toBeVisible()
+  const sheet = await isSheetAtBottom(page, card(page))
+  const garden = await boxOf(page.locator(GARDEN))
+  expect(garden.y + garden.height).toBeLessThanOrEqual(sheet.y)
+  await expect(card(page).getByRole('tooltip')).toHaveCount(0)
+
+  const tools = card(page).locator('.comment-tools')
+  await expect(tools).toHaveCSS('opacity', '1')
+  for (const name of ['Add reaction', 'Resolve', 'Close']) {
+    const hit = await hitTarget(card(page).getByRole('button', { name, exact: true }))
+    expect(hit.hits, name).toEqual([true, true, true, true])
+  }
+
+  await card(page).getByRole('textbox', { name: 'Reply' }).tap()
+  await page.keyboard.type('On it')
+  const send = card(page).getByRole('button', { name: 'Send' })
+  const sendHit = await hitTarget(send)
+  expect(sendHit.hits).toEqual([true, true, true, true])
+  expect(sendHit.box.width).toBe(24)
+  await send.tap()
+  await expect(card(page).locator('article.comment')).toHaveCount(2)
+
+  await card(page).getByRole('button', { name: 'Add reaction' }).first().tap()
+  await card(page).getByRole('button', { name: '👍', exact: true }).tap()
+  const chip = card(page).getByRole('button', { name: '👍 1, you reacted' })
+  await expect(chip).toBeVisible()
+  expect((await hitTarget(chip)).hits).toEqual([true, true, true, true])
+  await expect(card(page).getByRole('tooltip')).toHaveCount(0)
+
+  await card(page).getByRole('button', { name: 'Resolve' }).tap()
+  await expect(card(page)).toHaveCount(0)
+  await expect(pinBy(page, 'Ben')).toHaveCount(0)
+})
+
+test('the list is a sheet, rows are 44 px tall, and a row tap opens the thread', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), BOOKS, 'Needs a date')
+  await openAs(page, project, person('Ann'))
+  await commentsButton(page).tap()
+  await isSheetAtBottom(page, list(page))
+  const row = list(page).getByRole('button', { name: /^Ben,/ })
+  expect((await boxOf(row)).height).toBeGreaterThanOrEqual(44)
+  expect((await hitTarget(close(list(page)))).hits).toEqual([true, true, true, true])
+  await row.tap()
+  await expect(list(page)).toHaveCount(0)
+  await expect(card(page)).toBeVisible()
+  await isSheetAtBottom(page, card(page))
+  await expect(card(page).locator('article.comment')).toHaveText(/Needs a date/)
+})
+
+test('the thread and list sheets close with Close, the composer sheet has Cancel and Post', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'))
+  await openAs(page, project, person('Ann'))
+
+  await commentsButton(page).tap()
+  await close(list(page)).tap()
+  await expect(list(page)).toHaveCount(0)
+
+  await pinBy(page, 'Ben').tap()
+  await close(card(page)).tap()
+  await expect(card(page)).toHaveCount(0)
+
+  await commentButton(page).tap()
+  await tapCenter(page, page.locator(BOOKS))
+  await expect(composer(page)).toBeVisible()
+  await expect(close(composer(page))).toHaveCount(0)
+  await expect(composer(page).getByRole('button', { name: 'Post' })).toBeVisible()
+  await composer(page).getByRole('button', { name: 'Cancel' }).tap()
+  await expect(composer(page)).toHaveCount(0)
+  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a faded cluster tapped with Resolved selected opens docked in the list sheet', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const cat = person('Cat')
+  for (const [who, body] of [
+    [ben, 'First resolved'],
+    [cat, 'Second resolved'],
+  ] as const) {
+    const thread = await seedThread(page.request, project, who, GARDEN, body)
+    const res = await apiClient(page.request, project, who.device).post(
+      `/threads/${thread.id}/resolve`,
+      {},
+    )
+    expect(res.status()).toBe(200)
+  }
+  await openAs(page, project, person('Ann'))
+  await commentsButton(page).tap()
+  await list(page).getByRole('radio', { name: 'Resolved' }).tap()
+  const cluster = stet(page).getByRole('button', { name: '2 comments' })
+  await expect(cluster).toBeVisible()
+  await page.evaluate(() => scrollTo(0, 0))
+  await cluster.tap()
+  await expect(list(page)).toBeVisible()
+  await expect(card(page)).toHaveCount(0)
+  await expect(list(page).locator('.thread-row')).toHaveCount(2)
+  await list(page).locator('.thread-row').first().tap()
+  await expect(list(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
+  await list(page).getByRole('button', { name: 'Back' }).tap()
+  await expect(list(page).getByRole('radiogroup', { name: 'Status' })).toBeVisible()
+})
+
+test('a faded pin tapped with Resolved selected opens docked in the list sheet', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const thread = await seedThread(page.request, project, ben)
+  const res = await apiClient(page.request, project, ben.device).post(
+    `/threads/${thread.id}/resolve`,
+    {},
+  )
+  expect(res.status()).toBe(200)
+  await openAs(page, project, person('Ann'))
+  await commentsButton(page).tap()
+  await list(page).getByRole('radio', { name: 'Resolved' }).tap()
+  const faded = stet(page).locator('.pin.resolved')
+  await expect(faded).toHaveCount(1)
+  await page.evaluate(() => scrollTo(0, 0))
+  await faded.tap()
+  await expect(list(page)).toBeVisible()
+  await expect(list(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
+  await expect(list(page).locator('article.comment')).toHaveText(/Too tight/)
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('fields use a 16 px font and no tooltip appears on tap', async ({ page }) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, null)
+  await commentsButton(page).tap()
+  const search = list(page).getByRole('textbox', { name: 'Search comments' })
+  await expect(search).toHaveCSS('font-size', '16px')
+  await commentButton(page).tap()
+  await expect(stet(page).getByRole('tooltip')).toHaveCount(0)
+  await page.waitForTimeout(600)
+  await expect(stet(page).locator('.tooltip:not([hidden])')).toHaveCount(0)
+  await tapCenter(page, page.locator(GARDEN))
+  for (const name of ['Your name', 'Comment']) {
+    await expect(stet(page).getByRole('textbox', { name, exact: true })).toHaveCSS(
+      'font-size',
+      '16px',
+    )
+  }
+})
+
+test('a sheet with a focused field stays above the on-screen keyboard', async ({ page }) => {
+  await page.addInitScript(() => {
+    const view = new EventTarget() as EventTarget & Record<string, number>
+    Object.assign(view, {
+      width: innerWidth,
+      height: innerHeight,
+      offsetTop: 0,
+      offsetLeft: 0,
+      pageTop: 0,
+      pageLeft: 0,
+      scale: 1,
+    })
+    Object.defineProperty(window, 'visualViewport', { value: view, configurable: true })
+    ;(window as unknown as { __view: typeof view }).__view = view
+  })
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await commentButton(page).tap()
+  await tapCenter(page, page.locator(BOOKS))
+  const field = stet(page).getByRole('textbox', { name: 'Comment', exact: true })
+  await field.tap()
+  await isSheetAtBottom(page, composer(page))
+  const keyboardTop = await page.evaluate(() => {
+    const view = (window as unknown as { __view: EventTarget & Record<string, number> }).__view
+    view.height = Math.round(innerHeight * 0.55)
+    view.offsetTop = 0
+    view.dispatchEvent(new Event('resize'))
+    return view.height
+  })
+  await expect
+    .poll(async () => {
+      const box = await boxOf(composer(page))
+      return Math.round(box.y + box.height)
+    })
+    .toBe(keyboardTop)
+  const box = await boxOf(composer(page))
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  await expect(field).toBeFocused()
+  await expect(field).toBeInViewport()
+
+  const scrolled = await page.evaluate(() => {
+    const view = (window as unknown as { __view: EventTarget & Record<string, number> }).__view
+    view.offsetTop = 100
+    view.dispatchEvent(new Event('scroll'))
+    return view.offsetTop + view.height
+  })
+  await expect
+    .poll(async () => {
+      const b = await boxOf(composer(page))
+      return Math.round(b.y + b.height)
+    })
+    .toBe(scrolled)
+
+  await page.evaluate(() => {
+    const view = (window as unknown as { __view: EventTarget & Record<string, number> }).__view
+    view.height = innerHeight
+    view.offsetTop = 0
+    view.dispatchEvent(new Event('resize'))
+  })
+  await isSheetAtBottom(page, composer(page))
+})

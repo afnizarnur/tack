@@ -51,12 +51,16 @@ describe('mcp server', () => {
       'get_thread',
       'list_projects',
       'list_threads',
+      'react',
       'reopen',
       'reply',
       'resolve',
       'update_project',
     ])
     for (const t of tools.tools) expect(t.description?.length).toBeGreaterThan(20)
+    expect(tools.tools.find((t) => t.name === 'delete_comment')?.description).toContain(
+      "Deleting a thread's last comment deletes the thread.",
+    )
     const readOnly = tools.tools
       .filter((t) => t.annotations?.readOnlyHint)
       .map((t) => t.name)
@@ -250,6 +254,9 @@ describe('mcp server', () => {
     const { run, json } = await connect()
     const project = await seedProject()
     const thread = await seedThread(project)
+    const keep = json(
+      await run('reply', { projectId: project.id, threadId: thread.id, body: 'Done' }),
+    ) as { id: string }
     const commentId = thread.comments[0].id
     expect(json(await run('delete_comment', { projectId: project.id, commentId }))).toEqual({
       deleted: true,
@@ -257,10 +264,26 @@ describe('mcp server', () => {
     const after = json(
       await run('get_thread', { projectId: project.id, threadId: thread.id }),
     ) as ThreadDetail
-    expect(after.comments.map((c) => c.id)).not.toContain(commentId)
+    expect(after.comments.map((c) => c.id)).toEqual([keep.id])
     const again = await run('delete_comment', { projectId: project.id, commentId })
     expect(again.isError).toBe(true)
     expect(json(again)).toEqual({ error: 'not_found' })
+  })
+
+  it('deleting the last comment through the token deletes the thread', async () => {
+    const { run, json } = await connect()
+    const project = await seedProject()
+    const thread = await seedThread(project)
+    const commentId = thread.comments[0].id
+    expect(json(await run('delete_comment', { projectId: project.id, commentId }))).toEqual({
+      deleted: true,
+    })
+    const gone = await run('get_thread', { projectId: project.id, threadId: thread.id })
+    expect(json(gone)).toEqual({ error: 'not_found' })
+    const list = json(await run('list_threads', { projectId: project.id, status: 'all' })) as {
+      threads: { id: string }[]
+    }
+    expect(list.threads.map((t) => t.id)).not.toContain(thread.id)
   })
 })
 
@@ -296,6 +319,6 @@ describe('/mcp over http', () => {
     })
     expect(init.result.serverInfo.name).toBe('stet')
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-    expect(list.result.tools).toHaveLength(10)
+    expect(list.result.tools).toHaveLength(11)
   })
 })

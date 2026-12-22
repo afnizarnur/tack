@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { Kind, originAllowed, pagePath } from '@stet/shared'
+import { Kind, originAllowed, pagePath, ReactionEmoji } from '@stet/shared'
 import { z } from 'zod'
 import type { Env } from './env'
 import { invalidInput, notFound, ServiceError } from './lib/errors'
@@ -14,6 +14,7 @@ import {
   projectSetup,
   updateProject,
 } from './services/projects'
+import { setReaction } from './services/reactions'
 import {
   deleteThread,
   getThread,
@@ -191,6 +192,24 @@ export function createServer(ctx: McpContext): McpServer {
   )
 
   server.registerTool(
+    'react',
+    {
+      description:
+        'Add an emoji reaction to a comment as Claude on behalf of the token owner, or remove it with on set to false.',
+      inputSchema: {
+        projectId: z.string(),
+        commentId: z.string(),
+        emoji: ReactionEmoji,
+        on: z.boolean().optional(),
+      },
+    },
+    ({ projectId, commentId, emoji, on }) =>
+      guard(async () =>
+        setReaction(env, await projectOrThrow(projectId), actor, commentId, emoji, on ?? true),
+      ),
+  )
+
+  server.registerTool(
     'resolve',
     {
       description:
@@ -225,7 +244,7 @@ export function createServer(ctx: McpContext): McpServer {
     'delete_comment',
     {
       description:
-        'Delete any comment in a project by its id, including comments written by reviewers.',
+        "Delete any comment in a project by its id, including comments written by reviewers. Deleting a thread's last comment deletes the thread.",
       inputSchema: { projectId: z.string(), commentId: z.string() },
     },
     ({ projectId, commentId }) =>

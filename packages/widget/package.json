@@ -1,0 +1,26 @@
+{
+  "name": "@stet/widget",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --config vite.config.ts && STET_ENTRY=widget vite build --config vite.config.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
+    "test:e2e": "playwright test",
+    "shots": "playwright test --config playwright.shots.config.ts"
+  },
+  "dependencies": {
+    "@stet/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@preact/signals": "^2.12.0",
+    "happy-dom": "^21.0.4",
+    "preact": "^11.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

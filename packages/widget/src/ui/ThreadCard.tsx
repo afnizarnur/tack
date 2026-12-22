@@ -1,0 +1,1069 @@
+import type { Comment, ReactionEmoji, ReactionSummary, ThreadSummary } from '@stet/shared'
+import { REACTIONS } from '@stet/shared/reaction-list'
+import type { ComponentChildren } from 'preact'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { resolveAnchor } from '../anchor/resolve'
+import { draftFor } from '../drafts'
+import { raiseHost } from '../host'
+import { isSheet } from '../layout'
+import { Avatar, PersonName } from '../people'
+import { cardOrigin, placeCard, type Rect } from '../place'
+import { type State, validBody, validName } from '../state'
+import { safe } from '../sync'
+import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
+import { relativeTime } from '../time'
+import { touchActive } from '../touch'
+import { type Cluster, pinPoint } from '../track'
+import { CloseButton } from './CloseButton'
+import { canFocus, inComment, useFocusKeeper } from './focus'
+import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
+import { memo } from './memo'
+import type { AnchorCache } from './Pins'
+import { revealAboveSheet, useSheetViewport } from './sheet'
+import { Tip } from './Tooltip'
+
+type Target = { point: { x: number; y: number }; rect: Rect }
+
+export const TICK_MS = 60_000
+const NO_IDS: string[] = []
+const UNKNOWN_TAG = 'element'
+
+export function composing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229
+}
+
+function Icon({ children, class: className }: { children: ComponentChildren; class?: string }) {
+  return (
+    <svg class={className} viewBox="0 0 16 16" aria-hidden="true">
+      {children}
+    </svg>
+  )
+}
+
+const dot = (cx: number) => <circle cx={cx} cy="8" r="1" fill="currentColor" stroke="none" />
+
+const ICONS = {
+  check: (
+    <>
+      <circle cx="8" cy="8" r="5.75" />
+      <path d="M5.75 8.1 7.3 9.65l2.95-3.15" />
+    </>
+  ),
+  reopen: <path d="M3.25 8a4.75 4.75 0 1 0 1.4-3.36M3.25 2.75v2.5h2.5" />,
+  more: (
+    <>
+      {dot(3.75)}
+      {dot(8)}
+      {dot(12.25)}
+    </>
+  ),
+  back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
+  send: <path d="M8 12.75v-9.5M4.25 7 8 3.25 11.75 7" />,
+  smile: (
+    <>
+      <path d="M13.7 7.25A5.75 5.75 0 1 1 8.75 2.3" />
+      <path d="M5.9 9.6c.5.65 1.25 1.05 2.1 1.05s1.6-.4 2.1-1.05M6 6.6v.05M9.9 6.6v.05M12.25 1.5v4M10.25 3.5h4" />
+    </>
+  ),
+  pencil: <path d="m10.25 2.75 3 3-7.5 7.5h-3v-3l7.5-7.5ZM8.75 4.25l3 3" />,
+  trash: (
+    <path d="M2.75 4.5h10.5M6.25 4.5V3h3.5v1.5M4 4.5l.55 8.1a1 1 0 0 0 1 .9h4.9a1 1 0 0 0 1-.9L12 4.5" />
+  ),
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="5.75" />
+      <path d="M8 5v3l2 1.25" />
+    </>
+  ),
+  chevron: <path d="M6.5 4.5 10 8l-3.5 3.5" />,
+}
+
+function widthBeside(card: HTMLElement): number {
+  const list = (card.getRootNode() as ParentNode).querySelector?.('.list')
+  if (!list || isSheet(innerWidth)) return innerWidth
+  return Math.min(innerWidth, list.getBoundingClientRect().left)
+}
+
+function union(rects: Rect[]): Rect | null {
+  if (rects.length === 0) return null
+  const left = Math.min(...rects.map((r) => r.left))
+  const top = Math.min(...rects.map((r) => r.top))
+  const right = Math.max(...rects.map((r) => r.left + r.width))
+  const bottom = Math.max(...rects.map((r) => r.top + r.height))
+  return { left, top, width: right - left, height: bottom - top }
+}
+
+function useOwnElement(
+  state: State,
+  id: string | null,
+  structure: number,
+  cached: Element | null,
+): Element | null {
+  const thread =
+    (id && state.threads.value.find((t) => t.id === id)) ||
+    (state.openDetail.value?.id === id ? state.openDetail.value : null)
+  const anchor = thread ? thread.anchor : null
+  const ref = useRef<{ key: string; el: Element | null } | null>(null)
+  if (cached) return cached
+  if (!id || !anchor) return null
+  const key = `${id} ${structure}`
+  const known = ref.current
+  if (!known || known.key !== key || (known.el && !known.el.isConnected)) {
+    let el: Element | null = null
+    try {
+      el = resolveAnchor(anchor, document)
+    } catch {}
+    ref.current = { key, el }
+  }
+  return ref.current?.el ?? null
+}
+
+function targetFor(
+  state: State,
+  clusters: Cluster[],
+  elementFor: (id: string) => Element | null,
+): Target | null {
+  const id = state.openThreadId.value
+  const ids = id ? [id] : (state.openCluster.value ?? [])
+  const cluster = clusters.find((c) => c.ids.some((other) => ids.includes(other)))
+  const rects = ids.flatMap((other) => {
+    const el = elementFor(other)
+    return el ? [el.getBoundingClientRect()] : []
+  })
+  const rect = union(rects)
+  if (cluster)
+    return {
+      point: { x: cluster.x, y: cluster.y },
+      rect: rect ?? { left: cluster.x, top: cluster.y, width: 0, height: 0 },
+    }
+  if (!id) return null
+  const el = elementFor(id)
+  const anchor =
+    state.threads.value.find((t) => t.id === id)?.anchor ?? state.openDetail.value?.anchor
+  if (!el || !anchor) return null
+  const point = pinPoint(anchor, el)
+  if (!point.visible) return null
+  return { point, rect: el.getBoundingClientRect() }
+}
+
+function useResized(ref: { current: HTMLElement | null }) {
+  const [, setSize] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver !== 'function') return
+    let last = -1
+    const observer = new ResizeObserver(
+      safe(() => {
+        const height = el.offsetHeight
+        if (height === last) return
+        last = height
+        setSize(height)
+      }),
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+}
+
+export function ThreadCard({
+  state,
+  clusters,
+  cache,
+  structure,
+}: {
+  state: State
+  clusters: Cluster[]
+  cache: AnchorCache
+  structure: number
+}) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const cancelRef = useRef<(() => boolean) | null>(null)
+  const last = useRef<Target | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const openId = state.openThreadId.value
+  const cluster = state.openCluster.value
+  const own = useOwnElement(state, openId, structure, openId ? cache.element(openId) : null)
+  const elementFor = (id: string) => (id === openId ? own : cache.element(id))
+  const target = targetFor(state, clusters, elementFor)
+  if (target) last.current = target
+  const view = openId ? `thread ${openId}` : `list ${cluster?.join(' ') ?? ''}`
+  const sheet = isSheet(innerWidth)
+  useResized(cardRef)
+  useSheetViewport(cardRef, sheet)
+
+  useEffect(() => {
+    const timer = setInterval(
+      safe(() => setNow(Date.now())),
+      TICK_MS,
+    )
+    return () => clearInterval(timer)
+  }, [])
+
+  const focusKey = state.cardFocus.value
+
+  useLayoutEffect(() => {
+    raiseHost()
+    if (sheet) revealAboveSheet(openId ? own : null, cardRef.current)
+  }, [view])
+
+  useLayoutEffect(() => {
+    if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
+  }, [focusKey])
+
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    if (!card) return
+    if (sheet) {
+      card.style.removeProperty('left')
+      card.style.removeProperty('top')
+      return
+    }
+    const at = last.current ?? {
+      point: { x: innerWidth - 16, y: 16 },
+      rect: { left: innerWidth - 16, top: 16, width: 0, height: 0 },
+    }
+    const placement = placeCard(
+      at.rect,
+      at.point,
+      { width: card.offsetWidth, height: card.offsetHeight },
+      { width: widthBeside(card), height: innerHeight },
+    )
+    card.style.left = `${placement.x}px`
+    card.style.top = `${placement.y}px`
+    card.style.transformOrigin = cardOrigin(placement, at.point)
+    card.dataset.side = placement.side
+    card.dataset.enter ??= placement.side
+  })
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || composing(event)) return
+    event.preventDefault()
+    if (cancelRef.current?.()) return
+    state.close()
+  }
+
+  const focusCard = useRef(() => {
+    if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
+  }).current
+
+  return (
+    <div
+      ref={cardRef}
+      class={sheet ? 'card thread sheet' : 'card thread'}
+      role="dialog"
+      aria-label="Comment thread"
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+    >
+      {openId ? (
+        <ThreadView
+          key={openId}
+          state={state}
+          threadId={openId}
+          now={now}
+          focusCard={focusCard}
+          cancelRef={cancelRef}
+          onClose={state.close}
+          tag={own?.localName}
+        />
+      ) : (
+        <ListView
+          state={state}
+          ids={cluster ?? NO_IDS}
+          now={now}
+          onClose={state.close}
+          onOpen={state.open}
+        />
+      )}
+    </div>
+  )
+}
+
+export const ListView = memo(function ListView({
+  state,
+  ids,
+  now,
+  onBack,
+  onClose,
+  onOpen,
+}: {
+  state: State
+  ids: string[]
+  now: number
+  onBack?: () => void
+  onClose: () => void
+  onOpen: (id: string) => void
+}) {
+  const viewRef = useRef<HTMLUListElement>(null)
+  useFocusKeeper(viewRef)
+  const details = state.listDetails.value
+  const failed = state.listFailed.value
+  const summaries = ids.flatMap((id) => {
+    const found = state.threads.value.find((t) => t.id === id)
+    return found ? [found] : []
+  })
+  return (
+    <>
+      <div class="card-head">
+        {onBack && (
+          <Tip label="Back" side="bottom">
+            <button type="button" class="icon" aria-label="Back" onClick={onBack}>
+              <Icon>{ICONS.back}</Icon>
+            </button>
+          </Tip>
+        )}
+        <span class="title">
+          {`${summaries.length} ${summaries.length === 1 ? 'comment' : 'comments'}`}
+        </span>
+        <span class="head-actions">
+          <CloseButton onClose={onClose} />
+        </span>
+      </div>
+      <ul class="thread-list" ref={viewRef} data-stet-scroll>
+        {summaries.map((thread) => {
+          const first = details[thread.id]?.comments[0]
+          const failedHere = failed.includes(thread.id)
+          const broken = !first && failedHere
+          return (
+            <li key={thread.id} class="thread-item">
+              <button type="button" class="thread-row" onClick={() => onOpen(thread.id)}>
+                <Avatar person={thread.createdBy} />
+                <span class="row-text">
+                  <span class="row-line">
+                    <PersonName person={thread.createdBy} />
+                    <span class="meta">{relativeTime(thread.createdAt, now)}</span>
+                  </span>
+                  <span class={broken ? 'row-excerpt meta' : 'row-excerpt'} dir="auto">
+                    {first ? excerpt(first.body) : broken ? "Couldn't load" : '…'}
+                  </span>
+                </span>
+              </button>
+              {failedHere && (
+                <button
+                  type="button"
+                  class="text small retry"
+                  onClick={() => state.retryListItem(thread.id)}
+                >
+                  Retry
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+})
+
+function ElementTitle({
+  thread,
+  tag: liveTag,
+  class: extra,
+}: {
+  thread: Pick<ThreadSummary, 'element' | 'anchor'>
+  tag?: string
+  class?: string
+}) {
+  const quote = quoteFor(thread)
+  const tag = liveTag || elementTag(thread.anchor.selector)
+  return (
+    <span class={extra ? `head-title ${extra}` : 'head-title'}>
+      {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{tag}</span>}
+      {!quote.isTag && (
+        <span class="quote" dir="auto">
+          {quote.text}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function updatesText(count: number): string {
+  return `${count} ${count === 1 ? 'update' : 'updates'}`
+}
+
+type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
+type Pending =
+  | { kind: 'reply' }
+  | { kind: 'status' }
+  | { kind: 'react'; commentId: string; emoji: ReactionEmoji }
+
+export const ThreadView = memo(function ThreadView({
+  state,
+  threadId,
+  now,
+  focusCard,
+  cancelRef,
+  onBack,
+  onClose,
+  lead,
+  titleClass,
+  tag,
+}: {
+  state: State
+  threadId: string
+  now: number
+  focusCard: () => void
+  cancelRef: { current: (() => boolean) | null }
+  onBack?: () => void
+  onClose: () => void
+  lead?: ComponentChildren
+  titleClass?: string
+  tag?: string
+}) {
+  const detail = state.openDetail.value?.id === threadId ? state.openDetail.value : null
+  const summary = state.threads.value.find((t) => t.id === threadId)
+  const head = detail ?? summary
+  const busy = state.threadBusy.value
+  const error = state.threadError.value
+  const known = state.name.value ?? state.me.value?.name ?? null
+  const askName = known === null
+  const draft = draftFor(state.drafts.value, threadId)
+  const reply = draft.reply
+  const ids = detail?.comments.map((c) => c.id) ?? []
+  const editing = draft.editing && ids.includes(draft.editing.commentId) ? draft.editing : null
+  const [nameText, setNameText] = useState('')
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [rawConfirm, setConfirm] = useState<Confirm>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [rawPicker, setPickerFor] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const replyRef = useRef<HTMLTextAreaElement>(null)
+  const replyBoxRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<HTMLDivElement>(null)
+  const { focusSoon, dropFocus, pick } = useFocusKeeper(viewRef)
+  const replyField = (view: HTMLElement) => view.querySelector<HTMLElement>('.reply-field')
+  const moreButton = (view: HTMLElement) => view.querySelector<HTMLElement>('[aria-label="More"]')
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const shown = useRef<string[] | null>(null)
+  const confirm = rawConfirm?.kind === 'comment' && !ids.includes(rawConfirm.id) ? null : rawConfirm
+  const pickerFor = rawPicker && ids.includes(rawPicker) ? rawPicker : null
+  const creator = !!head && head.createdBy.id === state.me.value?.id
+  const resolved = head?.status === 'resolved'
+  const onlyComment = ids.length === 1
+  const lastId = ids[ids.length - 1] ?? null
+
+  useLayoutEffect(() => {
+    if (!detail) return
+    const before = shown.current
+    shown.current = ids
+    const appended = !before || (lastId !== null && !before.includes(lastId))
+    const scroller = scrollRef.current
+    if (appended && scroller) scroller.scrollTop = scroller.scrollHeight
+  }, [lastId, !!detail])
+
+  useLayoutEffect(() => {
+    const cancel = () => {
+      if (editing) state.setEditing(threadId, null)
+      else if (confirm) setConfirm(null)
+      else if (pickerFor) {
+        setPickerFor(null)
+        scrollRef.current
+          ?.querySelector<HTMLElement>(`[data-comment="${CSS.escape(pickerFor)}"] .add-reaction`)
+          ?.focus({ preventScroll: true })
+        return true
+      } else if (menuOpen) {
+        setMenuOpen(false)
+        focusSoon(moreButton)
+        return true
+      } else return false
+      focusCard()
+      return true
+    }
+    cancelRef.current = cancel
+    return () => {
+      if (cancelRef.current === cancel) cancelRef.current = null
+    }
+  })
+
+  function run(action: Pending, name: string) {
+    if (action.kind === 'reply') {
+      const text = draftFor(state.drafts.value, threadId).reply
+      if (validBody(text)) {
+        void state.reply(text, name).then(
+          safe((ok: boolean) => {
+            if (!ok) dropFocus()
+          }),
+        )
+      }
+    } else if (action.kind === 'status') {
+      void (resolved ? state.reopen(name) : state.resolve(name))
+    } else {
+      void state.react(action.commentId, action.emoji, name)
+    }
+  }
+
+  function withName(action: Pending) {
+    const name = askName ? nameText.trim() : known
+    if (name && validName(name)) {
+      setPending(null)
+      run(action, name)
+      return
+    }
+    setPending(action)
+    nameRef.current?.focus({ preventScroll: true })
+  }
+
+  function continueWithName() {
+    if (!pending || !validName(nameText)) return
+    setPending(null)
+    run(pending, nameText.trim())
+  }
+
+  function send() {
+    if (busy || !validBody(reply)) return
+    focusSoon(replyField, true)
+    withName({ kind: 'reply' })
+  }
+
+  function react(comment: Comment, emoji: ReactionEmoji, keyboard = false) {
+    setPickerFor(null)
+    const on = !comment.reactions.find((r) => r.emoji === emoji)?.mine
+    pick.current = { emoji, keyboard, on }
+    if (!on) {
+      void state.react(comment.id, emoji, null)
+      return
+    }
+    withName({ kind: 'react', commentId: comment.id, emoji })
+  }
+
+  useEffect(() => {
+    const box = replyBoxRef.current
+    if (!box) return
+    const onClick = safe((event: MouseEvent) => {
+      if ((event.target as Element).closest('button, textarea')) return
+      replyRef.current?.focus({ preventScroll: true })
+    })
+    box.addEventListener('click', onClick)
+    return () => box.removeEventListener('click', onClick)
+  }, [])
+
+  const menuId = `more-${threadId}`
+  const statusLabel = resolved ? 'Reopen' : 'Resolve'
+
+  return (
+    <div class="thread-view" ref={viewRef}>
+      <div class="card-head">
+        {(onBack || state.openCluster.value) && (
+          <Tip label="Back" side="bottom">
+            <button
+              type="button"
+              class="icon"
+              aria-label="Back"
+              onClick={() => (onBack ? onBack() : state.back())}
+            >
+              <Icon>{ICONS.back}</Icon>
+            </button>
+          </Tip>
+        )}
+        {head && <ElementTitle thread={head} tag={tag} class={titleClass} />}
+        <span class="head-actions">
+          <Tip label={statusLabel} side="bottom">
+            <button
+              type="button"
+              class="icon"
+              aria-label={statusLabel}
+              disabled={busy || !head}
+              onClick={() => withName({ kind: 'status' })}
+            >
+              <Icon>{resolved ? ICONS.reopen : ICONS.check}</Icon>
+            </button>
+          </Tip>
+          {creator && (
+            <span class="menu-wrap">
+              <Tip label="More" side="bottom">
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="More"
+                  aria-expanded={menuOpen}
+                  aria-controls={menuId}
+                  onClick={() => setMenuOpen(!menuOpen)}
+                >
+                  <Icon>{ICONS.more}</Icon>
+                </button>
+              </Tip>
+              {menuOpen && (
+                <div class="menu" id={menuId}>
+                  <button
+                    type="button"
+                    class="menu-item"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setConfirm({ kind: 'thread' })
+                      focusSoon((view) =>
+                        view.querySelector<HTMLElement>(':scope > .confirm .text'),
+                      )
+                    }}
+                  >
+                    Delete thread
+                  </button>
+                </div>
+              )}
+            </span>
+          )}
+          <CloseButton onClose={onClose} />
+        </span>
+      </div>
+      {confirm?.kind === 'thread' && (
+        <ConfirmRow
+          text="Delete this thread?"
+          busy={busy}
+          onCancel={() => {
+            setConfirm(null)
+            focusSoon(moreButton)
+          }}
+          onConfirm={() => void state.deleteThread()}
+        />
+      )}
+      {lead}
+      <div class="thread-scroll" ref={scrollRef} aria-busy={!detail} data-stet-scroll>
+        {detail?.comments.map((comment) => (
+          <CommentRow
+            key={comment.id}
+            comment={comment}
+            now={now}
+            busy={busy}
+            editing={editing?.commentId === comment.id ? editing.text : null}
+            confirming={confirm?.kind === 'comment' && confirm.id === comment.id}
+            confirmText={onlyComment ? 'Delete this thread?' : 'Delete this comment?'}
+            locked={confirm !== null}
+            pickerOpen={pickerFor === comment.id}
+            onEdit={() => {
+              setConfirm(null)
+              state.setEditing(threadId, { commentId: comment.id, text: comment.body })
+            }}
+            onEditText={(text) => state.setEditing(threadId, { commentId: comment.id, text })}
+            onSave={async () => {
+              if (!editing || !validBody(editing.text)) return
+              const editButton = (view: HTMLElement) =>
+                inComment(view, comment.id, '[aria-label="Edit"]')
+              focusSoon(editButton, true)
+              if (!(await state.editComment(comment.id, editing.text))) dropFocus()
+            }}
+            onCancelEdit={() => {
+              state.setEditing(threadId, null)
+              focusSoon((view) => inComment(view, comment.id, '[aria-label="Edit"]'))
+            }}
+            onDelete={() => {
+              state.setEditing(threadId, null)
+              setConfirm({ kind: 'comment', id: comment.id })
+              focusSoon((view) => inComment(view, comment.id, '.confirm .text'))
+            }}
+            onCancelDelete={() => {
+              setConfirm(null)
+              focusSoon((view) => inComment(view, comment.id, '[aria-label="Delete"]'))
+            }}
+            onConfirmDelete={async () => {
+              focusSoon(replyField, true)
+              if (await state.deleteComment(comment.id)) setConfirm(null)
+              else dropFocus()
+            }}
+            onTogglePicker={() => setPickerFor(pickerFor === comment.id ? null : comment.id)}
+            onReact={(emoji, keyboard) => react(comment, emoji, keyboard)}
+          />
+        ))}
+        {detail && detail.events.length > 0 && (
+          <div class="history">
+            <button
+              type="button"
+              class="history-toggle"
+              aria-expanded={historyOpen}
+              onClick={() => setHistoryOpen(!historyOpen)}
+            >
+              <Icon>{ICONS.clock}</Icon>
+              History
+              <span class="meta" aria-hidden="true">
+                {updatesText(detail.events.length)}
+              </span>
+              <Icon class="chev">{ICONS.chevron}</Icon>
+            </button>
+            {historyOpen && (
+              <ol class="history-list">
+                {detail.events.map((event) => (
+                  <li key={event.id}>
+                    <span>{historySentence(event)}</span>
+                    <span class="meta">{relativeTime(event.createdAt, now)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+      </div>
+      <form
+        class="reply"
+        onSubmit={(event) => {
+          event.preventDefault()
+          send()
+        }}
+      >
+        {askName && (
+          <input
+            ref={nameRef}
+            class="field"
+            type="text"
+            dir="auto"
+            aria-label="Your name"
+            placeholder="Your name"
+            autocomplete="name"
+            value={nameText}
+            onInput={(event) => setNameText(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || composing(event)) return
+              event.preventDefault()
+              if (pending) continueWithName()
+              else replyRef.current?.focus({ preventScroll: true })
+            }}
+          />
+        )}
+        {askName && pending && (
+          <p class="hint">
+            <span>Add your name to continue.</span>
+            <button
+              type="button"
+              class="text small"
+              disabled={!validName(nameText) || busy}
+              onClick={continueWithName}
+            >
+              Continue
+            </button>
+          </p>
+        )}
+        <div class="reply-box" ref={replyBoxRef}>
+          <textarea
+            ref={replyRef}
+            class="field reply-field"
+            dir="auto"
+            aria-label="Reply"
+            aria-keyshortcuts="Enter"
+            placeholder="Reply"
+            rows={1}
+            value={reply}
+            onInput={(event) => state.setReply(threadId, event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.shiftKey || composing(event)) return
+              event.preventDefault()
+              send()
+            }}
+          />
+          <div class="reply-row">
+            {!touchActive.value && <KeyHint keys={[ENTER_KEY]} text="to send" />}
+            {reply.trim() !== '' && (
+              <Tip label="Send">
+                <button
+                  type="submit"
+                  class="send"
+                  aria-label="Send"
+                  disabled={busy || !validBody(reply)}
+                  aria-busy={busy}
+                >
+                  <Icon>{ICONS.send}</Icon>
+                </button>
+              </Tip>
+            )}
+          </div>
+        </div>
+        {error && (
+          <p class="card-error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+    </div>
+  )
+})
+
+function ConfirmRow({
+  text,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  text: string
+  busy: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <div class="confirm">
+      <span>{text}</span>
+      <span class="actions">
+        <button type="button" class="text" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" class="primary" disabled={busy} onClick={onConfirm}>
+          Delete
+        </button>
+      </span>
+    </div>
+  )
+}
+
+function Body({ text }: { text: string }) {
+  const parts = useMemo(() => bodyParts(text), [text])
+  return (
+    <p class="comment-body" dir="auto">
+      {parts.map((part, i) =>
+        part.href ? (
+          <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
+            {part.text}
+          </a>
+        ) : (
+          part.text
+        ),
+      )}
+    </p>
+  )
+}
+
+type CommentRowProps = {
+  comment: Comment
+  now: number
+  busy?: boolean
+  editing?: string | null
+  confirming?: boolean
+  confirmText?: string
+  locked?: boolean
+  pickerOpen?: boolean
+  onEdit?: () => void
+  onEditText?: (text: string) => void
+  onSave?: () => void
+  onCancelEdit?: () => void
+  onDelete?: () => void
+  onCancelDelete?: () => void
+  onConfirmDelete?: () => void
+  onTogglePicker?: () => void
+  onReact?: (emoji: ReactionEmoji, keyboard?: boolean) => void
+}
+
+const noop = () => {}
+
+export function CommentRow({
+  comment,
+  now,
+  busy = false,
+  editing = null,
+  confirming = false,
+  confirmText = 'Delete this comment?',
+  locked = false,
+  pickerOpen = false,
+  onEdit = noop,
+  onEditText = noop,
+  onSave = noop,
+  onCancelEdit = noop,
+  onDelete = noop,
+  onCancelDelete = noop,
+  onConfirmDelete = noop,
+  onTogglePicker = noop,
+  onReact = noop,
+}: CommentRowProps) {
+  const editRef = useRef<HTMLTextAreaElement>(null)
+  const pickedByKeyboard = useRef(false)
+  const isEditing = editing !== null
+  const canChange = comment.mine && !isEditing && !confirming && !locked
+  useLayoutEffect(() => {
+    if (isEditing && canFocus(editRef.current)) editRef.current?.focus({ preventScroll: true })
+  }, [isEditing])
+
+  return (
+    <article
+      class={`comment${comment.mine ? ' own' : ''}${pickerOpen ? ' picking' : ''}`}
+      data-comment={comment.id}
+    >
+      <Avatar person={comment.author} />
+      <div class="comment-main">
+        <div class="comment-head">
+          <PersonName person={comment.author} />
+          <span class="meta">{relativeTime(comment.createdAt, now)}</span>
+          {comment.editedAt !== null && <span class="meta">edited</span>}
+        </div>
+        {isEditing ? (
+          <form
+            class="edit"
+            onSubmit={(event) => {
+              event.preventDefault()
+              onSave()
+            }}
+          >
+            <textarea
+              ref={editRef}
+              class="field"
+              dir="auto"
+              aria-label="Edit comment"
+              rows={2}
+              value={editing}
+              onInput={(event) => onEditText(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  (event.metaKey || event.ctrlKey) &&
+                  !composing(event)
+                ) {
+                  event.preventDefault()
+                  onSave()
+                }
+              }}
+            />
+            <div class="actions">
+              <KeyHint keys={sendKeys()} text="to save" />
+              <button type="button" class="text" onClick={onCancelEdit}>
+                Cancel
+              </button>
+              <button type="submit" class="primary" disabled={busy || !validBody(editing ?? '')}>
+                Save
+              </button>
+            </div>
+          </form>
+        ) : (
+          <Body text={comment.body} />
+        )}
+        {confirming && (
+          <ConfirmRow
+            text={confirmText}
+            busy={busy}
+            onCancel={onCancelDelete}
+            onConfirm={onConfirmDelete}
+          />
+        )}
+        <Reactions comment={comment} onReact={onReact} />
+      </div>
+      <div class="comment-tools">
+        <Tip label="Add reaction">
+          <button
+            type="button"
+            class="tool-btn add-reaction"
+            aria-label="Add reaction"
+            aria-expanded={pickerOpen}
+            onClick={(event) => {
+              pickedByKeyboard.current = event.detail === 0
+              onTogglePicker()
+            }}
+          >
+            <Icon>{ICONS.smile}</Icon>
+          </button>
+        </Tip>
+        {canChange && (
+          <>
+            <Tip label="Edit">
+              <button type="button" class="tool-btn" aria-label="Edit" onClick={onEdit}>
+                <Icon>{ICONS.pencil}</Icon>
+              </button>
+            </Tip>
+            <Tip label="Delete">
+              <button type="button" class="tool-btn" aria-label="Delete" onClick={onDelete}>
+                <Icon>{ICONS.trash}</Icon>
+              </button>
+            </Tip>
+          </>
+        )}
+      </div>
+      {pickerOpen && <EmojiPicker focusFirst={pickedByKeyboard.current} onReact={onReact} />}
+    </article>
+  )
+}
+
+function revealPicker(picker: HTMLElement) {
+  const scroller = picker.closest('.thread-scroll')
+  if (!scroller) return
+  const area = scroller.getBoundingClientRect()
+  const box = picker.getBoundingClientRect()
+  if (box.bottom > area.bottom) scroller.scrollTop += box.bottom - area.bottom
+}
+
+function Reactions({
+  comment,
+  onReact,
+}: {
+  comment: Comment
+  onReact: (emoji: ReactionEmoji) => void
+}) {
+  if (comment.reactions.length === 0) return null
+  return (
+    <div class="reactions">
+      {comment.reactions.map((reaction) => (
+        <Chip
+          key={reaction.emoji}
+          id={`tip-${comment.id}-${REACTIONS.indexOf(reaction.emoji)}`}
+          reaction={reaction}
+          onClick={() => onReact(reaction.emoji)}
+        />
+      ))}
+    </div>
+  )
+}
+
+const STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 }
+
+function EmojiPicker({
+  focusFirst,
+  onReact,
+}: {
+  focusFirst: boolean
+  onReact: (emoji: ReactionEmoji, keyboard: boolean) => void
+}) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const picker = ref.current
+    if (!picker) return
+    revealPicker(picker)
+    if (focusFirst && canFocus(picker)) {
+      picker.querySelector<HTMLElement>('.emoji')?.focus({ preventScroll: true })
+    }
+  }, [])
+
+  function onKeyDown(event: KeyboardEvent) {
+    const step = STEP[event.key]
+    if (!step) return
+    const buttons = Array.from(ref.current?.querySelectorAll<HTMLElement>('.emoji') ?? [])
+    const at = buttons.indexOf(event.target as HTMLElement)
+    if (at < 0) return
+    event.preventDefault()
+    buttons[(at + step + buttons.length) % buttons.length].focus({ preventScroll: true })
+  }
+
+  return (
+    <span class="picker" role="toolbar" aria-label="Reactions" ref={ref} onKeyDown={onKeyDown}>
+      {REACTIONS.map((emoji) => (
+        <button
+          key={emoji}
+          type="button"
+          class="emoji"
+          aria-label={emoji}
+          onClick={(event) => onReact(emoji, event.detail === 0)}
+        >
+          {emoji}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+function Chip({
+  id,
+  reaction,
+  onClick,
+}: {
+  id: string
+  reaction: ReactionSummary
+  onClick: () => void
+}) {
+  const label = `${reaction.emoji} ${reaction.count}${reaction.mine ? ', you reacted' : ''}`
+  return (
+    <Tip id={id} label={reactionNames(reaction)}>
+      <button
+        type="button"
+        class={reaction.mine ? 'chip mine' : 'chip'}
+        aria-label={label}
+        aria-describedby={id}
+        onClick={onClick}
+      >
+        <span class="glyph" aria-hidden="true">
+          {reaction.emoji}
+        </span>
+        <span aria-hidden="true">{reaction.count}</span>
+      </button>
+    </Tip>
+  )
+}

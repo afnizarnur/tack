@@ -1,0 +1,13 @@
+export const CARD_WIDTH = 300
+export const COMPOSER_WIDTH = 300
+export const LIST_WIDTH = 340
+export const LIST_INSET = 16
+export const PHONE_BELOW = 640
+export const PIN_SIZE = 28
+export const CLUSTER_RADIUS = 14
+export const LABEL_ROOM = 28
+export const TIP_GAP = 6
+export const TIP_EDGE = 8
+export const HIT_SIZE = 44
+export const TAP_SLOP = 10
+export const SHEET_CLEARANCE = 12

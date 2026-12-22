@@ -23,9 +23,10 @@ import {
   notYours,
 } from '../lib/errors'
 import { newId } from '../lib/ids'
-import { type Actor, type AuthorRef, ensureAuthor, findDeviceAuthor } from './authors'
+import { type Actor, type AuthorRef, ensureAuthor, findDeviceAuthor, toPerson } from './authors'
 import { resolveActorAuthor } from './comments'
 import type { ProjectRow } from './projects'
+import { groupReactions, loadThreadReactions } from './reactions'
 
 const TEXT_CAP = 500
 const MARKUP_CAP = 4096
@@ -44,14 +45,18 @@ const resolver = alias(authors, 'resolver')
 const threadSelect = {
   t: threads,
   creatorName: creator.name,
+  creatorTokenId: creator.tokenId,
   resolverName: resolver.name,
+  resolverTokenId: resolver.tokenId,
   commentCount: sql<number>`(select count(*) from ${comments} where ${comments.threadId} = ${threads.id} and ${comments.deletedAt} is null)`,
 }
 
 type ThreadRow = {
   t: typeof threads.$inferSelect
   creatorName: string | null
+  creatorTokenId: string | null
   resolverName: string | null
+  resolverTokenId: string | null
   commentCount: number
 }
 
@@ -69,9 +74,9 @@ function toThread(r: ThreadRow): Thread {
     deployVersion: t.deployVersion,
     kind: t.kind as Kind | null,
     status: t.status as Thread['status'],
-    createdBy: { id: t.createdBy, name: r.creatorName ?? '' },
+    createdBy: toPerson(t.createdBy, r.creatorName, r.creatorTokenId),
     createdAt: t.createdAt,
-    resolvedBy: t.resolvedBy ? { id: t.resolvedBy, name: r.resolverName ?? '' } : null,
+    resolvedBy: t.resolvedBy ? toPerson(t.resolvedBy, r.resolverName, r.resolverTokenId) : null,
     resolvedAt: t.resolvedAt,
     resolvedVersion: t.resolvedVersion,
     resolvedChanges: t.resolvedChanges,
@@ -183,36 +188,39 @@ export async function getThread(
   if (!rows[0]) return null
 
   const d = db(env)
-  const [commentRows, eventRows] = await Promise.all([
+  const [commentRows, eventRows, reactionRows] = await Promise.all([
     d
-      .select({ c: comments, authorName: authors.name })
+      .select({ c: comments, authorName: authors.name, authorTokenId: authors.tokenId })
       .from(comments)
       .leftJoin(authors, eq(authors.id, comments.authorId))
       .where(and(eq(comments.threadId, threadId), isNull(comments.deletedAt)))
       .orderBy(asc(comments.createdAt), sql`comments.rowid asc`),
     d
-      .select({ e: events, actorName: authors.name })
+      .select({ e: events, actorName: authors.name, actorTokenId: authors.tokenId })
       .from(events)
       .leftJoin(authors, eq(authors.id, events.actorId))
       .where(eq(events.threadId, threadId))
       .orderBy(asc(events.createdAt), sql`events.rowid asc`),
+    loadThreadReactions(env, threadId),
   ])
+  const reactionsByComment = groupReactions(reactionRows, viewer?.authorId)
 
   return {
     ...toThread(rows[0]),
-    comments: commentRows.map(({ c, authorName }) => ({
+    comments: commentRows.map(({ c, authorName, authorTokenId }) => ({
       id: c.id,
       threadId: c.threadId,
-      author: { id: c.authorId, name: authorName ?? '' },
+      author: toPerson(c.authorId, authorName, authorTokenId),
       body: c.body,
       createdAt: c.createdAt,
       editedAt: c.editedAt,
       mine: viewer?.authorId === c.authorId,
+      reactions: reactionsByComment.get(c.id) ?? [],
     })),
-    events: eventRows.map(({ e, actorName }) => ({
+    events: eventRows.map(({ e, actorName, actorTokenId }) => ({
       id: e.id,
       type: e.type as ThreadDetail['events'][number]['type'],
-      actor: { id: e.actorId, name: actorName ?? '' },
+      actor: toPerson(e.actorId, actorName, actorTokenId),
       createdAt: e.createdAt,
     })),
   }
@@ -265,7 +273,11 @@ async function liveThread(env: Env, projectId: string, threadId: string) {
   return rows[0]
 }
 
-async function actionAuthor(env: Env, project: ProjectRow, actor: Actor): Promise<AuthorRef> {
+export async function actionAuthor(
+  env: Env,
+  project: ProjectRow,
+  actor: Actor,
+): Promise<AuthorRef> {
   if (actor.kind === 'token' || actor.name) return ensureAuthor(env, project.id, actor)
   const author = await findDeviceAuthor(env, project.id, actor.deviceId)
   if (!author) throw invalidInput()

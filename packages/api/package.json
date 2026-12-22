@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run",
+    "test": "bun run --cwd ../widget build && vitest run",
     "generate": "drizzle-kit generate",
     "token": "bun scripts/token.ts",
+    "deploy": "bun run --cwd ../widget build && wrangler deploy",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scripts.json"
   },
   "dependencies": {

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pins fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 24px; }
+  .box { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin: 12px 0; }
+  .near { display: inline-block; width: 12px; height: 24px; background: #ddd; vertical-align: top; }
+  .hidden-by-sheet { display: none; }
+  #scroller { height: 160px; overflow: auto; border: 1px solid #ccc; margin: 16px 0; }
+  #scroller-content { height: 1200px; padding-top: 40px; }
+  #in-scroller { margin: 0 16px; padding: 8px; background: #eef; }
+  .long { height: 1600px; }
+</style>
+<script>
+  window.__errors = []
+  window.addEventListener('error', (e) => window.__errors.push(String(e.message)))
+</script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main>
+  <h1>Pins fixture</h1>
+  <div class="box" id="1st-card">First card</div>
+  <div class="box" id='a"quote'>Quote card</div>
+  <div class="box" id="sp ace:colon">Space card</div>
+  <p><span class="near" id="near-a"></span><span class="near" id="near-b"></span></p>
+  <div class="box" id="removable">Temporary banner</div>
+  <form class="box" id="signup">
+    <label for="email-input">Email</label>
+    <input id="email-input" type="text" autocomplete="off">
+    <p class="hidden-by-sheet">Sheet hidden note</p>
+    <p data-stet-ignore>Ignored private note</p>
+    <span>Visible label</span>
+  </form>
+  <div id="scroller"><div id="scroller-content"><p id="in-scroller">Inside the scroller</p></div></div>
+  <section class="long">The end.</section>
+</main>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ReactionSummary } from './reactions'
 
 export const Kind = z.enum(['copy', 'layout', 'visual', 'motion', 'question', 'keep'])
 export type Kind = z.infer<typeof Kind>
@@ -6,7 +7,8 @@ export type Kind = z.infer<typeof Kind>
 export const Theme = z.enum(['light', 'dark'])
 export type Theme = z.infer<typeof Theme>
 
-const Person = z.object({ id: z.string(), name: z.string() })
+export const Person = z.object({ id: z.string(), name: z.string(), isAgent: z.boolean() })
+export type Person = z.infer<typeof Person>
 const Viewport = z.object({
   width: z.number().int().min(1).max(20000),
   height: z.number().int().min(1).max(20000),
@@ -39,6 +41,8 @@ export type ElementRecord = z.infer<typeof ElementRecord>
 export const Change = z.object({ property: z.string(), before: z.string(), after: z.string() })
 export type Change = z.infer<typeof Change>
 
+const AuthorName = z.string().trim().min(1).max(60)
+
 export const NewThreadInput = z.object({
   pageUrl: z.url({ protocol: /^https?$/ }).max(2000),
   anchor: Anchor,
@@ -49,15 +53,18 @@ export const NewThreadInput = z.object({
   deployVersion: z.string().max(200).optional(),
   kind: Kind.nullish(),
   body: z.string().trim().min(1).max(5000),
-  authorName: z.string().trim().min(1).max(60),
+  authorName: AuthorName,
 })
 export type NewThreadInput = z.infer<typeof NewThreadInput>
 
 export const NewCommentInput = z.object({
   body: z.string().trim().min(1).max(5000),
-  authorName: z.string().trim().min(1).max(60),
+  authorName: AuthorName,
 })
 export type NewCommentInput = z.infer<typeof NewCommentInput>
+
+export const RenameInput = z.object({ authorName: AuthorName })
+export type RenameInput = z.infer<typeof RenameInput>
 
 export const EditCommentInput = z.object({ body: z.string().trim().min(1).max(5000) })
 export type EditCommentInput = z.infer<typeof EditCommentInput>
@@ -75,12 +82,12 @@ const ChangeList = z
 export const ResolveThreadInput = z.object({
   changes: ChangeList.optional(),
   deployVersion: z.string().max(200).optional(),
-  authorName: z.string().trim().min(1).max(60).optional(),
+  authorName: AuthorName.optional(),
 })
 export type ResolveThreadInput = z.infer<typeof ResolveThreadInput>
 
 export const ReopenThreadInput = z.object({
-  authorName: z.string().trim().min(1).max(60).optional(),
+  authorName: AuthorName.optional(),
 })
 export type ReopenThreadInput = z.infer<typeof ReopenThreadInput>
 
@@ -121,6 +128,7 @@ export const Comment = z.object({
   createdAt: z.number(),
   editedAt: z.number().nullable(),
   mine: z.boolean(),
+  reactions: z.array(ReactionSummary),
 })
 export type Comment = z.infer<typeof Comment>
 

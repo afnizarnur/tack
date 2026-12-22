@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wheel fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 24px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+</style>
+<script>
+  window.__wheels = 0
+  document.addEventListener('wheel', (e) => { window.__wheels++; e.preventDefault() }, { passive: false })
+</script>
+<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main>
+  <h1>A page that takes over the wheel</h1>
+  <div class="card" data-testid="card-coffee">Coffee club</div>
+</main>
+</body>
+</html>

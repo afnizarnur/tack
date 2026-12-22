@@ -3,3 +3,6 @@ node_modules
 .dev.vars
 dist
 .superpowers
+packages/widget/e2e/.wrangler-state
+packages/widget/test-results
+packages/widget/playwright-report

@@ -1,0 +1,492 @@
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
+import { personColor } from '../src/people'
+import { apiClient, commentButton, newProject, openWithReview, type Project, stet } from './helpers'
+
+const dir = process.env.STET_SHOTS_DIR ?? join(import.meta.dirname, '..', 'test-results', 'shots')
+const AGENT = 'Claude, for Rodrigo N'
+const PAGE = 'http://localhost:4173/basic.html'
+const H1 = 'body > main:nth-of-type(1) > h1:nth-of-type(1)'
+const DESKTOP = { width: 1440, height: 900 }
+const SCHEMES = ['light', 'dark'] as const
+
+type Scheme = (typeof SCHEMES)[number]
+type Who = { device: ReturnType<typeof randomUUID>; name: string }
+type Seeded = {
+  id: string
+  lastActivityAt: number
+  createdBy: { id: string }
+  comments: { id: string }[]
+}
+
+const shot = (page: Page, name: string, scheme: Scheme) =>
+  page.screenshot({ animations: 'disabled', path: join(dir, `${name}-${scheme}.png`) })
+
+async function settle(locator: Locator) {
+  await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+}
+
+async function markAgent(page: Page) {
+  await page.route('**/v1/threads**', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const json = await response.json()
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) value.forEach(visit)
+      else if (value && typeof value === 'object') {
+        const record = value as Record<string, unknown>
+        if (record.name === AGENT && 'isAgent' in record) record.isAgent = true
+        Object.values(record).forEach(visit)
+      }
+    }
+    visit(json)
+    await route.fulfill({ response, json })
+  })
+}
+
+async function viewAs(page: Page, scheme: Scheme, who: Who | null, project: Project) {
+  await page.emulateMedia({ colorScheme: scheme })
+  await markAgent(page)
+  if (who) {
+    await page.addInitScript(({ device, name }) => {
+      localStorage.setItem('stet:device', device)
+      localStorage.setItem('stet:name', name)
+    }, who)
+  }
+  await openWithReview(page, 'basic.html', { project })
+  await expect(commentButton(page)).toBeVisible()
+}
+
+function seeder(request: APIRequestContext, project: Project) {
+  return {
+    thread: async (
+      who: Who,
+      selector: string,
+      text: string,
+      body: string,
+      options: { offsetX?: number; offsetY?: number; pageUrl?: string; viewport?: object } = {},
+    ) => {
+      const res = await apiClient(request, project, who.device).post('/threads', {
+        pageUrl: options.pageUrl ?? PAGE,
+        anchor: {
+          selector,
+          text: '',
+          index: 0,
+          offsetX: options.offsetX ?? 12,
+          offsetY: options.offsetY ?? 30,
+        },
+        element: { text, values: {}, markup: '' },
+        viewport: options.viewport ?? { width: 1440, height: 900 },
+        theme: 'light',
+        userAgent: 'shots',
+        body,
+        authorName: who.name,
+      })
+      expect(res.status()).toBe(201)
+      return (await res.json()) as Seeded
+    },
+    reply: async (who: Who, id: string, body: string) => {
+      const res = await apiClient(request, project, who.device).post(`/threads/${id}/comments`, {
+        body,
+        authorName: who.name,
+      })
+      expect(res.status()).toBe(201)
+      return (await res.json()) as { id: string; createdAt: number; author: { id: string } }
+    },
+    react: async (who: Who, commentId: string, emoji: string) => {
+      const res = await apiClient(request, project, who.device).put(
+        `/comments/${commentId}/reactions`,
+        { emoji, authorName: who.name },
+      )
+      expect(res.status()).toBe(200)
+    },
+    resolve: async (who: Who, id: string) => {
+      const res = await apiClient(request, project, who.device).post(`/threads/${id}/resolve`, {})
+      expect(res.status()).toBe(200)
+    },
+  }
+}
+
+function people() {
+  return {
+    rodrigo: { device: randomUUID(), name: 'Rodrigo N' },
+    nico: { device: randomUUID(), name: 'Nico' },
+    maya: { device: randomUUID(), name: 'Maya Lee' },
+    agent: { device: randomUUID(), name: AGENT },
+  }
+}
+
+const distinct = (ids: string[]) => new Set(ids.map(personColor)).size === ids.length
+
+async function pinsProject(request: APIRequestContext) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const project = await newProject(request)
+    const who = people()
+    const seed = seeder(request, project)
+    const r = await seed.thread(who.rodrigo, H1, 'Ideas for brands', 'Could the title be warmer?', {
+      offsetX: 70,
+      offsetY: 40,
+    })
+    const n = await seed.thread(
+      who.nico,
+      '[data-testid="card-books"]',
+      'Book swap',
+      'Needs a date.',
+      { offsetX: 80, offsetY: 30 },
+    )
+    const m = await seed.thread(
+      who.maya,
+      '[data-testid="card-garden"]',
+      'Garden kit',
+      'Padding feels tight.',
+      { offsetX: 10, offsetY: 28 },
+    )
+    if (!distinct([r.createdBy.id, n.createdBy.id, m.createdBy.id])) continue
+    await seed.thread(who.rodrigo, '[data-testid="card-coffee"]', 'Coffee club', 'Swap these?', {
+      offsetX: 12,
+      offsetY: 30,
+    })
+    await seed.thread(who.nico, '[data-testid="card-coffee"]', 'Coffee club', 'Agreed.', {
+      offsetX: 15,
+      offsetY: 36,
+    })
+    await seed.thread(who.agent, '#counter-button', 'Add one', 'The button needs a label.', {
+      offsetX: 90,
+      offsetY: 20,
+    })
+    const done = await seed.thread(who.maya, '[data-testid="card-private"]', 'Account', 'Fixed.', {
+      offsetX: 85,
+      offsetY: 30,
+    })
+    await seed.resolve(who.maya, done.id)
+    return { project, who }
+  }
+  throw new Error('could not seed three people with different colours')
+}
+
+async function threadProject(request: APIRequestContext) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const project = await newProject(request)
+    const who = people()
+    const seed = seeder(request, project)
+    const thread = await seed.thread(
+      who.nico,
+      '[data-testid="card-garden"]',
+      'Garden kit',
+      'This card feels tighter than the others. Is the padding smaller here?',
+      { offsetX: 8, offsetY: 30 },
+    )
+    const own = await seed.reply(
+      who.rodrigo,
+      thread.id,
+      'Yes, it’s 12 here and 16 on the other three. I’ll match it.',
+    )
+    if (!distinct([thread.createdBy.id, own.author.id])) continue
+    await seed.reply(
+      who.agent,
+      thread.id,
+      'I compared the four cards. The other three use 16 px inside padding, so this one looks cramped. Notes: https://example.com/garden-copy',
+    )
+    const first = thread.comments[0].id
+    await seed.react(who.rodrigo, first, '👍')
+    await seed.react(who.maya, first, '👍')
+    await seed.react(who.nico, first, '👀')
+    return { project, who }
+  }
+  throw new Error('could not seed two people with different colours')
+}
+
+async function listProject(request: APIRequestContext) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const project = await newProject(request)
+    const who = people()
+    const seed = seeder(request, project)
+    const threads: Seeded[] = []
+    threads.push(
+      await seed.thread(who.maya, H1, 'Ideas for brands', 'Could the title be warmer?', {
+        offsetX: 40,
+      }),
+    )
+    threads.push(
+      await seed.thread(
+        who.rodrigo,
+        '[data-testid="card-books"]',
+        'Book swap Trade the ones you have read.',
+        'Needs a date for the first swap.',
+        { viewport: { width: 390, height: 844 } },
+      ),
+    )
+    threads.push(
+      await seed.thread(
+        who.nico,
+        '[data-testid="card-old"]',
+        'Gift cards Send one to a friend.',
+        'This card was dropped, right?',
+      ),
+    )
+    threads.push(
+      await seed.thread(
+        who.agent,
+        '[data-testid="card-gone"]',
+        'Free delivery over $40, ends Sunday',
+        'The banner is gone from this build.',
+      ),
+    )
+    threads.push(
+      await seed.thread(
+        who.maya,
+        '[data-testid="plan"]',
+        'Starter plan, five dollars a month.',
+        'Price reads small.',
+        { pageUrl: 'http://localhost:4173/other.html?option=b' },
+      ),
+    )
+    const garden = await seed.thread(
+      who.nico,
+      '[data-testid="card-garden"]',
+      'Garden kit Seeds and soil for a balcony.',
+      'The card padding feels tight next to the heading.',
+    )
+    const coffee = await seed.thread(
+      who.rodrigo,
+      '[data-testid="card-coffee"]',
+      'Coffee club Monthly beans from small roasters.',
+      'Swap the order of these two cards?',
+      { viewport: { width: 820, height: 1180 } },
+    )
+    const ids = [garden.createdBy.id, coffee.createdBy.id, threads[0].createdBy.id]
+    if (!distinct(ids)) continue
+    await seed.reply(who.maya, garden.id, 'Agreed, 16px would line it up.')
+    const late = await seed.reply(who.nico, garden.id, 'Updated in the next build.')
+    await seed.reply(who.nico, coffee.id, 'Fine by me.')
+    const seen: Record<string, number> = {}
+    for (const t of threads) seen[t.id] = t.lastActivityAt
+    seen[coffee.id] = Date.now() + 60_000
+    seen[garden.id] = late.createdAt - 1
+    return { project, who, seen }
+  }
+  throw new Error('could not seed three people with different colours')
+}
+
+async function openList(
+  page: Page,
+  scheme: Scheme,
+  setup: Awaited<ReturnType<typeof listProject>>,
+) {
+  await page.addInitScript(
+    ({ key, seen }) => localStorage.setItem(`stet:seen:${key}`, JSON.stringify(seen)),
+    { key: setup.project.key, seen: setup.seen },
+  )
+  await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+  await stet(page)
+    .getByRole('button', { name: /^Comments, \d+ open$/ })
+    .click()
+  const list = stet(page).getByRole('dialog', { name: 'Comments' })
+  await expect(list).toBeVisible()
+  await settle(list)
+  return list
+}
+
+async function openThread(page: Page, scheme: Scheme) {
+  const setup = await threadProject(page.request)
+  await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+  await stet(page).getByRole('button', { name: 'Comment by Nico' }).click()
+  const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+  await expect(card.locator('article.comment')).toHaveCount(3)
+  await settle(card)
+  return card
+}
+
+for (const scheme of SCHEMES) {
+  test.describe(scheme, () => {
+    test.use({ viewport: DESKTOP, deviceScaleFactor: 2 })
+
+    test(`toolbar and comment mode, ${scheme}`, async ({ page }) => {
+      const setup = await pinsProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await page.mouse.move(1, 1)
+      await shot(page, '01-toolbar', scheme)
+      await page.keyboard.press('c')
+      const box = await page.locator('[data-testid="card-garden"] h2').boundingBox()
+      if (!box) throw new Error('heading has no box')
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await expect(stet(page).locator('.label')).toBeVisible()
+      await shot(page, '02-comment-mode', scheme)
+    })
+
+    test(`pins, ${scheme}`, async ({ page }) => {
+      const setup = await pinsProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await expect(stet(page).getByRole('button', { name: '2 comments' })).toBeVisible()
+      await stet(page)
+        .getByRole('button', { name: /^Comments, \d+ open$/ })
+        .click()
+      const list = stet(page).getByRole('dialog', { name: 'Comments' })
+      await list.getByRole('radio', { name: 'Resolved' }).click()
+      await expect(stet(page).locator('.pin.resolved')).toHaveCount(1)
+      await expect(stet(page).locator('.avatar.agent')).toHaveCount(1)
+      await page.mouse.move(1, 1)
+      await shot(page, '03-pins', scheme)
+    })
+
+    test(`composer, first time, ${scheme}`, async ({ page }) => {
+      const project = await newProject(page.request)
+      await viewAs(page, scheme, null, project)
+      await page.keyboard.press('c')
+      const box = await page.locator('[data-testid="card-garden"]').boundingBox()
+      if (!box) throw new Error('card has no box')
+      await page.mouse.click(box.x + 40, box.y + 30)
+      await stet(page)
+        .getByRole('textbox', { name: 'Comment', exact: true })
+        .fill('Should this say “Garden starter kit”? “Garden kit” sounds like tools only.')
+      await expect(stet(page).getByRole('textbox', { name: 'Your name' })).toHaveValue('')
+      await settle(stet(page).getByRole('dialog', { name: 'New comment' }))
+      await shot(page, '04-composer-first-time', scheme)
+    })
+
+    test(`thread, ${scheme}`, async ({ page }) => {
+      const card = await openThread(page, scheme)
+      const rows = card.locator('article.comment')
+      await rows.nth(2).hover()
+      await rows.nth(2).getByRole('button', { name: 'Add reaction' }).click()
+      await expect(card.getByRole('toolbar', { name: 'Reactions' })).toBeVisible()
+      await card.locator('.thread-scroll').evaluate((el) => {
+        el.scrollTop = 0
+      })
+      await rows.nth(1).hover()
+      await expect(rows.nth(1).locator('.comment-tools')).toHaveCSS('opacity', '1')
+      await shot(page, '05-thread', scheme)
+    })
+
+    test(`thread history, ${scheme}`, async ({ page }) => {
+      const card = await openThread(page, scheme)
+      await card.getByRole('button', { name: 'History' }).click()
+      await expect(card.locator('.history-list li')).toHaveCount(3)
+      await card.locator('.thread-scroll').evaluate((el) => {
+        el.scrollTop = el.scrollHeight
+      })
+      await page.mouse.move(1, 1)
+      await shot(page, '06-thread-history', scheme)
+    })
+
+    test(`comments list, ${scheme}`, async ({ page }) => {
+      const list = await openList(page, scheme, await listProject(page.request))
+      await expect(list.locator('.list-row')).toHaveCount(7)
+      await expect(list.locator('.dot')).toHaveCount(1)
+      await expect(list.getByRole('heading', { name: 'Not on screen' })).toBeVisible()
+      await expect(list.getByRole('heading', { name: 'Other pages' })).toBeVisible()
+      await page.mouse.move(1, 1)
+      await shot(page, '07-list', scheme)
+    })
+
+    test(`comments list with a thread, ${scheme}`, async ({ page }) => {
+      const list = await openList(page, scheme, await listProject(page.request))
+      await list.getByRole('button', { name: /^Nico, .*Garden kit/ }).click()
+      const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+      await expect(card.locator('article.comment')).toHaveCount(3)
+      await settle(card)
+      await page.mouse.move(1, 1)
+      await shot(page, '08-list-with-thread', scheme)
+    })
+  })
+
+  test.describe(`phone, ${scheme}`, () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      isMobile: true,
+    })
+
+    test(`comments sheet, ${scheme}`, async ({ page }) => {
+      const list = await openList(page, scheme, await listProject(page.request))
+      await expect(list.locator('.list-row')).toHaveCount(7)
+      await shot(page, '09-list-phone', scheme)
+    })
+
+    test(`phone toolbar, ${scheme}`, async ({ page }) => {
+      const setup = await pinsProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await expect(stet(page).getByRole('button', { name: 'Comment by Nico' })).toBeVisible()
+      await shot(page, '10-phone-toolbar', scheme)
+    })
+
+    test(`phone comment mode, element selected, ${scheme}`, async ({ page }) => {
+      const setup = await pinsProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await commentButton(page).tap()
+      const box = await page.locator('[data-testid="card-books"] h2').boundingBox()
+      if (!box) throw new Error('heading has no box')
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+      const composer = stet(page).getByRole('dialog', { name: 'New comment' })
+      await expect(composer).toBeVisible()
+      await composer
+        .getByRole('textbox', { name: 'Comment', exact: true })
+        .fill('Add the date of the first swap here.')
+      await settle(composer)
+      await shot(page, '11-phone-comment-mode-selected', scheme)
+    })
+
+    test(`phone thread sheet, ${scheme}`, async ({ page }) => {
+      const setup = await threadProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await stet(page).getByRole('button', { name: 'Comment by Nico' }).tap()
+      const card = stet(page).getByRole('dialog', { name: 'Comment thread' })
+      await expect(card.locator('article.comment')).toHaveCount(3)
+      await settle(card)
+      await shot(page, '12-phone-thread-sheet', scheme)
+    })
+
+    test(`phone list sheet, ${scheme}`, async ({ page }) => {
+      const setup = await listProject(page.request)
+      await page.addInitScript(
+        ({ key, seen }) => localStorage.setItem(`stet:seen:${key}`, JSON.stringify(seen)),
+        { key: setup.project.key, seen: setup.seen },
+      )
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await stet(page)
+        .getByRole('button', { name: /^Comments, \d+ open$/ })
+        .tap()
+      const list = stet(page).getByRole('dialog', { name: 'Comments' })
+      await expect(list.locator('.list-row')).toHaveCount(7)
+      await settle(list)
+      await shot(page, '13-phone-list-sheet', scheme)
+    })
+  })
+
+  test.describe(`desktop extras, ${scheme}`, () => {
+    test.use({ viewport: DESKTOP, deviceScaleFactor: 2 })
+
+    test(`commenting in a native dialog, ${scheme}`, async ({ page }) => {
+      const project = await newProject(page.request)
+      const who = people()
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.addInitScript(({ device, name }) => {
+        localStorage.setItem('stet:device', device)
+        localStorage.setItem('stet:name', name)
+      }, who.rodrigo)
+      await openWithReview(page, 'dialogs.html', { project })
+      await expect(commentButton(page)).toBeVisible()
+      await page.locator('#open-native').click()
+      await expect(page.locator('#native')).toBeVisible()
+      await page.keyboard.press('c')
+      const box = await page.locator('#native-text').boundingBox()
+      if (!box) throw new Error('text has no box')
+      await page.mouse.click(box.x + 40, box.y + box.height / 2)
+      const composer = stet(page).getByRole('dialog', { name: 'New comment' })
+      await composer
+        .getByRole('textbox', { name: 'Comment', exact: true })
+        .fill('Which emails? Say “new ventures and results”.')
+      await settle(composer)
+      await shot(page, '14-dialog-native', scheme)
+    })
+
+    test(`card with close, ${scheme}`, async ({ page }) => {
+      const card = await openThread(page, scheme)
+      await page.mouse.move(1, 1)
+      await expect(card.getByRole('button', { name: 'Close' })).toBeVisible()
+      await shot(page, '15-card-with-close', scheme)
+    })
+  })
+}

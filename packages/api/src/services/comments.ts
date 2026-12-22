@@ -1,5 +1,5 @@
 import type { Comment } from '@stet/shared'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { comments, events, threads } from '../db/schema'
 import type { Env } from '../env'
@@ -7,6 +7,7 @@ import { notFound, notYours } from '../lib/errors'
 import { newId } from '../lib/ids'
 import { type Actor, type AuthorRef, ensureAuthor, findDeviceAuthor } from './authors'
 import type { ProjectRow } from './projects'
+import { loadCommentReactions } from './reactions'
 
 export async function resolveActorAuthor(
   env: Env,
@@ -19,7 +20,7 @@ export async function resolveActorAuthor(
   return author
 }
 
-async function liveComment(env: Env, projectId: string, commentId: string) {
+export async function liveComment(env: Env, projectId: string, commentId: string) {
   const rows = await db(env)
     .select({ c: comments })
     .from(comments)
@@ -37,7 +38,12 @@ async function liveComment(env: Env, projectId: string, commentId: string) {
   return rows[0].c
 }
 
-function toComment(c: typeof comments.$inferSelect, author: AuthorRef, viewerId: string): Comment {
+export function toComment(
+  c: typeof comments.$inferSelect,
+  author: AuthorRef,
+  viewerId: string,
+  reactions: Comment['reactions'] = [],
+): Comment {
   return {
     id: c.id,
     threadId: c.threadId,
@@ -46,6 +52,7 @@ function toComment(c: typeof comments.$inferSelect, author: AuthorRef, viewerId:
     createdAt: c.createdAt,
     editedAt: c.editedAt,
     mine: c.authorId === viewerId,
+    reactions,
   }
 }
 
@@ -115,7 +122,8 @@ export async function editComment(
     }),
     d.update(threads).set({ lastActivityAt: now }).where(eq(threads.id, existing.threadId)),
   ])
-  return toComment({ ...existing, body, editedAt: now }, author, author.id)
+  const reactions = (await loadCommentReactions(env, [commentId], author.id)).get(commentId)
+  return toComment({ ...existing, body, editedAt: now }, author, author.id, reactions)
 }
 
 export async function deleteComment(
@@ -130,15 +138,34 @@ export async function deleteComment(
 
   const now = Date.now()
   const d = db(env)
+  const threadId = existing.threadId
+  const noLiveComments = sql`not exists (select 1 from ${comments} where ${comments.threadId} = ${threadId} and ${comments.deletedAt} is null)`
   await d.batch([
     d.update(comments).set({ deletedAt: now }).where(eq(comments.id, commentId)),
     d.insert(events).values({
       id: newId(),
-      threadId: existing.threadId,
+      threadId,
       actorId: author.id,
       type: 'deleted',
       createdAt: now,
     }),
-    d.update(threads).set({ lastActivityAt: now }).where(eq(threads.id, existing.threadId)),
+    d.update(threads).set({ lastActivityAt: now }).where(eq(threads.id, threadId)),
+    d
+      .update(threads)
+      .set({ deletedAt: now })
+      .where(and(eq(threads.id, threadId), isNull(threads.deletedAt), noLiveComments)),
+    d.insert(events).select(
+      d
+        .select({
+          id: sql<string>`${newId()}`.as('id'),
+          threadId: sql<string>`${threadId}`.as('thread_id'),
+          actorId: sql<string>`${author.id}`.as('actor_id'),
+          type: sql<string>`'deleted'`.as('type'),
+          meta: sql<null>`null`.as('meta'),
+          createdAt: sql<number>`${now}`.as('created_at'),
+        })
+        .from(threads)
+        .where(and(eq(threads.id, threadId), eq(threads.deletedAt, now))),
+    ),
   ])
 }
