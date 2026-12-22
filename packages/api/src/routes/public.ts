@@ -1,0 +1,213 @@
+import {
+  EditCommentInput,
+  Kind,
+  NewCommentInput,
+  NewThreadInput,
+  originAllowed,
+  ReopenThreadInput,
+  ResolveThreadInput,
+  SaveChangesInput,
+} from '@stet/shared'
+import { type Context, Hono } from 'hono'
+import { z } from 'zod'
+import type { Env } from '../env'
+import { ServiceError } from '../lib/errors'
+import { type GateVariables, gate } from '../middleware/gate'
+import { type Actor, findDeviceAuthor } from '../services/authors'
+import { addComment, deleteComment, editComment } from '../services/comments'
+import {
+  createThread,
+  deleteThread,
+  getThread,
+  listThreads,
+  reopenThread,
+  resolveThread,
+  saveResolvedChanges,
+  type ThreadFilter,
+} from '../services/threads'
+
+const ListLimit = z
+  .string()
+  .regex(/^\d{1,3}$/)
+  .transform(Number)
+  .pipe(z.number().int().min(1).max(500))
+
+export const publicRoutes = new Hono<{ Bindings: Env; Variables: GateVariables }>()
+
+publicRoutes.use('*', gate)
+
+publicRoutes.get('/boot', async (c) => {
+  const { id, name } = c.get('project')
+  const author = await findDeviceAuthor(c.env, id, c.get('deviceId'))
+  return c.json({ project: { id, name }, author })
+})
+
+publicRoutes.post('/threads', async (c) => {
+  const body = await c.req.json().catch(() => undefined)
+  const parsed = NewThreadInput.safeParse(body)
+  if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+
+  const project = c.get('project')
+  if (!originAllowed(new URL(parsed.data.pageUrl).origin, project.allowedOrigins)) {
+    return c.json({ error: 'invalid_input' }, 400)
+  }
+
+  const thread = await createThread(
+    c.env,
+    project,
+    { kind: 'device', deviceId: c.get('deviceId'), name: parsed.data.authorName },
+    parsed.data,
+  )
+  return c.json(thread, 201)
+})
+
+publicRoutes.get('/threads', async (c) => {
+  const { status, path, kind, limit } = c.req.query()
+  const filter: ThreadFilter = {}
+  if (status !== undefined) {
+    if (status !== 'open' && status !== 'resolved' && status !== 'all') {
+      return c.json({ error: 'invalid_input' }, 400)
+    }
+    filter.status = status
+  }
+  if (kind !== undefined) {
+    const parsed = Kind.safeParse(kind)
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
+    filter.kind = parsed.data
+  }
+  if (limit !== undefined) {
+    const parsed = ListLimit.safeParse(limit)
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
+    filter.limit = parsed.data
+  }
+  if (path) filter.pagePath = path
+  return c.json({ threads: await listThreads(c.env, c.get('project').id, filter) })
+})
+
+publicRoutes.get('/threads/:id', async (c) => {
+  const project = c.get('project')
+  const viewer = await findDeviceAuthor(c.env, project.id, c.get('deviceId'))
+  const thread = await getThread(
+    c.env,
+    project.id,
+    c.req.param('id'),
+    viewer ? { authorId: viewer.id } : undefined,
+  )
+  if (!thread) return c.json({ error: 'not_found' }, 404)
+  return c.json(thread)
+})
+
+type Ctx = Context<{ Bindings: Env; Variables: GateVariables }>
+
+const deviceActor = (c: Ctx, name = ''): Actor => ({
+  kind: 'device',
+  deviceId: c.get('deviceId'),
+  name,
+})
+
+async function optionalJson(c: Ctx): Promise<unknown> {
+  const text = await c.req.text()
+  if (!text.trim()) return {}
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+async function guarded(c: Ctx, run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run()
+  } catch (e) {
+    if (e instanceof ServiceError) return c.json({ error: e.code }, e.status)
+    throw e
+  }
+}
+
+publicRoutes.post('/threads/:id/comments', (c) =>
+  guarded(c, async () => {
+    const parsed = NewCommentInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const comment = await addComment(
+      c.env,
+      c.get('project'),
+      deviceActor(c, parsed.data.authorName),
+      c.req.param('id'),
+      parsed.data.body,
+    )
+    return c.json(comment, 201)
+  }),
+)
+
+publicRoutes.patch('/comments/:id', (c) =>
+  guarded(c, async () => {
+    const parsed = EditCommentInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const comment = await editComment(
+      c.env,
+      c.get('project'),
+      deviceActor(c),
+      c.req.param('id'),
+      parsed.data.body,
+    )
+    return c.json(comment)
+  }),
+)
+
+publicRoutes.delete('/comments/:id', (c) =>
+  guarded(c, async () => {
+    await deleteComment(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
+    return c.body(null, 204)
+  }),
+)
+
+publicRoutes.delete('/threads/:id', (c) =>
+  guarded(c, async () => {
+    await deleteThread(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
+    return c.body(null, 204)
+  }),
+)
+
+publicRoutes.post('/threads/:id/resolve', (c) =>
+  guarded(c, async () => {
+    const parsed = ResolveThreadInput.safeParse(await optionalJson(c))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const { authorName, ...opts } = parsed.data
+    const thread = await resolveThread(
+      c.env,
+      c.get('project'),
+      deviceActor(c, authorName),
+      c.req.param('id'),
+      opts,
+    )
+    return c.json(thread)
+  }),
+)
+
+publicRoutes.post('/threads/:id/reopen', (c) =>
+  guarded(c, async () => {
+    const parsed = ReopenThreadInput.safeParse(await optionalJson(c))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const thread = await reopenThread(
+      c.env,
+      c.get('project'),
+      deviceActor(c, parsed.data.authorName),
+      c.req.param('id'),
+    )
+    return c.json(thread)
+  }),
+)
+
+publicRoutes.put('/threads/:id/resolved-changes', (c) =>
+  guarded(c, async () => {
+    const parsed = SaveChangesInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
+    const thread = await saveResolvedChanges(
+      c.env,
+      c.get('project'),
+      c.req.param('id'),
+      parsed.data.changes,
+    )
+    return c.json(thread)
+  }),
+)
