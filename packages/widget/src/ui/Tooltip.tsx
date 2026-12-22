@@ -97,7 +97,7 @@ export function Tip({
     const root = wrapRef.current?.getRootNode()
     if (!root) return
     const onKey = safe((event: Event) => {
-      if (event instanceof KeyboardEvent && event.key === 'Escape') hide()
+      if ((event as KeyboardEvent).key === 'Escape') hide()
     })
     root.addEventListener('keydown', onKey, true)
     return () => root.removeEventListener('keydown', onKey, true)

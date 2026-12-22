@@ -81,11 +81,11 @@ export function fromHost(event: Event, host: Element | null = mounted): boolean 
   return !!host && event.composedPath().includes(host)
 }
 
-export function relay<E extends Event>(event: E, clone: (inner: EventTarget) => E): boolean {
+export function relay(event: Event, clone: () => Event): boolean {
   const inner = event.composedPath()[0]
   if (!inner) return false
   event.stopImmediatePropagation()
-  const copy = clone(inner)
+  const copy = clone()
   inner.dispatchEvent(copy)
   if (copy.defaultPrevented && event.cancelable) event.preventDefault()
   return copy.defaultPrevented

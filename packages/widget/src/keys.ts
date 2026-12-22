@@ -33,24 +33,31 @@ export function pageEscape(event: KeyboardEvent): boolean {
   return !isTextTarget(path[0])
 }
 
-function cloneKey(event: KeyboardEvent): KeyboardEvent {
-  return new KeyboardEvent(event.type, {
+const KEY_FIELDS = [
+  'key',
+  'code',
+  'location',
+  'repeat',
+  'isComposing',
+  'keyCode',
+  'charCode',
+  'which',
+  'altKey',
+  'ctrlKey',
+  'metaKey',
+  'shiftKey',
+] as const
+
+// Firefox makes every KeyboardEvent composed, so a copy of that type would leave the shadow root
+// and be relayed again without end. A plain Event stays inside.
+export function cloneKey(event: KeyboardEvent): Event {
+  const copy = new Event(event.type, {
     bubbles: event.bubbles,
     cancelable: event.cancelable,
     composed: false,
-    key: event.key,
-    code: event.code,
-    location: event.location,
-    repeat: event.repeat,
-    isComposing: event.isComposing,
-    keyCode: event.keyCode,
-    charCode: event.charCode,
-    which: event.which,
-    altKey: event.altKey,
-    ctrlKey: event.ctrlKey,
-    metaKey: event.metaKey,
-    shiftKey: event.shiftKey,
   })
+  for (const field of KEY_FIELDS) Object.defineProperty(copy, field, { value: event[field] })
+  return copy
 }
 
 function pageEscapeHandled(state: State): boolean {

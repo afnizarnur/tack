@@ -1075,9 +1075,9 @@ const focusInCard = (page: Page) =>
     return !!active?.closest('[role="dialog"][aria-label="Comment thread"]')
   })
 
-async function tabTo(page: Page, name: string) {
+async function tabTo(page: Page, name: string, key: 'Tab' | 'Shift+Tab' = 'Tab') {
   for (let i = 0; i < 25 && (await focusedName(page)) !== name; i++) {
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(key)
   }
   expect(await focusedName(page)).toBe(name)
 }
@@ -1158,7 +1158,7 @@ test('edit, delete, the More list and Send keep keyboard focus inside the card',
   await expect(comments(page)).toHaveCount(1)
   await expect.poll(() => focusedName(page)).toBe('Reply')
 
-  await tabTo(page, 'More')
+  await tabTo(page, 'More', 'Shift+Tab')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Tab')
   expect(await focusedName(page)).toBe('Delete thread')
@@ -1208,7 +1208,7 @@ test('Continue after the name prompt and Back in a cluster keep focus inside the
   expect(await focusInCard(page)).toBe(true)
   await expect.poll(() => focusedName(page)).toBe('Reply')
 
-  await tabTo(page, 'Back')
+  await tabTo(page, 'Back', 'Shift+Tab')
   await page.keyboard.press('Enter')
   await expect(card(page).locator('.thread-row')).toHaveCount(2)
   expect(await focusInCard(page)).toBe(true)

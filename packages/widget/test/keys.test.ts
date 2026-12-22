@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { installShortcut, pageEscape, shortcutAction } from '../src/keys'
+import { cloneKey, installShortcut, pageEscape, shortcutAction } from '../src/keys'
 import { createState } from '../src/state'
 
 function press(target: EventTarget, init: KeyboardEventInit) {
@@ -120,5 +120,21 @@ describe('Escape from the page', () => {
     const idle = press(document.body, { key: 'Escape', cancelable: true })
     expect(idle.defaultPrevented).toBe(false)
     stop()
+  })
+})
+
+describe('cloneKey', () => {
+  it('keeps the key details in a plain event that cannot leave the shadow root', () => {
+    const original = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    })
+    const copy = cloneKey(original)
+    expect(copy).not.toBeInstanceOf(KeyboardEvent)
+    expect(copy).toMatchObject({ type: 'keydown', key: 'Enter', metaKey: true, ctrlKey: false })
+    expect([copy.bubbles, copy.cancelable, copy.composed]).toEqual([true, true, false])
   })
 })

@@ -74,8 +74,9 @@ function useEscape(ref: { current: HTMLDivElement | null }, state: State) {
   useEffect(() => {
     const root = ref.current?.getRootNode()
     if (!root) return
-    const onKeyDown = safe((event: Event) => {
-      if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') return
+    const onKeyDown = safe((e: Event) => {
+      const event = e as KeyboardEvent
+      if (event.key !== 'Escape') return
       if (event.defaultPrevented || composing(event)) return
       if (state.escape()) event.preventDefault()
     })
