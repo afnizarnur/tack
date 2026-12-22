@@ -14,7 +14,7 @@ type ReactionPick = { emoji: string; keyboard: boolean; on: boolean }
 
 const PENDING_FOCUS_MS = 1000
 const STILL = { preventScroll: true }
-const HOST = 'stet-root'
+const HOST = 'tack-root'
 
 type FocusDocument = Pick<Document, 'activeElement' | 'body' | 'documentElement'>
 

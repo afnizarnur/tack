@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { NewThreadInput, ThreadDetail } from '@stet/shared'
+import type { NewThreadInput, ThreadDetail } from '@tack/shared'
 import { describe, expect, it } from 'vitest'
 import { createServer } from '../src/mcp'
 import { createProject, type ProjectRow } from '../src/services/projects'
@@ -11,7 +11,7 @@ import { call, seedProject, validInput } from './helpers'
 
 const OWNER = 'Afnizar'
 
-async function connect(baseUrl = 'https://stet.example.workers.dev') {
+async function connect(baseUrl = 'https://tack.example.workers.dev') {
   const server = createServer({
     env,
     token: { tokenId: crypto.randomUUID(), ownerName: OWNER },
@@ -101,7 +101,7 @@ describe('mcp server', () => {
     )
     expect(made.key).toMatch(/^pk_/)
     expect(made.snippet).toBe(
-      `<script src="https://stet.example.workers.dev/loader.js" data-stet-key="${made.key}" defer></script>`,
+      `<script src="https://tack.example.workers.dev/loader.js" data-tack-key="${made.key}" defer></script>`,
     )
     expect(made.reviewParam).toBe(`?review=${made.reviewCode}`)
     const listed = json(await run('list_projects'))
@@ -317,7 +317,7 @@ describe('/mcp over http', () => {
         clientInfo: { name: 'test', version: '0' },
       },
     })
-    expect(init.result.serverInfo.name).toBe('stet')
+    expect(init.result.serverInfo.name).toBe('tack')
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
     expect(list.result.tools).toHaveLength(11)
   })

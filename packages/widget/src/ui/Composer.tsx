@@ -151,7 +151,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         onKeyDown={onKeyDown}
       >
         <form
-          data-stet-scroll={sheet ? '' : undefined}
+          data-tack-scroll={sheet ? '' : undefined}
           onSubmit={(event) => {
             event.preventDefault()
             submit()
@@ -159,23 +159,23 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         >
           {askName && (
             <div class="composer-name">
-              <label class="field-label" for="stet-composer-name">
+              <label class="field-label" for="tack-composer-name">
                 Your name
               </label>
               <input
                 ref={nameRef}
-                id="stet-composer-name"
+                id="tack-composer-name"
                 class="field"
                 type="text"
                 dir="auto"
                 aria-label="Your name"
-                aria-describedby="stet-composer-name-help"
+                aria-describedby="tack-composer-name-help"
                 placeholder="Your name"
                 autocomplete="name"
                 value={nameText}
                 onInput={(event) => state.setComposerText({ name: event.currentTarget.value })}
               />
-              <p class="help" id="stet-composer-name-help">
+              <p class="help" id="tack-composer-name-help">
                 Shown with your comments. You can change it in the comments list.
               </p>
             </div>

@@ -1,5 +1,5 @@
 {
-  "name": "@stet/api",
+  "name": "@tack/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@stet/shared": "workspace:*",
+    "@tack/shared": "workspace:*",
     "agents": "^0.37.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.4",

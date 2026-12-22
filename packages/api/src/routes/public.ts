@@ -10,7 +10,7 @@ import {
   ReopenThreadInput,
   ResolveThreadInput,
   SaveChangesInput,
-} from '@stet/shared'
+} from '@tack/shared'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { Env } from '../env'

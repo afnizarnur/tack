@@ -1,4 +1,4 @@
-import { validOriginPattern } from '@stet/shared'
+import { validOriginPattern } from '@tack/shared'
 import { eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { projects } from '../db/schema'
@@ -97,7 +97,11 @@ export function projectSetup(
   baseUrl: string,
 ): { snippet: string; reviewParam: string } {
   return {
-    snippet: `<script src="${baseUrl}/loader.js" data-stet-key="${project.key}" defer></script>`,
+    snippet: `<script src="${baseUrl}/loader.js" data-tack-key="${project.key}" defer></script>`,
     reviewParam: `?review=${project.reviewCode}`,
   }
+}
+
+export function withSetup(project: ProjectRow, baseUrl: string) {
+  return { ...project, ...projectSetup(project, baseUrl) }
 }

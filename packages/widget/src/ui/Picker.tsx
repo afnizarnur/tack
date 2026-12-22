@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { anchorTarget } from '../anchor/build'
-import { isInsideStetRoot, selectorFor } from '../anchor/selector'
+import { isInsideTackRoot, selectorFor } from '../anchor/selector'
 import { raiseHost } from '../host'
 import { clipCodePoints, safeText } from '../sanitize'
 import type { State } from '../state'
@@ -15,7 +15,7 @@ type Hover = { el: Element; rect: DOMRect; tag: string; text: string }
 
 export function targetAt(x: number, y: number): Element | null {
   for (const el of document.elementsFromPoint(x, y)) {
-    if (isInsideStetRoot(el)) continue
+    if (isInsideTackRoot(el)) continue
     const target = anchorTarget(el)
     if (target.localName === 'html' || target.localName === 'body') return null
     return selectorFor(target) ? target : null

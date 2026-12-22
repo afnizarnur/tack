@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { type Comment, REACTIONS, type ThreadDetail } from '@stet/shared'
+import { type Comment, REACTIONS, type ThreadDetail } from '@tack/shared'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
@@ -30,7 +30,7 @@ async function connect(projectId: string) {
   const server = createServer({
     env,
     token: { tokenId: crypto.randomUUID(), ownerName: 'Afnizar' },
-    baseUrl: 'https://stet.example.workers.dev',
+    baseUrl: 'https://tack.example.workers.dev',
   })
   const [a, b] = InMemoryTransport.createLinkedPair()
   const client = new Client({ name: 'test', version: '0' })

@@ -8,7 +8,7 @@ import {
   fixtureUrl,
   newProject,
   type Project,
-  stet,
+  tack,
 } from './helpers'
 
 type Person = { device: ReturnType<typeof randomUUID>; name: string }
@@ -16,13 +16,13 @@ type Box = { x: number; y: number; width: number; height: number }
 
 const person = (name: string): Person => ({ device: randomUUID(), name })
 
-const composer = (page: Page) => stet(page).getByRole('dialog', { name: 'New comment' })
-const card = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
-const list = (page: Page) => stet(page).getByRole('dialog', { name: 'Comments' })
+const composer = (page: Page) => tack(page).getByRole('dialog', { name: 'New comment' })
+const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
+const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
 const commentsButton = (page: Page) =>
-  stet(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
 const pinBy = (page: Page, name: string) =>
-  stet(page).getByRole('button', { name: `Comment by ${name}` })
+  tack(page).getByRole('button', { name: `Comment by ${name}` })
 const close = (scope: Locator) => scope.getByRole('button', { name: 'Close' })
 
 const GARDEN = '[data-testid="card-garden"]'
@@ -41,8 +41,8 @@ async function settled(locator: Locator) {
 async function openAs(page: Page, project: Project, who: Person | null) {
   if (who) {
     await page.addInitScript(({ device, name }) => {
-      localStorage.setItem('stet:device', device)
-      localStorage.setItem('stet:name', name)
+      localStorage.setItem('tack:device', device)
+      localStorage.setItem('tack:name', name)
     }, who)
   }
   await page.goto(fixtureUrl('basic.html', project))
@@ -116,22 +116,22 @@ test('tap to pick, the element stays in view above the composer sheet, the comme
   await openAs(page, project, null)
   await commentButton(page).tap()
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
-  await expect(stet(page).locator('.bar-hint')).toHaveText('Tap anything to comment')
+  await expect(tack(page).locator('.bar-hint')).toHaveText('Tap anything to comment')
   await tapCenter(page, page.locator(BOOKS))
   await expect(composer(page)).toBeVisible()
-  await expect(stet(page).locator('.target .label .tag')).toHaveText(/^(li|h2|p)$/)
+  await expect(tack(page).locator('.target .label .tag')).toHaveText(/^(li|h2|p)$/)
   const sheet = await isSheetAtBottom(page, composer(page))
-  const picked = await boxOf(stet(page).locator('.target'))
+  const picked = await boxOf(tack(page).locator('.target'))
   expect(picked.y).toBeGreaterThanOrEqual(0)
   expect(picked.y + picked.height).toBeLessThanOrEqual(sheet.y)
-  await stet(page).getByRole('textbox', { name: 'Your name' }).tap()
+  await tack(page).getByRole('textbox', { name: 'Your name' }).tap()
   await page.keyboard.type('Rodrigo')
-  await stet(page).getByRole('textbox', { name: 'Comment', exact: true }).tap()
+  await tack(page).getByRole('textbox', { name: 'Comment', exact: true }).tap()
   await page.keyboard.type('Needs a date')
   const response = page.waitForResponse(
     (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
   )
-  await stet(page).getByRole('button', { name: 'Post' }).tap()
+  await tack(page).getByRole('button', { name: 'Post' }).tap()
   const res = await response
   expect(res.status()).toBe(201)
   const saved = (await res.json()) as { viewport: { width: number }; size: string }
@@ -152,8 +152,8 @@ test('a second tap moves an empty composer, and leaves one with text alone', asy
   await expect(composer(page)).toBeVisible()
   const counter = await page.locator('#counter').textContent()
   await tapCenter(page, page.locator('h1'))
-  await expect(stet(page).locator('.target .label .tag')).toHaveText('h1')
-  const field = stet(page).getByRole('textbox', { name: 'Comment', exact: true })
+  await expect(tack(page).locator('.target .label .tag')).toHaveText('h1')
+  const field = tack(page).getByRole('textbox', { name: 'Comment', exact: true })
   await field.tap()
   await page.keyboard.type('Warmer title')
   const button = page.locator('#counter-button')
@@ -161,7 +161,7 @@ test('a second tap moves an empty composer, and leaves one with text alone', asy
   await tapCenter(page, button)
   await expect(composer(page)).toBeVisible()
   await expect(field).toHaveValue('Warmer title')
-  await expect(stet(page).locator('.target .label .tag')).toHaveText('h1')
+  await expect(tack(page).locator('.target .label .tag')).toHaveText('h1')
   expect(Number(await page.locator('#counter').textContent())).toBe(Number(counter) + 1)
 })
 
@@ -316,7 +316,7 @@ test('a faded cluster tapped with Resolved selected opens docked in the list she
   await openAs(page, project, person('Ann'))
   await commentsButton(page).tap()
   await list(page).getByRole('radio', { name: 'Resolved' }).tap()
-  const cluster = stet(page).getByRole('button', { name: '2 comments' })
+  const cluster = tack(page).getByRole('button', { name: '2 comments' })
   await expect(cluster).toBeVisible()
   await page.evaluate(() => scrollTo(0, 0))
   await cluster.tap()
@@ -343,7 +343,7 @@ test('a faded pin tapped with Resolved selected opens docked in the list sheet',
   await openAs(page, project, person('Ann'))
   await commentsButton(page).tap()
   await list(page).getByRole('radio', { name: 'Resolved' }).tap()
-  const faded = stet(page).locator('.pin.resolved')
+  const faded = tack(page).locator('.pin.resolved')
   await expect(faded).toHaveCount(1)
   await page.evaluate(() => scrollTo(0, 0))
   await faded.tap()
@@ -360,12 +360,12 @@ test('fields use a 16 px font and no tooltip appears on tap', async ({ page }) =
   const search = list(page).getByRole('textbox', { name: 'Search comments' })
   await expect(search).toHaveCSS('font-size', '16px')
   await commentButton(page).tap()
-  await expect(stet(page).getByRole('tooltip')).toHaveCount(0)
+  await expect(tack(page).getByRole('tooltip')).toHaveCount(0)
   await page.waitForTimeout(600)
-  await expect(stet(page).locator('.tooltip:not([hidden])')).toHaveCount(0)
+  await expect(tack(page).locator('.tooltip:not([hidden])')).toHaveCount(0)
   await tapCenter(page, page.locator(GARDEN))
   for (const name of ['Your name', 'Comment']) {
-    await expect(stet(page).getByRole('textbox', { name, exact: true })).toHaveCSS(
+    await expect(tack(page).getByRole('textbox', { name, exact: true })).toHaveCSS(
       'font-size',
       '16px',
     )
@@ -391,7 +391,7 @@ test('a sheet with a focused field stays above the on-screen keyboard', async ({
   await openAs(page, project, person('Ann'))
   await commentButton(page).tap()
   await tapCenter(page, page.locator(BOOKS))
-  const field = stet(page).getByRole('textbox', { name: 'Comment', exact: true })
+  const field = tack(page).getByRole('textbox', { name: 'Comment', exact: true })
   await field.tap()
   await isSheetAtBottom(page, composer(page))
   const keyboardTop = await page.evaluate(() => {

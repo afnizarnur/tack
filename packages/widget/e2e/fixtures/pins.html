@@ -19,7 +19,7 @@
   window.__errors = []
   window.addEventListener('error', (e) => window.__errors.push(String(e.message)))
 </script>
-<script src="http://localhost:8787/loader.js" data-stet-key="pk_e2e_000000000000000000000" defer></script>
+<script src="http://localhost:8787/loader.js" data-tack-key="pk_e2e_000000000000000000000" defer></script>
 </head>
 <body>
 <main>
@@ -33,7 +33,7 @@
     <label for="email-input">Email</label>
     <input id="email-input" type="text" autocomplete="off">
     <p class="hidden-by-sheet">Sheet hidden note</p>
-    <p data-stet-ignore>Ignored private note</p>
+    <p data-tack-ignore>Ignored private note</p>
     <span>Visible label</span>
   </form>
   <div id="scroller"><div id="scroller-content"><p id="in-scroller">Inside the scroller</p></div></div>

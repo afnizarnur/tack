@@ -15,21 +15,21 @@ import {
   fixtureUrl,
   newProject,
   type Project,
-  stet,
+  tack,
 } from './helpers'
 
 type Person = { device: ReturnType<typeof randomUUID>; name: string | null }
 
 const person = (name: string | null): Person => ({ device: randomUUID(), name })
 
-const card = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
+const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
 const comments = (page: Page) => card(page).locator('article.comment')
 const replyField = (page: Page) => card(page).getByRole('textbox', { name: 'Reply' })
 const nameField = (page: Page) => card(page).getByRole('textbox', { name: 'Your name' })
 const sendButton = (page: Page) => card(page).getByRole('button', { name: 'Send' })
 const errorLine = (page: Page) => card(page).getByRole('alert')
 const pinBy = (page: Page, name: string) =>
-  stet(page).getByRole('button', { name: `Comment by ${name}` })
+  tack(page).getByRole('button', { name: `Comment by ${name}` })
 
 const GARDEN = '[data-testid="card-garden"]'
 
@@ -46,8 +46,8 @@ async function settled(page: Page) {
 async function openAs(page: Page, project: Project, who: Person, fixture = 'basic.html') {
   await page.addInitScript(
     ({ device, name }) => {
-      localStorage.setItem('stet:device', device)
-      if (name) localStorage.setItem('stet:name', name)
+      localStorage.setItem('tack:device', device)
+      if (name) localStorage.setItem('tack:name', name)
     },
     { device: who.device, name: who.name },
   )
@@ -248,7 +248,7 @@ test("react, see someone else's reaction, and take yours back", async ({ browser
   await expect(annChip).not.toHaveCSS('border-top-color', unmarked)
   await expectViewerTint(annChip, thread.createdBy.id)
   const seenBefore = await page.evaluate(
-    (key) => localStorage.getItem(`stet:seen:${key}`),
+    (key) => localStorage.getItem(`tack:seen:${key}`),
     project.key,
   )
   expect(JSON.parse(seenBefore ?? '{}')[thread.id]).toBe(thread.lastActivityAt)
@@ -358,7 +358,7 @@ test('a failed save keeps the typed text', async ({ page }) => {
 
 const focusedLabel = (page: Page) =>
   page.evaluate(() => {
-    const active = document.querySelector('stet-root')?.shadowRoot?.activeElement
+    const active = document.querySelector('tack-root')?.shadowRoot?.activeElement
     return active?.getAttribute('aria-label') ?? null
   })
 
@@ -450,7 +450,7 @@ test('a cluster pin lists its threads and Back returns to the list', async ({ pa
     body: 'Right square',
   })
   await openAs(page, project, ann, 'pins.html')
-  const cluster = stet(page).getByRole('button', { name: '2 comments' })
+  const cluster = tack(page).getByRole('button', { name: '2 comments' })
   await cluster.click()
   await expect(card(page)).toBeVisible()
   const rows = card(page).locator('.thread-row')
@@ -573,7 +573,7 @@ test('a reply with no saved name asks for the name once', async ({ page }) => {
   await nameField(page).fill('Ben')
   expect((await sendReply(page, 'First reply')).status()).toBe(201)
   await expect(nameField(page)).toHaveCount(0)
-  expect(await page.evaluate(() => localStorage.getItem('stet:name'))).toBe('Ben')
+  expect(await page.evaluate(() => localStorage.getItem('tack:name'))).toBe('Ben')
   expect((await sendReply(page, 'Second reply')).status()).toBe(201)
   await expect(comments(page)).toHaveCount(3)
   await expect(comments(page).nth(2)).toContainText('Ben')
@@ -620,7 +620,7 @@ test('a reply to a thread deleted elsewhere closes the card and removes the pin'
   await sendButton(page).click()
   await expect(card(page)).toHaveCount(0)
   await expect(pinBy(page, 'Ann')).toHaveCount(0)
-  await expect(stet(page).getByRole('status')).toHaveCount(0)
+  await expect(tack(page).getByRole('status')).toHaveCount(0)
 })
 
 test('resolving a thread someone else just resolved shows Reopen', async ({ page }) => {
@@ -839,7 +839,7 @@ test('Escape still closes the card after Back with the picker open', async ({ pa
     selector: '#near-b',
   })
   await openAs(page, project, ann, 'pins.html')
-  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  await tack(page).getByRole('button', { name: '2 comments' }).click()
   await card(page).locator('.thread-row').first().click()
   await comments(page).first().hover()
   await card(page).getByRole('button', { name: 'Add reaction' }).click()
@@ -860,7 +860,7 @@ test('deleting the only comment deletes the thread; one of two keeps it', async 
   })
   await seedReply(page.request, project, ann, pair.id, 'Second of two')
   await openAs(page, project, ann)
-  const pins = stet(page).locator('.pin')
+  const pins = tack(page).locator('.pin')
   await expect(pins).toHaveCount(2)
 
   await pins.nth(1).click()
@@ -982,7 +982,7 @@ for (const scheme of ['light', 'dark'] as const) {
       body: 'Long name, long text that fills the row',
     })
     await openAs(page, project, long)
-    await stet(page).locator('.pin').first().click()
+    await tack(page).locator('.pin').first().click()
     await settled(page)
     const row = comments(page).first()
     await row.hover()
@@ -1065,13 +1065,13 @@ test('a tooltip shows for keyboard focus but not for focus moved by script after
 
 const focusedName = (page: Page) =>
   page.evaluate(() => {
-    const active = document.querySelector('stet-root')?.shadowRoot?.activeElement
+    const active = document.querySelector('tack-root')?.shadowRoot?.activeElement
     return active ? (active.getAttribute('aria-label') ?? active.textContent?.trim() ?? '') : null
   })
 
 const focusInCard = (page: Page) =>
   page.evaluate(() => {
-    const active = document.querySelector('stet-root')?.shadowRoot?.activeElement
+    const active = document.querySelector('tack-root')?.shadowRoot?.activeElement
     return !!active?.closest('[role="dialog"][aria-label="Comment thread"]')
   })
 
@@ -1193,7 +1193,7 @@ test('Continue after the name prompt and Back in a cluster keep focus inside the
     selector: '#near-b',
   })
   await openAs(page, project, person(null), 'pins.html')
-  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  await tack(page).getByRole('button', { name: '2 comments' }).click()
   await card(page).locator('.thread-row').first().click()
   await expect(comments(page)).toHaveCount(1)
   await tabTo(page, 'Reply')
@@ -1228,7 +1228,7 @@ test('clicking the empty part of the reply box focuses the field, clicking Send 
   await expect(replyField(page)).toBeFocused()
   await replyField(page).fill('From the mouse')
   await page.evaluate(() => {
-    const root = document.querySelector('stet-root')?.shadowRoot
+    const root = document.querySelector('tack-root')?.shadowRoot
     const seen: string[] = []
     ;(window as unknown as { __focused: string[] }).__focused = seen
     root?.addEventListener('focusin', (event) =>

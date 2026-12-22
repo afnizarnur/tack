@@ -29,7 +29,7 @@ export function pageEscape(event: KeyboardEvent): boolean {
   if (event.key !== 'Escape' || event.repeat || event.isComposing) return false
   if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false
   const path = event.composedPath()
-  if (path.some((node) => node instanceof Element && node.localName === 'stet-root')) return false
+  if (path.some((node) => node instanceof Element && node.localName === 'tack-root')) return false
   return !isTextTarget(path[0])
 }
 

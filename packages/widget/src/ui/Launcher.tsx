@@ -32,7 +32,7 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
   const commenting = state.mode.value === 'comment'
   const open = state.threads.value.filter((t) => t.status === 'open').length
   return (
-    <div class="bar" role="toolbar" aria-label="Stet">
+    <div class="bar" role="toolbar" aria-label="Tack">
       <span class="brand" aria-hidden="true">
         <BrandMark />
       </span>

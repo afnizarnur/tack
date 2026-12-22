@@ -1,4 +1,4 @@
-import type { ThreadDetail, ThreadSummary } from '@stet/shared'
+import type { ThreadDetail, ThreadSummary } from '@tack/shared'
 import { type ComponentChild, h, render } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sheetBelow } from '../src/layout'
@@ -446,11 +446,11 @@ describe('row actions', () => {
   })
 
   it('links a missing thread to where it was made when only the query differs', () => {
-    const here = `${ORIGIN}/basic.html?stet-key=k`
+    const here = `${ORIGIN}/basic.html?tack-key=k`
     expect(variantHref(`${ORIGIN}/basic.html?variant=b`, here)).toBe(
       `${ORIGIN}/basic.html?variant=b`,
     )
-    expect(variantHref(`${ORIGIN}/basic.html?stet-key=k`, here)).toBeNull()
+    expect(variantHref(`${ORIGIN}/basic.html?tack-key=k`, here)).toBeNull()
     expect(variantHref(`${ORIGIN}/other.html?variant=b`, here)).toBeNull()
     expect(variantHref('https://elsewhere.test/basic.html?variant=b', here)).toBeNull()
     expect(variantHref('javascript:alert(1)', here)).toBeNull()

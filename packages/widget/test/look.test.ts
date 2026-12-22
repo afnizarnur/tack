@@ -19,13 +19,13 @@ function block(source: string, start: number): string {
 
 function props(source: string): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const match of source.matchAll(/(--stet-[\w-]+)\s*:\s*([^;]+);/g)) {
+  for (const match of source.matchAll(/(--tack-[\w-]+)\s*:\s*([^;]+);/g)) {
     out[match[1]] = match[2].replace(/\s+/g, ' ').trim()
   }
   return out
 }
 
-const NEUTRAL_VIEWER = { '--stet-me': 'var(--stet-me-neutral)' }
+const NEUTRAL_VIEWER = { '--tack-me': 'var(--tack-me-neutral)' }
 const app = (source: string) => props(block(source, source.search(/^\s*\.app \{/m)))
 const light = { ...props(block(css, css.indexOf(':host'))), ...app(css) }
 const darkMedia = [...css.matchAll(/@media \(prefers-color-scheme: dark\)/g)]
@@ -42,7 +42,7 @@ type Rgba = [number, number, number, number]
 function resolve(theme: Record<string, string>, value: string): string {
   let out = value
   for (let i = 0; i < 10 && out.includes('var('); i++) {
-    out = out.replace(/var\((--stet-[\w-]+)(?:,[^)]*)?\)/g, (_, name: string) => {
+    out = out.replace(/var\((--tack-[\w-]+)(?:,[^)]*)?\)/g, (_, name: string) => {
       const found = theme[name]
       if (found === undefined) throw new Error(`unknown token ${name}`)
       return found
@@ -97,48 +97,48 @@ const TEXT = 4.5
 const GRAPHIC = 3
 
 const pairs: [fg: string, layers: string[], min: number][] = [
-  ...['--stet-text-1', '--stet-text-2', '--stet-text-3'].flatMap((fg) =>
+  ...['--tack-text-1', '--tack-text-2', '--tack-text-3'].flatMap((fg) =>
     [
-      ['--stet-surface'],
-      ['--stet-surface-2'],
-      ['--stet-surface', '--stet-hover'],
-      ['--stet-raised'],
+      ['--tack-surface'],
+      ['--tack-surface-2'],
+      ['--tack-surface', '--tack-hover'],
+      ['--tack-raised'],
     ].map((layers) => [fg, layers, TEXT] as [string, string[], number]),
   ),
-  ['--stet-text-2', ['--stet-surface', '--stet-press'], TEXT],
-  ['--stet-text-1', ['--stet-surface', '--stet-segment-on'], TEXT],
-  ['--stet-danger', ['--stet-surface'], TEXT],
-  ['--stet-inverse-text', ['--stet-inverse'], TEXT],
-  ['--stet-inverse-text', ['--stet-inverse-hover'], TEXT],
-  ['--stet-tool-text', ['--stet-tool'], TEXT],
-  ['--stet-tool-text-1', ['--stet-tool'], TEXT],
-  ['--stet-tool-text-1', ['--stet-tool', '--stet-tool-hover'], TEXT],
-  ['--stet-tool-on-text', ['--stet-tool-on'], TEXT],
-  ['--stet-tool-text-1', ['--stet-tool', '--stet-tool-key'], TEXT],
-  ['--stet-tip-text', ['--stet-tip'], TEXT],
-  ['--stet-tip-text', ['--stet-tip', '--stet-tip-key'], TEXT],
-  ['--stet-agent-text', ['--stet-agent'], TEXT],
-  ['--stet-cluster-text', ['--stet-cluster'], TEXT],
-  ['--stet-badge-text', ['--stet-badge'], GRAPHIC],
-  ['--stet-unread', ['--stet-surface'], GRAPHIC],
-  ['--stet-me-neutral', ['--stet-surface'], GRAPHIC],
-  ['--stet-focus', ['--stet-surface'], GRAPHIC],
-  ['--stet-text-2', ['--stet-surface'], GRAPHIC],
+  ['--tack-text-2', ['--tack-surface', '--tack-press'], TEXT],
+  ['--tack-text-1', ['--tack-surface', '--tack-segment-on'], TEXT],
+  ['--tack-danger', ['--tack-surface'], TEXT],
+  ['--tack-inverse-text', ['--tack-inverse'], TEXT],
+  ['--tack-inverse-text', ['--tack-inverse-hover'], TEXT],
+  ['--tack-tool-text', ['--tack-tool'], TEXT],
+  ['--tack-tool-text-1', ['--tack-tool'], TEXT],
+  ['--tack-tool-text-1', ['--tack-tool', '--tack-tool-hover'], TEXT],
+  ['--tack-tool-on-text', ['--tack-tool-on'], TEXT],
+  ['--tack-tool-text-1', ['--tack-tool', '--tack-tool-key'], TEXT],
+  ['--tack-tip-text', ['--tack-tip'], TEXT],
+  ['--tack-tip-text', ['--tack-tip', '--tack-tip-key'], TEXT],
+  ['--tack-agent-text', ['--tack-agent'], TEXT],
+  ['--tack-cluster-text', ['--tack-cluster'], TEXT],
+  ['--tack-badge-text', ['--tack-badge'], GRAPHIC],
+  ['--tack-unread', ['--tack-surface'], GRAPHIC],
+  ['--tack-me-neutral', ['--tack-surface'], GRAPHIC],
+  ['--tack-focus', ['--tack-surface'], GRAPHIC],
+  ['--tack-text-2', ['--tack-surface'], GRAPHIC],
   ...PERSON_COLORS.map(
-    (_, i) => ['--stet-avatar-text', [`--stet-person-${i}`], TEXT] as [string, string[], number],
+    (_, i) => ['--tack-avatar-text', [`--tack-person-${i}`], TEXT] as [string, string[], number],
   ),
 ]
 
 describe('the stylesheet', () => {
   it('agrees with every size the code relies on', () => {
     const inCss: Record<string, string> = {
-      CARD_WIDTH: '--stet-card-width',
-      COMPOSER_WIDTH: '--stet-composer-width',
-      LIST_WIDTH: '--stet-list-width',
-      LIST_INSET: '--stet-list-inset',
-      PIN_SIZE: '--stet-pin-size',
-      LABEL_ROOM: '--stet-label-room',
-      HIT_SIZE: '--stet-hit',
+      CARD_WIDTH: '--tack-card-width',
+      COMPOSER_WIDTH: '--tack-composer-width',
+      LIST_WIDTH: '--tack-list-width',
+      LIST_INSET: '--tack-list-inset',
+      PIN_SIZE: '--tack-pin-size',
+      LABEL_ROOM: '--tack-label-room',
+      HIT_SIZE: '--tack-hit',
     }
     const logicOnly = [
       'PHONE_BELOW',
@@ -158,9 +158,9 @@ describe('the stylesheet', () => {
 
   it('draws avatars from the same eight person colours as the code', () => {
     PERSON_COLORS.forEach((hex, i) => {
-      expect(light[`--stet-person-${i}`]?.toLowerCase()).toBe(hex.toLowerCase())
+      expect(light[`--tack-person-${i}`]?.toLowerCase()).toBe(hex.toLowerCase())
     })
-    expect(light[`--stet-person-${PERSON_COLORS.length}`]).toBeUndefined()
+    expect(light[`--tack-person-${PERSON_COLORS.length}`]).toBeUndefined()
   })
 
   for (const [name, theme] of [
@@ -168,7 +168,7 @@ describe('the stylesheet', () => {
     ['dark', dark],
   ] as const) {
     it(`meets contrast for every text and icon pair in ${name}`, () => {
-      const viewers = PERSON_COLORS.map((_, i) => ({ '--stet-me': `var(--stet-person-${i})` }))
+      const viewers = PERSON_COLORS.map((_, i) => ({ '--tack-me': `var(--tack-person-${i})` }))
       const meCases = [NEUTRAL_VIEWER, ...viewers].map((me) => ({ ...theme, ...me }))
       const failures = meCases.flatMap((withMe) =>
         pairs.flatMap(([fg, layers, min]) => {
@@ -176,7 +176,7 @@ describe('the stylesheet', () => {
           return value >= min
             ? []
             : [
-                `${fg} on ${layers.join(' + ')} (${withMe['--stet-me']}): ${value.toFixed(2)} < ${min}`,
+                `${fg} on ${layers.join(' + ')} (${withMe['--tack-me']}): ${value.toFixed(2)} < ${min}`,
               ]
         }),
       )
@@ -189,26 +189,26 @@ describe('the stylesheet', () => {
     expect(at).toBeGreaterThan(-1)
     const reduced = props(block(css, at))
     expect(reduced).toMatchObject({
-      '--stet-move': '0ms',
-      '--stet-press-scale': '1',
-      '--stet-enter-scale': '1',
-      '--stet-enter-shift': '0px',
-      '--stet-list-shift': '0px',
-      '--stet-sheet-shift': '0px',
-      '--stet-pop-scale': '1',
+      '--tack-move': '0ms',
+      '--tack-press-scale': '1',
+      '--tack-enter-scale': '1',
+      '--tack-enter-shift': '0px',
+      '--tack-list-shift': '0px',
+      '--tack-sheet-shift': '0px',
+      '--tack-pop-scale': '1',
     })
     const neutral = new Set(Object.keys(reduced))
     for (const match of css.matchAll(/@keyframes\s+([\w-]+)/g)) {
       const frames = block(css, match.index ?? 0)
       for (const transform of frames.matchAll(/transform:\s*([^;]+);/g)) {
-        const used = [...transform[1].matchAll(/var\((--stet-[\w-]+)\)/g)].map((m) => m[1])
+        const used = [...transform[1].matchAll(/var\((--tack-[\w-]+)\)/g)].map((m) => m[1])
         expect(used.length, match[1]).toBeGreaterThan(0)
         for (const token of used) expect(neutral.has(token), `${match[1]} ${token}`).toBe(true)
       }
     }
     for (const transition of css.matchAll(/transition:([^;]+);/g)) {
       for (const part of transition[1].split(',')) {
-        if (part.includes('transform')) expect(part).toContain('var(--stet-move)')
+        if (part.includes('transform')) expect(part).toContain('var(--tack-move)')
       }
     }
   })
@@ -226,17 +226,17 @@ describe('the stylesheet', () => {
   })
 
   it('uses only the regular and medium weight tokens', () => {
-    expect(light['--stet-weight-regular']).toBe('400')
-    expect(light['--stet-weight-medium']).toBe('500')
+    expect(light['--tack-weight-regular']).toBe('400')
+    expect(light['--tack-weight-medium']).toBe('500')
     expect(
       Object.keys(light)
-        .filter((name) => name.startsWith('--stet-weight-'))
+        .filter((name) => name.startsWith('--tack-weight-'))
         .sort(),
-    ).toEqual(['--stet-weight-medium', '--stet-weight-regular'])
+    ).toEqual(['--tack-weight-medium', '--tack-weight-regular'])
     const weights = [...css.matchAll(/font-weight:\s*([^;]+);/g)].map((m) => m[1].trim())
     expect(weights.length).toBeGreaterThan(10)
     for (const weight of weights) {
-      expect(['var(--stet-weight-regular)', 'var(--stet-weight-medium)']).toContain(weight)
+      expect(['var(--tack-weight-regular)', 'var(--tack-weight-medium)']).toContain(weight)
     }
   })
 
@@ -263,12 +263,12 @@ describe('the stylesheet', () => {
 
   it('draws an avatar with no person colour on the ink surface with its own text colour', () => {
     const base = block(css, css.search(/^\.avatar \{/m))
-    expect(props(base)['--stet-avatar-color']).toBeUndefined()
-    expect(base).toContain('background: var(--stet-avatar-color, var(--stet-cluster));')
+    expect(props(base)['--tack-avatar-color']).toBeUndefined()
+    expect(base).toContain('background: var(--tack-avatar-color, var(--tack-cluster));')
     const neutral = block(css, css.indexOf('.avatar:not([data-color]) {'))
-    expect(neutral).toContain('color: var(--stet-cluster-text);')
+    expect(neutral).toContain('color: var(--tack-cluster-text);')
     for (const theme of [light, dark]) {
-      expect(ratio(theme, '--stet-cluster-text', '--stet-cluster')).toBeGreaterThanOrEqual(TEXT)
+      expect(ratio(theme, '--tack-cluster-text', '--tack-cluster')).toBeGreaterThanOrEqual(TEXT)
     }
   })
 })
@@ -279,10 +279,10 @@ describe('touch hit areas', () => {
     .join('\n')
 
   it('gives every touch target a hit area of the shared size', () => {
-    expect(light['--stet-hit']).toBe(`${metrics.HIT_SIZE}px`)
+    expect(light['--tack-hit']).toBe(`${metrics.HIT_SIZE}px`)
     const rule = block(coarse, coarse.indexOf('.bar button::after'))
-    expect(rule).toContain('width: max(100%, var(--stet-hit));')
-    expect(rule).toContain('height: max(100%, var(--stet-hit));')
+    expect(rule).toContain('width: max(100%, var(--tack-hit));')
+    expect(rule).toContain('height: max(100%, var(--tack-hit));')
     const selectors = coarse.slice(
       coarse.indexOf('.bar button::after'),
       coarse.indexOf('{', coarse.indexOf('.bar button::after')),
@@ -294,21 +294,21 @@ describe('touch hit areas', () => {
 
   it('spaces neighbouring targets so their hit areas do not overlap', () => {
     for (const [group, control] of [
-      ['.bar', '--stet-control-lg'],
-      ['.head-actions', '--stet-control-md'],
-      ['.comment-tools', '--stet-control-sm'],
+      ['.bar', '--tack-control-lg'],
+      ['.head-actions', '--tack-control-md'],
+      ['.comment-tools', '--tack-control-sm'],
     ]) {
       const rule = block(coarse, coarse.indexOf(`${group} {`))
-      expect(rule, group).toContain(`gap: calc(var(--stet-hit) - var(${control}));`)
+      expect(rule, group).toContain(`gap: calc(var(--tack-hit) - var(${control}));`)
     }
   })
 
   it('sets field text to 16 px on touch so the page never zooms', () => {
-    expect(light['--stet-text-field-touch']).toBe('16px')
-    expect(props(block(coarse, coarse.indexOf(':host')))['--stet-text-field']).toBe(
-      'var(--stet-text-field-touch)',
+    expect(light['--tack-text-field-touch']).toBe('16px')
+    expect(props(block(coarse, coarse.indexOf(':host')))['--tack-text-field']).toBe(
+      'var(--tack-text-field-touch)',
     )
-    expect(block(css, css.search(/^\.field \{/m))).toContain('font-size: var(--stet-text-field);')
+    expect(block(css, css.search(/^\.field \{/m))).toContain('font-size: var(--tack-text-field);')
   })
 })
 

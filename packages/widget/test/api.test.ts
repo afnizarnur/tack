@@ -22,9 +22,9 @@ describe('api client', () => {
       'https://s.dev/v1/threads?status=all&limit=500',
       expect.objectContaining({
         headers: expect.objectContaining({
-          'X-Stet-Key': 'pk_1',
-          'X-Stet-Review': 'rev',
-          'X-Stet-Device': 'dev-uuid',
+          'X-Tack-Key': 'pk_1',
+          'X-Tack-Review': 'rev',
+          'X-Tack-Device': 'dev-uuid',
         }),
         credentials: 'omit',
       }),

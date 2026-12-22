@@ -7,7 +7,7 @@ import type {
   ReactionEmoji,
   ThreadDetail,
   ThreadSummary,
-} from '@stet/shared'
+} from '@tack/shared'
 import { anchorTarget, buildAnchor } from './anchor/build'
 import { ApiError, type BootResponse, type createApi, LIST_LIMIT } from './api'
 import {
@@ -174,7 +174,7 @@ function hasDraft(draft: ThreadDraft | undefined): boolean {
 }
 
 function focusInCard(): boolean {
-  const active = document.querySelector('stet-root')?.shadowRoot?.activeElement
+  const active = document.querySelector('tack-root')?.shadowRoot?.activeElement
   return !!active?.closest('.card')
 }
 

@@ -5,11 +5,11 @@ import {
   newProject,
   openAsSecondPerson,
   openWithReview,
-  stet,
+  tack,
 } from './helpers'
 
-const outline = (page: Page) => stet(page).locator('.outline')
-const label = (page: Page) => stet(page).locator('.label')
+const outline = (page: Page) => tack(page).locator('.outline')
+const label = (page: Page) => tack(page).locator('.label')
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox()
@@ -26,14 +26,14 @@ test('plain url loads nothing', async ({ page }) => {
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
   await page.goto('http://localhost:4173/basic.html')
-  await expect(page.locator('stet-root')).toHaveCount(0)
+  await expect(page.locator('tack-root')).toHaveCount(0)
   expect(requests.some((u) => u.includes('/widget.js') || u.includes('/v1/'))).toBe(false)
 })
 
 test('review link turns comments on and cleans the url', async ({ page }) => {
   const project = await openWithReview(page, 'basic.html?tab=2')
   await expect(commentButton(page)).toBeVisible()
-  expect(page.url()).toBe(`http://localhost:4173/basic.html?tab=2&stet-key=${project.key}`)
+  expect(page.url()).toBe(`http://localhost:4173/basic.html?tab=2&tack-key=${project.key}`)
   await page.reload()
   await expect(commentButton(page)).toBeVisible()
 })
@@ -89,7 +89,7 @@ test('the shortcut is ignored with a modifier held or on key repeat', async ({ p
   await expect(button).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('data-stet-shortcut="off" disables the shortcut but the button works', async ({ page }) => {
+test('data-tack-shortcut="off" disables the shortcut but the button works', async ({ page }) => {
   await openWithReview(page, 'basic.html', { shortcut: 'off' })
   const button = commentButton(page)
   await expect(button).toBeVisible()
@@ -166,7 +166,7 @@ test('the label never shows text from an ignored area', async ({ page }) => {
   const card = await center(page, '[data-testid="card-private"]')
   await page.mouse.move(card.box.x + 6, card.box.y + card.box.height - 6)
   await expect(label(page)).toHaveText('li  Account')
-  expect(await stet(page).evaluate((host) => host.shadowRoot?.innerHTML ?? '')).not.toMatch(
+  expect(await tack(page).evaluate((host) => host.shadowRoot?.innerHTML ?? '')).not.toMatch(
     /Secret|4242/,
   )
 })
@@ -221,7 +221,7 @@ test('a page that scrolls in script still gets the wheel in comment mode, also o
   await page.mouse.move(640, 300)
   await page.mouse.wheel(0, 300)
   await expect.poll(offset).toBe(300)
-  const bar = await boxOf(stet(page).getByRole('toolbar', { name: 'Stet' }))
+  const bar = await boxOf(tack(page).getByRole('toolbar', { name: 'Tack' }))
   await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2)
   await page.mouse.wheel(0, 200)
   await expect.poll(offset).toBe(500)
@@ -234,7 +234,7 @@ test('printing the page hides the widget', async ({ page }) => {
   await expect(commentButton(page)).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await expect(commentButton(page)).toBeHidden()
-  expect(await stet(page).evaluate((host) => getComputedStyle(host).display)).toBe('none')
+  expect(await tack(page).evaluate((host) => getComputedStyle(host).display)).toBe('none')
   await page.emulateMedia({ media: 'screen' })
   await expect(commentButton(page)).toBeVisible()
 })
@@ -243,7 +243,7 @@ test('hostile page styles do not affect the widget', async ({ page }) => {
   await openWithReview(page, 'hostile.html')
   const button = commentButton(page)
   await expect(button).toBeVisible()
-  const pill = await boxOf(stet(page).getByRole('toolbar', { name: 'Stet' }))
+  const pill = await boxOf(tack(page).getByRole('toolbar', { name: 'Tack' }))
   expect(pill.height).toBe(40)
   const viewport = page.viewportSize()
   if (!viewport) throw new Error('no viewport')
@@ -251,18 +251,18 @@ test('hostile page styles do not affect the widget', async ({ page }) => {
   expect(pill.y + pill.height).toBe(viewport.height - 16)
   expect(
     await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight - 36)?.tagName),
-  ).toBe('STET-ROOT')
+  ).toBe('TACK-ROOT')
 })
 
 test('the widget changes nothing in the page', async ({ page }) => {
   const snapshot = () =>
     page.evaluate(() => {
       const copy = document.documentElement.cloneNode(true) as Element
-      for (const el of copy.querySelectorAll('stet-root, script[data-stet-review]')) el.remove()
+      for (const el of copy.querySelectorAll('tack-root, script[data-tack-review]')) el.remove()
       return copy.outerHTML
     })
   const project = await newProject(page.request)
-  await page.goto(`http://localhost:4173/basic.html?stet-key=${project.key}`)
+  await page.goto(`http://localhost:4173/basic.html?tack-key=${project.key}`)
   const plain = await snapshot()
   await openWithReview(page, 'basic.html', { project })
   await expect(commentButton(page)).toBeVisible()
@@ -280,7 +280,7 @@ test('including the loader twice mounts one widget', async ({ page }) => {
   await openWithReview(page, 'basic.html', { loaders: 2 })
   await expect(commentButton(page)).toBeVisible()
   expect(await page.locator('script[src="http://localhost:8787/loader.js"]').count()).toBe(2)
-  await expect(page.locator('stet-root')).toHaveCount(1)
+  await expect(page.locator('tack-root')).toHaveCount(1)
 })
 
 test('the page sees no errors during a full comment cycle', async ({ page }) => {
@@ -295,7 +295,7 @@ test('the page sees no errors during a full comment cycle', async ({ page }) => 
   await expect(outline(page)).toBeVisible()
   await page.mouse.click(card.x, card.y)
   await expect(button).toHaveAttribute('aria-pressed', 'false')
-  await stet(page).getByRole('button', { name: 'Comments', exact: true }).click()
+  await tack(page).getByRole('button', { name: 'Comments', exact: true }).click()
   expect(await page.evaluate(() => (window as unknown as { __errors: string[] }).__errors)).toEqual(
     [],
   )
@@ -308,7 +308,7 @@ async function fulfillBoot(page: Page, status: number, body: unknown) {
       status: route.request().method() === 'OPTIONS' ? 204 : status,
       headers: {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': 'X-Stet-Key, X-Stet-Review, X-Stet-Device',
+        'Access-Control-Allow-Headers': 'X-Tack-Key, X-Tack-Review, X-Tack-Device',
         'Content-Type': 'application/json',
       },
       body: route.request().method() === 'OPTIONS' ? '' : JSON.stringify(body),
@@ -324,17 +324,17 @@ test('a rejected review code mounts nothing and is forgotten', async ({ page }) 
   const project = await openWithReview(page, 'basic.html')
   await boot
   await expect
-    .poll(() => page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key))
+    .poll(() => page.evaluate((key) => localStorage.getItem(`tack:review:${key}`), project.key))
     .toBeNull()
-  await expect(page.locator('stet-root')).toHaveCount(0)
+  await expect(page.locator('tack-root')).toHaveCount(0)
 })
 
 test('any other boot failure shows an error line', async ({ page }) => {
   await fulfillBoot(page, 500, { error: 'internal_error' })
   const project = await openWithReview(page, 'basic.html')
-  await expect(stet(page).getByRole('status')).toHaveText("Comments couldn't load. Try reloading.")
+  await expect(tack(page).getByRole('status')).toHaveText("Comments couldn't load. Try reloading.")
   expect(
-    await page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key),
+    await page.evaluate((key) => localStorage.getItem(`tack:review:${key}`), project.key),
   ).toBe(project.reviewCode)
 })
 
@@ -413,7 +413,7 @@ test('two people can open the same project', async ({ page, browser }) => {
   const second = await openAsSecondPerson(browser, project, 'basic.html')
   await expect(commentButton(second.page)).toBeVisible()
   const devices = await Promise.all(
-    [page, second.page].map((p) => p.evaluate(() => localStorage.getItem('stet:device'))),
+    [page, second.page].map((p) => p.evaluate(() => localStorage.getItem('tack:device'))),
   )
   expect(devices[0]).not.toBe(devices[1])
   await second.context.close()

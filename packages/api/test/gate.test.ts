@@ -4,9 +4,9 @@ import { call, countAuthors, seedProject, validInput } from './helpers'
 async function setup() {
   const p = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
   const h: Record<string, string> = {
-    'X-Stet-Key': p.key,
-    'X-Stet-Review': p.reviewCode,
-    'X-Stet-Device': crypto.randomUUID(),
+    'X-Tack-Key': p.key,
+    'X-Tack-Review': p.reviewCode,
+    'X-Tack-Device': crypto.randomUUID(),
     Origin: 'https://proto.pages.dev',
     'CF-Connecting-IP': crypto.randomUUID(),
   }
@@ -26,35 +26,35 @@ describe('gate', () => {
 
   it('rejects an unknown project key', async () => {
     const { h } = await setup()
-    const res = await call('/v1/boot', { headers: { ...h, 'X-Stet-Key': 'pk_nope' } })
+    const res = await call('/v1/boot', { headers: { ...h, 'X-Tack-Key': 'pk_nope' } })
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: 'unknown_project' })
   })
 
   it('rejects a missing key', async () => {
     const { h } = await setup()
-    const { 'X-Stet-Key': _k, ...rest } = h
+    const { 'X-Tack-Key': _k, ...rest } = h
     expect((await call('/v1/boot', { headers: rest })).status).toBe(404)
   })
 
   it('rejects an empty, wrong or missing review code', async () => {
     const { h } = await setup()
     for (const review of ['', 'wrong']) {
-      const res = await call('/v1/boot', { headers: { ...h, 'X-Stet-Review': review } })
+      const res = await call('/v1/boot', { headers: { ...h, 'X-Tack-Review': review } })
       expect(res.status).toBe(401)
       expect(await res.json()).toEqual({ error: 'review_code_required' })
     }
-    const { 'X-Stet-Review': _r, ...rest } = h
+    const { 'X-Tack-Review': _r, ...rest } = h
     expect((await call('/v1/boot', { headers: rest })).status).toBe(401)
   })
 
   it('requires a device id', async () => {
     const { h } = await setup()
-    const { 'X-Stet-Device': _d, ...rest } = h
+    const { 'X-Tack-Device': _d, ...rest } = h
     const res = await call('/v1/boot', { headers: rest })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'device_required' })
-    expect((await call('/v1/boot', { headers: { ...h, 'X-Stet-Device': '' } })).status).toBe(400)
+    expect((await call('/v1/boot', { headers: { ...h, 'X-Tack-Device': '' } })).status).toBe(400)
   })
 
   it('treats a device id in two cases as one author', async () => {
@@ -63,7 +63,7 @@ describe('gate', () => {
     const post = (id: string, name: string) =>
       call('/v1/threads', {
         method: 'POST',
-        headers: { ...h, 'X-Stet-Device': id, 'Content-Type': 'application/json' },
+        headers: { ...h, 'X-Tack-Device': id, 'Content-Type': 'application/json' },
         body: JSON.stringify(validInput({ authorName: name })),
       })
     expect((await post(device.toLowerCase(), 'Ana')).status).toBe(201)
@@ -91,7 +91,7 @@ describe('gate', () => {
     expect(pre.status).toBeLessThan(300)
     expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('https://proto.pages.dev')
     const allowed = pre.headers.get('Access-Control-Allow-Headers') ?? ''
-    for (const name of ['X-Stet-Key', 'X-Stet-Review', 'X-Stet-Device', 'Content-Type']) {
+    for (const name of ['X-Tack-Key', 'X-Tack-Review', 'X-Tack-Device', 'Content-Type']) {
       expect(allowed.toLowerCase()).toContain(name.toLowerCase())
     }
   })
@@ -112,14 +112,14 @@ describe('gate', () => {
 
   it('rejects a device id that is not a UUID', async () => {
     const { h } = await setup()
-    const res = await call('/v1/boot', { headers: { ...h, 'X-Stet-Device': 'not-a-uuid' } })
+    const res = await call('/v1/boot', { headers: { ...h, 'X-Tack-Device': 'not-a-uuid' } })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'device_required' })
   })
 
   it('throttles failed auth per IP', async () => {
     const { h } = await setup()
-    const bad = { ...h, 'X-Stet-Review': 'wrong' }
+    const bad = { ...h, 'X-Tack-Review': 'wrong' }
     for (let i = 0; i < 300; i++)
       expect((await call('/v1/boot', { headers: bad })).status).toBe(401)
     const res = await call('/v1/boot', { headers: bad })
@@ -129,7 +129,7 @@ describe('gate', () => {
 
   it('does not let a rotating device id escape the IP limit', async () => {
     const { h } = await setup()
-    const fresh = () => ({ ...h, 'X-Stet-Device': crypto.randomUUID() })
+    const fresh = () => ({ ...h, 'X-Tack-Device': crypto.randomUUID() })
     for (let i = 0; i < 300; i++) expect((await post(fresh())).status).toBe(400)
     const res = await post(fresh())
     expect(res.status).toBe(429)

@@ -1,6 +1,6 @@
 import { isIgnored } from '../sanitize'
 
-export const STABLE_ATTRIBUTES = ['data-stet-id', 'data-testid', 'data-id'] as const
+export const STABLE_ATTRIBUTES = ['data-tack-id', 'data-testid', 'data-id'] as const
 
 const GENERATED_ID = /^(:r|«r|_r_|radix-|headlessui-|react-aria|mui-)|\d{4,}/i
 const MAX_SELECTOR = 2000
@@ -8,10 +8,10 @@ const MAX_STABLE_ID = 200
 const MAX_ANCESTOR_STEPS = 6
 const MAX_STABLE_ANCESTORS = 3
 
-export function isInsideStetRoot(el: Element): boolean {
+export function isInsideTackRoot(el: Element): boolean {
   let node: Element | null = el
   while (node) {
-    if (node.localName === 'stet-root') return true
+    if (node.localName === 'tack-root') return true
     const root = node.getRootNode()
     node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
   }
@@ -21,7 +21,7 @@ export function isInsideStetRoot(el: Element): boolean {
 export function queryAll(root: ParentNode, selector: string): Element[] {
   try {
     if (!selector.trim()) return []
-    return Array.from(root.querySelectorAll(selector)).filter((el) => !isInsideStetRoot(el))
+    return Array.from(root.querySelectorAll(selector)).filter((el) => !isInsideTackRoot(el))
   } catch {
     return []
   }
@@ -90,7 +90,7 @@ function pathFromTop(el: Element): string {
 }
 
 export function selectorFor(el: Element): string {
-  if (isInsideStetRoot(el)) return ''
+  if (isInsideTackRoot(el)) return ''
   if (!el.isConnected || el.getRootNode() !== el.ownerDocument) return ''
   if (el.localName === 'html' || el.localName === 'body') return el.localName
 

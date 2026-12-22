@@ -1,4 +1,4 @@
-import type { ThreadSummary } from '@stet/shared'
+import type { ThreadSummary } from '@tack/shared'
 import { useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
 import { isSheet } from '../layout'

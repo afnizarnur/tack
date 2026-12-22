@@ -1,4 +1,4 @@
-import { readConfig, shouldLoad, takeReviewCode } from './loader-lib'
+import { moveStetStorage, readConfig, shouldLoad, takeReviewCode } from './loader-lib'
 
 function readStored(key: string): string | null {
   try {
@@ -18,8 +18,11 @@ function run() {
   const script = document.currentScript as HTMLScriptElement | null
   const config = script && readConfig(script)
   if (!script || !config) return
-  if (document.querySelector('script[data-stet-review]')) return
-  const storageKey = `stet:review:${config.projectKey}`
+  if (document.querySelector('script[data-tack-review]')) return
+  try {
+    moveStetStorage(localStorage)
+  } catch {}
+  const storageKey = `tack:review:${config.projectKey}`
   const { code: urlCode, cleanHref } = takeReviewCode(location.href)
   if (urlCode) {
     writeStored(storageKey, urlCode)
@@ -33,9 +36,9 @@ function run() {
   el.src = `${config.apiBase}/widget.js`
   el.defer = true
   for (const [name, value] of Object.entries(script.dataset)) {
-    if (name.startsWith('stet') && value !== undefined) el.dataset[name] = value
+    if (name.startsWith('tack') && value !== undefined) el.dataset[name] = value
   }
-  el.dataset.stetReview = code
+  el.dataset.tackReview = code
   document.head.appendChild(el)
 }
 

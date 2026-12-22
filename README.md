@@ -1,10 +1,10 @@
-# Stet
+# Tack
 
-Stet collects feedback on prototypes. Reviewers leave comments pinned to elements on a page, and an AI assistant reads those threads through an MCP server, makes the fix, and marks the thread resolved. This repository holds the widget that runs on the prototype and the backend it talks to.
+Tack collects feedback on prototypes. Reviewers leave comments pinned to elements on a page, and an AI assistant reads those threads through an MCP server, makes the fix, and marks the thread resolved. This repository holds the widget that runs on the prototype and the backend it talks to.
 
 ## Packages
 
-- `packages/widget`: the browser widget. `loader.js` is the small script the prototype includes; it loads `widget.js` (Preact, inside one shadow root on a `<stet-root>` element) only when a review code is present.
+- `packages/widget`: the browser widget. `loader.js` is the small script the prototype includes; it loads `widget.js` (Preact, inside one shadow root on a `<tack-root>` element) only when a review code is present.
 - `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) that serves the built widget files, the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, and a token script for managing access.
 - `packages/shared`: the Zod schemas and types shared by the API and the widget, plus origin matching, page path and viewport size helpers.
 
@@ -25,23 +25,23 @@ bun run test:e2e
 
 Create a project through the MCP (`create_project`) with the origins the prototype is served from. The response includes the widget key, the review code and the script snippet.
 
-- Add one classic script tag: `<script src="https://<your-stet-address>/loader.js" data-stet-key="…" defer></script>`. Put it early in `<head>`. It must not be `type="module"`. In Next.js use `next/script` or a plain tag in the root layout.
-- Optional attributes: `data-stet-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-stet-shortcut="off"` (keeps the `C` key for your prototype; Escape still leaves comment mode).
+- Add one classic script tag: `<script src="https://<your-tack-address>/loader.js" data-tack-key="…" defer></script>`. Put it early in `<head>`. It must not be `type="module"`. In Next.js use `next/script` or a plain tag in the root layout.
+- Optional attributes: `data-tack-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-tack-shortcut="off"` (keeps the `C` key for your prototype; Escape still leaves comment mode).
 - Add every address the prototype is served from to the project's allowed origins, with wildcards for previews such as `https://myproto-*.vercel.app`. Localhost is always allowed. On an address that is not listed, people can read comments but cannot post, and the widget says so.
 - Pages opened from `file://` cannot save comments.
-- A page with a Content Security Policy must allow the Stet address in `script-src` and `connect-src`. Pages that enforce Trusted Types are not supported.
+- A page with a Content Security Policy must allow the Tack address in `script-src` and `connect-src`. Pages that enforce Trusted Types are not supported.
 - If the prototype runs inside an iframe, the review link must be the iframe's own URL.
 
 The review link is the prototype's address with `?review=<review code>` added.
 
 ## Deploy
 
-1. In `packages/api`, create the database with `bunx wrangler d1 create stet`.
+1. In `packages/api`, create the database with `bunx wrangler d1 create tack`.
 2. Copy the `database_id` it prints into `packages/api/wrangler.jsonc`.
-3. In `packages/api`, apply the migrations with `bunx wrangler d1 migrations apply stet --remote`.
+3. In `packages/api`, apply the migrations with `bunx wrangler d1 migrations apply tack --remote`.
 4. From the repository root, deploy with `bun run --cwd packages/api deploy`. It builds the widget first. Do not run a bare `wrangler deploy`: the Worker serves the widget from `packages/widget/dist`, which would then be stale or missing.
 
-For local work, `bunx wrangler d1 migrations apply stet --local` prepares the local database and `bunx wrangler dev` serves the Worker.
+For local work, `bunx wrangler d1 migrations apply tack --local` prepares the local database and `bunx wrangler dev` serves the Worker.
 
 ## For reviewers
 
@@ -54,8 +54,8 @@ For local work, `bunx wrangler d1 migrations apply stet --local` prepares the lo
 
 - A comment stores: the page address including its query string (a hash is kept only when it is used for routing, such as `#/settings`), the window size, light or dark, the browser's user agent, your name, the element's visible text (up to 500 characters) and a trimmed copy of its markup.
 - Typed field values and password fields are never stored.
-- The kept attributes are `id`, `class`, `role`, `type`, `name`, `for`, `placeholder`, `alt`, `title`, `aria-label`, `href` and `src` (address and path only), `disabled`, `open`, `lang`, `dir`, and the test and id data attributes (`data-testid`, `data-test`, `data-cy`, `data-qa`, `data-id`, `data-stet-id`).
-- Put `data-stet-ignore` on any part that shows real data, including text your app renders from what someone typed. Stet then stores no text, markup or ids from it, only its position in the page.
+- The kept attributes are `id`, `class`, `role`, `type`, `name`, `for`, `placeholder`, `alt`, `title`, `aria-label`, `href` and `src` (address and path only), `disabled`, `open`, `lang`, `dir`, and the test and id data attributes (`data-testid`, `data-test`, `data-cy`, `data-qa`, `data-id`, `data-tack-id`).
+- Put `data-tack-ignore` on any part that shows real data, including text your app renders from what someone typed. Tack then stores no text, markup or ids from it, only its position in the page.
 - Do not open a review link on a URL that carries a token in its query string.
 
 ## Security
@@ -67,23 +67,23 @@ For local work, `bunx wrangler d1 migrations apply stet --local` prepares the lo
 
 ## Known limits
 
-- Pins follow elements by a CSS path unless the element has an `id`, `data-testid`, `data-id` or `data-stet-id`. After a layout change a pin can move to "Not on screen" or onto a neighbouring element. Add `data-stet-id` to things that matter.
+- Pins follow elements by a CSS path unless the element has an `id`, `data-testid`, `data-id` or `data-tack-id`. After a layout change a pin can move to "Not on screen" or onto a neighbouring element. Add `data-tack-id` to things that matter.
 - State that is not in the URL is not restored; those threads wait in "Not on screen".
-- Stet cannot see inside iframes, canvas, video or another component's closed shadow root. A comment on a web component is pinned to the component.
+- Tack cannot see inside iframes, canvas, video or another component's closed shadow root. A comment on a web component is pinned to the component.
 - Dialogs inside a page's shadow root are not detected.
 - Inside an open modal the widget's element is placed in the dialog, where page code can see it (`:last-child`, child counts).
-- Focus traps registered on `window` before Stet loads, and libraries that block `mousedown` outside their dialog, can block the widget.
-- A `document` listener added after Stet mounts, and window listeners, do not see `focusout` when a dialog field loses focus to Stet.
+- Focus traps registered on `window` before Tack loads, and libraries that block `mousedown` outside their dialog, can block the widget.
+- A `document` listener added after Tack mounts, and window listeners, do not see `focusout` when a dialog field loses focus to Tack.
 - Clicking to comment closes a `popover="auto"`; the comment still lands.
 - Retrying after a save that timed out can post a duplicate.
 - Touch: pinch zoom is not handled, inner scrollers do not scroll by finger in comment mode, an 8 px ring around a pin takes taps, and the iOS keyboard is untested on a real device.
 - Field borders are below 3:1 contrast.
-- In Firefox, Tab from the last Stet button returns to the open card instead of moving on to the page.
+- In Firefox, Tab from the last Tack button returns to the open card instead of moving on to the page.
 - The widget follows the system light or dark setting, not the prototype's.
 - Right-to-left layouts are not mirrored (comment text itself follows its own direction).
 - Hover-only states cannot be commented on.
 - With the mouse wheel over the picker in comment mode, the page scrolls as usual, but an inner scrolling panel under the pointer does not.
-- A typed letter `c` on a focused non-text control of the prototype, such as a custom select, toggles comment mode; use `data-stet-shortcut="off"` if that gets in the way.
+- A typed letter `c` on a focused non-text control of the prototype, such as a custom select, toggles comment mode; use `data-tack-shortcut="off"` if that gets in the way.
 - Design values, feedback kinds and before and after comparison are not built yet.
 
 ## Tokens
@@ -101,7 +101,7 @@ The script uses the local database by default. Add `--remote` to act on the depl
 ## Connect the MCP in Claude Code
 
 ```sh
-claude mcp add --transport http stet https://<address>/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http tack https://<address>/mcp --header "Authorization: Bearer <token>"
 ```
 
 Use the address of your deployed Worker and a token from the script. The assistant can then create and update projects, list and read threads, reply, react, resolve, reopen and delete.

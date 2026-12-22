@@ -2,17 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CONTAINED_EVENTS, mountHost, raiseHost, SCROLL_AREA } from '../src/host'
 
 afterEach(() => {
-  document.querySelector('stet-root')?.remove()
+  document.querySelector('tack-root')?.remove()
   vi.restoreAllMocks()
 })
 
 describe('mountHost', () => {
-  it('appends <stet-root> to the document element with an open shadow root', () => {
+  it('appends <tack-root> to the document element with an open shadow root', () => {
     const { host, root } = mountHost()
-    expect(host.localName).toBe('stet-root')
+    expect(host.localName).toBe('tack-root')
     expect(host.parentNode).toBe(document.documentElement)
     expect(host.shadowRoot).toBe(root)
-    expect(customElements.get('stet-root')).toBeUndefined()
+    expect(customElements.get('tack-root')).toBeUndefined()
   })
 
   it('sets its own layout inline with important priority', () => {
@@ -161,7 +161,7 @@ describe('event containment', () => {
 })
 
 describe('wheel containment', () => {
-  it('keeps the wheel inside only for Stet scroll areas', () => {
+  it('keeps the wheel inside only for Tack scroll areas', () => {
     const { root } = mountHost()
     const area = document.createElement('div')
     area.setAttribute(SCROLL_AREA, '')

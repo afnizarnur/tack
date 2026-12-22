@@ -1,4 +1,4 @@
-import { type Comment, REACTIONS, type ReactionEmoji } from '@stet/shared'
+import { type Comment, REACTIONS, type ReactionEmoji } from '@tack/shared'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { authors, comments, reactions } from '../db/schema'

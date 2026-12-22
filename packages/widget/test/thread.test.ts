@@ -1,4 +1,4 @@
-import type { ReactionSummary, ThreadEvent } from '@stet/shared'
+import type { ReactionSummary, ThreadEvent } from '@tack/shared'
 import { describe, expect, it } from 'vitest'
 import {
   bodyParts,
@@ -137,10 +137,10 @@ describe('bodyParts', () => {
   })
 
   it('keeps a closing bracket that belongs to the URL', () => {
-    expect(bodyParts('https://en.wikipedia.org/wiki/Stet_(disambiguation)')).toEqual([
+    expect(bodyParts('https://en.wikipedia.org/wiki/Tack_(disambiguation)')).toEqual([
       {
-        text: 'https://en.wikipedia.org/wiki/Stet_(disambiguation)',
-        href: 'https://en.wikipedia.org/wiki/Stet_(disambiguation)',
+        text: 'https://en.wikipedia.org/wiki/Tack_(disambiguation)',
+        href: 'https://en.wikipedia.org/wiki/Tack_(disambiguation)',
       },
     ])
     expect(bodyParts('(see https://example.com/a)')).toEqual([

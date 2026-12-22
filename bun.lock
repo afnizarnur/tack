@@ -11,11 +11,11 @@
       },
     },
     "packages/api": {
-      "name": "@stet/api",
+      "name": "@tack/api",
       "version": "0.0.0",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.3",
-        "@stet/shared": "workspace:*",
+        "@tack/shared": "workspace:*",
         "agents": "^0.37.1",
         "drizzle-orm": "^0.45.4",
         "hono": "^5.0.4",
@@ -30,17 +30,17 @@
       },
     },
     "packages/shared": {
-      "name": "@stet/shared",
+      "name": "@tack/shared",
       "version": "0.0.0",
       "dependencies": {
         "zod": "^4.6.7",
       },
     },
     "packages/widget": {
-      "name": "@stet/widget",
+      "name": "@tack/widget",
       "version": "0.0.0",
       "dependencies": {
-        "@stet/shared": "workspace:*",
+        "@tack/shared": "workspace:*",
       },
       "devDependencies": {
         "@playwright/test": "^1.66.1",
@@ -361,11 +361,11 @@
 
     "@speed-highlight/core": ["@speed-highlight/core@1.2.24", "", {}, "sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw=="],
 
-    "@stet/api": ["@stet/api@workspace:packages/api"],
+    "@tack/api": ["@tack/api@workspace:packages/api"],
 
-    "@stet/shared": ["@stet/shared@workspace:packages/shared"],
+    "@tack/shared": ["@tack/shared@workspace:packages/shared"],
 
-    "@stet/widget": ["@stet/widget@workspace:packages/widget"],
+    "@tack/widget": ["@tack/widget@workspace:packages/widget"],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

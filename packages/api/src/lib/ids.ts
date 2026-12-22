@@ -10,7 +10,7 @@ function random(length: number): string {
 export const newId = (): string => crypto.randomUUID()
 export const newKey = (): string => `pk_${random(24)}`
 export const newReviewCode = (): string => random(16)
-export const newToken = (): string => `stet_${random(43)}`
+export const newToken = (): string => `tack_${random(43)}`
 
 export async function sha256Hex(s: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))

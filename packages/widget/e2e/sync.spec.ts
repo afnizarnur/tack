@@ -7,25 +7,25 @@ import {
   fixtureUrl,
   newProject,
   type Project,
-  stet,
+  tack,
 } from './helpers'
 
 type Person = { device: ReturnType<typeof randomUUID>; name: string }
 
 const person = (name: string): Person => ({ device: randomUUID(), name })
 
-const card = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
-const list = (page: Page) => stet(page).getByRole('dialog', { name: 'Comments' })
+const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
+const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
 const comments = (page: Page) => card(page).locator('article.comment')
 const replyField = (page: Page) => card(page).getByRole('textbox', { name: 'Reply' })
-const composer = (page: Page) => stet(page).locator('.composer')
+const composer = (page: Page) => tack(page).locator('.composer')
 const composerField = (page: Page) =>
-  stet(page).getByRole('textbox', { name: 'Comment', exact: true })
-const pins = (page: Page) => stet(page).locator('.pin')
+  tack(page).getByRole('textbox', { name: 'Comment', exact: true })
+const pins = (page: Page) => tack(page).locator('.pin')
 const pinBy = (page: Page, name: string) =>
-  stet(page).getByRole('button', { name: `Comment by ${name}` })
-const statusLine = (page: Page) => stet(page).getByRole('status')
-const UNREACHABLE = "Can't reach Stet. Retrying."
+  tack(page).getByRole('button', { name: `Comment by ${name}` })
+const statusLine = (page: Page) => tack(page).getByRole('status')
+const UNREACHABLE = "Can't reach Tack. Retrying."
 const DELETED = 'That comment was deleted.'
 
 const GARDEN = '[data-testid="card-garden"]'
@@ -40,8 +40,8 @@ async function boxOf(locator: Locator) {
 async function openAs(page: Page, project: Project, who: Person, fixture = 'basic.html') {
   await page.addInitScript(
     ({ device, name }) => {
-      localStorage.setItem('stet:device', device)
-      localStorage.setItem('stet:name', name)
+      localStorage.setItem('tack:device', device)
+      localStorage.setItem('tack:name', name)
     },
     { device: who.device, name: who.name },
   )
@@ -157,7 +157,7 @@ test('a thread deleted by someone else closes the open card quietly', async ({ p
   await refreshOnFocus(page)
   await expect(card(page)).toHaveCount(0)
   await expect(pins(page)).toHaveCount(0)
-  await expect(stet(page).getByRole('alert')).toHaveCount(0)
+  await expect(tack(page).getByRole('alert')).toHaveCount(0)
   await expect(statusLine(page)).toHaveCount(0)
 })
 
@@ -214,9 +214,9 @@ test('a background change to an open card never takes focus from the list search
   const second = await seedThread(page.request, project, ben, { body: 'Second' })
   await seedThread(page.request, project, ben, { body: 'Third' })
   await openAs(page, project, person('Ann'))
-  await stet(page).getByRole('button', { name: '3 comments' }).click()
+  await tack(page).getByRole('button', { name: '3 comments' }).click()
   await expect(card(page).locator('.thread-item')).toHaveCount(3)
-  await stet(page)
+  await tack(page)
     .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
     .click()
   const search = list(page).getByRole('textbox', { name: 'Search comments' })
@@ -259,7 +259,7 @@ test('pins follow a client-side route change', async ({ page }) => {
   const posted = page.waitForResponse(
     (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
   )
-  await stet(page).getByRole('button', { name: 'Post' }).click()
+  await tack(page).getByRole('button', { name: 'Post' }).click()
   expect((await posted).status()).toBe(201)
   await expect(card(page)).toBeVisible()
   await replyField(page).fill('Draft on A')
@@ -269,7 +269,7 @@ test('pins follow a client-side route change', async ({ page }) => {
   await expect(page.locator('#title')).toHaveText('/spa/b')
   await expect(pins(page)).toHaveCount(0)
   await expect(card(page)).toHaveCount(0)
-  await stet(page)
+  await tack(page)
     .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
     .click()
   await expect(list(page).getByRole('heading', { name: 'Other pages' })).toBeVisible()
@@ -324,11 +324,11 @@ test('an unreachable api shows one quiet line only after two failures, and clear
 
   await page.clock.runFor(31_000)
   await expect.poll(() => aborted).toBe(2)
-  await expect(stet(page).getByText(UNREACHABLE)).toBeVisible()
+  await expect(tack(page).getByText(UNREACHABLE)).toBeVisible()
   await expect(statusLine(page)).toHaveText(UNREACHABLE)
   expect(await statusLine(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none')
   const line = await boxOf(statusLine(page))
-  const bar = await boxOf(stet(page).getByRole('toolbar', { name: 'Stet' }))
+  const bar = await boxOf(tack(page).getByRole('toolbar', { name: 'Tack' }))
   expect(line.y + line.height).toBeLessThanOrEqual(bar.y)
 
   await page.unroute('**/v1/**', abort)
@@ -362,9 +362,9 @@ test('a replaced review code removes the widget and forgets the code', async ({ 
   )
   await page.clock.runFor(6_000)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(stet(page)).toHaveCount(0)
+  await expect(tack(page)).toHaveCount(0)
   expect(
-    await page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key),
+    await page.evaluate((key) => localStorage.getItem(`tack:review:${key}`), project.key),
   ).toBeNull()
   expect(requests).toHaveLength(1)
   await page.clock.runFor(60_000)
@@ -372,10 +372,10 @@ test('a replaced review code removes the widget and forgets the code', async ({ 
   await page.clock.runFor(200)
   expect(requests).toHaveLength(1)
 
-  await page.goto(`${FIXTURES}/basic.html?stet-key=${project.key}`)
+  await page.goto(`${FIXTURES}/basic.html?tack-key=${project.key}`)
   await page.waitForLoadState('load')
   await page.clock.runFor(500)
-  await expect(stet(page)).toHaveCount(0)
+  await expect(tack(page)).toHaveCount(0)
   expect(requests).toHaveLength(1)
   expect(await page.evaluate(() => (window as unknown as { __errors: string[] }).__errors)).toEqual(
     [],
@@ -440,7 +440,7 @@ test('a render crash removes the widget and leaves the page as it was', async ({
   const warnings: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (m.type() === 'warning' && m.text().startsWith('[stet]')) warnings.push(m.text())
+    if (m.type() === 'warning' && m.text().startsWith('[tack]')) warnings.push(m.text())
   })
   await page.clock.install()
   const project = await newProject(page.request)
@@ -460,7 +460,7 @@ test('a render crash removes the widget and leaves the page as it was', async ({
     return route.fulfill({ json: isList ? badList : badDetail })
   })
   await refreshOnFocus(page)
-  await expect(stet(page)).toHaveCount(0)
+  await expect(tack(page)).toHaveCount(0)
   const requests: string[] = []
   page.on('request', (r) => {
     if (r.url().includes('/v1/')) requests.push(r.url())
@@ -476,7 +476,7 @@ test('a render crash removes the widget and leaves the page as it was', async ({
   expect(warnings).toHaveLength(1)
   expect(errors).toEqual([])
   expect(
-    await page.evaluate((key) => localStorage.getItem(`stet:review:${key}`), project.key),
+    await page.evaluate((key) => localStorage.getItem(`tack:review:${key}`), project.key),
   ).toBe(project.reviewCode)
 })
 
@@ -502,7 +502,7 @@ test('a route change made while boot is in flight is the page the pins follow', 
     await gate
     await route.continue()
   })
-  await page.addInitScript(() => localStorage.setItem('stet:name', 'Ann'))
+  await page.addInitScript(() => localStorage.setItem('tack:name', 'Ann'))
   await page.goto(fixtureUrl('spa.html', project))
   await bootRequested
   await page.evaluate(() => history.replaceState({}, '', '/spa/dashboard'))
@@ -510,7 +510,7 @@ test('a route change made while boot is in flight is the page the pins follow', 
   await expect(commentButton(page)).toBeVisible()
   await expect(pinBy(page, 'Ben')).toBeVisible()
   await expect(pins(page)).toHaveCount(1)
-  await stet(page)
+  await tack(page)
     .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
     .click()
   await expect(list(page).getByRole('heading', { name: 'Other pages' })).toBeVisible()
@@ -526,11 +526,11 @@ test('an unchanged refresh never blanks or refetches the rows of an open cluster
   const first = await seedThread(page.request, project, ben, { body: 'First note' })
   const second = await seedThread(page.request, project, ben, { body: 'Second note' })
   await openAs(page, project, person('Ann'))
-  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  await tack(page).getByRole('button', { name: '2 comments' }).click()
   const excerpts = card(page).locator('.row-excerpt')
   await expect(excerpts).toHaveText(['First note', 'Second note'])
   await page.evaluate(() => {
-    const root = document.querySelector('stet-root')?.shadowRoot as ShadowRoot
+    const root = document.querySelector('tack-root')?.shadowRoot as ShadowRoot
     const w = window as unknown as { __blank: number }
     w.__blank = 0
     const check = () => {
@@ -578,9 +578,9 @@ test('a background change to an open cluster never takes focus from a list row',
     body: 'Elsewhere',
   })
   await openAs(page, project, person('Ann'))
-  await stet(page).getByRole('button', { name: '3 comments' }).click()
+  await tack(page).getByRole('button', { name: '3 comments' }).click()
   await expect(card(page).locator('.thread-item')).toHaveCount(3)
-  await stet(page)
+  await tack(page)
     .getByRole('button', { name: /^Comments(, \d+ open)?$/ })
     .click()
   const row = list(page).getByRole('button', { name: /^Ben,/ })
@@ -599,7 +599,7 @@ test('a background change to an open cluster never takes focus from a list row',
 
 async function watchBlankRows(page: Page) {
   await page.evaluate(() => {
-    const root = document.querySelector('stet-root')?.shadowRoot as ShadowRoot
+    const root = document.querySelector('tack-root')?.shadowRoot as ShadowRoot
     const w = window as unknown as { __blank: number }
     w.__blank = 0
     new MutationObserver(() => {
@@ -628,7 +628,7 @@ test('a failed refetch keeps the old row with Retry, and the next refresh brings
   await seedThread(page.request, project, ben, { body: 'First note' })
   const second = await seedThread(page.request, project, ben, { body: 'Second note' })
   await openAs(page, project, person('Ann'))
-  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  await tack(page).getByRole('button', { name: '2 comments' }).click()
   const excerpts = card(page).locator('.row-excerpt')
   await expect(excerpts).toHaveText(['First note', 'Second note'])
   const blanks = await watchBlankRows(page)
@@ -661,7 +661,7 @@ test('Back from a thread in a cluster shows a member that changed meanwhile', as
   await seedThread(page.request, project, ben, { body: 'First note' })
   const second = await seedThread(page.request, project, ben, { body: 'Second note' })
   await openAs(page, project, person('Ann'))
-  await stet(page).getByRole('button', { name: '2 comments' }).click()
+  await tack(page).getByRole('button', { name: '2 comments' }).click()
   const excerpts = card(page).locator('.row-excerpt')
   await expect(excerpts).toHaveText(['First note', 'Second note'])
   await card(page).locator('.thread-row').first().click()

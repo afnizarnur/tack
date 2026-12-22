@@ -1,17 +1,17 @@
 {
-  "name": "@stet/widget",
+  "name": "@tack/widget",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --config vite.config.ts && STET_ENTRY=widget vite build --config vite.config.ts",
+    "build": "vite build --config vite.config.ts && TACK_ENTRY=widget vite build --config vite.config.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
     "test:e2e": "playwright test",
     "shots": "playwright test --config playwright.shots.config.ts"
   },
   "dependencies": {
-    "@stet/shared": "workspace:*"
+    "@tack/shared": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

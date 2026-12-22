@@ -1,4 +1,4 @@
-import type { ThreadDetail } from '@stet/shared'
+import type { ThreadDetail } from '@tack/shared'
 import { describe, expect, it } from 'vitest'
 import { call, countAuthors, headersFor, seedProject, validInput } from './helpers'
 

@@ -32,7 +32,7 @@ describe('guardHandlers', () => {
     expect(errors).toEqual([])
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith(
-      '[stet]',
+      '[tack]',
       expect.objectContaining({ message: 'handlers-test click failure' }),
     )
   })
@@ -70,7 +70,7 @@ describe('guardHandlers', () => {
     await wrapped().catch(() => {})
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(warn).toHaveBeenCalledWith(
-      '[stet]',
+      '[tack]',
       expect.objectContaining({ message: 'handlers-test async failure' }),
     )
   })

@@ -6,7 +6,7 @@ afterEach(() => {
 })
 
 function host() {
-  const el = document.createElement('stet-root')
+  const el = document.createElement('tack-root')
   const root = el.attachShadow({ mode: 'open' })
   const button = document.createElement('button')
   root.append(button)
@@ -15,7 +15,7 @@ function host() {
 }
 
 describe('canFocus', () => {
-  it('lets Stet take focus when nothing on the page has it', () => {
+  it('lets Tack take focus when nothing on the page has it', () => {
     expect(document.activeElement).toBe(document.body)
     expect(canFocus()).toBe(true)
     const empty = {
@@ -26,7 +26,7 @@ describe('canFocus', () => {
     expect(canFocus(null, empty)).toBe(true)
   })
 
-  it('lets Stet take focus when its host is focused with nothing inside', () => {
+  it('lets Tack take focus when its host is focused with nothing inside', () => {
     const { el, root } = host()
     const doc = {
       activeElement: el,
@@ -37,7 +37,7 @@ describe('canFocus', () => {
     expect(canFocus(null, doc)).toBe(true)
   })
 
-  it('only moves focus within Stet when focus is already inside it', () => {
+  it('only moves focus within Tack when focus is already inside it', () => {
     const { el, root, button } = host()
     button.focus()
     expect(document.activeElement).toBe(el)
@@ -65,7 +65,7 @@ describe('canFocus', () => {
     expect(canFocus(button, doc)).toBe(false)
   })
 
-  it('refuses while a text field inside Stet has focus, unless that field is the target', () => {
+  it('refuses while a text field inside Tack has focus, unless that field is the target', () => {
     const { root, button } = host()
     const other = document.createElement('div')
     other.tabIndex = -1

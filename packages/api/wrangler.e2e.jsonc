@@ -1,12 +1,12 @@
 {
-  "name": "stet-e2e",
+  "name": "tack-e2e",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "../widget/dist" },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "stet-e2e",
+      "database_name": "tack-e2e",
       "database_id": "00000000-0000-4000-8000-0000000e2e00",
       "migrations_dir": "migrations"
     }

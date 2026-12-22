@@ -22,7 +22,7 @@ describe('storage', () => {
     const id = storage.deviceId()
     expect(id).toMatch(UUID)
     expect(storage.deviceId()).toBe(id)
-    expect(localStorage.getItem('stet:device')).toBe(id)
+    expect(localStorage.getItem('tack:device')).toBe(id)
     const again = await load()
     expect(again.deviceId()).toBe(id)
   })
@@ -46,12 +46,12 @@ describe('storage', () => {
   })
 
   test('a review code is cleared for its key only', async () => {
-    localStorage.setItem('stet:review:pk_1', 'abc')
-    localStorage.setItem('stet:review:pk_2', 'def')
+    localStorage.setItem('tack:review:pk_1', 'abc')
+    localStorage.setItem('tack:review:pk_2', 'def')
     const storage = await load()
     storage.clearReviewCode('pk_1')
-    expect(localStorage.getItem('stet:review:pk_1')).toBeNull()
-    expect(localStorage.getItem('stet:review:pk_2')).toBe('def')
+    expect(localStorage.getItem('tack:review:pk_1')).toBeNull()
+    expect(localStorage.getItem('tack:review:pk_2')).toBe('def')
   })
 
   test('a name is cut by code points, never splitting an emoji', async () => {
@@ -70,7 +70,7 @@ describe('storage', () => {
   })
 
   test('seen is empty for corrupt json', async () => {
-    localStorage.setItem('stet:seen:pk_1', '{nope')
+    localStorage.setItem('tack:seen:pk_1', '{nope')
     const storage = await load()
     expect(storage.seen('pk_1')).toEqual({})
     storage.markSeen('pk_1', 't1', 5)
@@ -100,17 +100,17 @@ describe('storage', () => {
     expect(storage.seen('pk_1')).toEqual({ t1: 9 })
   })
   test('deviceId replaces a stored value that is not a uuid', async () => {
-    localStorage.setItem('stet:device', 'not-a-uuid<script>')
+    localStorage.setItem('tack:device', 'not-a-uuid<script>')
     const storage = await load()
     const id = storage.deviceId()
     expect(id).toMatch(UUID)
-    expect(localStorage.getItem('stet:device')).toBe(id)
+    expect(localStorage.getItem('tack:device')).toBe(id)
     expect(storage.deviceId()).toBe(id)
   })
 
   test('deviceId returns an uppercase uuid lowercased and keeps the same person', async () => {
     const upper = 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D'
-    localStorage.setItem('stet:device', upper)
+    localStorage.setItem('tack:device', upper)
     const storage = await load()
     expect(storage.deviceId()).toBe(upper.toLowerCase())
     expect(storage.deviceId()).toBe(upper.toLowerCase())
@@ -131,13 +131,13 @@ describe('storage', () => {
     storage.markSeen('pk_1', 'old', 1)
     full = true
     storage.markSeen('pk_1', 't1', 7)
-    expect(JSON.parse(stored.get('stet:seen:pk_1') ?? '{}')).toEqual({ old: 1 })
+    expect(JSON.parse(stored.get('tack:seen:pk_1') ?? '{}')).toEqual({ old: 1 })
     expect(storage.seen('pk_1')).toEqual({ old: 1, t1: 7 })
     expect(storage.pruneSeen('pk_1', new Set(['t1']))).toEqual({ t1: 7 })
     expect(storage.seen('pk_1')).toEqual({ t1: 7 })
     full = false
     storage.markSeen('pk_1', 't2', 8)
     expect(storage.seen('pk_1')).toEqual({ t1: 7, t2: 8 })
-    expect(JSON.parse(stored.get('stet:seen:pk_1') ?? '{}')).toEqual({ t1: 7, t2: 8 })
+    expect(JSON.parse(stored.get('tack:seen:pk_1') ?? '{}')).toEqual({ t1: 7, t2: 8 })
   })
 })

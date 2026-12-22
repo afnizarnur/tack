@@ -20,9 +20,9 @@ export async function newProject(request: APIRequestContext): Promise<Project> {
 
 export function fixtureUrl(fixture: string, project: Project | null, options: OpenOptions = {}) {
   const url = new URL(`${FIXTURES}/${fixture}`)
-  if (project) url.searchParams.set('stet-key', project.key)
-  if (options.shortcut) url.searchParams.set('stet-shortcut', options.shortcut)
-  if (options.loaders) url.searchParams.set('stet-loaders', String(options.loaders))
+  if (project) url.searchParams.set('tack-key', project.key)
+  if (options.shortcut) url.searchParams.set('tack-shortcut', options.shortcut)
+  if (options.loaders) url.searchParams.set('tack-loaders', String(options.loaders))
   if (project) url.searchParams.set('review', project.reviewCode)
   return url.toString()
 }
@@ -51,9 +51,9 @@ export async function openAsSecondPerson(
 
 export function apiClient(request: APIRequestContext, project: Project, deviceId = randomUUID()) {
   const headers = {
-    'X-Stet-Key': project.key,
-    'X-Stet-Review': project.reviewCode,
-    'X-Stet-Device': deviceId,
+    'X-Tack-Key': project.key,
+    'X-Tack-Review': project.reviewCode,
+    'X-Tack-Device': deviceId,
     Origin: FIXTURES,
   }
   return {
@@ -65,10 +65,10 @@ export function apiClient(request: APIRequestContext, project: Project, deviceId
   }
 }
 
-export function stet(page: Page) {
-  return page.locator('stet-root')
+export function tack(page: Page) {
+  return page.locator('tack-root')
 }
 
 export function commentButton(page: Page) {
-  return stet(page).getByRole('button', { name: 'Comment', exact: true })
+  return tack(page).getByRole('button', { name: 'Comment', exact: true })
 }

@@ -1,4 +1,4 @@
-import type { Anchor } from '@stet/shared'
+import type { Anchor } from '@tack/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   clusterPins,
@@ -35,7 +35,7 @@ function box(el: Element, left: number, top: number, width: number, height: numb
 
 afterEach(() => {
   document.body.innerHTML = ''
-  document.querySelector('stet-root')?.remove()
+  document.querySelector('tack-root')?.remove()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -289,7 +289,7 @@ describe('startTracking', () => {
   it('ignores motion inside the widget and stops listening on teardown', async () => {
     const raf = frames()
     const m = motion()
-    const host = document.createElement('stet-root')
+    const host = document.createElement('tack-root')
     document.body.append(host)
     const inner = document.createElement('div')
     host.attachShadow({ mode: 'open' }).append(inner)
@@ -391,9 +391,9 @@ describe('startTracking', () => {
     stop()
   })
 
-  it('ignores mutations inside <stet-root> so its own renders never loop', async () => {
+  it('ignores mutations inside <tack-root> so its own renders never loop', async () => {
     const raf = frames()
-    const host = document.createElement('stet-root')
+    const host = document.createElement('tack-root')
     document.documentElement.append(host)
     const inner = document.createElement('div')
     host.append(inner)

@@ -1,4 +1,4 @@
-import type { Comment, ThreadDetail, ThreadSummary } from '@stet/shared'
+import type { Comment, ThreadDetail, ThreadSummary } from '@tack/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
 import { createState, DELETED_NOTICE, NOTICE_MS, summaryKey, type ThreadApi } from '../src/state'
@@ -301,7 +301,7 @@ describe('startSync', () => {
     expect(status).toHaveBeenCalledTimes(1)
     expect(status).toHaveBeenLastCalledWith(UNREACHABLE)
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn).toHaveBeenCalledWith('[stet]', expect.any(TypeError))
+    expect(warn).toHaveBeenCalledWith('[tack]', expect.any(TypeError))
   })
 })
 
@@ -1086,7 +1086,7 @@ describe('safe', () => {
       boom()
     }).not.toThrow()
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn.mock.calls[0][0]).toBe('[stet]')
+    expect(warn.mock.calls[0][0]).toBe('[tack]')
     expect((warn.mock.calls[0][1] as Error).message).toBe('safe-test repeating failure')
     safe(() => {
       throw new Error('safe-test another failure')
@@ -1107,7 +1107,7 @@ describe('safe', () => {
     window.removeEventListener('unhandledrejection', onRejection)
     expect(rejections).toEqual([])
     expect(warn).toHaveBeenCalledWith(
-      '[stet]',
+      '[tack]',
       expect.objectContaining({
         message: 'safe-test async failure',
       }),

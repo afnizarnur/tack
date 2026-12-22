@@ -18,11 +18,11 @@ import { App } from './ui/App'
 import { guardHandlers } from './ui/handlers'
 import styles from './ui/styles.css?inline'
 
-declare const __STET_VERSION__: string
+declare const __TACK_VERSION__: string
 
 declare global {
   interface Window {
-    __stet?: { version: string }
+    __tack?: { version: string }
   }
 }
 
@@ -58,11 +58,11 @@ class Guard extends Component<GuardProps, { failed: boolean }> {
 }
 
 async function boot() {
-  if (document.querySelector('stet-root')) return
+  if (document.querySelector('tack-root')) return
   const config = script && readConfig(script)
-  const code = script?.dataset.stetReview
+  const code = script?.dataset.tackReview
   if (!config || !code) return
-  window.__stet = { version: __STET_VERSION__ }
+  window.__tack = { version: __TACK_VERSION__ }
   const api = createApi(config, code, deviceId())
   state.name.value = name()
   state.reviewCode.value = code
@@ -87,7 +87,7 @@ async function boot() {
       state.error.value = BOOT_ERROR
     }
   }
-  if (document.querySelector('stet-root')) return
+  if (document.querySelector('tack-root')) return
   const teardown = createTeardown()
   teardown.add(() => state.stop())
   const { root } = mountHost()

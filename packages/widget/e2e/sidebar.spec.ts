@@ -14,17 +14,17 @@ import {
   fixtureUrl,
   newProject,
   type Project,
-  stet,
+  tack,
 } from './helpers'
 
 type Person = { device: ReturnType<typeof randomUUID>; name: string }
 
 const person = (name: string): Person => ({ device: randomUUID(), name })
 
-const list = (page: Page) => stet(page).getByRole('dialog', { name: 'Comments' })
-const card = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
+const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
+const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
 const commentsButton = (page: Page) =>
-  stet(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
 const search = (page: Page) => list(page).getByRole('textbox', { name: 'Search comments' })
 const status = (page: Page, name: 'Open' | 'Resolved') =>
   list(page).getByRole('radiogroup', { name: 'Status' }).getByRole('radio', { name })
@@ -32,9 +32,9 @@ const onlyMine = (page: Page) => list(page).getByRole('switch', { name: 'Only mi
 const rows = (page: Page) => list(page).locator('.list-row')
 const rowBy = (page: Page, name: string) =>
   list(page).getByRole('button', { name: new RegExp(`^${name},`) })
-const pins = (page: Page) => stet(page).locator('.pin')
+const pins = (page: Page) => tack(page).locator('.pin')
 const pinBy = (page: Page, name: string) =>
-  stet(page).getByRole('button', { name: `Comment by ${name}` })
+  tack(page).getByRole('button', { name: `Comment by ${name}` })
 
 const COFFEE = '[data-testid="card-coffee"]'
 const GARDEN = '[data-testid="card-garden"]'
@@ -67,8 +67,8 @@ async function openAs(
   if (who) {
     await page.addInitScript(
       ({ device, name }) => {
-        localStorage.setItem('stet:device', device)
-        localStorage.setItem('stet:name', name)
+        localStorage.setItem('tack:device', device)
+        localStorage.setItem('tack:name', name)
       },
       { device: who.device, name: who.name },
     )
@@ -108,11 +108,11 @@ async function postComment(page: Page, selector: string, body: string) {
   await commentButton(page).click()
   const box = await boxOf(page.locator(selector))
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await stet(page).getByRole('textbox', { name: 'Comment', exact: true }).fill(body)
+  await tack(page).getByRole('textbox', { name: 'Comment', exact: true }).fill(body)
   const response = page.waitForResponse(
     (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
   )
-  await stet(page).getByRole('button', { name: 'Post' }).click()
+  await tack(page).getByRole('button', { name: 'Post' }).click()
   expect((await response).status()).toBe(201)
   await expect(card(page)).toBeVisible()
 }
@@ -288,7 +288,7 @@ test('a removed element is listed under Not on screen, and can be replied to and
   const project = await newProject(page.request)
   await openAs(page, project, person('Ann'))
   await postComment(page, BOOKS, 'The swap needs a date')
-  await page.goto(`${fixtureUrl('basic.html', project)}&stet-remove=card-books`)
+  await page.goto(`${fixtureUrl('basic.html', project)}&tack-remove=card-books`)
   await expect(commentButton(page)).toBeVisible()
   await expect(page.locator(BOOKS)).toHaveCount(0)
   await expect(pins(page)).toHaveCount(0)
@@ -366,7 +366,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   await expect(rows(page)).toHaveCount(1)
   await expect(rowBy(page, 'Ben')).toContainText('Garden kit')
   await expect(pins(page)).toHaveCount(2)
-  const faded = stet(page).locator('.pin.resolved')
+  const faded = tack(page).locator('.pin.resolved')
   await expect(faded).toHaveCount(1)
   await expect(faded.locator('.avatar')).toHaveCSS('opacity', '0.4')
   await expect(faded.locator('.badge')).toBeVisible()
@@ -386,7 +386,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   await expect(list(page)).toContainText('No resolved comments')
   await status(page, 'Open').click()
   await expect(rows(page)).toHaveCount(2)
-  await expect(stet(page).locator('.pin.resolved')).toHaveCount(0)
+  await expect(tack(page).locator('.pin.resolved')).toHaveCount(0)
   await expect(pinBy(page, 'Ben')).toHaveCount(2)
 })
 
@@ -527,7 +527,7 @@ test('going back to Open closes a resolved thread’s card; reopening keeps it',
   await openAs(page, project, person('Ann'))
   await openList(page)
   await status(page, 'Resolved').click()
-  const faded = stet(page).locator('.pin.resolved')
+  const faded = tack(page).locator('.pin.resolved')
   await faded.click()
   await expect(card(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
   await status(page, 'Open').click()
@@ -701,7 +701,7 @@ test('your name can be changed from the list, and your comments follow', async (
   await expect(rowBy(page, 'Ben')).toBeVisible()
   await expect(pinBy(page, 'Anna')).toBeVisible()
 
-  expect(await page.evaluate(() => localStorage.getItem('stet:name'))).toBe('Anna')
+  expect(await page.evaluate(() => localStorage.getItem('tack:name'))).toBe('Anna')
   await page.reload()
   await openList(page)
   await expect(rowBy(page, 'Anna')).toBeVisible()

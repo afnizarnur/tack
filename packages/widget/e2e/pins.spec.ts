@@ -8,17 +8,17 @@ import {
   openAsSecondPerson,
   openWithReview,
   type Project,
-  stet,
+  tack,
 } from './helpers'
 
-const composer = (page: Page) => stet(page).getByRole('dialog', { name: 'New comment' })
-const threadCard = (page: Page) => stet(page).getByRole('dialog', { name: 'Comment thread' })
-const nameField = (page: Page) => stet(page).getByRole('textbox', { name: 'Your name' })
-const bodyField = (page: Page) => stet(page).getByRole('textbox', { name: 'Comment', exact: true })
-const postButton = (page: Page) => stet(page).getByRole('button', { name: 'Post' })
+const composer = (page: Page) => tack(page).getByRole('dialog', { name: 'New comment' })
+const threadCard = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
+const nameField = (page: Page) => tack(page).getByRole('textbox', { name: 'Your name' })
+const bodyField = (page: Page) => tack(page).getByRole('textbox', { name: 'Comment', exact: true })
+const postButton = (page: Page) => tack(page).getByRole('button', { name: 'Post' })
 const pinBy = (page: Page, name: string) =>
-  stet(page).getByRole('button', { name: `Comment by ${name}` })
-const pins = (page: Page) => stet(page).locator('.pin')
+  tack(page).getByRole('button', { name: `Comment by ${name}` })
+const pins = (page: Page) => tack(page).locator('.pin')
 
 const H1 = 'body > main:nth-of-type(1) > h1:nth-of-type(1)'
 
@@ -209,7 +209,7 @@ async function sweepTiles(page: Page, ms: number) {
 }
 
 const widgetFrames = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __stetFrames: number }).__stetFrames)
+  page.evaluate(() => (window as unknown as { __tackFrames: number }).__tackFrames)
 
 test('page motion that moves no pin stays within the follow budget and stops', async ({ page }) => {
   const project = await openWithReview(page, 'busy-motion.html')
@@ -241,10 +241,10 @@ test('busy page motion requests no widget frames when no pins are on the page', 
 }) => {
   await openWithReview(page, 'busy-motion.html')
   await expect(commentButton(page)).toBeVisible()
-  await stet(page)
+  await tack(page)
     .getByRole('button', { name: /^Comments/ })
     .click()
-  await expect(stet(page).getByRole('dialog', { name: 'Comments' })).toBeVisible()
+  await expect(tack(page).getByRole('dialog', { name: 'Comments' })).toBeVisible()
   await page.waitForTimeout(800)
   const before = await widgetFrames(page)
   await sweepTiles(page, 3000)
@@ -329,18 +329,18 @@ test('Escape and Cancel discard the draft and post nothing', async ({ page }) =>
     if (r.method() === 'POST') posts.push(r.url())
   })
   await pick(page, '[data-testid=card-coffee]')
-  await expect(stet(page).locator('.target')).toBeVisible()
+  await expect(tack(page).locator('.target')).toBeVisible()
   await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Half written')
   await bodyField(page).press('Escape')
   await expect(composer(page)).toHaveCount(0)
-  await expect(stet(page).locator('.target')).toHaveCount(0)
+  await expect(tack(page).locator('.target')).toHaveCount(0)
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
 
   await pick(page, '[data-testid=card-coffee]')
   await expect(bodyField(page)).toHaveValue('')
   await bodyField(page).fill('Another')
-  await stet(page).getByRole('button', { name: 'Cancel' }).click()
+  await tack(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(composer(page)).toHaveCount(0)
   await expect(commentButton(page)).toBeFocused()
   await page.waitForTimeout(200)
@@ -372,7 +372,7 @@ test('a save refused for the address names the origin', async ({ page }) => {
   await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Blocked')
   await postButton(page).click()
-  await expect(stet(page).getByRole('alert')).toHaveText(
+  await expect(tack(page).getByRole('alert')).toHaveText(
     "Comments can't be saved from this address. Ask the project owner to add http://localhost:4173 to the project.",
   )
   await expect(bodyField(page)).toHaveValue('Blocked')
@@ -388,7 +388,7 @@ test('a failed save shows an error, keeps the text, and a retry succeeds', async
   await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Retry me')
   await postButton(page).click()
-  await expect(stet(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
+  await expect(tack(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
   await expect(composer(page)).toBeVisible()
   await expect(bodyField(page)).toBeFocused()
   await expect(bodyField(page)).toHaveValue('Retry me')
@@ -527,7 +527,7 @@ test('pins of two close elements cluster into one with a count', async ({ page }
   await created(createThread(page.request, project, { selector: H1, authorName: 'Cat' }))
   await page.reload()
   await expect(pinBy(page, 'Cat')).toBeVisible()
-  const cluster = stet(page).getByRole('button', { name: '2 comments' })
+  const cluster = tack(page).getByRole('button', { name: '2 comments' })
   await expect(cluster).toBeVisible()
   await expect(cluster).toHaveText('2')
   await expect(pinBy(page, 'Ana')).toHaveCount(0)
@@ -620,7 +620,7 @@ test('pins are buttons in the order their threads were created', async ({ page }
     page.evaluate(
       () =>
         document
-          .querySelector('stet-root')
+          .querySelector('tack-root')
           ?.shadowRoot?.activeElement?.getAttribute('aria-label') ?? null,
     )
   expect(await focused()).toBe('Comment by Ann')
@@ -641,7 +641,7 @@ test('in comment mode a pin does not block picking the element beneath it', asyn
   const p = await boxOf(pin)
   await page.mouse.click(p.x + p.width / 2, p.y + p.height / 2)
   await expect(composer(page)).toBeVisible()
-  const target = await boxOf(stet(page).locator('.target'))
+  const target = await boxOf(tack(page).locator('.target'))
   const el = await boxOf(page.locator('#removable'))
   expect(Math.abs(target.x - el.x)).toBeLessThan(2)
   expect(Math.abs(target.width - el.width)).toBeLessThan(3)
@@ -681,7 +681,7 @@ test('a failed thread list shows an error line and the widget stays usable', asy
   )
   await openWithReview(page, 'basic.html')
   await ready(page)
-  await expect(stet(page).getByRole('status')).toHaveText("Comments couldn't load. Try reloading.")
+  await expect(tack(page).getByRole('status')).toHaveText("Comments couldn't load. Try reloading.")
   await pick(page, '[data-testid=card-books]')
   await post(page, 'Still works', 'Rodrigo')
   await expect(pinBy(page, 'Rodrigo')).toBeVisible()
@@ -733,7 +733,7 @@ test('a page that changes every frame costs a bounded amount of anchor work', as
     const gap = await page.evaluate(() => {
       const mover = document.querySelector('[data-testid="mover"]') as Element
       const pin = document
-        .querySelector('stet-root')
+        .querySelector('tack-root')
         ?.shadowRoot?.querySelector('[aria-label="Comment by Ana"]') as Element
       return Math.abs(pin.getBoundingClientRect().left - mover.getBoundingClientRect().left)
     })
@@ -835,7 +835,7 @@ test('Cancel, comment mode and picking are all off while a save is in flight', a
   await postButton(page).click()
   await expect(postButton(page)).toHaveAttribute('aria-busy', 'true')
   await expect(postButton(page)).toBeDisabled()
-  await expect(stet(page).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await expect(tack(page).getByRole('button', { name: 'Cancel' })).toBeDisabled()
   await bodyField(page).press('Escape')
   await expect(composer(page)).toBeVisible()
   await page.mouse.click(8, 500)
@@ -846,7 +846,7 @@ test('Cancel, comment mode and picking are all off while a save is in flight', a
   const coffee = await boxOf(page.locator('[data-testid=card-coffee]'))
   await page.mouse.click(coffee.x + coffee.width / 2, coffee.y + coffee.height / 2)
   await expect(page.locator('#counter')).toHaveText('0')
-  const target = await boxOf(stet(page).locator('.target'))
+  const target = await boxOf(tack(page).locator('.target'))
   expect(Math.abs(target.x - books.x)).toBeLessThan(2)
   expect(Math.abs(target.y - books.y)).toBeLessThan(2)
   await expect(composer(page)).toHaveCount(0, { timeout: 5000 })
@@ -878,7 +878,7 @@ test('events from inside the widget never reach page listeners', async ({ page }
     ),
   )
   await composer(page).click({ position: { x: 4, y: 4 } })
-  await stet(page).getByRole('button', { name: 'Cancel' }).click()
+  await tack(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(composer(page)).toHaveCount(0)
   await expect(commentButton(page)).toBeFocused()
   await pick(page, '[data-testid=card-garden]')
@@ -926,7 +926,7 @@ test('picking again while a draft is open moves it and keeps the text', async ({
   await page.mouse.click(coffee.x + coffee.width / 2, coffee.y + coffee.height / 2)
   await expect(bodyField(page)).toBeFocused()
   await expect(bodyField(page)).toHaveValue('Moving this')
-  const target = await boxOf(stet(page).locator('.target'))
+  const target = await boxOf(tack(page).locator('.target'))
   expect(Math.abs(target.x - coffee.x)).toBeLessThan(2)
   expect(Math.abs(target.y - coffee.y)).toBeLessThan(2)
 })
@@ -978,12 +978,12 @@ test('a stalled save times out, shows the error and unlocks the composer', async
   await bodyField(page).fill('Stalled')
   await postButton(page).click()
   await expect(postButton(page)).toHaveAttribute('aria-busy', 'true')
-  const cancel = stet(page).getByRole('button', { name: 'Cancel' })
+  const cancel = tack(page).getByRole('button', { name: 'Cancel' })
   await expect(cancel).toBeDisabled()
   await page.clock.runFor(14_000)
   await expect(cancel).toBeDisabled()
   await page.clock.runFor(1_000)
-  await expect(stet(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
+  await expect(tack(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
   await expect(cancel).toBeEnabled()
   await expect(bodyField(page)).toHaveValue('Stalled')
   await expect(bodyField(page)).toBeFocused()

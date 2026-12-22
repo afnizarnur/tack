@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { Kind, originAllowed, pagePath, ReactionEmoji } from '@stet/shared'
+import { Kind, originAllowed, pagePath, ReactionEmoji } from '@tack/shared'
 import { z } from 'zod'
 import type { Env } from './env'
 import { invalidInput, notFound, ServiceError } from './lib/errors'
@@ -11,8 +11,8 @@ import {
   getProjectById,
   listProjects,
   type ProjectRow,
-  projectSetup,
   updateProject,
+  withSetup,
 } from './services/projects'
 import { setReaction } from './services/reactions'
 import {
@@ -58,9 +58,9 @@ const origins = z.array(z.string()).max(20)
 export function createServer(ctx: McpContext): McpServer {
   const { env, baseUrl } = ctx
   const actor: Actor = { kind: 'token', tokenId: ctx.token.tokenId, ownerName: ctx.token.ownerName }
-  const server = new McpServer({ name: 'stet', version: '0.1.0' })
+  const server = new McpServer({ name: 'tack', version: '0.1.0' })
 
-  const withSetup = (project: ProjectRow) => ({ ...project, ...projectSetup(project, baseUrl) })
+  const setUp = (project: ProjectRow) => withSetup(project, baseUrl)
   const projectOrThrow = async (id: string) => {
     const project = await getProjectById(env, id)
     if (!project) throw notFound()
@@ -80,7 +80,7 @@ export function createServer(ctx: McpContext): McpServer {
         'List every project with its id, name, allowed origins, widget key, review code and setup snippet.',
       annotations: readOnly,
     },
-    () => guard(async () => ({ projects: (await listProjects(env)).map(withSetup) })),
+    () => guard(async () => ({ projects: (await listProjects(env)).map(setUp) })),
   )
 
   server.registerTool(
@@ -90,7 +90,7 @@ export function createServer(ctx: McpContext): McpServer {
         'Create a project that collects feedback, and get back its key, review code and the script snippet to install the widget.',
       inputSchema: { name: z.string(), allowedOrigins: origins.optional() },
     },
-    (args) => guard(async () => withSetup(await createProject(env, args))),
+    (args) => guard(async () => setUp(await createProject(env, args))),
   )
 
   server.registerTool(
@@ -107,7 +107,7 @@ export function createServer(ctx: McpContext): McpServer {
       },
     },
     ({ projectId, ...patch }) =>
-      guard(async () => withSetup(await updateProject(env, projectId, patch))),
+      guard(async () => setUp(await updateProject(env, projectId, patch))),
   )
 
   server.registerTool(

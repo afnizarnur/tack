@@ -1,4 +1,4 @@
-import type { Anchor, Change, ElementRecord } from '@stet/shared'
+import type { Anchor, Change, ElementRecord } from '@tack/shared'
 import { index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core'
 
 export const workspaces = sqliteTable('workspaces', {

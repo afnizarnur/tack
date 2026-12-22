@@ -1,5 +1,5 @@
-import type { ReactionEmoji, ReactionSummary, ThreadEvent, ThreadSummary } from '@stet/shared'
-import { REACTIONS } from '@stet/shared/reaction-list'
+import type { ReactionEmoji, ReactionSummary, ThreadEvent, ThreadSummary } from '@tack/shared'
+import { REACTIONS } from '@tack/shared/reaction-list'
 import { clipCodePoints } from './sanitize'
 
 const SENTENCES: Record<ThreadEvent['type'], string> = {

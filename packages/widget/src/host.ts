@@ -60,7 +60,7 @@ export const CONTAINED_EVENTS = [
 const RELAYED_FOCUS = ['focusin', 'focusout', 'focus', 'blur'] as const
 const DIALOGS = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
 
-export const SCROLL_AREA = 'data-stet-scroll'
+export const SCROLL_AREA = 'data-tack-scroll'
 
 function stopAtHost(event: Event) {
   event.stopPropagation()
@@ -126,7 +126,7 @@ export function raiseHost(): void {
 }
 
 export function mountHost(): { host: HTMLElement; root: ShadowRoot } {
-  const host = document.createElement('stet-root')
+  const host = document.createElement('tack-root')
   const popover = typeof host.showPopover === 'function'
   if (popover) host.setAttribute('popover', 'manual')
   for (const [name, value] of LAYOUT) host.style.setProperty(name, value, 'important')

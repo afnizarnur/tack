@@ -23,7 +23,7 @@ const REMOVED = new Set([
   'audio',
   'video',
   'math',
-  'stet-root',
+  'tack-root',
 ])
 const ALLOWED_ATTRIBUTES = new Set([
   'id',
@@ -47,7 +47,7 @@ const ALLOWED_ATTRIBUTES = new Set([
   'data-cy',
   'data-qa',
   'data-id',
-  'data-stet-id',
+  'data-tack-id',
 ])
 const INLINE = new Set([
   'a',
@@ -143,7 +143,7 @@ function make(live: Element, doc: Document, parent: Element | null): Made | null
   if (isHiddenByStyle(live)) return null
 
   const clone = doc.createElementNS(live.namespaceURI, live.localName)
-  if (attrs.has('data-stet-ignore')) return { clone, descend: false }
+  if (attrs.has('data-tack-ignore')) return { clone, descend: false }
 
   const base = live.ownerDocument.baseURI
   for (const [name, attr] of attrs) {
@@ -182,7 +182,7 @@ function inspectAncestors(el: Element): 'ignored' | 'editable' | 'plain' {
   let editable = false
   for (let node: Element | null = el; node; node = node.parentElement) {
     const attrs = attributeMap(node)
-    if (attrs.has('data-stet-ignore')) return 'ignored'
+    if (attrs.has('data-tack-ignore')) return 'ignored'
     if (node === el) continue
     const tag = node.localName.toLowerCase()
     const value = attrs.get('contenteditable')?.value.trim().toLowerCase()
