@@ -1673,6 +1673,38 @@ textarea.reply-field:focus {
   );
 }
 
+.name-row {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--stet-space-3);
+  padding: var(--stet-space-3) var(--stet-space-4) var(--stet-space-3) var(--stet-space-5);
+  border-top: var(--stet-hairline) solid var(--stet-line);
+  font-size: var(--stet-text-sm);
+  line-height: var(--stet-line-sm);
+  color: var(--stet-text-3);
+}
+
+.name-now {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name-row .field {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.name-row .card-error {
+  flex-basis: 100%;
+}
+
 .list-scroll {
   flex: 1 1 auto;
   min-height: 0;

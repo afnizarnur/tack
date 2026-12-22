@@ -1,6 +1,7 @@
 import type {
   Comment,
   NewThreadInput,
+  Person,
   ReactionEmoji,
   ThreadDetail,
   ThreadSummary,
@@ -76,6 +77,7 @@ export function createApi(config: Config, reviewCode: string, deviceId: string) 
   const optionalName = (authorName?: string) => (authorName ? { authorName } : {})
 
   return {
+    rename: (authorName: string) => request<Person>('PATCH', '/me', { authorName }),
     boot: () => request<BootResponse>('GET', '/boot'),
     listThreads: async (status: 'open' | 'resolved' | 'all') =>
       (

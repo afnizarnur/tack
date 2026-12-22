@@ -186,3 +186,24 @@ describe('replies, edits and deletes', () => {
     expect(ok.body).toBe('edited')
   })
 })
+
+describe('renaming yourself', () => {
+  it("changes the name on your own comments and nobody else's", async () => {
+    const { deviceB, post, patch, getJson, thread } = await setup()
+    const t = await thread()
+    await post(`/v1/threads/${t.id}/comments`, { body: 'Agree', authorName: 'Nico' }, deviceB)
+
+    const res = await patch('/v1/me', { authorName: '  Nicolas ' }, deviceB)
+    expect(res.status).toBe(200)
+    expect(await readJson<{ name: string }>(res)).toMatchObject({ name: 'Nicolas' })
+
+    const names = (await getJson(`/v1/threads/${t.id}`)).comments.map((c) => c.author.name)
+    expect(names).toEqual([t.createdBy.name, 'Nicolas'])
+  })
+
+  it('refuses an empty or overlong name', async () => {
+    const { patch } = await setup()
+    expect((await patch('/v1/me', { authorName: '  ' })).status).toBe(400)
+    expect((await patch('/v1/me', { authorName: 'n'.repeat(61) })).status).toBe(400)
+  })
+})

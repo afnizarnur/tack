@@ -176,7 +176,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
                 onInput={(event) => state.setComposerText({ name: event.currentTarget.value })}
               />
               <p class="help" id="stet-composer-name-help">
-                Shown with your comments. We only ask once.
+                Shown with your comments. You can change it in the comments list.
               </p>
             </div>
           )}

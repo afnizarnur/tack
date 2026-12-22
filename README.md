@@ -48,7 +48,7 @@ For local work, `bunx wrangler d1 migrations apply stet --local` prepares the lo
 - Open the review link once. The code is saved in that browser for that address and removed from the address bar.
 - Each address is separate. On a new preview URL you need the review link again, your name is asked again, your earlier comments are no longer editable by you, and everything shows as unread. Use a stable branch URL when you can.
 - A row under "Other pages" that shows another host opens that host with the review code attached.
-- Press `C` or the toolbar button, click an element, write, and post. The first comment asks for your name once.
+- Press `C` or the toolbar button, click an element, write, and post. The first comment asks for your name once. To change it later, open the comments list and choose Edit next to your name; your earlier comments follow.
 
 ## Privacy
 
@@ -78,6 +78,7 @@ For local work, `bunx wrangler d1 migrations apply stet --local` prepares the lo
 - Retrying after a save that timed out can post a duplicate.
 - Touch: pinch zoom is not handled, inner scrollers do not scroll by finger in comment mode, an 8 px ring around a pin takes taps, and the iOS keyboard is untested on a real device.
 - Field borders are below 3:1 contrast.
+- In Firefox, Tab from the last Stet button returns to the open card instead of moving on to the page.
 - The widget follows the system light or dark setting, not the prototype's.
 - Right-to-left layouts are not mirrored (comment text itself follows its own direction).
 - Hover-only states cannot be commented on.

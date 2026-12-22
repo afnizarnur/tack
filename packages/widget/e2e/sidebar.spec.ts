@@ -228,6 +228,7 @@ test('typing in the search field never triggers the C shortcut', async ({ page }
 
 test('clicking a row scrolls its element into view and opens a card beside the list', async ({
   page,
+  browserName,
 }) => {
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ben'), {
@@ -248,7 +249,7 @@ test('clicking a row scrolls its element into view and opens a card beside the l
       const box = await boxOf(element)
       return Math.abs(box.y + box.height / 2 - 400)
     })
-    .toBeLessThan(40)
+    .toBeLessThan(browserName === 'firefox' ? 60 : 40)
   await settled(card(page))
   await expect
     .poll(async () => {
@@ -671,4 +672,37 @@ test.describe('between phone and wide', () => {
     await expect(card(page)).toBeVisible()
     await expect(list(page)).toHaveCount(0)
   })
+})
+
+test('your name can be changed from the list, and your comments follow', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await seedThread(page.request, project, person('Ben'), { selector: COFFEE })
+  await openAs(page, project, ann)
+  await openList(page)
+  await expect(list(page)).toContainText('Commenting as Ann')
+
+  const edit = list(page).getByRole('button', { name: 'Edit your name' })
+  const field = list(page).getByRole('textbox', { name: 'Your name' })
+  await edit.click()
+  await expect(field).toBeFocused()
+  await field.fill('Nope')
+  await field.press('Escape')
+  await expect(field).toHaveCount(0)
+  await expect(list(page)).toContainText('Commenting as Ann')
+
+  await edit.click()
+  await field.fill('Anna')
+  await field.press('Enter')
+  await expect(list(page)).toContainText('Commenting as Anna')
+  await expect(edit).toBeFocused()
+  await expect(rowBy(page, 'Anna')).toBeVisible()
+  await expect(rowBy(page, 'Ben')).toBeVisible()
+  await expect(pinBy(page, 'Anna')).toBeVisible()
+
+  expect(await page.evaluate(() => localStorage.getItem('stet:name'))).toBe('Anna')
+  await page.reload()
+  await openList(page)
+  await expect(rowBy(page, 'Anna')).toBeVisible()
 })

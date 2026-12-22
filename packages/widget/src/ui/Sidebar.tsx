@@ -11,6 +11,7 @@ import { quoteFor, safeHref } from '../thread'
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
 import { CloseButton } from './CloseButton'
+import { NameRow } from './NameRow'
 import { useSheetViewport } from './sheet'
 import { composing, ListView, ThreadView, TICK_MS } from './ThreadCard'
 
@@ -412,7 +413,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || composing(event)) return
+    if (event.key !== 'Escape' || event.defaultPrevented || composing(event)) return
     if (detailId && cancelRef.current?.()) {
       event.preventDefault()
       return
@@ -568,6 +569,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           <div class="list-scroll" ref={scrollRef} data-stet-scroll>
             {body}
           </div>
+          {state.name.value !== null && <NameRow state={state} name={state.name.value} />}
         </>
       )}
     </div>

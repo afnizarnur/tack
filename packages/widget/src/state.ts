@@ -65,6 +65,7 @@ export type ThreadApi = Pick<
   | 'resolve'
   | 'reopen'
   | 'react'
+  | 'rename'
 >
 
 const SAVE_ERROR = "Couldn't save. Try again."
@@ -128,6 +129,16 @@ export function pageUrlFor(href: string): string {
 
 function toSummary({ comments: _c, events: _e, element, ...thread }: ThreadDetail): ThreadSummary {
   return { ...thread, element: { text: element.text, values: element.values } }
+}
+
+function withPersonName<T>(value: T, id: string, name: string): T {
+  if (Array.isArray(value)) return value.map((v) => withPersonName(v, id, name)) as T
+  if (value === null || typeof value !== 'object') return value
+  const next = Object.fromEntries(
+    Object.entries(value).map(([key, v]) => [key, withPersonName(v, id, name)]),
+  )
+  if (next.id === id && 'name' in next) next.name = name
+  return next as T
 }
 
 function sameIds(a: string[], b: string[]): boolean {
@@ -283,6 +294,12 @@ export function createState() {
     )
     upsertSummary(thread)
     seen(thread.id, thread.lastActivityAt)
+  }
+
+  function setIdentity(person: { id: string; name: string }) {
+    setName(person.name)
+    name.value = person.name
+    me.value = { id: person.id, name: person.name }
   }
 
   function rememberName(authorName: string | null | undefined) {
@@ -910,6 +927,23 @@ export function createState() {
         end(id)
       }
     },
+    async rename(newName: string): Promise<string | null> {
+      if (!api || !validName(newName)) return SAVE_ERROR
+      try {
+        const person = await api.rename(newName.trim())
+        if (stopped) return null
+        batch(() => {
+          setIdentity(person)
+          for (const t of threads.value) touch(t.id)
+          threads.value = withPersonName(threads.value, person.id, person.name)
+          openDetail.value = withPersonName(openDetail.value, person.id, person.name)
+          listDetails.value = withPersonName(listDetails.value, person.id, person.name)
+        })
+        return null
+      } catch (e) {
+        return saveErrorText(e)
+      }
+    },
     async submitDraft(body: string, authorName: string): Promise<boolean> {
       const current = draft.value
       if (!current || !api || saving.value || !validBody(body) || !validName(authorName)) {
@@ -936,9 +970,7 @@ export function createState() {
       try {
         const thread = await api.createThread(input)
         if (stopped) return false
-        setName(input.authorName)
-        name.value = input.authorName
-        me.value = { id: thread.createdBy.id, name: thread.createdBy.name }
+        setIdentity(thread.createdBy)
         touch(thread.id)
         threads.value = [toSummary(thread), ...threads.value.filter((t) => t.id !== thread.id)]
         if (draft.value !== current) return true
