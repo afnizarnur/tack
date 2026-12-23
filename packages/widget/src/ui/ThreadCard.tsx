@@ -246,6 +246,10 @@ export function ThreadCard({
     const next = openId && stepFrom(points, openId, by)
     const thread = state.threads.value.find((t) => t.id === next)
     if (!thread) return
+    if (cache.status(thread.id) === 'clipped') {
+      state.goTo(thread.id)
+      return
+    }
     if (!sheet || !cache.element(thread.id)) revealPin(cache, thread)
     state.openFromList(thread.id, 'page')
   }

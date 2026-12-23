@@ -132,7 +132,7 @@ export function Picker({ state }: { state: State }) {
 
   useTapPicking(layerRef, (x, y) => {
     const el = targetAt(x, y)
-    if (el) state.pick(el, x, y)
+    if (el || state.placing.value) state.pick(el, x, y)
   })
 
   useLayoutEffect(() => {
@@ -151,7 +151,7 @@ export function Picker({ state }: { state: State }) {
     const onClick = safe((event: MouseEvent) => {
       swallow(event)
       const el = targetAt(event.clientX, event.clientY)
-      if (el) state.pick(el, event.clientX, event.clientY)
+      if (el || state.placing.value) state.pick(el, event.clientX, event.clientY)
     })
     const onChange = safe(() => schedule())
     layer.addEventListener('pointermove', onMove)

@@ -1306,3 +1306,36 @@ test('Place on page moves a lost thread with a click and opens it', async ({ pag
   await expect(pinBy(page, 'Nico')).toBeVisible()
   await expect(composer(page)).toHaveCount(0)
 })
+
+test('hiding pins in the middle of a drag lets go of the pin', async ({ page }) => {
+  await withPin(page)
+  const before = await pinTip(page)
+  let moves = 0
+  page.on('request', (r) => {
+    if (r.method() === 'PATCH' && r.postData()?.includes('viewport')) moves++
+  })
+  await dragPin(page, { x: 700, y: 500 }, false)
+  await page.keyboard.press('Shift+C')
+  await expect(pins(page)).toHaveCount(0)
+  await page.mouse.up()
+  await page.keyboard.press('Shift+C')
+  await expect(pins(page)).toHaveCount(1)
+  await page.mouse.move(before.x + 14, before.y - 14)
+  await page.mouse.move(before.x + 18, before.y - 10)
+  await page.mouse.move(before.x + 8, before.y - 8)
+  const after = await pinTip(page)
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThanOrEqual(3)
+  expect(moves).toBe(0)
+})
+
+test('Place on page also works on an empty part of the page', async ({ page }) => {
+  await withPin(page)
+  await pins(page).click()
+  await threadCard(page).getByRole('button', { name: 'More' }).click()
+  await threadCard(page).getByRole('button', { name: 'Place on page' }).click()
+  const saved = moveSaved(page)
+  await page.mouse.click(60, 420)
+  await saved
+  const at = await pinTip(page)
+  expect(Math.hypot(at.x - 60, at.y - 420)).toBeLessThanOrEqual(3)
+})

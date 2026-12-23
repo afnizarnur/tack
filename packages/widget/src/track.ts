@@ -285,7 +285,7 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const cache = new Map<string, Element | null>()
   const targets = new Map<string, string>()
   const visible = new Set<string>()
-  const clipped = new Set<string>()
+  const clipped = new Map<string, PagePoint>()
   const spotted = new Set<string>()
   const missingSince = new Map<string, number>()
   const givenUp = new Set<string>()
@@ -305,6 +305,9 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   }
 
   return {
+    clippedPoints(): PagePoint[] {
+      return [...clipped.values()]
+    },
     waitMs(): number | null {
       const waits = [...missingSince.values()]
         .map((since) => since + SPOT_GRACE_MS - Date.now())
@@ -358,7 +361,7 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
           missingSince.delete(thread.id)
           givenUp.delete(thread.id)
           const point = pinPoint(thread.anchor, el)
-          if (point.clipped) clipped.add(thread.id)
+          if (point.clipped) clipped.set(thread.id, { id: thread.id, x: point.x, y: point.y })
           if (!point.visible) continue
           visible.add(thread.id)
           points.push({ id: thread.id, x: point.x, y: point.y })

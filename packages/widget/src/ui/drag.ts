@@ -85,6 +85,10 @@ export function usePinDrag(onDrop: (id: string, x: number, y: number) => void): 
       onPointerMove(event) {
         const held = press.current
         if (!held || held.pointerId !== event.pointerId) return
+        if ((event.buttons & 1) === 0) {
+          cancel()
+          return
+        }
         const moved = Math.hypot(event.clientX - held.start.x, event.clientY - held.start.y)
         if (!held.last && moved < held.slop) return
         held.last = insideWindow({

@@ -187,6 +187,8 @@ function useLinkedThread(state: State, cache: AnchorCache) {
   const find = () => state.threads.value.find((t) => t.id === id)
   const attempt = useRef(arrive)
   attempt.current = arrive
+  const revealed = useRef<string | null>(null)
+  if (!id) revealed.current = null
 
   useEffect(() => {
     const thread = find()
@@ -200,7 +202,10 @@ function useLinkedThread(state: State, cache: AnchorCache) {
       state.setListStatus('resolved')
       return
     }
-    if (cache.status(thread.id) === 'clipped') revealPin(cache, thread)
+    if (cache.status(thread.id) === 'clipped' && revealed.current !== id) {
+      revealed.current = id
+      revealPin(cache, thread)
+    }
     attempt.current(thread, false)
   })
 
@@ -290,7 +295,7 @@ export function App({ state, config }: { state: State; config: Config }) {
           clusters={clusters}
           cache={cache}
           structure={layout.structure}
-          points={points.filter((p) => !resolvedIds.has(p.id))}
+          points={[...points, ...cache.clippedPoints()].filter((p) => !resolvedIds.has(p.id))}
         />
       )}
       {state.mode.value === 'comment' && <Picker state={state} />}

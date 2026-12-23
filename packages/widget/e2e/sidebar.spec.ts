@@ -866,3 +866,42 @@ test('a row for another state arrives with its thread open', async ({ page }) =>
   await expect(card(page).locator('article.comment')).toHaveText(/On state b/)
   expect(new URL(page.url()).searchParams.get('state')).toBe('b')
 })
+
+const ITEM = (n: number) => `[data-testid="item-${n}"]`
+const inPane = async (page: Page, name: string) => {
+  const [pane, pin] = await Promise.all([boxOf(page.locator('#pane')), boxOf(pinBy(page, name))])
+  return pin.y + pin.height >= pane.y && pin.y + pin.height <= pane.y + pane.height + 1
+}
+
+test('Next reaches a comment scrolled out of an inner scroll area', async ({ page }) => {
+  const project = await newProject(page.request)
+  const pageUrl = `${FIXTURES}/scroller.html`
+  await seedThread(page.request, project, person('Top'), { selector: ITEM(1), pageUrl })
+  await seedThread(page.request, project, person('Low'), { selector: ITEM(25), pageUrl })
+  await openAs(page, project, person('Dee'), 'scroller.html')
+  await pinBy(page, 'Top').click()
+  await card(page).getByRole('button', { name: 'Next comment' }).click()
+  await expect(card(page).locator('article.comment')).toContainText('Low')
+  await expect.poll(() => inPane(page, 'Low')).toBe(true)
+})
+
+test('a row scrolls to its pin on an element taller than its scroll area', async ({ page }) => {
+  const project = await newProject(page.request)
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const tall = document.createElement('div')
+      tall.dataset.testid = 'tall-inside'
+      tall.style.height = '3000px'
+      document.getElementById('pane')?.append(tall)
+    })
+  })
+  await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="tall-inside"]',
+    pageUrl: `${FIXTURES}/scroller.html`,
+  })
+  await openAs(page, project, person('Ann'), 'scroller.html')
+  await openList(page)
+  await rowBy(page, 'Ben').click()
+  await expect(card(page)).toBeVisible()
+  await expect.poll(() => inPane(page, 'Ben')).toBe(true)
+})

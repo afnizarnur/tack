@@ -649,3 +649,66 @@ describe('moving a pin', () => {
     expect(state.openThreadId.value).toBe('t1')
   })
 })
+
+describe('what a slow answer may not undo', () => {
+  function target() {
+    document.body.innerHTML = '<p id="new-home">New home</p>'
+    return document.getElementById('new-home') as Element
+  }
+
+  it('keeps a placed pin when the thread loads before the move is saved', async () => {
+    const saving = deferred<ThreadDetail>()
+    const { state } = setup({ move: vi.fn(() => saving.promise) })
+    state.startPlacing('t1')
+    state.pick(target(), 25, 10)
+    await flush()
+    expect(state.openDetail.value?.id).toBe('t1')
+    expect(state.threads.value.find((t) => t.id === 't1')?.anchor.selector).toBe('#new-home')
+    expect(state.openDetail.value?.anchor.selector).toBe('#new-home')
+  })
+
+  it('keeps a placed pin when an older answer arrives after the move is saved', async () => {
+    const loading = deferred<ThreadDetail>()
+    const { state } = setup({
+      getThread: vi.fn(() => loading.promise),
+      move: vi.fn(async (_id: string, input: MoveThreadInput) => detail({ anchor: input.anchor })),
+    })
+    state.startPlacing('t1')
+    state.pick(target(), 25, 10)
+    await flush()
+    loading.resolve(detail())
+    await flush()
+    expect(state.threads.value.find((t) => t.id === 't1')?.anchor.selector).toBe('#new-home')
+  })
+
+  it('shows a reply that arrived just before mine', async () => {
+    const mine = comment({ id: 'c3', author: ben, body: 'Mine', createdAt: 50, mine: true })
+    const { state, threads } = setup({ reply: vi.fn(async () => mine) })
+    state.open('t1')
+    await flush()
+    const theirs = comment({ id: 'c2', author: ann, body: 'Theirs', createdAt: 40 })
+    threads.t1 = detail({
+      commentCount: 3,
+      lastActivityAt: 50,
+      comments: [comment(), theirs, mine],
+    })
+    expect(await state.reply('Mine', 'Ben')).toBe(true)
+    await flush()
+    expect(state.openDetail.value?.comments.map((c) => c.id)).toEqual(['c1', 'c2', 'c3'])
+  })
+
+  it('says so when a reply fails after its thread was closed, and keeps the text', async () => {
+    const sending = deferred<Comment>()
+    const { state } = setup({ reply: vi.fn(() => sending.promise) })
+    state.open('t1')
+    await flush()
+    state.setReply('t1', 'Do not lose me')
+    const sent = state.reply('Do not lose me', 'Ben')
+    state.pageClicked()
+    expect(state.openThreadId.value).toBeNull()
+    sending.reject(new ApiError(500, 'x'))
+    expect(await sent).toBe(false)
+    expect(state.notice.value).toBe("Couldn't save. Try again.")
+    expect(state.drafts.value.t1?.reply).toBe('Do not lose me')
+  })
+})

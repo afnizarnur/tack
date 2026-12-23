@@ -242,6 +242,7 @@ export function createState() {
   const linked = signal<string | null>(null)
   const pinsHidden = signal(false)
   const moves = new Map<string, number>()
+  const placedAt = new Map<string, number>()
   const dragCancel: { current: (() => boolean) | null } = { current: null }
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
@@ -297,6 +298,23 @@ export function createState() {
     if (openCluster.value?.includes(id)) {
       const left = openCluster.value.filter((other) => other !== id)
       openCluster.value = left.length > 0 ? left : null
+    }
+  }
+
+  async function fetchThread(client: ThreadApi, id: string): Promise<ThreadDetail> {
+    const started = ++clock
+    const thread = await client.getThread(id)
+    const local = threads.value.find((t) => t.id === id)
+    if (!local || (placedAt.get(id) ?? 0) <= started) return thread
+    const { anchor, pageUrl, pagePath, viewport, size, element } = local
+    return {
+      ...thread,
+      anchor,
+      pageUrl,
+      pagePath,
+      viewport,
+      size,
+      element: { ...thread.element, ...element },
     }
   }
 
@@ -407,7 +425,7 @@ export function createState() {
   async function load(id: string, gen: number) {
     if (!api) return
     try {
-      const thread = await api.getThread(id)
+      const thread = await fetchThread(api, id)
       if (stopped) return
       if (gen !== generation) {
         upsertSummary(thread)
@@ -462,8 +480,7 @@ export function createState() {
     if (!api || fetching.has(id)) return
     fetching.add(id)
     listFailed.value = listFailed.value.filter((other) => other !== id)
-    api
-      .getThread(id)
+    fetchThread(api, id)
       .then(
         (thread) => {
           if (stopped) return
@@ -498,7 +515,7 @@ export function createState() {
       return
     }
     try {
-      const thread = await api.getThread(id)
+      const thread = await fetchThread(api, id)
       if (stopped) return
       if (gen === generation) show(thread)
       else upsertSummary(thread)
@@ -529,7 +546,9 @@ export function createState() {
       apply(result, id, gen === generation && openThreadId.value === id)
       return true
     } catch (e) {
-      if (!stopped && gen === generation) await recover(e, id, gen).catch(report)
+      if (stopped) return false
+      if (gen === generation) await recover(e, id, gen).catch(report)
+      else if (!isRace(e)) notice(isMissing(e) ? DELETED_NOTICE : saveErrorText(e))
       return false
     } finally {
       end(id)
@@ -557,6 +576,7 @@ export function createState() {
     }
     const turn = (moves.get(id) ?? 0) + 1
     moves.set(id, turn)
+    placedAt.set(id, Number.POSITIVE_INFINITY)
     const { text, values } = input.element
     patchSummary(id, () => ({
       anchor: input.anchor,
@@ -590,6 +610,22 @@ export function createState() {
       return false
     } finally {
       end(id)
+      if (moves.get(id) === turn) placedAt.set(id, clock)
+    }
+  }
+
+  async function showMissed(id: string, sentId: string) {
+    const known = openDetail.value?.id === id ? openDetail.value.comments.length : 0
+    const gen = generation
+    const client = api
+    if (!client) return
+    try {
+      const thread = await fetchThread(client, id)
+      if (stopped || gen !== generation) return
+      const complete = thread.comments.some((c) => c.id === sentId)
+      if (complete && thread.comments.length > known) show(thread)
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
     }
   }
 
@@ -655,11 +691,15 @@ export function createState() {
       seenMap.value = key ? readSeen(key) : {}
     },
     linked,
+    goTo(id: string) {
+      reset(null)
+      linked.value = id
+    },
     async openLink(id: string): Promise<void> {
       if (!api) return
       if (!threads.value.some((t) => t.id === id)) {
         try {
-          const thread = await api.getThread(id)
+          const thread = await fetchThread(api, id)
           if (stopped) return
           upsertSummary(thread)
         } catch (e) {
@@ -674,6 +714,7 @@ export function createState() {
     movePin,
     pinsHidden,
     togglePins() {
+      dragCancel.current?.()
       pinsHidden.value = !pinsHidden.value || mode.value === 'comment'
       if (mode.value === 'comment') {
         mode.value = 'idle'
@@ -804,7 +845,7 @@ export function createState() {
       const draftBefore = hasDraft(drafts.value[openId])
       let thread: ThreadDetail
       try {
-        thread = await client.getThread(openId)
+        thread = await fetchThread(client, openId)
       } catch (e) {
         if (stopped) return
         if (!isMissing(e)) throw e
@@ -833,7 +874,7 @@ export function createState() {
     isStale(id: string): boolean {
       return staleIds.has(id)
     },
-    pick(el: Element, x: number, y: number) {
+    pick(el: Element | null, x: number, y: number) {
       const moving = placing.value
       if (moving) {
         placing.value = null
@@ -843,7 +884,7 @@ export function createState() {
         open(moving)
         return
       }
-      if (saving.value) return
+      if (saving.value || !el) return
       mode.value = 'idle'
       const target = anchorTarget(el)
       saveError.value = null
@@ -926,6 +967,7 @@ export function createState() {
               },
             ],
           }))
+          showMissed(id, comment.id).catch(report)
         },
       )
     },
@@ -961,7 +1003,7 @@ export function createState() {
         async (client, id) => {
           await client.deleteComment(commentId)
           if (stopped) return null
-          return client.getThread(id).catch((e) => (isMissing(e) ? 'gone' : null))
+          return fetchThread(client, id).catch((e) => (isMissing(e) ? 'gone' : null))
         },
         (thread, id, current) => {
           if (thread === 'gone') {
