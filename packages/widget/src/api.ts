@@ -1,10 +1,11 @@
 import type {
   Comment,
+  Me,
   MoveThreadInput,
   NewThreadInput,
-  Person,
   ReactionEmoji,
   RefreshSpotInput,
+  SessionInput,
   ThreadDetail,
   ThreadSummary,
 } from '@tack/shared'
@@ -36,18 +37,28 @@ function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   return Promise.race([work(controller.signal), timeout]).finally(() => clearTimeout(timer))
 }
 
+export type SignInSetup = 'ready' | 'unavailable'
+
 export type BootResponse = {
   project: { id: string; name: string }
-  author: { id: string; name: string } | null
+  me: Me | null
+  signIn: SignInSetup
 }
 
-export function createApi(config: Config, reviewCode: string, deviceId: string) {
+export function createApi(
+  config: Config,
+  reviewCode: string,
+  deviceId: string,
+  session: () => string | null = () => null,
+) {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {
       'X-Tack-Key': config.projectKey,
       'X-Tack-Review': reviewCode,
       'X-Tack-Device': deviceId,
     }
+    const key = session()
+    if (key) headers['X-Tack-Session'] = key
     const init: RequestInit = { method, headers, credentials: 'omit' }
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json'
@@ -76,11 +87,12 @@ export function createApi(config: Config, reviewCode: string, deviceId: string) 
   }
 
   const id = encodeURIComponent
-  const optionalName = (authorName?: string) => (authorName ? { authorName } : {})
 
   return {
-    rename: (authorName: string) => request<Person>('PATCH', '/me', { authorName }),
     boot: () => request<BootResponse>('GET', '/boot'),
+    startSession: (input: SessionInput) =>
+      request<{ sessionKey: string; me: Me }>('POST', '/session', input),
+    endSession: () => request<void>('DELETE', '/session'),
     listThreads: async (status: 'open' | 'resolved' | 'all') =>
       (
         await request<{ threads: ThreadSummary[] }>(
@@ -94,22 +106,17 @@ export function createApi(config: Config, reviewCode: string, deviceId: string) 
       request<ThreadDetail>('PATCH', `/threads/${id(threadId)}/position`, input),
     refreshSpot: (threadId: string, input: RefreshSpotInput) =>
       request<void>('PATCH', `/threads/${id(threadId)}/position`, input),
-    reply: (threadId: string, body: string, authorName: string) =>
-      request<Comment>('POST', `/threads/${id(threadId)}/comments`, { body, authorName }),
+    reply: (threadId: string, body: string) =>
+      request<Comment>('POST', `/threads/${id(threadId)}/comments`, { body }),
     editComment: (commentId: string, body: string) =>
       request<Comment>('PATCH', `/comments/${id(commentId)}`, { body }),
     deleteComment: (commentId: string) => request<void>('DELETE', `/comments/${id(commentId)}`),
     deleteThread: (threadId: string) => request<void>('DELETE', `/threads/${id(threadId)}`),
-    resolve: (threadId: string, authorName?: string) =>
-      request<ThreadDetail>('POST', `/threads/${id(threadId)}/resolve`, optionalName(authorName)),
-    reopen: (threadId: string, authorName?: string) =>
-      request<ThreadDetail>('POST', `/threads/${id(threadId)}/reopen`, optionalName(authorName)),
-    react: (commentId: string, emoji: ReactionEmoji, on: boolean, authorName?: string) =>
-      on
-        ? request<Comment>('PUT', `/comments/${id(commentId)}/reactions`, {
-            emoji,
-            ...optionalName(authorName),
-          })
-        : request<Comment>('DELETE', `/comments/${id(commentId)}/reactions`, { emoji }),
+    resolve: (threadId: string) =>
+      request<ThreadDetail>('POST', `/threads/${id(threadId)}/resolve`, {}),
+    reopen: (threadId: string) =>
+      request<ThreadDetail>('POST', `/threads/${id(threadId)}/reopen`, {}),
+    react: (commentId: string, emoji: ReactionEmoji, on: boolean) =>
+      request<Comment>(on ? 'PUT' : 'DELETE', `/comments/${id(commentId)}/reactions`, { emoji }),
   }
 }

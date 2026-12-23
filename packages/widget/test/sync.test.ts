@@ -9,7 +9,7 @@ import {
   type ThreadApi,
   toSummary,
 } from '../src/state'
-import { markSeen, seen, name as storedName } from '../src/storage'
+import { markSeen, seen } from '../src/storage'
 import {
   checkRoute,
   createRefresher,
@@ -538,6 +538,7 @@ function serverWith(initial: ThreadDetail[]) {
   }
   const state = createState()
   state.attach(api as unknown as ThreadApi, null, 'pk_test')
+  state.me.value = { id: 'a1', name: 'Ann', picture: null, isOwner: false, isBlocked: false }
   state.threads.value = initial.map(toSummary)
   return {
     state,
@@ -913,7 +914,7 @@ describe('state.refresh', () => {
     const pending = deferred<ThreadSummary[]>()
     setList(() => pending.promise)
     const refreshing = state.refresh()
-    expect(await state.resolve('Ann')).toBe(true)
+    expect(await state.resolve()).toBe(true)
     expect(state.threads.value.find((t) => t.id === 't1')?.status).toBe('resolved')
     pending.resolve(stale.map((t) => (t.id === 't2' ? { ...t, commentCount: 5 } : t)))
     await refreshing
@@ -925,7 +926,7 @@ describe('state.refresh', () => {
     const { state, server } = serverWith([detail('t1')])
     state.open('t1')
     await flush()
-    await state.resolve('Ann')
+    await state.resolve()
     server.set('t1', detail('t1', { status: 'open', commentCount: 3 }))
     await state.refresh()
     expect(state.threads.value[0]).toMatchObject({ status: 'open', commentCount: 3 })
@@ -954,7 +955,7 @@ describe('state.refresh', () => {
     const refreshing = state.refresh()
     const replied = deferred<Comment>()
     api.reply.mockImplementationOnce(() => replied.promise)
-    const replying = state.reply('Late reply', 'Zed')
+    const replying = state.reply('Late reply')
     server.set('t1', detail('t1'))
     state.stop()
     thread.resolve(detail('t1', { lastActivityAt: 99 }))
@@ -971,8 +972,6 @@ describe('state.refresh', () => {
     await flush()
     expect(api.reply).toHaveBeenCalledTimes(1)
     expect(seen('pk_stop')).toEqual({})
-    expect(storedName()).not.toBe('Zed')
-    expect(state.name.value).toBeNull()
     expect(state.threads.value.map((t) => t.id)).toEqual(['t1'])
     expect(state.openDetail.value).toBeNull()
   })

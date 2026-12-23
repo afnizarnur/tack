@@ -245,6 +245,7 @@ function hintOf(el: Element): string {
 }
 
 describe('send hints match the keys that send', () => {
+  const me = { id: 'p1', name: 'Ann', picture: null, isOwner: false, isBlocked: false }
   const comment = {
     id: 'c1',
     threadId: 't1',
@@ -265,6 +266,7 @@ describe('send hints match the keys that send', () => {
       act(() => render(h(CommentRow, { comment, now: Date.now(), editing: 'Hello again' }), root))
       expect(hintOf(root)).toBe(`${keys}to save`)
       const state = createState()
+      state.me.value = me
       const el = document.createElement('p')
       document.body.append(el)
       const draft = {
@@ -286,6 +288,7 @@ describe('send hints match the keys that send', () => {
     for (const platform of ['MacIntel', 'Win32']) {
       onPlatform(platform)
       const state = createState()
+      state.me.value = me
       act(() =>
         render(
           h(ThreadView, {

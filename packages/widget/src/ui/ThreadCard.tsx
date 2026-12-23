@@ -10,7 +10,7 @@ import { commentLink, stateHref } from '../link'
 import { stepFrom } from '../order'
 import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
-import { type State, validBody, validName } from '../state'
+import { BLOCKED, type State, validBody } from '../state'
 import { safe } from '../sync'
 import { bodyParts, excerpt, reactionNames, resolvedLine } from '../thread'
 import { relativeTime } from '../time'
@@ -22,6 +22,7 @@ import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
+import { SignInButton, SignInError, SignInPrompt } from './SignIn'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
@@ -375,11 +376,6 @@ function selectAll(field: HTMLInputElement | null) {
 }
 
 type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
-type Pending =
-  | { kind: 'reply' }
-  | { kind: 'status' }
-  | { kind: 'react'; commentId: string; emoji: ReactionEmoji }
-
 export const ThreadView = memo(function ThreadView({
   state,
   threadId,
@@ -406,20 +402,18 @@ export const ThreadView = memo(function ThreadView({
   const head = detail ?? summary
   const busy = state.threadBusy.value
   const error = state.threadError.value
-  const known = state.name.value ?? state.me.value?.name ?? null
-  const askName = known === null
+  const me = state.me.value
+  const blocked = !!me?.isBlocked
   const draft = draftFor(state.drafts.value, threadId)
   const reply = draft.reply
   const ids = detail?.comments.map((c) => c.id) ?? []
   const editing = draft.editing && ids.includes(draft.editing.commentId) ? draft.editing : null
-  const [nameText, setNameText] = useState('')
-  const [pending, setPending] = useState<Pending | null>(null)
+  const [prompt, setPrompt] = useState<string | null>(null)
   const [rawConfirm, setConfirm] = useState<Confirm>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [shownLink, setShownLink] = useState<string | null>(null)
   const [rawPicker, setPickerFor] = useState<string | null>(null)
-  const nameRef = useRef<HTMLInputElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const replyBoxRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<HTMLDivElement>(null)
@@ -430,7 +424,7 @@ export const ThreadView = memo(function ThreadView({
   const shown = useRef<string[] | null>(null)
   const confirm = rawConfirm?.kind === 'comment' && !ids.includes(rawConfirm.id) ? null : rawConfirm
   const pickerFor = rawPicker && ids.includes(rawPicker) ? rawPicker : null
-  const creator = !!head && head.createdBy.id === state.me.value?.id
+  const creator = !!head && !blocked && head.createdBy.id === me?.id
   const resolved = head?.status === 'resolved'
   const resolvedText = head ? resolvedLine(head, now) : null
   const onlyComment = ids.length === 1
@@ -496,55 +490,43 @@ export const ThreadView = memo(function ThreadView({
     }
   }
 
-  function run(action: Pending, name: string) {
-    if (action.kind === 'reply') {
-      const text = draftFor(state.drafts.value, threadId).reply
-      if (validBody(text)) {
-        void state.reply(text, name).then(
-          safe((ok: boolean) => {
-            if (!ok) dropFocus()
-          }),
-        )
-      }
-    } else if (action.kind === 'status') {
-      void (resolved ? state.reopen(name) : state.resolve(name))
-    } else {
-      void state.react(action.commentId, action.emoji, name)
-    }
+  function mustSignIn(text: string): boolean {
+    if (me) return false
+    setPrompt(text)
+    focusSoon((view) => view.querySelector<HTMLElement>('.signin-prompt .google'))
+    return true
   }
 
-  function withName(action: Pending) {
-    const name = askName ? nameText.trim() : known
-    if (name && validName(name)) {
-      setPending(null)
-      run(action, name)
-      return
-    }
-    setPending(action)
-    nameRef.current?.focus({ preventScroll: true })
+  function changeStatus() {
+    if (mustSignIn(resolved ? 'Sign in to reopen this.' : 'Sign in to resolve this.')) return
+    void (resolved ? state.reopen() : state.resolve())
   }
 
-  function continueWithName() {
-    if (!pending || !validName(nameText)) return
-    setPending(null)
-    run(pending, nameText.trim())
+  function place() {
+    setMenuOpen(false)
+    if (!mustSignIn('Sign in to move this pin.')) state.startPlacing(threadId)
   }
 
   function send() {
     if (busy || !validBody(reply)) return
+    if (!me) {
+      viewRef.current?.querySelector<HTMLElement>('.reply .google')?.focus({ preventScroll: true })
+      return
+    }
     focusSoon(replyField, true)
-    withName({ kind: 'reply' })
+    void state.reply(reply).then(
+      safe((ok: boolean) => {
+        if (!ok) dropFocus()
+      }),
+    )
   }
 
   function react(comment: Comment, emoji: ReactionEmoji, keyboard = false) {
     setPickerFor(null)
+    if (blocked || mustSignIn('Sign in to react.')) return
     const on = !comment.reactions.find((r) => r.emoji === emoji)?.mine
     pick.current = { emoji, keyboard, on }
-    if (!on) {
-      void state.react(comment.id, emoji, null)
-      return
-    }
-    withName({ kind: 'react', commentId: comment.id, emoji })
+    void state.react(comment.id, emoji)
   }
 
   useEffect(() => {
@@ -601,17 +583,19 @@ export const ThreadView = memo(function ThreadView({
           </span>
         )}
         <span class="head-actions">
-          <Tip label={statusLabel} side="bottom">
-            <button
-              type="button"
-              class="icon"
-              aria-label={statusLabel}
-              disabled={busy || !head}
-              onClick={() => withName({ kind: 'status' })}
-            >
-              <Icon>{resolved ? ICONS.reopen : ICONS.check}</Icon>
-            </button>
-          </Tip>
+          {!blocked && (
+            <Tip label={statusLabel} side="bottom">
+              <button
+                type="button"
+                class="icon"
+                aria-label={statusLabel}
+                disabled={busy || !head}
+                onClick={changeStatus}
+              >
+                <Icon>{resolved ? ICONS.reopen : ICONS.check}</Icon>
+              </button>
+            </Tip>
+          )}
           {head && (
             <span class="menu-wrap">
               <Tip label="More" side="bottom">
@@ -628,13 +612,11 @@ export const ThreadView = memo(function ThreadView({
               </Tip>
               {menuOpen && (
                 <div class="menu" id={menuId}>
-                  <button
-                    type="button"
-                    class="menu-item"
-                    onClick={() => state.startPlacing(threadId)}
-                  >
-                    Place on page
-                  </button>
+                  {!blocked && (
+                    <button type="button" class="menu-item" onClick={place}>
+                      Place on page
+                    </button>
+                  )}
                   <button type="button" class="menu-item" onClick={() => void copyLink()}>
                     <span aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
                   </button>
@@ -660,6 +642,7 @@ export const ThreadView = memo(function ThreadView({
           <CloseButton onClose={onClose} />
         </span>
       </div>
+      {prompt && !me && <SignInPrompt state={state} text={prompt} />}
       {confirm?.kind === 'thread' && (
         <ConfirmRow
           text="Delete this thread?"
@@ -696,6 +679,7 @@ export const ThreadView = memo(function ThreadView({
             confirmText={onlyComment ? 'Delete this thread?' : 'Delete this comment?'}
             locked={confirm !== null}
             pickerOpen={pickerFor === comment.id}
+            readOnly={blocked}
             onEdit={() => {
               setConfirm(null)
               state.setEditing(threadId, { commentId: comment.id, text: comment.body })
@@ -703,6 +687,7 @@ export const ThreadView = memo(function ThreadView({
             onEditText={(text) => state.setEditing(threadId, { commentId: comment.id, text })}
             onSave={async () => {
               if (!editing || !validBody(editing.text)) return
+              if (mustSignIn('Sign in to save this edit.')) return
               const editButton = (view: HTMLElement) =>
                 inComment(view, comment.id, '[aria-label="Edit"]')
               focusSoon(editButton, true)
@@ -739,38 +724,6 @@ export const ThreadView = memo(function ThreadView({
           send()
         }}
       >
-        {askName && (
-          <input
-            ref={nameRef}
-            class="field"
-            type="text"
-            dir="auto"
-            aria-label="Your name"
-            placeholder="Your name"
-            autocomplete="name"
-            value={nameText}
-            onInput={(event) => setNameText(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || composing(event)) return
-              event.preventDefault()
-              if (pending) continueWithName()
-              else replyRef.current?.focus({ preventScroll: true })
-            }}
-          />
-        )}
-        {askName && pending && (
-          <p class="hint">
-            <span>Add your name to continue.</span>
-            <button
-              type="button"
-              class="text small"
-              disabled={!validName(nameText) || busy}
-              onClick={continueWithName}
-            >
-              Continue
-            </button>
-          </p>
-        )}
         <div class="reply-box" ref={replyBoxRef}>
           <textarea
             ref={replyRef}
@@ -789,8 +742,10 @@ export const ThreadView = memo(function ThreadView({
             }}
           />
           <div class="reply-row">
-            {!touchActive.value && <KeyHint keys={[ENTER_KEY]} text="to send" />}
-            {reply.trim() !== '' && (
+            {!touchActive.value && me && !blocked && <KeyHint keys={[ENTER_KEY]} text="to send" />}
+            {!me && <SignInButton state={state} />}
+            {blocked && <p class="signin-note">{BLOCKED}</p>}
+            {me && !blocked && reply.trim() !== '' && (
               <Tip label="Send">
                 <button
                   type="submit"
@@ -805,7 +760,8 @@ export const ThreadView = memo(function ThreadView({
             )}
           </div>
         </div>
-        {error && (
+        {!me && !prompt && <SignInError state={state} />}
+        {error && error !== BLOCKED && (
           <p class="card-error" role="alert">
             {error}
           </p>
@@ -867,6 +823,7 @@ type CommentRowProps = {
   confirmText?: string
   locked?: boolean
   pickerOpen?: boolean
+  readOnly?: boolean
   onEdit?: () => void
   onEditText?: (text: string) => void
   onSave?: () => void
@@ -889,6 +846,7 @@ export function CommentRow({
   confirmText = 'Delete this comment?',
   locked = false,
   pickerOpen = false,
+  readOnly = false,
   onEdit = noop,
   onEditText = noop,
   onSave = noop,
@@ -902,7 +860,7 @@ export function CommentRow({
   const editRef = useRef<HTMLTextAreaElement>(null)
   const pickedByKeyboard = useRef(false)
   const isEditing = editing !== null
-  const canChange = comment.mine && !isEditing && !confirming && !locked
+  const canChange = comment.mine && !readOnly && !isEditing && !confirming && !locked
   useLayoutEffect(() => {
     if (isEditing && canFocus(editRef.current)) editRef.current?.focus({ preventScroll: true })
   }, [isEditing])
@@ -970,20 +928,22 @@ export function CommentRow({
         <Reactions comment={comment} onReact={onReact} />
       </div>
       <div class="comment-tools">
-        <Tip label="Add reaction">
-          <button
-            type="button"
-            class="tool-btn add-reaction"
-            aria-label="Add reaction"
-            aria-expanded={pickerOpen}
-            onClick={(event) => {
-              pickedByKeyboard.current = event.detail === 0
-              onTogglePicker()
-            }}
-          >
-            <Icon>{ICONS.smile}</Icon>
-          </button>
-        </Tip>
+        {!readOnly && (
+          <Tip label="Add reaction">
+            <button
+              type="button"
+              class="tool-btn add-reaction"
+              aria-label="Add reaction"
+              aria-expanded={pickerOpen}
+              onClick={(event) => {
+                pickedByKeyboard.current = event.detail === 0
+                onTogglePicker()
+              }}
+            >
+              <Icon>{ICONS.smile}</Icon>
+            </button>
+          </Tip>
+        )}
         {canChange && (
           <>
             <Tip label="Edit">

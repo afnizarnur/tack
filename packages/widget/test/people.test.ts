@@ -61,6 +61,19 @@ describe('initials', () => {
 })
 
 describe('Avatar', () => {
+  it('shows a photo over the initials, and only initials when it fails', async () => {
+    const picture = 'https://lh3.googleusercontent.com/a/x'
+    const el = mount(h(Avatar, { person: { id: 'p1', name: 'Nico', picture } }))
+    const photo = el.querySelector('img')
+    expect(photo?.getAttribute('src')).toBe(picture)
+    expect(photo?.getAttribute('alt')).toBe('')
+    expect(photo?.getAttribute('referrerpolicy')).toBe('no-referrer')
+    photo?.dispatchEvent(new Event('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(el.querySelector('img')).toBeNull()
+    expect(el.textContent).toBe('N')
+  })
+
   it('shows initials on the person colour', () => {
     const el = mount(h(Avatar, { person: { id: 'p1', name: 'rodrigo n', isAgent: false } }))
     expect(el.textContent).toBe('RN')

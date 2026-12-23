@@ -5,7 +5,7 @@ import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
 import { installOutside } from './outside'
 import { state } from './state'
-import { clearReviewCode, deviceId, name } from './storage'
+import { clearReviewCode, deviceId, onSessionChange, sessionKey } from './storage'
 import {
   createRefresher,
   createTeardown,
@@ -64,14 +64,15 @@ async function boot() {
   const code = script?.dataset.tackReview
   if (!config || !code) return
   window.__tack = { version: __TACK_VERSION__ }
-  const api = createApi(config, code, deviceId())
-  state.name.value = name()
+  const session = () => sessionKey(config.projectKey)
+  const api = createApi(config, code, deviceId(), session)
   state.reviewCode.value = code
-  state.attach(api, config.deployVersion, config.projectKey)
+  state.attach(api, config.deployVersion, config.projectKey, config.apiBase)
   try {
+    const askedWith = session()
     const res = await api.boot()
     state.project.value = res.project
-    state.me.value = res.author
+    state.applyBoot(res, askedWith)
     state.booted.value = true
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
@@ -103,6 +104,17 @@ async function boot() {
   if (!state.booted.value) return
   teardown.add(installShortcut(state, config.shortcut))
   teardown.add(installOutside(state))
+  teardown.add(
+    onSessionChange(
+      config.projectKey,
+      safe(() => {
+        state
+          .reloadMe()
+          .then(() => state.refresh())
+          .catch(report)
+      }),
+    ),
+  )
   const threadId = script.dataset.tackThread
   if (threadId) state.openLink(threadId).catch(report)
   const refresh = createRefresher(() => state.refresh(), {
