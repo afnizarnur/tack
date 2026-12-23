@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@modelcontextprotocol/server": "2.4.0",
     "@tack/shared": "workspace:*",
     "agents": "^0.37.1",
     "drizzle-orm": "^0.45.4",
