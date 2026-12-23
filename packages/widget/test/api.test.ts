@@ -38,10 +38,10 @@ describe('api client', () => {
     const api = createApi(config, 'rev', 'dev-uuid', () => key)
     fetchMock.mockImplementation(async () => json({ threads: [] }))
     await api.listThreads('all')
-    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('X-Tack-Session')
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('X-Tack-Session-Key')
     key = 'ts_1'
     await api.listThreads('all')
-    expect(fetchMock.mock.calls[1][1].headers['X-Tack-Session']).toBe('ts_1')
+    expect(fetchMock.mock.calls[1][1].headers['X-Tack-Session-Key']).toBe('ts_1')
   })
 
   test('listThreads unwraps the threads array', async () => {

@@ -13,14 +13,7 @@ import type {
   ThreadSummary,
 } from '@tack/shared'
 import { anchorTarget, buildAnchor } from './anchor/build'
-import {
-  ApiError,
-  type BlockedPerson,
-  type BootResponse,
-  type createApi,
-  LIST_LIMIT,
-  type SignInSetup,
-} from './api'
+import { ApiError, type BootResponse, type createApi, LIST_LIMIT, type SignInSetup } from './api'
 import {
   afterEditSaved,
   afterReplySent,
@@ -82,10 +75,6 @@ export type ThreadApi = Pick<
   | 'boot'
   | 'startSession'
   | 'endSession'
-  | 'person'
-  | 'blocked'
-  | 'block'
-  | 'unblock'
   | 'move'
   | 'refreshSpot'
 >
@@ -244,7 +233,6 @@ export function createState() {
   const signIn = signal<SignInSetup>('ready')
   const signingIn = signal(false)
   const signInError = signal<string | null>(null)
-  const blockedPeople = signal<BlockedPerson[]>([])
   const saving = signal(false)
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
@@ -266,6 +254,7 @@ export function createState() {
   let projectKey = ''
   let apiBase = ''
   let signInTurn = 0
+  let shownKey: string | null = null
   let generation = 0
   const reacting = new Set<string>()
   let clock = 0
@@ -363,14 +352,23 @@ export function createState() {
   function applyBoot(res: BootResponse, askedWith: string | null) {
     signIn.value = res.signIn
     if (sessionKey(projectKey) !== askedWith) return
-    me.value = res.me
-    if (!res.me && askedWith) setSessionKey(projectKey, null)
+    me.value = res.me ?? null
+    shownKey = me.value ? askedWith : null
+    if (!me.value && askedWith) setSessionKey(projectKey, null)
+  }
+
+  const samePerson = () => sessionKey(projectKey) === shownKey
+
+  function mayWrite(): boolean {
+    if (samePerson()) return canWrite.value
+    reloadMe().catch(report)
+    return false
   }
 
   async function reloadMe(): Promise<void> {
     if (!api || stopped) return
     const askedWith = sessionKey(projectKey)
-    if (!askedWith) me.value = null
+    if (askedWith !== shownKey) me.value = null
     try {
       const res = await api.boot()
       if (!stopped) applyBoot(res, askedWith)
@@ -385,21 +383,7 @@ export function createState() {
     else if (error.code === 'blocked' && me.value) me.value = { ...me.value, isBlocked: true }
   }
 
-  async function loadBlocked(): Promise<void> {
-    if (!api || !me.value?.isOwner) {
-      blockedPeople.value = []
-      return
-    }
-    try {
-      const people = await api.blocked()
-      if (!stopped) blockedPeople.value = me.value?.isOwner ? people : []
-    } catch (e) {
-      if (!(e instanceof ApiError)) report(e)
-    }
-  }
-
   async function showAsMe(): Promise<void> {
-    if (!me.value?.isOwner) blockedPeople.value = []
     listDetails.value = {}
     try {
       await refresh()
@@ -430,6 +414,7 @@ export function createState() {
       batch(() => {
         setSessionKey(projectKey, started.sessionKey)
         me.value = started.me
+        shownKey = started.sessionKey
         threadError.value = null
         saveError.value = null
         if (turn === signInTurn) signingIn.value = false
@@ -445,6 +430,7 @@ export function createState() {
   async function signOut(): Promise<void> {
     const ended = api?.endSession()
     setSessionKey(projectKey, null)
+    shownKey = null
     me.value = null
     try {
       await ended
@@ -635,7 +621,7 @@ export function createState() {
     apply: (result: T, id: string, current: boolean) => void,
   ): Promise<boolean> {
     const id = openThreadId.value
-    if (!id || !api || threadBusy.value || !canWrite.value) return false
+    if (!id || !api || threadBusy.value || !mayWrite()) return false
     const gen = generation
     threadBusy.value = true
     threadError.value = null
@@ -666,7 +652,7 @@ export function createState() {
 
   async function movePin(id: string, el: Element | null, x: number, y: number): Promise<boolean> {
     const before = threads.value.find((t) => t.id === id)
-    if (!before || !api || stopped || !canWrite.value) return false
+    if (!before || !api || stopped || !mayWrite()) return false
     const target = el && anchorTarget(el)
     const anchor = target
       ? buildAnchor(target, x, y)
@@ -749,6 +735,8 @@ export function createState() {
   async function refresh(): Promise<void> {
     const client = api
     if (!client || stopped) return
+    if (!samePerson() || me.value?.isBlocked) await reloadMe()
+    if (stopped) return
     const started = ++clock
     const newer = newerThan(started)
     const list = await client.listThreads('all')
@@ -835,34 +823,6 @@ export function createState() {
     signOut,
     reloadMe,
     applyBoot,
-    blockedPeople,
-    loadBlocked,
-    async emailOf(authorId: string): Promise<string | null> {
-      try {
-        return (await api?.person(authorId))?.email ?? null
-      } catch (e) {
-        if (!stopped) threadError.value = saveErrorText(e)
-        return null
-      }
-    },
-    block(authorId: string, personName: string) {
-      return act(
-        (client) => client.block(authorId),
-        () => {
-          notice(`${personName} is blocked.`)
-          loadBlocked().catch(report)
-        },
-      )
-    },
-    async unblock(userId: string): Promise<void> {
-      try {
-        await api?.unblock(userId)
-      } catch (e) {
-        noteAccess(e)
-        if (!stopped) notice(saveErrorText(e))
-      }
-      if (!stopped) await loadBlocked()
-    },
     saving,
     saveError,
     focusRequest,
@@ -1210,7 +1170,7 @@ export function createState() {
       const comment = openDetail.value?.comments.find((c) => c.id === commentId)
       const key = `${commentId} ${emoji}`
       const person = me.value
-      if (!api || !id || !comment || !person || !canWrite.value || reacting.has(key)) return false
+      if (!api || !id || !comment || !person || reacting.has(key) || !mayWrite()) return false
       const before = comment.reactions
       const on = !before.find((r) => r.emoji === emoji)?.mine
       const gen = generation
@@ -1240,7 +1200,7 @@ export function createState() {
     },
     async refreshSpot(id: string, spot: Spot): Promise<void> {
       const anchor = threads.value.find((t) => t.id === id)?.anchor
-      if (!api || !anchor || stopped || !canWrite.value) return
+      if (!api || !anchor || stopped || !canWrite.value || !samePerson()) return
       const { selector, offsetX, offsetY } = anchor
       try {
         await api.refreshSpot(id, { spot, was: { selector, offsetX, offsetY } })
@@ -1253,7 +1213,7 @@ export function createState() {
     },
     async submitDraft(body: string): Promise<boolean> {
       const current = draft.value
-      if (!current || !api || saving.value || !validBody(body) || !canWrite.value) return false
+      if (!current || !api || saving.value || !validBody(body) || !mayWrite()) return false
       const input: NewThreadInput = {
         pageUrl: current.pageUrl,
         anchor: current.anchor,

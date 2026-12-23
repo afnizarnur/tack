@@ -130,7 +130,7 @@ export function apiClient(
     data?: unknown,
   ) => {
     const session = await sessionFor(request, project, who)
-    const headers = { ...baseHeaders(project), 'X-Tack-Session': session }
+    const headers = { ...baseHeaders(project), 'X-Tack-Session-Key': session }
     return request[method](`${API}/v1${path}`, { headers, data })
   }
   return {

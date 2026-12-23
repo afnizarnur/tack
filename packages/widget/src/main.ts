@@ -115,6 +115,11 @@ async function boot() {
       }),
     ),
   )
+  const onPageShow = safe((event: PageTransitionEvent) => {
+    if (event.persisted) state.refresh().catch(report)
+  })
+  window.addEventListener('pageshow', onPageShow)
+  teardown.add(() => window.removeEventListener('pageshow', onPageShow))
   const threadId = script.dataset.tackThread
   if (threadId) state.openLink(threadId).catch(report)
   const refresh = createRefresher(() => state.refresh(), {

@@ -42,7 +42,12 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
     if (!UUID.test(deviceId)) return c.json({ error: 'device_required' }, 400)
 
     const origin = c.req.header('Origin')
-    const viewer = await findViewer(c.env, c.req.header('X-Tack-Session') ?? '', project, origin)
+    const viewer = await findViewer(
+      c.env,
+      c.req.header('X-Tack-Session-Key') ?? '',
+      project,
+      origin,
+    )
     if (c.req.method !== 'GET') {
       if (!origin || !originAllowed(origin, project.allowedOrigins)) {
         return c.json({ error: 'origin_not_allowed' }, 403)

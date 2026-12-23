@@ -74,7 +74,7 @@ For local work, `bunx wrangler d1 migrations apply tack --local` prepares the lo
 - "Copy link" in the thread's menu gives a link that opens that thread. It contains the review code, so it gives access to every comment in the project.
 - `Shift+C` hides and shows the pins.
 - Press `C` or the toolbar button, click an element, write, and post.
-- Only you can edit your comment. You or an owner can delete it. An owner can also block someone from the tools on their comment and unblock them under the comments list. A blocked person can still read.
+- Only you can edit your comment. You or an owner can delete it.
 
 ## Privacy
 
@@ -89,9 +89,11 @@ For local work, `bunx wrangler d1 migrations apply tack --local` prepares the lo
 ## Security
 
 - The project key is public. The review code is a shared, low-secrecy password.
-- The code and your sign-in are kept in the prototype's own `localStorage`, so any script on the prototype can read them. With them, that script can read every comment in the project and act as you, in that project and from that address only. It cannot reach your Google account.
-- Signing out, or 30 days without use, ends the sign-in on the server too.
-- A Google account stops simple bots. A real person can still post spam until an owner blocks them, and could come back with another account.
+- The code and your sign-in are kept in the prototype's own `localStorage`, so any script on the prototype can read them. With them, that script can read every comment in the project and act as you, in that project. It cannot reach your Google account.
+- Prototypes under one address, such as `example.com/a/` and `example.com/b/`, share this storage. A script on one can use the sign-ins of the others, and an owner's sign-in can also delete comments and look up emails. Only put prototypes you trust on a shared address, and give others their own subdomain.
+- A wildcard address such as `https://myproto-*.vercel.app` also matches names strangers can register. Use exact addresses where you can.
+- Signing out, or 30 days without use, ends the sign-in on the server too. If you sign out while offline, it only ends in that browser until the 30 days pass.
+- A Google account stops simple bots. A real person can still post spam. The API can block a person (`/v1/blocks`, owners only), but the widget has no buttons for it yet. Replacing the review code shuts out everyone who does not get the new link.
 - Analytics that record the first page URL may record the code.
 - If a link leaks, replace the code with `update_project`. Everyone's widget then disappears on its next sync, losing any unsent text, until they get the new link.
 

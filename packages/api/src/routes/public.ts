@@ -108,7 +108,7 @@ publicRoutes.post('/session', async (c) => {
 })
 
 publicRoutes.delete('/session', async (c) => {
-  await endSession(c.env, c.req.header('X-Tack-Session') ?? '')
+  await endSession(c.env, c.req.header('X-Tack-Session-Key') ?? '')
   return c.body(null, 204)
 })
 

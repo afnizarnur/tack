@@ -169,6 +169,11 @@ function setup(overrides: Record<string, unknown> = {}) {
 
 type Setup = ReturnType<typeof setup>
 
+function signedInAs({ state }: Pick<Setup, 'state'>, key: string, me = nico) {
+  setSessionKey('pk_1', key)
+  state.applyBoot({ project: { id: 'p', name: 'P' }, me, signIn: 'ready' }, key)
+}
+
 function typeEverywhere({ state }: Setup) {
   const el = document.createElement('h1')
   document.body.append(el)
@@ -254,9 +259,8 @@ describe('signing in and out', () => {
 
   it('signs out of this project only and keeps typed text', async () => {
     const s = setup()
-    setSessionKey('pk_1', 'ts_1')
+    signedInAs(s, 'ts_1')
     setSessionKey('pk_2', 'ts_2')
-    s.state.me.value = nico
     typeEverywhere(s)
     await s.state.signOut()
     expect(s.api.endSession).toHaveBeenCalled()
@@ -300,6 +304,52 @@ describe('reloadMe', () => {
   })
 })
 
+describe('another tab switched person', () => {
+  const ann: Me = { ...nico, id: 'a2', name: 'Ann' }
+  const bootAs = (me: Me | null) =>
+    vi.fn(async () => ({ project: { id: 'p', name: 'P' }, me, signIn: 'ready' }))
+
+  it('never shows the old person while asking, even when asking fails', async () => {
+    const s = setup({ boot: vi.fn().mockRejectedValue(new ApiError(0, 'network')) })
+    signedInAs(s, 'ts_nico')
+    setSessionKey('pk_1', 'ts_ann')
+    const asking = s.state.reloadMe()
+    expect(s.state.me.value).toBeNull()
+    await asking
+    expect(s.state.me.value).toBeNull()
+    expect(sessionKey('pk_1')).toBe('ts_ann')
+  })
+
+  it('refuses to post as someone other than the person shown, and keeps the text', async () => {
+    const s = setup({ boot: bootAs(ann) })
+    signedInAs(s, 'ts_nico')
+    typeEverywhere(s)
+    setSessionKey('pk_1', 'ts_ann')
+    expect(await s.state.submitDraft('new comment')).toBe(false)
+    expectNothingSent(s)
+    await flush()
+    expect(s.state.me.value).toEqual(ann)
+    expectTextKept(s)
+  })
+
+  it('notices on the next refresh when no event arrived', async () => {
+    const s = setup({ boot: bootAs(ann) })
+    setSessionKey('pk_1', 'ts_ann')
+    await s.state.refresh()
+    expect(s.state.me.value).toEqual(ann)
+    s.api.boot.mockClear()
+    await s.state.refresh()
+    expect(s.api.boot).not.toHaveBeenCalled()
+  })
+
+  it('notices being unblocked on the next refresh', async () => {
+    const s = setup({ boot: bootAs(nico) })
+    signedInAs(s, 'ts_1', { ...nico, isBlocked: true })
+    await s.state.refresh()
+    expect(s.state.canWrite.value).toBe(true)
+  })
+})
+
 describe('writing without access', () => {
   it('sends nothing when signed out', async () => {
     const s = setup()
@@ -320,8 +370,7 @@ describe('writing without access', () => {
     const s = setup({
       createThread: vi.fn().mockRejectedValue(new ApiError(403, 'sign_in_required')),
     })
-    setSessionKey('pk_1', 'ts_old')
-    s.state.me.value = nico
+    signedInAs(s, 'ts_old')
     typeEverywhere(s)
     expect(await s.state.submitDraft('new comment')).toBe(false)
     await flush()

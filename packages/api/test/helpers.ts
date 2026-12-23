@@ -44,7 +44,7 @@ export function headersFor(
     Origin: opts.origin ?? 'https://proto.pages.dev',
     'CF-Connecting-IP': opts.ip ?? crypto.randomUUID(),
     'Content-Type': 'application/json',
-    ...(opts.session ? { 'X-Tack-Session': opts.session } : {}),
+    ...(opts.session ? { 'X-Tack-Session-Key': opts.session } : {}),
   }
 }
 

@@ -104,28 +104,14 @@ describe('comment row', () => {
     expect(onEdit).toHaveBeenCalledTimes(1)
   })
 
-  it('gives the owner Delete and Block, but Block only for people with an account', () => {
+  it('gives the owner Delete, but not Edit, on a comment by someone else', () => {
     const labels = (props: object) =>
       Array.from(
         mount(h(CommentRow, { now, comment: comment({}), ...props })).querySelectorAll('button'),
         (b) => b.getAttribute('aria-label'),
       )
-    expect(labels({ canDelete: true, canBlock: true })).toEqual([
-      'Add reaction',
-      'Block Claude, for Rodrigo',
-      'Delete',
-    ])
     expect(labels({ canDelete: true })).toEqual(['Add reaction', 'Delete'])
-    expect(labels({ canDelete: true, canBlock: true, readOnly: true })).toEqual([])
-  })
-
-  it('waits for the email before a block can be confirmed', () => {
-    const button = (blockEmail: string | null) =>
-      Array.from(
-        mount(h(CommentRow, { now, comment: comment({}), blockEmail })).querySelectorAll('button'),
-      ).find((b) => b.textContent?.trim() === 'Block')
-    expect(button(null)?.disabled).toBe(true)
-    expect(button('nico@example.com')?.disabled).toBe(false)
+    expect(labels({ canDelete: true, readOnly: true })).toEqual([])
   })
 
   it('names reaction chips with the count and whether you reacted', () => {

@@ -28,7 +28,7 @@ app.use(
       'X-Tack-Key',
       'X-Tack-Review',
       'X-Tack-Device',
-      'X-Tack-Session',
+      'X-Tack-Session-Key',
       'Content-Type',
     ],
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

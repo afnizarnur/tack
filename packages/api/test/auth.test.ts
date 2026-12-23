@@ -272,12 +272,17 @@ describe('session', () => {
     expect((await exchange(p, code)).status).toBe(400)
   })
 
+  it('keeps request headers, which hold the keys, out of the logs', async () => {
+    const config = await import('../wrangler.jsonc?raw')
+    expect(config.default).toMatch(/"invocation_logs":\s*false/)
+  })
+
   it('allows the session header across origins', async () => {
     const res = await call('/v1/boot', {
       method: 'OPTIONS',
       headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'GET' },
     })
-    expect(res.headers.get('Access-Control-Allow-Headers')).toContain('X-Tack-Session')
+    expect(res.headers.get('Access-Control-Allow-Headers')).toContain('X-Tack-Session-Key')
   })
 })
 
@@ -287,7 +292,7 @@ describe('viewer', () => {
     const other = await project()
     const { headers } = await signIn(p)
     expect((await boot(headers)).me).toMatchObject({ name: 'Rodrigo' })
-    expect((await boot({ ...headers, 'X-Tack-Session': 'ts_nope' })).me).toBeNull()
+    expect((await boot({ ...headers, 'X-Tack-Session-Key': 'ts_nope' })).me).toBeNull()
     expect((await boot({ ...headers, Origin: 'https://other.pages.dev' })).me).toBeNull()
     const { Origin: _origin, ...noOrigin } = headers
     expect((await boot(noOrigin)).me).toBeNull()

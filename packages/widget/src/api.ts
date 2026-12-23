@@ -39,13 +39,6 @@ function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
 
 export type SignInSetup = 'ready' | 'unavailable'
 
-export type BlockedPerson = {
-  userId: string
-  name: string
-  picture: string | null
-  email: string
-}
-
 export type BootResponse = {
   project: { id: string; name: string }
   me: Me | null
@@ -65,7 +58,7 @@ export function createApi(
       'X-Tack-Device': deviceId,
     }
     const key = session()
-    if (key) headers['X-Tack-Session'] = key
+    if (key) headers['X-Tack-Session-Key'] = key
     const init: RequestInit = { method, headers, credentials: 'omit' }
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json'
@@ -107,11 +100,6 @@ export function createApi(
           `/threads?status=${status}&limit=${LIST_LIMIT}`,
         )
       ).threads,
-    person: (authorId: string) =>
-      request<{ id: string; name: string; email: string }>('GET', `/people/${id(authorId)}`),
-    blocked: async () => (await request<{ blocked: BlockedPerson[] }>('GET', '/blocks')).blocked,
-    block: (authorId: string) => request<void>('POST', '/blocks', { authorId }),
-    unblock: (userId: string) => request<void>('DELETE', `/blocks/${id(userId)}`),
     getThread: (threadId: string) => request<ThreadDetail>('GET', `/threads/${id(threadId)}`),
     createThread: (input: NewThreadInput) => request<ThreadDetail>('POST', '/threads', input),
     move: (threadId: string, input: MoveThreadInput) =>

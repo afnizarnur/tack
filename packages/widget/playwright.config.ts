@@ -27,7 +27,7 @@ export default defineConfig({
     {
       name: 'api',
       command:
-        'bun ../widget/e2e/port-free.ts 8787 && bun run --cwd ../widget build && bun scripts/seed-local.ts wrangler.e2e.jsonc ../widget/e2e/.wrangler-state && bunx wrangler dev --local --config wrangler.e2e.jsonc --port 8787 --persist-to ../widget/e2e/.wrangler-state --show-interactive-dev-session=false',
+        'bun ../widget/e2e/port-free.ts 8787 && bun run --cwd ../widget build && bun scripts/seed-local.ts wrangler.e2e.jsonc ../widget/e2e/.wrangler-state && bunx wrangler dev --local --config wrangler.e2e.jsonc --port 8787 --var GOOGLE_CLIENT_ID:e2e-client --var GOOGLE_CLIENT_SECRET:e2e-secret --var OWNER_EMAIL:owner@example.com --persist-to ../widget/e2e/.wrangler-state --show-interactive-dev-session=false',
       cwd: '../api',
       url: 'http://localhost:8787/health',
       reuseExistingServer: false,

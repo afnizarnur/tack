@@ -212,7 +212,7 @@ test('a sign-in that ended while you wrote keeps the text', async ({ page }) => 
       'X-Tack-Key': project.key,
       'X-Tack-Review': project.reviewCode,
       'X-Tack-Device': crypto.randomUUID(),
-      'X-Tack-Session': await sessionFor(page.request, project, nico),
+      'X-Tack-Session-Key': await sessionFor(page.request, project, nico),
       Origin: FIXTURES,
     },
   })

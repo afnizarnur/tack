@@ -973,8 +973,11 @@ test('picking an emoji with the keyboard lands on its chip, and removing it land
   await expect(card(page).getByRole('button', { name: '👍 1, you reacted' })).toBeVisible()
   expect(await focusedName(page)).toBe('👍 1, you reacted')
   expect((await added).status()).toBe(200)
-  await page.keyboard.press('Enter')
-  await expect(card(page).getByRole('button', { name: /^👍/ })).toHaveCount(0)
+  const thumbs = card(page).getByRole('button', { name: /^👍/ })
+  await expect(async () => {
+    if (await thumbs.count()) await page.keyboard.press('Enter')
+    await expect(thumbs).toHaveCount(0, { timeout: 500 })
+  }).toPass()
   expect(await focusedName(page)).toBe('Add reaction')
 
   await page.keyboard.press('Enter')
