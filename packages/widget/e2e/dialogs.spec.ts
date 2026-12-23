@@ -1,11 +1,9 @@
-import { randomUUID } from 'node:crypto'
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { apiClient, commentButton, FIXTURES, openWithReview, tack } from './helpers'
+import { apiClient, commentButton, FIXTURES, openWithReview, reviewer, tack } from './helpers'
 
 const composer = (page: Page) => tack(page).getByRole('dialog', { name: 'New comment' })
 const threadCard = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
 const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
-const nameField = (page: Page) => tack(page).getByRole('textbox', { name: 'Your name' })
 const bodyField = (page: Page) => tack(page).getByRole('textbox', { name: 'Comment', exact: true })
 const pinBy = (page: Page, name: string) =>
   tack(page).getByRole('button', { name: `Comment by ${name}` })
@@ -75,11 +73,7 @@ async function pickIn(page: Page, selector: string) {
   await expect(composer(page)).toBeVisible()
 }
 
-async function post(page: Page, body: string, name = 'Rodrigo') {
-  if (await nameField(page).count()) {
-    await nameField(page).click()
-    await page.keyboard.type(name)
-  }
+async function post(page: Page, body: string) {
   await bodyField(page).click()
   await page.keyboard.type(body)
   await expect(bodyField(page)).toHaveValue(body)
@@ -433,7 +427,6 @@ test('Escape on the page leaves a typed draft alone and closes an empty one', as
   })
   const escapes = () => page.evaluate(() => (window as unknown as { __esc: boolean[] }).__esc)
   await pickIn(page, '[data-testid="card-books"]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Keep me')
   await page.locator('#counter-button').click()
   expect(await focusAt(page)).toBe('counter-button')
@@ -457,7 +450,6 @@ test('a modal that opens while the composer is typed in takes focus, and the dra
 }) => {
   await ready(page)
   await pickIn(page, '#intro')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).click()
   await page.keyboard.type('Half a thought')
   await expect(bodyField(page)).toBeFocused()
@@ -478,7 +470,6 @@ test('the holding dialog closing while the composer is typed in keeps the text a
   await page.locator('#open-native').click()
   await expect.poll(() => hostParent(page)).toMatchObject({ parent: 'native' })
   await pickIn(page, '#native-text')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).click()
   await page.keyboard.type('Typed inside')
   await expect(bodyField(page)).toBeFocused()
@@ -537,7 +528,7 @@ test('a row whose element stays clipped after scrolling opens docked in the list
   page,
 }) => {
   const project = await openWithReview(page, 'dialogs.html')
-  const res = await apiClient(page.request, project, randomUUID()).post('/threads', {
+  const res = await apiClient(page.request, project, reviewer('Ben')).post('/threads', {
     pageUrl: `${FIXTURES}/dialogs.html`,
     anchor: { selector: '#clipped', text: '', index: 0, offsetX: 10, offsetY: 50 },
     element: { text: 'Out past the edge', values: {}, markup: '' },
@@ -545,7 +536,6 @@ test('a row whose element stays clipped after scrolling opens docked in the list
     theme: 'light',
     userAgent: 'e2e',
     body: 'Cannot see this',
-    authorName: 'Ben',
   })
   expect(res.status()).toBe(201)
   await page.reload()

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { personColor } from '../src/people'
 import {
@@ -8,12 +7,12 @@ import {
   openAsSecondPerson,
   openWithReview,
   type Project,
+  reviewer,
   tack,
 } from './helpers'
 
 const composer = (page: Page) => tack(page).getByRole('dialog', { name: 'New comment' })
 const threadCard = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
-const nameField = (page: Page) => tack(page).getByRole('textbox', { name: 'Your name' })
 const bodyField = (page: Page) => tack(page).getByRole('textbox', { name: 'Comment', exact: true })
 const postButton = (page: Page) => tack(page).getByRole('button', { name: 'Post' })
 const pinBy = (page: Page, name: string) =>
@@ -46,8 +45,7 @@ async function pick(page: Page, selector: string) {
   await pickAt(page, box.x + box.width / 2, box.y + box.height / 2)
 }
 
-async function post(page: Page, body: string, name?: string) {
-  if (name) await nameField(page).fill(name)
+async function post(page: Page, body: string) {
   await bodyField(page).fill(body)
   const response = page.waitForResponse(
     (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
@@ -80,7 +78,7 @@ function createThread(
     body?: string
   },
 ) {
-  return apiClient(request, project, randomUUID()).post('/threads', {
+  return apiClient(request, project, reviewer(options.authorName)).post('/threads', {
     pageUrl: `${FIXTURES}${options.path ?? '/pins.html'}`,
     anchor: {
       selector: options.selector,
@@ -94,7 +92,6 @@ function createThread(
     theme: 'light',
     userAgent: 'e2e',
     body: options.body ?? 'From the API',
-    authorName: options.authorName,
   })
 }
 
@@ -109,8 +106,7 @@ test('pin a comment and find it again after reload', async ({ page }) => {
   await ready(page)
   const card = await boxOf(page.locator('[data-testid=card-garden]'))
   await pickAt(page, card.x + 20, card.y + 30)
-  await expect(nameField(page)).toBeVisible()
-  await post(page, 'Too tight', 'Rodrigo')
+  await post(page, 'Too tight')
   const pin = pinBy(page, 'Rodrigo')
   await expect(pin).toBeVisible()
   await expect(pin).toHaveText('R')
@@ -251,23 +247,6 @@ test('busy page motion requests no widget frames when no pins are on the page', 
   expect((await widgetFrames(page)) - before).toBe(0)
 })
 
-test('the name is asked once', async ({ page }) => {
-  await openWithReview(page, 'basic.html')
-  await ready(page)
-  await pick(page, '[data-testid=card-coffee] h2')
-  await expect(nameField(page)).toBeVisible()
-  await post(page, 'First', 'Rodrigo')
-  await pick(page, '[data-testid=card-books] h2')
-  await expect(bodyField(page)).toBeFocused()
-  await expect(nameField(page)).toHaveCount(0)
-  await post(page, 'Second')
-  await expect(pinBy(page, 'Rodrigo')).toHaveCount(2)
-  await page.reload()
-  await ready(page)
-  await pick(page, '[data-testid=card-garden] h2')
-  await expect(nameField(page)).toHaveCount(0)
-})
-
 test('a pin hides when its element is hidden and returns when shown', async ({ page }) => {
   const project = await openWithReview(page, 'basic.html')
   await created(
@@ -306,7 +285,7 @@ test('the saved record has no typed values, sheet-hidden or ignored text', async
   })
   const form = await boxOf(page.locator('#signup'))
   await pickAt(page, form.x + form.width - 6, form.y + 6)
-  await post(page, 'Form feedback', 'Rodrigo')
+  await post(page, 'Form feedback')
   expect(bodies).toHaveLength(1)
   const sent = bodies[0] as {
     anchor: { selector: string; text: string }
@@ -330,7 +309,6 @@ test('Escape and Cancel discard the draft and post nothing', async ({ page }) =>
   })
   await pick(page, '[data-testid=card-coffee]')
   await expect(tack(page).locator('.target')).toBeVisible()
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Half written')
   await bodyField(page).press('Escape')
   await expect(composer(page)).toHaveCount(0)
@@ -360,19 +338,13 @@ test('a click outside the composer keeps it open with its text', async ({ page }
   await expect(bodyField(page)).toHaveValue('Keep me')
 })
 
-test('a click outside closes an empty new comment, but not one with a name typed', async ({
-  page,
-}) => {
+test('a click outside closes an empty new comment', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)
   await pick(page, 'h1')
   await page.locator('#counter-button').click()
   await expect(composer(page)).toHaveCount(0)
   await expect(page.locator('#counter-button')).toBeFocused()
-  await pick(page, 'h1')
-  await nameField(page).fill('Ann')
-  await page.locator('#counter-button').click()
-  await expect(composer(page)).toBeVisible()
 })
 
 test('a save refused for the address names the origin', async ({ page }) => {
@@ -384,7 +356,6 @@ test('a save refused for the address names the origin', async ({ page }) => {
       : route.continue(),
   )
   await pick(page, '[data-testid=card-books]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Blocked')
   await postButton(page).click()
   await expect(tack(page).getByRole('alert')).toHaveText(
@@ -400,14 +371,12 @@ test('a failed save shows an error, keeps the text, and a retry succeeds', async
     route.request().method() === 'POST' ? route.abort() : route.continue()
   await page.route('http://localhost:8787/v1/threads', fail)
   await pick(page, '[data-testid=card-books]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Retry me')
   await postButton(page).click()
   await expect(tack(page).getByRole('alert')).toHaveText("Couldn't save. Try again.")
   await expect(composer(page)).toBeVisible()
   await expect(bodyField(page)).toBeFocused()
   await expect(bodyField(page)).toHaveValue('Retry me')
-  await expect(nameField(page)).toHaveValue('Rodrigo')
   await expect(postButton(page)).toBeEnabled()
   await page.unroute('http://localhost:8787/v1/threads', fail)
   await postButton(page).click()
@@ -415,14 +384,11 @@ test('a failed save shows an error, keeps the text, and a retry succeeds', async
   await expect(pinBy(page, 'Rodrigo')).toBeVisible()
 })
 
-test('Post is disabled for an empty, blank or too long body and a missing name', async ({
-  page,
-}) => {
+test('Post is disabled for an empty, blank or too long body', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)
   await pick(page, '[data-testid=card-books]')
   await expect(postButton(page)).toBeDisabled()
-  await nameField(page).fill('Rodrigo')
   await expect(postButton(page)).toBeDisabled()
   await bodyField(page).fill('   \n  ')
   await expect(postButton(page)).toBeDisabled()
@@ -430,11 +396,6 @@ test('Post is disabled for an empty, blank or too long body and a missing name',
   await expect(postButton(page)).toBeDisabled()
   await bodyField(page).fill('x'.repeat(5000))
   await expect(postButton(page)).toBeEnabled()
-  await nameField(page).fill('   ')
-  await expect(postButton(page)).toBeDisabled()
-  await nameField(page).fill('n'.repeat(61))
-  await expect(postButton(page)).toBeDisabled()
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('   ')
   await bodyField(page).press('Meta+Enter')
   await bodyField(page).press('Control+Enter')
@@ -445,7 +406,6 @@ test('Cmd or Ctrl with Enter posts', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)
   await pick(page, '[data-testid=card-books]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Quick')
   await bodyField(page).press('Control+Enter')
   await expect(composer(page)).toHaveCount(0)
@@ -461,10 +421,6 @@ test('typing c in the composer types a c and the page sees no keys', async ({ pa
   await page.keyboard.type('cCc x')
   await expect(bodyField(page)).toHaveValue('cCc x')
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
-  await nameField(page).click()
-  await page.keyboard.type('ccc')
-  await expect(nameField(page)).toHaveValue('ccc')
-  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
   expect(await page.evaluate(() => (window as unknown as { __keys: string[] }).__keys)).toEqual(
     before,
   )
@@ -478,7 +434,7 @@ test('a pin stays where it was, faded, when its element is removed', async ({ pa
   await openWithReview(page, 'basic.html')
   await ready(page)
   await pick(page, BOOKS_CARD)
-  await post(page, 'Keep me', 'Ann')
+  await post(page, 'Keep me')
   await expect(threadCard(page)).toBeVisible()
   await page.keyboard.press('Escape')
   const before = await boxOf(pins(page))
@@ -497,10 +453,11 @@ test('a pin stays where it was, faded, when its element is removed', async ({ pa
 })
 
 test('a page that renders late never shows the pin away from its element', async ({ page }) => {
-  const project = await openWithReview(page, 'basic.html')
+  const ann = reviewer('Ann')
+  const project = await openWithReview(page, 'basic.html', { as: ann })
   await ready(page)
   await pick(page, BOOKS_CARD)
-  await post(page, 'Late', 'Ann')
+  await post(page, 'Late')
   await page.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
       const w = window as unknown as { __faded: boolean }
@@ -517,7 +474,7 @@ test('a page that renders late never shows the pin away from its element', async
       watch()
     })
   })
-  await openWithReview(page, 'basic.html', { project })
+  await openWithReview(page, 'basic.html', { project, as: ann })
   await expect(pinBy(page, 'Ann')).toBeVisible()
   await page.waitForTimeout(1200)
   expect(await page.evaluate(() => (window as unknown as { __faded: boolean }).__faded)).toBe(false)
@@ -546,7 +503,7 @@ test('posting still works when the element disappears after picking', async ({ p
   await pick(page, '#removable')
   await page.evaluate(() => document.getElementById('removable')?.remove())
   await expect(composer(page)).toBeVisible()
-  const thread = await post(page, 'Where did it go', 'Rodrigo')
+  const thread = await post(page, 'Where did it go')
   const list = await (await apiClient(page.request, project).get('/threads?status=all')).json()
   const saved = list.threads.find((t: { id: string }) => t.id === thread.id)
   expect(saved.anchor.selector).toContain('removable')
@@ -555,12 +512,12 @@ test('posting still works when the element disappears after picking', async ({ p
 })
 
 test('two people see each other’s pins in their own colours', async ({ page, browser }) => {
-  const project = await openWithReview(page, 'basic.html')
+  const project = await openWithReview(page, 'basic.html', { as: reviewer('Ana Lopez') })
   await ready(page)
   const second = await openAsSecondPerson(browser, project, 'basic.html')
   await ready(second.page)
   await pick(page, '[data-testid=card-coffee] h2')
-  const a = await post(page, 'From A', 'Ana Lopez')
+  const a = await post(page, 'From A')
   await expect(pinBy(second.page, 'Ana Lopez')).toHaveCount(0)
   await second.page.reload()
   const pinA = pinBy(second.page, 'Ana Lopez')
@@ -569,7 +526,7 @@ test('two people see each other’s pins in their own colours', async ({ page, b
   expect(await faceColor(pinA)).toBe(rgb(personColor(a.createdBy.id)))
 
   await pick(second.page, '[data-testid=card-books] h2')
-  const b = await post(second.page, 'From B', 'Ben')
+  const b = await post(second.page, 'From B')
   expect(b.createdBy.id).not.toBe(a.createdBy.id)
   expect(await faceColor(pinBy(second.page, 'Ben'))).toBe(rgb(personColor(b.createdBy.id)))
 
@@ -665,9 +622,9 @@ test('elements whose ids need escaping keep their pins across a reload', async (
       sent.push((r.postDataJSON() as { anchor: { selector: string } }).anchor.selector)
     }
   })
-  for (const [i, id] of ids.entries()) {
+  for (const id of ids) {
     await pick(page, `[id='${id.replace(/'/g, "\\'")}']`)
-    await post(page, `On ${id}`, i === 0 ? 'Rodrigo' : undefined)
+    await post(page, `On ${id}`)
   }
   expect(sent).toHaveLength(3)
   for (const selector of sent) expect(selector.startsWith('#')).toBe(true)
@@ -767,7 +724,7 @@ test('a failed thread list shows an error line and the widget stays usable', asy
   await ready(page)
   await expect(tack(page).getByRole('status')).toHaveText("Comments couldn't load. Try reloading.")
   await pick(page, '[data-testid=card-books]')
-  await post(page, 'Still works', 'Rodrigo')
+  await post(page, 'Still works')
   await expect(pinBy(page, 'Rodrigo')).toBeVisible()
 })
 
@@ -855,7 +812,6 @@ test('Escape and Cmd or Ctrl with Enter do nothing while composing text', async 
     if (r.method() === 'POST') posts.push(r.url())
   })
   await pick(page, '[data-testid=card-books]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('かな')
   const send = (init: {
     key: string
@@ -893,7 +849,7 @@ test('a route change with a draft open still saves the page it was picked on', a
   await pick(page, '#removable')
   await page.evaluate(() => history.pushState({}, '', '/pins-b.html'))
   await expect(composer(page)).toBeVisible()
-  const thread = (await post(page, 'Picked on A', 'Rodrigo')) as unknown as {
+  const thread = (await post(page, 'Picked on A')) as unknown as {
     pagePath: string
     pageUrl: string
   }
@@ -914,7 +870,6 @@ test('Cancel, comment mode and picking are all off while a save is in flight', a
   })
   await pick(page, '[data-testid=card-books]')
   const books = await boxOf(page.locator('[data-testid=card-books]'))
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Slow save')
   await postButton(page).click()
   await expect(postButton(page)).toHaveAttribute('aria-busy', 'true')
@@ -952,8 +907,6 @@ test('events from inside the widget never reach page listeners', async ({ page }
   })
   const seen = () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen)
   await pick(page, '[data-testid=card-books]')
-  await nameField(page).click()
-  await page.keyboard.type('Rodrigo')
   await bodyField(page).click()
   await page.keyboard.type('Hello')
   await bodyField(page).evaluate((el) =>
@@ -966,7 +919,6 @@ test('events from inside the widget never reach page listeners', async ({ page }
   await expect(composer(page)).toHaveCount(0)
   await expect(commentButton(page)).toBeFocused()
   await pick(page, '[data-testid=card-garden]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Picked again')
   await postButton(page).click()
   await expect(threadCard(page)).toBeFocused()
@@ -976,34 +928,10 @@ test('events from inside the widget never reach page listeners', async ({ page }
   expect(await seen()).toEqual([])
 })
 
-test('Enter in the name field moves to the comment field and posts nothing', async ({ page }) => {
-  await openWithReview(page, 'basic.html')
-  await ready(page)
-  const posts: string[] = []
-  page.on('request', (r) => {
-    if (r.method() === 'POST') posts.push(r.url())
-  })
-  await pick(page, '[data-testid=card-books]')
-  await expect(nameField(page)).toBeFocused()
-  await expect(nameField(page)).toHaveAttribute('placeholder', 'Your name')
-  await bodyField(page).fill('Ready to go')
-  await nameField(page).fill('Rodrigo')
-  await nameField(page).press('Enter')
-  await expect(bodyField(page)).toBeFocused()
-  await page.waitForTimeout(200)
-  expect(posts).toEqual([])
-  await expect(composer(page)).toBeVisible()
-  await bodyField(page).press('Control+Enter')
-  await expect(threadCard(page)).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(pinBy(page, 'Rodrigo')).toBeFocused()
-})
-
 test('picking again while a draft is open moves it and keeps the text', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)
   await pick(page, '[data-testid=card-books]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Moving this')
   await commentButton(page).click()
   const coffee = await boxOf(page.locator('[data-testid=card-coffee]'))
@@ -1026,13 +954,17 @@ function inside(a: Box, viewport: { width: number; height: number }) {
 }
 
 for (const id of ['middle', 'right-edge', 'bottom-edge']) {
-  test(`the composer does not cover the element: ${id}`, async ({ page }) => {
+  test(`the composer opens beside the new pin: ${id}`, async ({ page }) => {
     await openWithReview(page, 'placement.html')
     await ready(page)
     await pick(page, `#${id}`)
+    await composer(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     const card = await boxOf(composer(page))
-    const el = await boxOf(page.locator(`#${id}`))
-    expect(overlaps(card, el)).toBe(false)
+    const pin = await boxOf(tack(page).locator('.pin.draft'))
+    expect(overlaps(card, pin)).toBe(false)
+    const gap = card.x > pin.x ? card.x - (pin.x + pin.width) : pin.x - (card.x + card.width)
+    expect(gap).toBeGreaterThanOrEqual(11)
+    expect(gap).toBeLessThanOrEqual(13)
     expect(inside(card, { width: 1280, height: 800 })).toBe(true)
   })
 }
@@ -1058,7 +990,6 @@ test('a stalled save times out, shows the error and unlocks the composer', async
     posts++
   })
   await pick(page, '[data-testid=card-books]')
-  await nameField(page).fill('Rodrigo')
   await bodyField(page).fill('Stalled')
   await postButton(page).click()
   await expect(postButton(page)).toHaveAttribute('aria-busy', 'true')
@@ -1271,7 +1202,6 @@ test('Place on page moves a lost thread with a click and opens it', async ({ pag
       authorName: 'Nico',
     }),
   )
-  await page.evaluate(() => localStorage.setItem('tack:name', 'Ann'))
   await page.reload()
   await tack(page)
     .getByRole('button', { name: /^Comments/ })

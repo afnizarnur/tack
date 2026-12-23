@@ -33,6 +33,17 @@ describe('api client', () => {
     expect(headers['Content-Type']).toBeUndefined()
   })
 
+  test('sends the session only while there is one', async () => {
+    let key: string | null = null
+    const api = createApi(config, 'rev', 'dev-uuid', () => key)
+    fetchMock.mockImplementation(async () => json({ threads: [] }))
+    await api.listThreads('all')
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('X-Tack-Session-Key')
+    key = 'ts_1'
+    await api.listThreads('all')
+    expect(fetchMock.mock.calls[1][1].headers['X-Tack-Session-Key']).toBe('ts_1')
+  })
+
   test('listThreads unwraps the threads array', async () => {
     fetchMock.mockResolvedValueOnce(json({ threads: [{ id: 't1' }] }))
     await expect(make().listThreads('open')).resolves.toEqual([{ id: 't1' }])
@@ -82,7 +93,7 @@ describe('api client', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://s.dev/v1/threads/a%2Fb%20%3F')
   })
 
-  const input = { kind: 'copy', body: 'hi', authorName: 'Ada' } as never
+  const input = { kind: 'copy', body: 'hi' } as never
   const table: [
     string,
     (a: ReturnType<typeof make>) => Promise<unknown>,
@@ -91,43 +102,24 @@ describe('api client', () => {
     unknown,
   ][] = [
     ['boot', (a) => a.boot(), 'GET', '/v1/boot', undefined],
+    [
+      'startSession',
+      (a) => a.startSession({ code: 'c', secret: 's' }),
+      'POST',
+      '/v1/session',
+      { code: 'c', secret: 's' },
+    ],
+    ['endSession', (a) => a.endSession(), 'DELETE', '/v1/session', undefined],
     ['getThread', (a) => a.getThread('t1'), 'GET', '/v1/threads/t1', undefined],
     ['createThread', (a) => a.createThread(input), 'POST', '/v1/threads', input],
-    [
-      'reply',
-      (a) => a.reply('t1', 'yo', 'Ada'),
-      'POST',
-      '/v1/threads/t1/comments',
-      { body: 'yo', authorName: 'Ada' },
-    ],
+    ['reply', (a) => a.reply('t1', 'yo'), 'POST', '/v1/threads/t1/comments', { body: 'yo' }],
     ['editComment', (a) => a.editComment('c1', 'new'), 'PATCH', '/v1/comments/c1', { body: 'new' }],
     ['deleteComment', (a) => a.deleteComment('c1'), 'DELETE', '/v1/comments/c1', undefined],
     ['deleteThread', (a) => a.deleteThread('t1'), 'DELETE', '/v1/threads/t1', undefined],
-    [
-      'resolve named',
-      (a) => a.resolve('t1', 'Ada'),
-      'POST',
-      '/v1/threads/t1/resolve',
-      { authorName: 'Ada' },
-    ],
-    ['resolve anonymous', (a) => a.resolve('t1'), 'POST', '/v1/threads/t1/resolve', {}],
-    [
-      'reopen named',
-      (a) => a.reopen('t1', 'Ada'),
-      'POST',
-      '/v1/threads/t1/reopen',
-      { authorName: 'Ada' },
-    ],
-    ['reopen anonymous', (a) => a.reopen('t1'), 'POST', '/v1/threads/t1/reopen', {}],
+    ['resolve', (a) => a.resolve('t1'), 'POST', '/v1/threads/t1/resolve', {}],
+    ['reopen', (a) => a.reopen('t1'), 'POST', '/v1/threads/t1/reopen', {}],
     [
       'react on',
-      (a) => a.react('c1', '👍', true, 'Ada'),
-      'PUT',
-      '/v1/comments/c1/reactions',
-      { emoji: '👍', authorName: 'Ada' },
-    ],
-    [
-      'react on anonymous',
       (a) => a.react('c1', '👍', true),
       'PUT',
       '/v1/comments/c1/reactions',
@@ -135,7 +127,7 @@ describe('api client', () => {
     ],
     [
       'react off',
-      (a) => a.react('c1', '👍', false, 'Ada'),
+      (a) => a.react('c1', '👍', false),
       'DELETE',
       '/v1/comments/c1/reactions',
       { emoji: '👍' },

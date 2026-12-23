@@ -33,16 +33,28 @@ describe('storage', () => {
     expect(storage.deviceId()).toMatch(UUID)
   })
 
-  test('name is trimmed, cut to 60 characters and empty is not saved', async () => {
+  test('a session belongs to its project and can be removed', async () => {
     const storage = await load()
-    expect(storage.name()).toBeNull()
-    storage.setName('  Ada  ')
-    expect(storage.name()).toBe('Ada')
-    storage.setName('x'.repeat(80))
-    expect(storage.name()).toBe('x'.repeat(60))
-    storage.setName('Ada')
-    storage.setName('   ')
-    expect(storage.name()).toBe('Ada')
+    expect(storage.sessionKey('pk_1')).toBeNull()
+    storage.setSessionKey('pk_1', 'ts_1')
+    storage.setSessionKey('pk_2', 'ts_2')
+    expect(localStorage.getItem('tack:session:pk_1')).toBe('ts_1')
+    storage.setSessionKey('pk_1', null)
+    expect(storage.sessionKey('pk_1')).toBeNull()
+    expect(storage.sessionKey('pk_2')).toBe('ts_2')
+  })
+
+  test('hears about this project changing in another tab', async () => {
+    const storage = await load()
+    const run = vi.fn()
+    const stop = storage.onSessionChange('pk_1', run)
+    window.dispatchEvent(new StorageEvent('storage', { key: 'tack:session:pk_2' }))
+    expect(run).not.toHaveBeenCalled()
+    window.dispatchEvent(new StorageEvent('storage', { key: 'tack:session:pk_1' }))
+    expect(run).toHaveBeenCalledTimes(1)
+    stop()
+    window.dispatchEvent(new StorageEvent('storage', { key: 'tack:session:pk_1' }))
+    expect(run).toHaveBeenCalledTimes(1)
   })
 
   test('a review code is cleared for its key only', async () => {
@@ -52,12 +64,6 @@ describe('storage', () => {
     storage.clearReviewCode('pk_1')
     expect(localStorage.getItem('tack:review:pk_1')).toBeNull()
     expect(localStorage.getItem('tack:review:pk_2')).toBe('def')
-  })
-
-  test('a name is cut by code points, never splitting an emoji', async () => {
-    const storage = await load()
-    storage.setName(`${'a'.repeat(59)}😀😀`)
-    expect(storage.name()).toBe(`${'a'.repeat(59)}😀`)
   })
 
   test('seen records thread activity per key', async () => {
@@ -91,9 +97,10 @@ describe('storage', () => {
     const id = storage.deviceId()
     expect(id).toMatch(UUID)
     expect(storage.deviceId()).toBe(id)
-    expect(storage.name()).toBeNull()
-    storage.setName(' Bo ')
-    expect(storage.name()).toBe('Bo')
+    storage.setSessionKey('pk_1', 'ts_1')
+    expect(storage.sessionKey('pk_1')).toBe('ts_1')
+    storage.setSessionKey('pk_1', null)
+    expect(storage.sessionKey('pk_1')).toBeNull()
     expect(() => storage.clearReviewCode('pk_1')).not.toThrow()
     expect(storage.seen('pk_1')).toEqual({})
     storage.markSeen('pk_1', 't1', 9)

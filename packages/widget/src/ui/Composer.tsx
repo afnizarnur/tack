@@ -1,15 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
-import { initials, personIndex } from '../people'
+import { Avatar } from '../people'
 import { cardOrigin, placeCard } from '../place'
-import { type Draft, type State, validBody, validName } from '../state'
+import { BLOCKED, type Draft, type State, validBody } from '../state'
 import { touchActive } from '../touch'
 import { pinPoint } from '../track'
+import { canFocus } from './focus'
 import { KeyHint, sendKeys } from './Keys'
 import { LABEL_ROOM } from './metrics'
 import { labelText, targetAt, useTapPicking } from './Picker'
 import { pinTransform } from './Pins'
+import { SignInButton, SignInError } from './SignIn'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 
 function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null } {
@@ -22,10 +24,8 @@ function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null }
   return { x: draft.x, y: draft.y, rect: null }
 }
 
-function place(card: HTMLElement, point: { x: number; y: number; rect: DOMRect | null }) {
-  const element = point.rect ?? { left: point.x, top: point.y, width: 0, height: 0 }
+function place(card: HTMLElement, point: { x: number; y: number }) {
   const placement = placeCard(
-    element,
     point,
     { width: card.offsetWidth, height: card.offsetHeight },
     { width: innerWidth, height: innerHeight },
@@ -42,31 +42,33 @@ function composing(event: KeyboardEvent): boolean {
 }
 
 export function Composer({ state, draft }: { state: State; draft: Draft }) {
-  const { body, name: nameText } = state.composerText.value
+  const { body } = state.composerText.value
   const cardRef = useRef<HTMLDivElement>(null)
-  const nameRef = useRef<HTMLInputElement>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
-  const askName = state.name.value === null
+  const writable = state.canWrite.value
   const saving = state.saving.value
-  const authorName = askName ? nameText : (state.name.value ?? '')
-  const canPost = !saving && validBody(body) && validName(authorName)
+  const canPost = writable && !saving && validBody(body)
   const point = livePoint(draft)
   const me = state.me.value
   const sheet = isSheet(innerWidth)
   const touch = touchActive.value
-  const empty = body.trim() === '' && nameText.trim() === ''
+  const empty = body.trim() === ''
   const layerRef = useRef<HTMLDivElement>(null)
   const [, setScrolled] = useState(0)
 
-  const opened = useRef(false)
-
   useLayoutEffect(() => {
     raiseHost()
-    const first = opened.current ? bodyRef.current : (nameRef.current ?? bodyRef.current)
-    opened.current = true
-    first?.focus({ preventScroll: true })
+    bodyRef.current?.focus({ preventScroll: true })
     if (sheet && revealAboveSheet(draft.el, cardRef.current)) setScrolled((n) => n + 1)
   }, [draft])
+
+  const wasWritable = useRef(writable)
+  useLayoutEffect(() => {
+    if (writable && !wasWritable.current && canFocus(bodyRef.current)) {
+      bodyRef.current?.focus({ preventScroll: true })
+    }
+    wasWritable.current = writable
+  }, [writable])
 
   useLayoutEffect(() => {
     const card = cardRef.current
@@ -91,8 +93,9 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   )
 
   async function submit() {
+    if (!me) cardRef.current?.querySelector<HTMLElement>('.google')?.focus({ preventScroll: true })
     if (!canPost) return
-    const ok = await state.submitDraft(body, authorName)
+    const ok = await state.submitDraft(body)
     if (!ok && state.draft.value === draft) bodyRef.current?.focus({ preventScroll: true })
   }
 
@@ -104,9 +107,6 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
     } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
       submit()
-    } else if (event.key === 'Enter' && event.target === nameRef.current) {
-      event.preventDefault()
-      bodyRef.current?.focus({ preventScroll: true })
     }
   }
 
@@ -140,9 +140,15 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         aria-hidden="true"
       >
         <span class="bubble">
-          <span class="avatar" data-size="28" data-color={me ? personIndex(me.id) : undefined}>
-            {initials(authorName)}
-          </span>
+          {me ? (
+            <Avatar person={me} size={28} />
+          ) : (
+            <span class="avatar" data-size="28">
+              <svg class="plus" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 3.75v8.5M3.75 8h8.5" />
+              </svg>
+            </span>
+          )}
         </span>
       </span>
       <div
@@ -159,29 +165,6 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             submit()
           }}
         >
-          {askName && (
-            <div class="composer-name">
-              <label class="field-label" for="tack-composer-name">
-                Your name
-              </label>
-              <input
-                ref={nameRef}
-                id="tack-composer-name"
-                class="field"
-                type="text"
-                dir="auto"
-                aria-label="Your name"
-                aria-describedby="tack-composer-name-help"
-                placeholder="Your name"
-                autocomplete="name"
-                value={nameText}
-                onInput={(event) => state.setComposerText({ name: event.currentTarget.value })}
-              />
-              <p class="help" id="tack-composer-name-help">
-                Shown with your comments. You can change it in the comments list.
-              </p>
-            </div>
-          )}
           <textarea
             ref={bodyRef}
             class="field body"
@@ -198,8 +181,10 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
               {state.saveError.value}
             </p>
           )}
+          {me?.isBlocked && !state.saveError.value && <p class="composer-error">{BLOCKED}</p>}
+          {!me && <SignInError state={state} />}
           <div class="actions">
-            {!touch && <KeyHint keys={sendKeys()} text="to post" />}
+            {!touch && writable && <KeyHint keys={sendKeys()} text="to post" />}
             <button
               type="button"
               class="text"
@@ -208,9 +193,12 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             >
               Cancel
             </button>
-            <button type="submit" class="primary" disabled={!canPost} aria-busy={saving}>
-              Post
-            </button>
+            {!me && <SignInButton state={state} />}
+            {writable && (
+              <button type="submit" class="primary" disabled={!canPost} aria-busy={saving}>
+                Post
+              </button>
+            )}
           </div>
         </form>
       </div>

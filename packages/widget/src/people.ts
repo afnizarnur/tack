@@ -1,4 +1,5 @@
 import { h } from 'preact'
+import { useState } from 'preact/hooks'
 
 export const PERSON_COLORS = [
   '#2563EB',
@@ -11,7 +12,7 @@ export const PERSON_COLORS = [
   '#4F46E5',
 ] as const
 
-type PersonLike = { id: string; name: string; isAgent?: boolean }
+type PersonLike = { id: string; name: string; isAgent?: boolean; picture?: string | null }
 
 export function personIndex(id: string): number {
   let hash = 0x811c9dc5
@@ -59,6 +60,20 @@ function Spark() {
   )
 }
 
+function Photo({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+  return h('img', {
+    class: 'photo',
+    alt: '',
+    // Safari starts loading as soon as src is set, so the policy has to come first.
+    referrerpolicy: 'no-referrer',
+    src,
+    draggable: false,
+    onError: () => setFailed(true),
+  })
+}
+
 export function Avatar({
   person,
   size = 20,
@@ -78,6 +93,7 @@ export function Avatar({
       'aria-hidden': 'true',
     },
     agent ? h(Spark, null) : initials(person.name),
+    !agent && person.picture ? h(Photo, { key: person.picture, src: person.picture }) : null,
   )
 }
 

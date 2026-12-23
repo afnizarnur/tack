@@ -1,5 +1,3 @@
-import { clipCodePoints } from './sanitize'
-
 const memory = new Map<string, string>()
 
 const DEVICE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
@@ -47,13 +45,23 @@ export function deviceId(): string {
   return id
 }
 
-export function name(): string | null {
-  return read('tack:name')
+const sessionName = (projectKey: string) => `tack:session:${projectKey}`
+
+export function sessionKey(projectKey: string): string | null {
+  return read(sessionName(projectKey))
 }
 
-export function setName(value: string): void {
-  const trimmed = clipCodePoints(value.trim(), 60).trim()
-  if (trimmed) write('tack:name', trimmed)
+export function setSessionKey(projectKey: string, value: string | null): void {
+  if (value === null) remove(sessionName(projectKey))
+  else write(sessionName(projectKey), value)
+}
+
+export function onSessionChange(projectKey: string, run: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === sessionName(projectKey) || event.key === null) run()
+  }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
 }
 
 export function clearReviewCode(key: string): void {

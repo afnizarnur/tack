@@ -13,8 +13,8 @@ import { excerpt, safeHref } from '../thread'
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
 import { isUnread } from '../unread'
+import { AccountRow } from './AccountRow'
 import { CloseButton } from './CloseButton'
-import { NameRow } from './NameRow'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
 import { useSheetViewport } from './sheet'
@@ -569,7 +569,7 @@ export function Sidebar({
           <div class="list-scroll" ref={scrollRef} data-tack-scroll>
             {body}
           </div>
-          {state.name.value !== null && <NameRow state={state} name={state.name.value} />}
+          <AccountRow state={state} />
         </>
       )}
     </div>

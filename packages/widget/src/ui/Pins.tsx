@@ -82,6 +82,7 @@ export function Pins({
   const seen = state.seenMap.value
   const myId = state.me.value?.id ?? null
   const openId = state.openThreadId.value
+  const movable = state.canWrite.value
   const passive = state.mode.value === 'comment'
   return (
     <div class={passive ? 'pins passive' : 'pins'}>
@@ -105,7 +106,7 @@ export function Pins({
             aria-expanded={active}
             aria-label={pinLabel(first, cluster.ids.length, unread, lost)}
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
-            {...(single ? drag.bind(first.id, cluster) : {})}
+            {...(single && movable ? drag.bind(first.id, cluster) : {})}
             onClick={() => {
               if (resolved && state.listOpen.value && isSheet(innerWidth)) {
                 if (single) state.openFromList(first.id, 'sheet')

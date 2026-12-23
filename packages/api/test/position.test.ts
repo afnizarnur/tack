@@ -1,13 +1,16 @@
-import type { Anchor, ThreadDetail, ThreadSummary } from '@tack/shared'
+import { env } from 'cloudflare:workers'
+import { type Anchor, NewThreadInput, type ThreadDetail, type ThreadSummary } from '@tack/shared'
 import { describe, expect, it } from 'vitest'
-import { call, headersFor, seedProject, validInput } from './helpers'
+import { getProjectById } from '../src/services/projects'
+import { createThread } from '../src/services/threads'
+import { call, seedProject, signIn, validInput } from './helpers'
 
 const ORIGIN = 'https://proto.pages.dev'
 
 async function setup() {
   const project = await seedProject({ allowedOrigins: [ORIGIN] })
-  const mine = headersFor(project)
-  const other = headersFor(project)
+  const mine = (await signIn(project)).headers
+  const other = (await signIn(project, { name: 'Nico' })).headers
   const send = (method: string, path: string, body?: unknown, h = mine) =>
     call(path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) })
   const created = await send('POST', '/v1/threads', validInput())
@@ -43,7 +46,7 @@ const refresh = (overrides: Record<string, unknown> = {}) => ({
 })
 
 describe('moving a pin', () => {
-  it('lets anyone with the review link move it, without counting as activity', async () => {
+  it('lets anyone signed in move it, without counting as activity', async () => {
     const { thread, read, position } = await setup()
     const res = await position(move())
     expect(res.status).toBe(200)
@@ -102,7 +105,7 @@ describe('refreshing a spot', () => {
 
 it('answers 404 for a thread that is unknown, deleted or in another project', async () => {
   const { thread, mine, send, position } = await setup()
-  const stranger = headersFor(await seedProject({ allowedOrigins: [ORIGIN] }))
+  const stranger = (await signIn(await seedProject({ allowedOrigins: [ORIGIN] }))).headers
   for (const body of [move(), refresh()]) {
     expect((await position(body, mine, crypto.randomUUID())).status).toBe(404)
     expect((await position(body, stranger)).status).toBe(404)
@@ -120,12 +123,12 @@ describe('comment previews in the list', () => {
     const only = await list()
     expect(only.firstComment).toMatchObject({
       body: 'Needs work',
-      author: { name: 'Rodrigo', isAgent: false },
+      author: { name: 'Rodrigo', isAgent: false, picture: null, signedIn: true },
     })
     expect(only.latestComment).toEqual(only.firstComment)
 
     const reply = (body: string) =>
-      send('POST', `/v1/threads/${thread.id}/comments`, { body, authorName: 'Nico' }, other)
+      send('POST', `/v1/threads/${thread.id}/comments`, { body }, other)
     await reply('two')
     const third = await (await reply('three')).json<{ id: string }>()
     expect(await list()).toMatchObject({
@@ -137,10 +140,18 @@ describe('comment previews in the list', () => {
   })
 
   it('works for more threads than one query can bind', async () => {
-    const { mine, send } = await setup()
+    const { project, mine } = await setup()
+    const row = await getProjectById(env, project.id)
+    if (!row) throw new Error('no project')
+    const nico = {
+      kind: 'user',
+      userId: 'u1',
+      name: 'Nico',
+      picture: null,
+      isOwner: false,
+    } as const
     for (let i = 0; i < 104; i++) {
-      const h = { ...mine, 'CF-Connecting-IP': crypto.randomUUID() }
-      await send('POST', '/v1/threads', validInput({ body: `n${i}` }), h)
+      await createThread(env, row, nico, NewThreadInput.parse(validInput({ body: `n${i}` })))
     }
     const res = await call('/v1/threads?limit=500', { headers: mine })
     const { threads } = await res.json<{ threads: ThreadSummary[] }>()

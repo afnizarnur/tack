@@ -1,9 +1,10 @@
-import { batch, signal } from '@preact/signals'
+import { batch, computed, signal } from '@preact/signals'
 import type {
   Anchor,
   Comment,
   CommentPreview,
   ElementRecord,
+  Me,
   MoveThreadInput,
   NewThreadInput,
   ReactionEmoji,
@@ -12,7 +13,7 @@ import type {
   ThreadSummary,
 } from '@tack/shared'
 import { anchorTarget, buildAnchor } from './anchor/build'
-import { ApiError, type BootResponse, type createApi, LIST_LIMIT } from './api'
+import { ApiError, type BootResponse, type createApi, LIST_LIMIT, type SignInSetup } from './api'
 import {
   afterEditSaved,
   afterReplySent,
@@ -25,9 +26,10 @@ import {
 } from './drafts'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
+import { cancelSignIn, openSignIn, type SignInFailure } from './sign-in'
 import { spotAt } from './spot'
 import { stateKey } from './state-key'
-import { markSeen, pruneSeen, seen as readSeen, setName } from './storage'
+import { markSeen, pruneSeen, seen as readSeen, sessionKey, setSessionKey } from './storage'
 import { mergeThreads, pathOf, report, safe } from './sync'
 import { mergeReaction, toggleReaction } from './thread'
 
@@ -44,9 +46,9 @@ export type Draft = {
   theme: NewThreadInput['theme']
 }
 
-type ComposerText = { body: string; name: string }
+type ComposerText = { body: string }
 
-const EMPTY_COMPOSER: ComposerText = { body: '', name: '' }
+const EMPTY_COMPOSER: ComposerText = { body: '' }
 
 export type FocusRequest =
   | { kind: 'launcher' }
@@ -70,24 +72,37 @@ export type ThreadApi = Pick<
   | 'resolve'
   | 'reopen'
   | 'react'
-  | 'rename'
+  | 'boot'
+  | 'startSession'
+  | 'endSession'
   | 'move'
   | 'refreshSpot'
 >
 
 const SAVE_ERROR = "Couldn't save. Try again."
+export const BLOCKED = "You can't comment on this project."
+const SIGN_IN_ENDED = 'Your sign-in ended. Sign in again to post.'
+const SIGN_IN_ERROR = "Couldn't sign in. Try again."
+const SIGN_IN_FAILURES: Record<SignInFailure, string | null> = {
+  blocked: 'Your browser blocked the sign-in window. Allow pop-ups for this page and try again.',
+  insecure: 'Sign-in needs a secure (https) address.',
+  failed: SIGN_IN_ERROR,
+  cancelled: null,
+  replaced: null,
+}
 const LOAD_ERROR = "Couldn't load this thread. Try again."
 const TOO_LARGE = 'This element is too large to comment on. Try a smaller one inside it.'
 export const DELETED_NOTICE = 'That comment was deleted.'
 export const NOTICE_MS = 6000
 const MAX_REQUEST = 60000
 const MAX_BODY = 5000
-const MAX_NAME = 60
 const MAX_URL = 2000
 const MAX_USER_AGENT = 512
 
 export function saveErrorText(error: unknown): string {
   if (!(error instanceof ApiError)) return SAVE_ERROR
+  if (error.code === 'sign_in_required') return SIGN_IN_ENDED
+  if (error.code === 'blocked') return BLOCKED
   const refusedOrigin = error.status === 403 && error.code === 'origin_not_allowed'
   const badInput = error.status === 400 && error.code === 'invalid_input'
   const web = location.protocol === 'http:' || location.protocol === 'https:'
@@ -109,11 +124,6 @@ export function currentPath(): string {
 export function validBody(body: string): boolean {
   const length = body.trim().length
   return length >= 1 && length <= MAX_BODY
-}
-
-export function validName(name: string): boolean {
-  const length = name.trim().length
-  return length >= 1 && length <= MAX_NAME
 }
 
 function withoutPlainHash(href: string): string {
@@ -152,16 +162,6 @@ export function toSummary({
     firstComment: previewOf(comments[0]),
     latestComment: previewOf(comments[comments.length - 1]),
   }
-}
-
-function withPersonName<T>(value: T, id: string, name: string): T {
-  if (Array.isArray(value)) return value.map((v) => withPersonName(v, id, name)) as T
-  if (value === null || typeof value !== 'object') return value
-  const next = Object.fromEntries(
-    Object.entries(value).map(([key, v]) => [key, withPersonName(v, id, name)]),
-  )
-  if (next.id === id && 'name' in next) next.name = name
-  return next as T
 }
 
 function sameIds(a: string[], b: string[]): boolean {
@@ -228,8 +228,11 @@ export function createState() {
   const drafts = signal<Drafts>({})
   const threadBusy = signal(false)
   const threadError = signal<string | null>(null)
-  const name = signal<string | null>(null)
-  const me = signal<BootResponse['author']>(null)
+  const me = signal<Me | null>(null)
+  const canWrite = computed(() => me.value !== null && !me.value.isBlocked)
+  const signIn = signal<SignInSetup>('ready')
+  const signingIn = signal(false)
+  const signInError = signal<string | null>(null)
   const saving = signal(false)
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
@@ -249,6 +252,9 @@ export function createState() {
   let api: ThreadApi | null = null
   let deployVersion: string | null = null
   let projectKey = ''
+  let apiBase = ''
+  let signInTurn = 0
+  let shownKey: string | null = null
   let generation = 0
   const reacting = new Set<string>()
   let clock = 0
@@ -343,16 +349,95 @@ export function createState() {
     seen(thread.id, thread.lastActivityAt)
   }
 
-  function setIdentity(person: { id: string; name: string }) {
-    setName(person.name)
-    name.value = person.name
-    me.value = { id: person.id, name: person.name }
+  function applyBoot(res: BootResponse, askedWith: string | null) {
+    signIn.value = res.signIn
+    if (sessionKey(projectKey) !== askedWith) return
+    me.value = res.me ?? null
+    shownKey = me.value ? askedWith : null
+    if (!me.value && askedWith) setSessionKey(projectKey, null)
   }
 
-  function rememberName(authorName: string | null | undefined) {
-    if (stopped || !authorName || name.value !== null) return
-    setName(authorName)
-    name.value = authorName.trim()
+  const samePerson = () => sessionKey(projectKey) === shownKey
+
+  function mayWrite(): boolean {
+    if (samePerson()) return canWrite.value
+    reloadMe().catch(report)
+    return false
+  }
+
+  async function reloadMe(): Promise<void> {
+    if (!api || stopped) return
+    const askedWith = sessionKey(projectKey)
+    if (askedWith !== shownKey) me.value = null
+    try {
+      const res = await api.boot()
+      if (!stopped) applyBoot(res, askedWith)
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
+    }
+  }
+
+  function noteAccess(error: unknown) {
+    if (!(error instanceof ApiError) || error.status !== 403) return
+    if (error.code === 'sign_in_required') reloadMe().catch(report)
+    else if (error.code === 'blocked' && me.value) me.value = { ...me.value, isBlocked: true }
+  }
+
+  async function showAsMe(): Promise<void> {
+    listDetails.value = {}
+    try {
+      await refresh()
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
+    }
+    if (!stopped) refetchShown(true)
+  }
+
+  async function startSignIn(): Promise<boolean> {
+    const client = api
+    if (!client || stopped) return false
+    const turn = ++signInTurn
+    signInError.value = null
+    signingIn.value = true
+    const fail = (text: string | null) => {
+      if (stopped || turn !== signInTurn) return false
+      signingIn.value = false
+      signInError.value = text
+      return false
+    }
+    const result = await openSignIn({ apiBase, projectKey })
+    if (!result.ok) return fail(SIGN_IN_FAILURES[result.reason])
+    try {
+      const { code, secret } = result
+      const started = await client.startSession({ code, secret })
+      if (stopped) return false
+      batch(() => {
+        setSessionKey(projectKey, started.sessionKey)
+        me.value = started.me
+        shownKey = started.sessionKey
+        threadError.value = null
+        saveError.value = null
+        if (turn === signInTurn) signingIn.value = false
+      })
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
+      return fail(SIGN_IN_ERROR)
+    }
+    await showAsMe()
+    return true
+  }
+
+  async function signOut(): Promise<void> {
+    const ended = api?.endSession()
+    setSessionKey(projectKey, null)
+    shownKey = null
+    me.value = null
+    try {
+      await ended
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
+    }
+    if (!stopped) await showAsMe()
   }
 
   function reset(focusId: string | null) {
@@ -510,6 +595,7 @@ export function createState() {
   }
 
   async function recover(error: unknown, id: string, gen: number) {
+    noteAccess(error)
     if (!api || (!isMissing(error) && !isRace(error))) {
       threadError.value = saveErrorText(error)
       return
@@ -535,7 +621,7 @@ export function createState() {
     apply: (result: T, id: string, current: boolean) => void,
   ): Promise<boolean> {
     const id = openThreadId.value
-    if (!id || !api || threadBusy.value) return false
+    if (!id || !api || threadBusy.value || !mayWrite()) return false
     const gen = generation
     threadBusy.value = true
     threadError.value = null
@@ -548,7 +634,10 @@ export function createState() {
     } catch (e) {
       if (stopped) return false
       if (gen === generation) await recover(e, id, gen).catch(report)
-      else if (!isRace(e)) notice(isMissing(e) ? DELETED_NOTICE : saveErrorText(e))
+      else if (!isRace(e)) {
+        noteAccess(e)
+        notice(isMissing(e) ? DELETED_NOTICE : saveErrorText(e))
+      }
       return false
     } finally {
       end(id)
@@ -563,7 +652,7 @@ export function createState() {
 
   async function movePin(id: string, el: Element | null, x: number, y: number): Promise<boolean> {
     const before = threads.value.find((t) => t.id === id)
-    if (!before || !api || stopped) return false
+    if (!before || !api || stopped || !mayWrite()) return false
     const target = el && anchorTarget(el)
     const anchor = target
       ? buildAnchor(target, x, y)
@@ -604,6 +693,7 @@ export function createState() {
         notice(DELETED_NOTICE)
         return false
       }
+      noteAccess(e)
       const { anchor: old, element, pageUrl, pagePath } = before
       patchSummary(id, () => ({ anchor: old, element, pageUrl, pagePath }))
       notice(saveErrorText(e))
@@ -642,6 +732,75 @@ export function createState() {
     }))
   }
 
+  async function refresh(): Promise<void> {
+    const client = api
+    if (!client || stopped) return
+    if (!samePerson() || me.value?.isBlocked) await reloadMe()
+    if (stopped) return
+    const started = ++clock
+    const newer = newerThan(started)
+    const list = await client.listThreads('all')
+    if (stopped) return
+    const capped = list.length >= LIST_LIMIT
+    const before = threads.value
+    const next = mergeThreads(before, list, newer, capped)
+    const live = new Set(next.map((t) => t.id))
+    const previous = new Map(before.map((t) => [t.id, t]))
+    const changed = next
+      .filter((t) => {
+        const old = previous.get(t.id)
+        return !!old && summaryKey(old) !== summaryKey(t)
+      })
+      .map((t) => t.id)
+    const gone = new Set(before.filter((t) => !live.has(t.id)).map((t) => t.id))
+    let nextDrafts = drafts.value
+    for (const id of Object.keys(nextDrafts)) {
+      if (gone.has(id) || (!capped && !live.has(id))) nextDrafts = withoutThread(nextDrafts, id)
+    }
+    const cluster = openCluster.value?.filter((id) => live.has(id)) ?? null
+    const nextDetails = Object.fromEntries(
+      Object.entries(listDetails.value).filter(([id]) => live.has(id)),
+    )
+    const openId = openThreadId.value
+    const openGone = !!openId && gone.has(openId)
+    const lostDraft = openGone && hasDraft(drafts.value[openId])
+    const detailsKept = Object.keys(nextDetails).length === Object.keys(listDetails.value).length
+    batch(() => {
+      threads.value = next
+      drafts.value = nextDrafts
+      if (!detailsKept) listDetails.value = nextDetails
+      if (openCluster.value) openCluster.value = cluster?.length ? cluster : null
+      if (!capped) keepSeen(live)
+    })
+    for (const id of gone) staleIds.delete(id)
+    for (const id of changed) if (nextDetails[id]) staleIds.add(id)
+    if (openGone) {
+      closeGone(lostDraft)
+      return
+    }
+    if (!openId) {
+      refetchShown(false)
+      return
+    }
+    if (newer(openId)) return
+    const gen = generation
+    const draftBefore = hasDraft(drafts.value[openId])
+    let thread: ThreadDetail
+    try {
+      thread = await fetchThread(client, openId)
+    } catch (e) {
+      if (stopped) return
+      if (!isMissing(e)) throw e
+      const current = gen === generation && openThreadId.value === openId
+      const lost = current && (draftBefore || hasDraft(drafts.value[openId]))
+      removeThread(openId)
+      if (current) closeGone(lost)
+      return
+    }
+    if (stopped || gen !== generation || openThreadId.value !== openId || newer(openId)) return
+    show(thread)
+  }
+
   return {
     mode,
     listOpen,
@@ -655,8 +814,15 @@ export function createState() {
     },
     threads,
     openThreadId,
-    name,
     me,
+    canWrite,
+    signIn,
+    signingIn,
+    signInError,
+    startSignIn,
+    signOut,
+    reloadMe,
+    applyBoot,
     saving,
     saveError,
     focusRequest,
@@ -684,8 +850,9 @@ export function createState() {
     },
     threadBusy,
     threadError,
-    attach(client: ThreadApi, version: string | null, key = '') {
+    attach(client: ThreadApi, version: string | null, key = '', base = '') {
       api = client
+      apiBase = base
       deployVersion = version
       projectKey = key
       seenMap.value = key ? readSeen(key) : {}
@@ -782,8 +949,7 @@ export function createState() {
     },
     pageClicked() {
       if (mode.value === 'comment') return
-      const { body, name: typedName } = composerText.value
-      if (draft.value && !saving.value && body.trim() === '' && typedName.trim() === '') {
+      if (draft.value && !saving.value && composerText.value.body.trim() === '') {
         draft.value = null
         saveError.value = null
       }
@@ -792,72 +958,7 @@ export function createState() {
     pruneSeen() {
       keepSeen(new Set(threads.value.map((t) => t.id)))
     },
-    async refresh(): Promise<void> {
-      const client = api
-      if (!client || stopped) return
-      const started = ++clock
-      const newer = newerThan(started)
-      const list = await client.listThreads('all')
-      if (stopped) return
-      const capped = list.length >= LIST_LIMIT
-      const before = threads.value
-      const next = mergeThreads(before, list, newer, capped)
-      const live = new Set(next.map((t) => t.id))
-      const previous = new Map(before.map((t) => [t.id, t]))
-      const changed = next
-        .filter((t) => {
-          const old = previous.get(t.id)
-          return !!old && summaryKey(old) !== summaryKey(t)
-        })
-        .map((t) => t.id)
-      const gone = new Set(before.filter((t) => !live.has(t.id)).map((t) => t.id))
-      let nextDrafts = drafts.value
-      for (const id of Object.keys(nextDrafts)) {
-        if (gone.has(id) || (!capped && !live.has(id))) nextDrafts = withoutThread(nextDrafts, id)
-      }
-      const cluster = openCluster.value?.filter((id) => live.has(id)) ?? null
-      const nextDetails = Object.fromEntries(
-        Object.entries(listDetails.value).filter(([id]) => live.has(id)),
-      )
-      const openId = openThreadId.value
-      const openGone = !!openId && gone.has(openId)
-      const lostDraft = openGone && hasDraft(drafts.value[openId])
-      const detailsKept = Object.keys(nextDetails).length === Object.keys(listDetails.value).length
-      batch(() => {
-        threads.value = next
-        drafts.value = nextDrafts
-        if (!detailsKept) listDetails.value = nextDetails
-        if (openCluster.value) openCluster.value = cluster?.length ? cluster : null
-        if (!capped) keepSeen(live)
-      })
-      for (const id of gone) staleIds.delete(id)
-      for (const id of changed) if (nextDetails[id]) staleIds.add(id)
-      if (openGone) {
-        closeGone(lostDraft)
-        return
-      }
-      if (!openId) {
-        refetchShown(false)
-        return
-      }
-      if (newer(openId)) return
-      const gen = generation
-      const draftBefore = hasDraft(drafts.value[openId])
-      let thread: ThreadDetail
-      try {
-        thread = await fetchThread(client, openId)
-      } catch (e) {
-        if (stopped) return
-        if (!isMissing(e)) throw e
-        const current = gen === generation && openThreadId.value === openId
-        const lost = current && (draftBefore || hasDraft(drafts.value[openId]))
-        removeThread(openId)
-        if (current) closeGone(lost)
-        return
-      }
-      if (stopped || gen !== generation || openThreadId.value !== openId || newer(openId)) return
-      show(thread)
-    },
+    refresh,
     routeChanged() {
       path.value = currentPath()
       currentState.value = stateKey(location.href)
@@ -865,6 +966,7 @@ export function createState() {
     },
     stop() {
       stopped = true
+      cancelSignIn()
       api = null
       clearTimeout(noticeTimer)
       noticeTimer = undefined
@@ -937,14 +1039,12 @@ export function createState() {
       if (openCluster.value && sameIds(openCluster.value, ids)) close()
       else openList(ids)
     },
-    reply(body: string, authorName: string) {
-      if (!validBody(body) || !validName(authorName)) return Promise.resolve(false)
+    reply(body: string) {
+      if (!validBody(body)) return Promise.resolve(false)
       return act(
-        (client, id) => client.reply(id, body.trim(), authorName.trim()),
+        (client, id) => client.reply(id, body.trim()),
         (comment, id, current) => {
-          rememberName(authorName)
           drafts.value = afterReplySent(drafts.value, id, body)
-          if (comment.mine) me.value = { id: comment.author.id, name: comment.author.name }
           patchSummary(id, (t) => ({
             commentCount: t.commentCount + 1,
             lastActivityAt: comment.createdAt,
@@ -1046,51 +1146,41 @@ export function createState() {
         },
       )
     },
-    resolve(authorName: string | null) {
+    resolve() {
       return act(
-        (client, id) => client.resolve(id, authorName?.trim() || undefined),
+        (client, id) => client.resolve(id),
         (thread, _id, current) => {
-          rememberName(authorName)
-          if (thread.resolvedBy)
-            me.value ??= { id: thread.resolvedBy.id, name: thread.resolvedBy.name }
           upsertSummary(thread)
           seen(thread.id, thread.lastActivityAt)
           if (current) reset(thread.id)
         },
       )
     },
-    reopen(authorName: string | null) {
+    reopen() {
       return act(
-        (client, id) => client.reopen(id, authorName?.trim() || undefined),
+        (client, id) => client.reopen(id),
         (thread, _id, current) => {
-          rememberName(authorName)
           if (current) show(thread)
           else upsertSummary(thread)
         },
       )
     },
-    async react(
-      commentId: string,
-      emoji: ReactionEmoji,
-      authorName: string | null,
-    ): Promise<boolean> {
+    async react(commentId: string, emoji: ReactionEmoji): Promise<boolean> {
       const id = openThreadId.value
       const comment = openDetail.value?.comments.find((c) => c.id === commentId)
       const key = `${commentId} ${emoji}`
-      if (!api || !id || !comment || reacting.has(key)) return false
+      const person = me.value
+      if (!api || !id || !comment || !person || reacting.has(key) || !mayWrite()) return false
       const before = comment.reactions
       const on = !before.find((r) => r.emoji === emoji)?.mine
-      const label = authorName?.trim() || name.value || me.value?.name || ''
-      if (on && !label) return false
       const gen = generation
       reacting.add(key)
       begin(id)
       threadError.value = null
-      setReactions(id, commentId, (list) => toggleReaction(list, emoji, on, label))
+      setReactions(id, commentId, (list) => toggleReaction(list, emoji, on, person.name))
       try {
-        const result = await api.react(commentId, emoji, on, on ? label : undefined)
+        const result = await api.react(commentId, emoji, on)
         if (stopped) return false
-        rememberName(authorName)
         if (gen === generation) {
           setReactions(id, commentId, (list) => mergeReaction(list, result.reactions, emoji))
           const thread = openDetail.value
@@ -1110,7 +1200,7 @@ export function createState() {
     },
     async refreshSpot(id: string, spot: Spot): Promise<void> {
       const anchor = threads.value.find((t) => t.id === id)?.anchor
-      if (!api || !anchor || stopped) return
+      if (!api || !anchor || stopped || !canWrite.value || !samePerson()) return
       const { selector, offsetX, offsetY } = anchor
       try {
         await api.refreshSpot(id, { spot, was: { selector, offsetX, offsetY } })
@@ -1121,28 +1211,9 @@ export function createState() {
       if (stopped) return
       patchSummary(id, (t) => (t.anchor === anchor ? { anchor: { ...anchor, spot } } : {}))
     },
-    async rename(newName: string): Promise<string | null> {
-      if (!api || !validName(newName)) return SAVE_ERROR
-      try {
-        const person = await api.rename(newName.trim())
-        if (stopped) return null
-        batch(() => {
-          setIdentity(person)
-          for (const t of threads.value) touch(t.id)
-          threads.value = withPersonName(threads.value, person.id, person.name)
-          openDetail.value = withPersonName(openDetail.value, person.id, person.name)
-          listDetails.value = withPersonName(listDetails.value, person.id, person.name)
-        })
-        return null
-      } catch (e) {
-        return saveErrorText(e)
-      }
-    },
-    async submitDraft(body: string, authorName: string): Promise<boolean> {
+    async submitDraft(body: string): Promise<boolean> {
       const current = draft.value
-      if (!current || !api || saving.value || !validBody(body) || !validName(authorName)) {
-        return false
-      }
+      if (!current || !api || saving.value || !validBody(body) || !mayWrite()) return false
       const input: NewThreadInput = {
         pageUrl: current.pageUrl,
         anchor: current.anchor,
@@ -1153,7 +1224,6 @@ export function createState() {
         ...(deployVersion ? { deployVersion } : {}),
         kind: null,
         body: body.trim(),
-        authorName: authorName.trim(),
       }
       if (new TextEncoder().encode(JSON.stringify(input)).length >= MAX_REQUEST) {
         saveError.value = TOO_LARGE
@@ -1164,7 +1234,6 @@ export function createState() {
       try {
         const thread = await api.createThread(input)
         if (stopped) return false
-        setIdentity(thread.createdBy)
         touch(thread.id)
         threads.value = [toSummary(thread), ...threads.value.filter((t) => t.id !== thread.id)]
         if (draft.value !== current) return true
@@ -1175,6 +1244,7 @@ export function createState() {
         open(thread.id, thread)
         return true
       } catch (e) {
+        noteAccess(e)
         if (!stopped && draft.value === current) saveError.value = saveErrorText(e)
         return false
       } finally {

@@ -2,8 +2,11 @@ import { originAllowed } from '@tack/shared'
 import { createMiddleware } from 'hono/factory'
 import type { Env } from '../env'
 import { getProjectByKey, type ProjectRow } from '../services/projects'
+import { findViewer, type Viewer } from '../services/sessions'
 
-export type GateVariables = { project: ProjectRow; deviceId: string }
+export type GateVariables = { project: ProjectRow; deviceId: string; viewer: Viewer | null }
+
+const SESSION_PATH = '/v1/session'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -38,17 +41,30 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
     const deviceId = (c.req.header('X-Tack-Device') ?? '').toLowerCase()
     if (!UUID.test(deviceId)) return c.json({ error: 'device_required' }, 400)
 
+    const origin = c.req.header('Origin')
+    const viewer = await findViewer(
+      c.env,
+      c.req.header('X-Tack-Session-Key') ?? '',
+      project,
+      origin,
+    )
     if (c.req.method !== 'GET') {
-      const origin = c.req.header('Origin')
       if (!origin || !originAllowed(origin, project.allowedOrigins)) {
         return c.json({ error: 'origin_not_allowed' }, 403)
       }
-      const { success } = await c.env.WRITE_LIMITER.limit({ key: `${deviceId}|${ip}` })
+      const { success } = await c.env.WRITE_LIMITER.limit({
+        key: viewer ? `user|${viewer.userId}` : `${deviceId}|${ip}`,
+      })
       if (!success) return c.json({ error: 'rate_limited' }, 429)
+      if (new URL(c.req.url).pathname !== SESSION_PATH) {
+        if (!viewer) return c.json({ error: 'sign_in_required' }, 403)
+        if (viewer.isBlocked) return c.json({ error: 'blocked' }, 403)
+      }
     }
 
     c.set('project', project)
     c.set('deviceId', deviceId)
+    c.set('viewer', viewer)
     await next()
   },
 )

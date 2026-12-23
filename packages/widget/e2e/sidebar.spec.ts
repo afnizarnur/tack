@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   type APIRequestContext,
   type Browser,
@@ -14,12 +13,15 @@ import {
   fixtureUrl,
   newProject,
   type Project,
+  type Reviewer,
+  reviewer,
+  signInPage,
   tack,
 } from './helpers'
 
-type Person = { device: ReturnType<typeof randomUUID>; name: string }
+type Person = Reviewer
 
-const person = (name: string): Person => ({ device: randomUUID(), name })
+const person = reviewer
 
 const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
 const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
@@ -64,20 +66,12 @@ async function openAs(
   fixture = 'basic.html',
   extra = '',
 ) {
-  if (who) {
-    await page.addInitScript(
-      ({ device, name }) => {
-        localStorage.setItem('tack:device', device)
-        localStorage.setItem('tack:name', name)
-      },
-      { device: who.device, name: who.name },
-    )
-  }
+  await signInPage(page, project, who)
   await page.goto(fixtureUrl(fixture, project) + extra)
   await expect(commentButton(page)).toBeVisible()
 }
 
-async function contextFor(browser: Browser, project: Project, who: Person) {
+async function contextFor(browser: Browser, project: Project, who: Person | null) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()
   await openAs(page, project, who)
@@ -90,7 +84,7 @@ async function seedThread(
   who: Person,
   options: { selector?: string; text?: string; body?: string; pageUrl?: string } = {},
 ) {
-  const res = await apiClient(request, project, who.device).post('/threads', {
+  const res = await apiClient(request, project, who).post('/threads', {
     pageUrl: options.pageUrl ?? `${FIXTURES}/basic.html`,
     anchor: { selector: options.selector ?? GARDEN, text: '', index: 0, offsetX: 20, offsetY: 50 },
     element: { text: options.text ?? '', values: {}, markup: '' },
@@ -98,7 +92,6 @@ async function seedThread(
     theme: 'light',
     userAgent: 'e2e',
     body: options.body ?? 'Too tight',
-    authorName: who.name,
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as { id: string; pageUrl: string }
@@ -227,7 +220,7 @@ test('typing in the search field never triggers the C shortcut', async ({ page }
   await expect(list(page)).toContainText('Nothing matches')
 })
 
-test('clicking a row scrolls its element into view and opens a card beside the list', async ({
+test('clicking a row scrolls its element into view and opens a card by its pin, clear of the list', async ({
   page,
   browserName,
 }) => {
@@ -254,10 +247,14 @@ test('clicking a row scrolls its element into view and opens a card beside the l
   await settled(card(page))
   await expect
     .poll(async () => {
-      const [c, l, e] = await Promise.all([boxOf(card(page)), boxOf(list(page)), boxOf(element)])
-      return { list: overlaps(c, l), element: overlaps(c, e) }
+      const [c, l, p] = await Promise.all([
+        boxOf(card(page)),
+        boxOf(list(page)),
+        boxOf(tack(page).locator('.pin.active')),
+      ])
+      return { list: overlaps(c, l), pin: overlaps(c, p) }
     })
-    .toEqual({ list: false, element: false })
+    .toEqual({ list: false, pin: false })
   await expect(card(page).locator('article.comment')).toHaveCount(1)
 })
 
@@ -356,10 +353,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
     text: 'Garden kit',
     body: 'Garden first',
   })
-  const res = await apiClient(page.request, project, ben.device).post(
-    `/threads/${done.id}/resolve`,
-    {},
-  )
+  const res = await apiClient(page.request, project, ben).post(`/threads/${done.id}/resolve`, {})
   expect(res.status()).toBe(200)
   await openAs(page, project, person('Ann'))
   await expect(pins(page)).toHaveCount(1)
@@ -440,10 +434,12 @@ test('a reply marks the pin, the toolbar and the row, and opening clears all thr
   await expect(tack(page).locator('.pin.unread')).toHaveCount(0)
   await expect(tack(page).getByRole('button', { name: 'Comments, 1 open' })).toBeVisible()
 
-  const reply = await apiClient(page.request, project).post(`/threads/${mine.id}/comments`, {
-    body: 'Agreed',
-    authorName: 'Ben',
-  })
+  const reply = await apiClient(page.request, project, person('Ben')).post(
+    `/threads/${mine.id}/comments`,
+    {
+      body: 'Agreed',
+    },
+  )
   expect(reply.status()).toBe(201)
   await page.reload()
   const pin = tack(page).getByRole('button', { name: 'Comment by Ann, unread', exact: true })
@@ -543,10 +539,7 @@ test('going back to Open closes a resolved thread’s card; reopening keeps it',
   const project = await newProject(page.request)
   const ben = person('Ben')
   const done = await seedThread(page.request, project, ben, { selector: GARDEN })
-  const res = await apiClient(page.request, project, ben.device).post(
-    `/threads/${done.id}/resolve`,
-    {},
-  )
+  const res = await apiClient(page.request, project, ben).post(`/threads/${done.id}/resolve`, {})
   expect(res.status()).toBe(200)
   await openAs(page, project, person('Ann'))
   await openList(page)
@@ -697,39 +690,6 @@ test.describe('between phone and wide', () => {
   })
 })
 
-test('your name can be changed from the list, and your comments follow', async ({ page }) => {
-  const project = await newProject(page.request)
-  const ann = person('Ann')
-  await seedThread(page.request, project, ann)
-  await seedThread(page.request, project, person('Ben'), { selector: COFFEE })
-  await openAs(page, project, ann)
-  await openList(page)
-  await expect(list(page)).toContainText('Commenting as Ann')
-
-  const edit = list(page).getByRole('button', { name: 'Edit your name' })
-  const field = list(page).getByRole('textbox', { name: 'Your name' })
-  await edit.click()
-  await expect(field).toBeFocused()
-  await field.fill('Nope')
-  await field.press('Escape')
-  await expect(field).toHaveCount(0)
-  await expect(list(page)).toContainText('Commenting as Ann')
-
-  await edit.click()
-  await field.fill('Anna')
-  await field.press('Enter')
-  await expect(list(page)).toContainText('Commenting as Anna')
-  await expect(edit).toBeFocused()
-  await expect(rowBy(page, 'Anna')).toBeVisible()
-  await expect(rowBy(page, 'Ben')).toBeVisible()
-  await expect(pinBy(page, 'Anna')).toBeVisible()
-
-  expect(await page.evaluate(() => localStorage.getItem('tack:name'))).toBe('Anna')
-  await page.reload()
-  await openList(page)
-  await expect(rowBy(page, 'Anna')).toBeVisible()
-})
-
 test('clicking the page leaves a thread open in the list', async ({ page }) => {
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ben'), {
@@ -812,7 +772,7 @@ test('a link to a resolved thread opens it in the Resolved list', async ({ page 
   const project = await newProject(page.request)
   const ben = person('Ben')
   const { id } = await seedThread(page.request, project, ben, { body: 'Done already' })
-  await apiClient(page.request, project, ben.device).post(`/threads/${id}/resolve`, {})
+  await apiClient(page.request, project, ben).post(`/threads/${id}/resolve`, {})
   await page.goto(link(project, '/basic.html', id))
   await expect(card(page).locator('article.comment')).toHaveText(/Done already/)
   await expect(status(page, 'Resolved')).toBeChecked()
@@ -822,7 +782,7 @@ test('a link to a deleted thread says so', async ({ page }) => {
   const project = await newProject(page.request)
   const ben = person('Ben')
   const { id } = await seedThread(page.request, project, ben)
-  await apiClient(page.request, project, ben.device).delete(`/threads/${id}`)
+  await apiClient(page.request, project, ben).delete(`/threads/${id}`)
   await page.goto(link(project, '/basic.html', id))
   await expect(tack(page).getByRole('status')).toHaveText('That comment was deleted.')
 })

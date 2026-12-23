@@ -2,15 +2,17 @@ import type { Comment, MoveThreadInput, ThreadDetail } from '@tack/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
 import { createState, type ThreadApi, toSummary } from '../src/state'
-import { seen, name as storedName } from '../src/storage'
+import { seen } from '../src/storage'
 
 afterEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
 })
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false }
-const ben = { id: 'b1', name: 'Ben', isAgent: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
+const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false }
+
+const me = { id: 'b1', name: 'Ben', picture: null, isOwner: false, isBlocked: false }
 
 function comment(overrides: Partial<Comment> = {}): Comment {
   return {
@@ -89,6 +91,7 @@ function setup(overrides: Partial<Record<keyof ThreadApi, ReturnType<typeof vi.f
   }
   const state = createState()
   state.attach(api as unknown as ThreadApi, null, 'pk_test')
+  state.me.value = me
   state.threads.value = [toSummary(threads.t1), toSummary(threads.t2)]
   return { state, api, threads }
 }
@@ -182,12 +185,12 @@ describe('actions', () => {
     state.pinClick(['t1'])
     await flush()
     const runs = [
-      () => state.reply('Agree', 'Ben'),
+      () => state.reply('Agree'),
       () => state.editComment('c1', 'Changed'),
       () => state.deleteComment('c1'),
       () => state.deleteThread(),
-      () => state.resolve('Ben'),
-      () => state.reopen('Ben'),
+      () => state.resolve(),
+      () => state.reopen(),
     ]
     for (const run of runs) {
       expect(await run()).toBe(false)
@@ -195,23 +198,20 @@ describe('actions', () => {
     }
   })
 
-  it('replies, updates the summary and saves the name after success', async () => {
+  it('replies and updates the summary', async () => {
     const { state, api } = setup()
     state.pinClick(['t1'])
     await flush()
-    expect(await state.reply('  Agree ', ' Ben ')).toBe(true)
-    expect(api.reply).toHaveBeenCalledWith('t1', 'Agree', 'Ben')
+    expect(await state.reply('  Agree ')).toBe(true)
+    expect(api.reply).toHaveBeenCalledWith('t1', 'Agree')
     expect(state.openDetail.value?.comments.map((c) => c.body)).toEqual(['First', 'Agree'])
     expect(state.openDetail.value?.events.map((e) => e.type)).toEqual(['created', 'replied'])
     expect(state.threads.value[0]).toMatchObject({ commentCount: 2, lastActivityAt: 50 })
     expect(state.threads.value[0].latestComment).toMatchObject({ author: ben, createdAt: 50 })
-    expect(storedName()).toBe('Ben')
-    expect(state.name.value).toBe('Ben')
-    expect(state.me.value).toEqual({ id: 'b1', name: 'Ben' })
     expect(seen('pk_test').t1).toBe(50)
   })
 
-  it('shows the error line and saves no name when a reply fails', async () => {
+  it('shows the error line when a reply fails', async () => {
     const { state } = setup({
       reply: vi.fn(async () => {
         throw new ApiError(0, 'network')
@@ -219,10 +219,9 @@ describe('actions', () => {
     })
     state.pinClick(['t1'])
     await flush()
-    expect(await state.reply('Agree', 'Ben')).toBe(false)
+    expect(await state.reply('Agree')).toBe(false)
     expect(state.threadError.value).toBe("Couldn't save. Try again.")
     expect(state.threadBusy.value).toBe(false)
-    expect(state.name.value).toBeNull()
     expect(state.openThreadId.value).toBe('t1')
   })
 
@@ -232,9 +231,9 @@ describe('actions', () => {
     api.reply.mockImplementationOnce(() => slow.promise)
     state.pinClick(['t1'])
     await flush()
-    const first = state.reply('One', 'Ben')
-    expect(await state.reply('Two', 'Ben')).toBe(false)
-    expect(await state.resolve('Ben')).toBe(false)
+    const first = state.reply('One')
+    expect(await state.reply('Two')).toBe(false)
+    expect(await state.resolve()).toBe(false)
     slow.resolve(comment({ id: 'c2', author: ben, body: 'One', createdAt: 40 }))
     expect(await first).toBe(true)
     expect(api.reply).toHaveBeenCalledTimes(1)
@@ -247,7 +246,7 @@ describe('actions', () => {
     api.reply.mockImplementationOnce(() => slow.promise)
     state.pinClick(['t1'])
     await flush()
-    const pending = state.reply('One', 'Ben')
+    const pending = state.reply('One')
     state.pinClick(['t2'])
     await flush()
     slow.resolve(comment({ id: 'c2', author: ben, body: 'One', createdAt: 40 }))
@@ -261,8 +260,8 @@ describe('actions', () => {
     const { state, api } = setup()
     state.pinClick(['t1'])
     await flush()
-    expect(await state.resolve('Ben')).toBe(true)
-    expect(api.resolve).toHaveBeenCalledWith('t1', 'Ben')
+    expect(await state.resolve()).toBe(true)
+    expect(api.resolve).toHaveBeenCalledWith('t1')
     expect(state.openThreadId.value).toBeNull()
     expect(state.threads.value[0]).toMatchObject({ status: 'resolved', resolvedBy: ben })
     expect(seen('pk_test').t1).toBe(60)
@@ -277,7 +276,7 @@ describe('actions', () => {
     state.pinClick(['t1'])
     await flush()
     threads.t1 = detail({ status: 'resolved', resolvedBy: ann })
-    expect(await state.resolve(null)).toBe(false)
+    expect(await state.resolve()).toBe(false)
     expect(state.openThreadId.value).toBe('t1')
     expect(state.openDetail.value?.status).toBe('resolved')
     expect(state.threads.value[0].status).toBe('resolved')
@@ -293,7 +292,7 @@ describe('actions', () => {
     state.pinClick(['t1'])
     await flush()
     delete threads.t1
-    expect(await state.reply('Agree', 'Ben')).toBe(false)
+    expect(await state.reply('Agree')).toBe(false)
     expect(state.openThreadId.value).toBeNull()
     expect(state.threads.value.map((t) => t.id)).toEqual(['t2'])
     expect(state.threadError.value).toBeNull()
@@ -321,14 +320,13 @@ describe('reactions', () => {
   it('shows the change at once and keeps the server result', async () => {
     const slow = deferred<Comment>()
     const { state, api } = setup({ react: vi.fn(() => slow.promise) })
-    state.name.value = 'Ben'
     state.pinClick(['t1'])
     await flush()
-    const pending = state.react('c1', '👍', null)
+    const pending = state.react('c1', '👍')
     expect(state.openDetail.value?.comments[0].reactions).toEqual([thumbs(1, true, ['Ben'])])
-    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(await state.react('c1', '👍')).toBe(false)
     expect(api.react).toHaveBeenCalledTimes(1)
-    expect(api.react).toHaveBeenCalledWith('c1', '👍', true, 'Ben')
+    expect(api.react).toHaveBeenCalledWith('c1', '👍', true)
     slow.resolve(comment({ reactions: [thumbs(2, true, ['Ann', 'Ben'])] }))
     expect(await pending).toBe(true)
     expect(state.openDetail.value?.comments[0].reactions).toEqual([thumbs(2, true, ['Ann', 'Ben'])])
@@ -340,10 +338,9 @@ describe('reactions', () => {
         throw new ApiError(403, 'origin_not_allowed')
       }),
     })
-    state.name.value = 'Ben'
     state.pinClick(['t1'])
     await flush()
-    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(await state.react('c1', '👍')).toBe(false)
     expect(state.threadError.value).toContain(`add ${location.origin} to the project`)
   })
 
@@ -353,32 +350,23 @@ describe('reactions', () => {
         throw new ApiError(500, 'internal_error')
       }),
     })
-    state.name.value = 'Ben'
     state.pinClick(['t1'])
     await flush()
-    expect(await state.react('c1', '👍', null)).toBe(false)
+    expect(await state.react('c1', '👍')).toBe(false)
     expect(state.openDetail.value?.comments[0].reactions).toEqual([])
     expect(state.threadError.value).toBe("Couldn't save. Try again.")
   })
 
-  it('takes a reaction back without a name', async () => {
+  it('takes a reaction back', async () => {
     const { state, api, threads } = setup({
       react: vi.fn(async () => comment({ reactions: [] })),
     })
     threads.t1 = detail({ comments: [comment({ reactions: [thumbs(1, true, ['Ben'])] })] })
     state.pinClick(['t1'])
     await flush()
-    expect(await state.react('c1', '👍', null)).toBe(true)
-    expect(api.react).toHaveBeenCalledWith('c1', '👍', false, undefined)
+    expect(await state.react('c1', '👍')).toBe(true)
+    expect(api.react).toHaveBeenCalledWith('c1', '👍', false)
     expect(state.openDetail.value?.comments[0].reactions).toEqual([])
-  })
-
-  it('sends nothing for a first reaction with no name at all', async () => {
-    const { state, api } = setup()
-    state.pinClick(['t1'])
-    await flush()
-    expect(await state.react('c1', '👍', null)).toBe(false)
-    expect(api.react).not.toHaveBeenCalled()
   })
 })
 
@@ -401,13 +389,13 @@ describe('drafts in state', () => {
     state.pinClick(['t1'])
     await flush()
     state.setReply('t1', 'First')
-    const sending = state.reply('First', 'Ben')
+    const sending = state.reply('First')
     state.setReply('t1', 'First, and more')
     slow.resolve(comment({ id: 'c2', author: ben, body: 'First', createdAt: 40 }))
     expect(await sending).toBe(true)
     expect(state.drafts.value.t1.reply).toBe('First, and more')
     state.setReply('t1', 'Second')
-    expect(await state.reply('Second', 'Ben')).toBe(true)
+    expect(await state.reply('Second')).toBe(true)
     expect(state.drafts.value.t1).toBeUndefined()
   })
 
@@ -417,8 +405,8 @@ describe('drafts in state', () => {
     state.pinClick(['t1'])
     await flush()
     state.setReply('t1', 'Keep me')
-    expect(await state.reply('Keep me', 'Ben')).toBe(false)
-    expect(await state.resolve('Ben')).toBe(true)
+    expect(await state.reply('Keep me')).toBe(false)
+    expect(await state.resolve()).toBe(true)
     expect(state.drafts.value.t1.reply).toBe('Keep me')
   })
 
@@ -692,7 +680,7 @@ describe('what a slow answer may not undo', () => {
       lastActivityAt: 50,
       comments: [comment(), theirs, mine],
     })
-    expect(await state.reply('Mine', 'Ben')).toBe(true)
+    expect(await state.reply('Mine')).toBe(true)
     await flush()
     expect(state.openDetail.value?.comments.map((c) => c.id)).toEqual(['c1', 'c2', 'c3'])
   })
@@ -703,7 +691,7 @@ describe('what a slow answer may not undo', () => {
     state.open('t1')
     await flush()
     state.setReply('t1', 'Do not lose me')
-    const sent = state.reply('Do not lose me', 'Ben')
+    const sent = state.reply('Do not lose me')
     state.pageClicked()
     expect(state.openThreadId.value).toBeNull()
     sending.reject(new ApiError(500, 'x'))

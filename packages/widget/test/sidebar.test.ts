@@ -23,9 +23,9 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false }
-const ben = { id: 'b1', name: 'Ben Ode', isAgent: false }
-const cat = { id: 'c1', name: 'Cat', isAgent: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
+const ben = { id: 'b1', name: 'Ben Ode', isAgent: false, picture: null, signedIn: false }
+const cat = { id: 'c1', name: 'Cat', isAgent: false, picture: null, signedIn: false }
 const now = new Date(2026, 11, 21, 12).getTime()
 
 function thread(overrides: Partial<ThreadSummary> = {}): ThreadSummary {
@@ -313,23 +313,6 @@ describe('list state', () => {
     state.open('new')
     await new Promise((r) => setTimeout(r, 0))
     expect(state.seenMap.value.new).toBe(created().lastActivityAt)
-  })
-
-  it('sets the viewer from their first thread', async () => {
-    const { state } = setup()
-    expect(state.me.value).toBeNull()
-    state.draft.value = {
-      el: document.body,
-      x: 0,
-      y: 0,
-      anchor: thread().anchor,
-      record: { text: '', values: {}, markup: '' },
-      pageUrl: 'http://localhost:4173/basic.html',
-      viewport: { width: 1280, height: 800 },
-      theme: 'light',
-    }
-    expect(await state.submitDraft('Hi', 'Ben Ode')).toBe(true)
-    expect(state.me.value).toEqual({ id: 'b1', name: 'Ben Ode' })
   })
 
   it('closes the list on entering comment mode and resets the status', () => {

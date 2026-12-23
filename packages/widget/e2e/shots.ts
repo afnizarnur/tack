@@ -1,8 +1,16 @@
-import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { personColor } from '../src/people'
-import { apiClient, commentButton, newProject, openWithReview, type Project, tack } from './helpers'
+import {
+  apiClient,
+  commentButton,
+  newProject,
+  openWithReview,
+  type Project,
+  type Reviewer,
+  reviewer,
+  tack,
+} from './helpers'
 
 const dir = process.env.TACK_SHOTS_DIR ?? join(import.meta.dirname, '..', 'test-results', 'shots')
 const AGENT = 'Claude, for Rodrigo N'
@@ -12,7 +20,7 @@ const DESKTOP = { width: 1440, height: 900 }
 const SCHEMES = ['light', 'dark'] as const
 
 type Scheme = (typeof SCHEMES)[number]
-type Who = { device: ReturnType<typeof randomUUID>; name: string }
+type Who = Reviewer
 type Seeded = {
   id: string
   lastActivityAt: number
@@ -45,16 +53,29 @@ async function markAgent(page: Page) {
   })
 }
 
+const PHOTOS: Record<string, [back: string, hair: string, skin: string, shirt: string]> = {
+  'Rodrigo N': ['#c9d8cf', '#3b2a20', '#d9a583', '#2f4a3f'],
+  Nico: ['#e7d3bd', '#1f1b1a', '#c98f6b', '#a8432f'],
+}
+
+const photoUrl = (name: string) => `https://lh3.googleusercontent.com/a/${encodeURIComponent(name)}`
+
+async function servePhotos(page: Page) {
+  await page.route('https://lh3.googleusercontent.com/**', (route) => {
+    const name = decodeURIComponent(route.request().url().split('/a/')[1])
+    const [back, hair, skin, shirt] = PHOTOS[name]
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path fill="${back}" d="M0 0h96v96H0z"/><path fill="${shirt}" d="M10 96c0-22 16-32 38-32s38 10 38 32z"/><path fill="${skin}" d="M39 54h18v16a9 9 0 0 1-18 0z"/><circle cx="48" cy="40" r="19" fill="${skin}"/><path fill="${hair}" d="M27 40c-2-18 8-27 21-27s24 8 21 27c-3-9-9-13-21-13s-18 4-21 13z"/></svg>`,
+    })
+  })
+}
+
 async function viewAs(page: Page, scheme: Scheme, who: Who | null, project: Project) {
   await page.emulateMedia({ colorScheme: scheme })
   await markAgent(page)
-  if (who) {
-    await page.addInitScript(({ device, name }) => {
-      localStorage.setItem('tack:device', device)
-      localStorage.setItem('tack:name', name)
-    }, who)
-  }
-  await openWithReview(page, 'basic.html', { project })
+  await servePhotos(page)
+  await openWithReview(page, 'basic.html', { project, as: who })
   await expect(commentButton(page)).toBeVisible()
 }
 
@@ -67,7 +88,7 @@ function seeder(request: APIRequestContext, project: Project) {
       body: string,
       options: { offsetX?: number; offsetY?: number; pageUrl?: string; viewport?: object } = {},
     ) => {
-      const res = await apiClient(request, project, who.device).post('/threads', {
+      const res = await apiClient(request, project, who).post('/threads', {
         pageUrl: options.pageUrl ?? PAGE,
         anchor: {
           selector,
@@ -81,28 +102,25 @@ function seeder(request: APIRequestContext, project: Project) {
         theme: 'light',
         userAgent: 'shots',
         body,
-        authorName: who.name,
       })
       expect(res.status()).toBe(201)
       return (await res.json()) as Seeded
     },
     reply: async (who: Who, id: string, body: string) => {
-      const res = await apiClient(request, project, who.device).post(`/threads/${id}/comments`, {
+      const res = await apiClient(request, project, who).post(`/threads/${id}/comments`, {
         body,
-        authorName: who.name,
       })
       expect(res.status()).toBe(201)
       return (await res.json()) as { id: string; createdAt: number; author: { id: string } }
     },
     react: async (who: Who, commentId: string, emoji: string) => {
-      const res = await apiClient(request, project, who.device).put(
-        `/comments/${commentId}/reactions`,
-        { emoji, authorName: who.name },
-      )
+      const res = await apiClient(request, project, who).put(`/comments/${commentId}/reactions`, {
+        emoji,
+      })
       expect(res.status()).toBe(200)
     },
     resolve: async (who: Who, id: string) => {
-      const res = await apiClient(request, project, who.device).post(`/threads/${id}/resolve`, {})
+      const res = await apiClient(request, project, who).post(`/threads/${id}/resolve`, {})
       expect(res.status()).toBe(200)
     },
   }
@@ -110,10 +128,10 @@ function seeder(request: APIRequestContext, project: Project) {
 
 function people() {
   return {
-    rodrigo: { device: randomUUID(), name: 'Rodrigo N' },
-    nico: { device: randomUUID(), name: 'Nico' },
-    maya: { device: randomUUID(), name: 'Maya Lee' },
-    agent: { device: randomUUID(), name: AGENT },
+    rodrigo: { ...reviewer('Rodrigo N'), picture: photoUrl('Rodrigo N') },
+    nico: { ...reviewer('Nico'), picture: photoUrl('Nico') },
+    maya: reviewer('Maya Lee'),
+    agent: reviewer(AGENT),
   }
 }
 
@@ -351,7 +369,7 @@ for (const scheme of SCHEMES) {
       await shot(page, '16-open-and-faded-pins', scheme)
     })
 
-    test(`composer, first time, ${scheme}`, async ({ page }) => {
+    test(`composer, signed out, ${scheme}`, async ({ page }) => {
       const project = await newProject(page.request)
       await viewAs(page, scheme, null, project)
       await page.keyboard.press('c')
@@ -361,9 +379,48 @@ for (const scheme of SCHEMES) {
       await tack(page)
         .getByRole('textbox', { name: 'Comment', exact: true })
         .fill('Should this say “Garden starter kit”? “Garden kit” sounds like tools only.')
-      await expect(tack(page).getByRole('textbox', { name: 'Your name' })).toHaveValue('')
+      await expect(tack(page).getByRole('button', { name: 'Continue with Google' })).toBeVisible()
       await settle(tack(page).getByRole('dialog', { name: 'New comment' }))
-      await shot(page, '04-composer-first-time', scheme)
+      await shot(page, '04-composer-signed-out', scheme)
+    })
+
+    test(`composer, signed in, ${scheme}`, async ({ page }) => {
+      const project = await newProject(page.request)
+      await viewAs(page, scheme, people().rodrigo, project)
+      await page.keyboard.press('c')
+      const box = await page.locator('[data-testid="card-garden"]').boundingBox()
+      if (!box) throw new Error('card has no box')
+      await page.mouse.click(box.x + 40, box.y + 30)
+      const composer = tack(page).getByRole('dialog', { name: 'New comment' })
+      await composer
+        .getByRole('textbox', { name: 'Comment', exact: true })
+        .fill('Should this say “Garden starter kit”? “Garden kit” sounds like tools only.')
+      await settle(composer)
+      await shot(page, '17-composer-signed-in', scheme)
+    })
+
+    test(`thread, signed out, ${scheme}`, async ({ page }) => {
+      const setup = await threadProject(page.request)
+      await viewAs(page, scheme, null, setup.project)
+      await tack(page)
+        .getByRole('button', { name: /^Comment by Nico/ })
+        .click()
+      const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
+      await expect(card.locator('article.comment')).toHaveCount(3)
+      await settle(card)
+      await shot(page, '18-thread-signed-out', scheme)
+    })
+
+    test(`list, signed out, ${scheme}`, async ({ page }) => {
+      const setup = await listProject(page.request)
+      await viewAs(page, scheme, null, setup.project)
+      await tack(page)
+        .getByRole('button', { name: /^Comments, \d+ open/ })
+        .click()
+      const list = tack(page).getByRole('dialog', { name: 'Comments' })
+      await expect(list.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
+      await settle(list)
+      await shot(page, '19-list-signed-out', scheme)
     })
 
     test(`thread, ${scheme}`, async ({ page }) => {
@@ -472,11 +529,8 @@ for (const scheme of SCHEMES) {
       const project = await newProject(page.request)
       const who = people()
       await page.emulateMedia({ colorScheme: scheme })
-      await page.addInitScript(({ device, name }) => {
-        localStorage.setItem('tack:device', device)
-        localStorage.setItem('tack:name', name)
-      }, who.rodrigo)
-      await openWithReview(page, 'dialogs.html', { project })
+      await servePhotos(page)
+      await openWithReview(page, 'dialogs.html', { project, as: who.rodrigo })
       await expect(commentButton(page)).toBeVisible()
       await page.locator('#open-native').click()
       await expect(page.locator('#native')).toBeVisible()

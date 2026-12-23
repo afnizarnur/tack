@@ -5,6 +5,7 @@ import {
   type Kind,
   type MoveThreadInput,
   type NewThreadInput,
+  type Person,
   pagePath,
   type RefreshSpotInput,
   sizeLabel,
@@ -20,7 +21,6 @@ import type { Env } from '../env'
 import {
   alreadyResolved,
   changesAlreadySaved,
-  invalidInput,
   keepCannotResolve,
   moved,
   notFound,
@@ -28,8 +28,7 @@ import {
   notYours,
 } from '../lib/errors'
 import { newId } from '../lib/ids'
-import { type Actor, type AuthorRef, ensureAuthor, findDeviceAuthor, toPerson } from './authors'
-import { resolveActorAuthor } from './comments'
+import { type Actor, canDelete, ensureAuthor, personColumns, toPerson } from './authors'
 import type { ProjectRow } from './projects'
 import { groupReactions, loadThreadReactions } from './reactions'
 
@@ -51,19 +50,15 @@ const resolver = alias(authors, 'resolver')
 
 const threadSelect = {
   t: threads,
-  creatorName: creator.name,
-  creatorTokenId: creator.tokenId,
-  resolverName: resolver.name,
-  resolverTokenId: resolver.tokenId,
+  creator,
+  resolver,
   commentCount: sql<number>`(select count(*) from ${comments} where ${comments.threadId} = ${threads.id} and ${comments.deletedAt} is null)`,
 }
 
 type ThreadRow = {
   t: typeof threads.$inferSelect
-  creatorName: string | null
-  creatorTokenId: string | null
-  resolverName: string | null
-  resolverTokenId: string | null
+  creator: typeof authors.$inferSelect | null
+  resolver: typeof authors.$inferSelect | null
   commentCount: number
 }
 
@@ -81,9 +76,9 @@ function toThread(r: ThreadRow): Thread {
     deployVersion: t.deployVersion,
     kind: t.kind as Kind | null,
     status: t.status as Thread['status'],
-    createdBy: toPerson(t.createdBy, r.creatorName, r.creatorTokenId),
+    createdBy: toPerson(t.createdBy, r.creator),
     createdAt: t.createdAt,
-    resolvedBy: t.resolvedBy ? toPerson(t.resolvedBy, r.resolverName, r.resolverTokenId) : null,
+    resolvedBy: t.resolvedBy ? toPerson(t.resolvedBy, r.resolver) : null,
     resolvedAt: t.resolvedAt,
     resolvedVersion: t.resolvedVersion,
     resolvedChanges: t.resolvedChanges,
@@ -174,7 +169,7 @@ async function loadPreviews(env: Env, ids: string[]): Promise<Map<string, Previe
   const rows = await Promise.all(
     pages.map((page) =>
       d
-        .select({ c: comments, name: authors.name, tokenId: authors.tokenId })
+        .select({ c: comments, author: personColumns })
         .from(comments)
         .leftJoin(authors, eq(authors.id, comments.authorId))
         .where(and(inArray(comments.threadId, page), or(edge('asc'), edge('desc'))))
@@ -182,9 +177,9 @@ async function loadPreviews(env: Env, ids: string[]): Promise<Map<string, Previe
     ),
   )
   const previews = new Map<string, Previews>()
-  for (const { c, name, tokenId } of rows.flat()) {
+  for (const { c, author } of rows.flat()) {
     const preview: CommentPreview = {
-      author: toPerson(c.authorId, name, tokenId),
+      author: toPerson(c.authorId, author),
       body: c.body,
       createdAt: c.createdAt,
     }
@@ -240,13 +235,13 @@ export async function getThread(
   const d = db(env)
   const [commentRows, eventRows, reactionRows] = await Promise.all([
     d
-      .select({ c: comments, authorName: authors.name, authorTokenId: authors.tokenId })
+      .select({ c: comments, author: personColumns })
       .from(comments)
       .leftJoin(authors, eq(authors.id, comments.authorId))
       .where(and(eq(comments.threadId, threadId), isNull(comments.deletedAt)))
       .orderBy(asc(comments.createdAt), sql`comments.rowid asc`),
     d
-      .select({ e: events, actorName: authors.name, actorTokenId: authors.tokenId })
+      .select({ e: events, actor: personColumns })
       .from(events)
       .leftJoin(authors, eq(authors.id, events.actorId))
       .where(eq(events.threadId, threadId))
@@ -257,20 +252,20 @@ export async function getThread(
 
   return {
     ...toThread(rows[0]),
-    comments: commentRows.map(({ c, authorName, authorTokenId }) => ({
+    comments: commentRows.map(({ c, author }) => ({
       id: c.id,
       threadId: c.threadId,
-      author: toPerson(c.authorId, authorName, authorTokenId),
+      author: toPerson(c.authorId, author),
       body: c.body,
       createdAt: c.createdAt,
       editedAt: c.editedAt,
       mine: viewer?.authorId === c.authorId,
       reactions: reactionsByComment.get(c.id) ?? [],
     })),
-    events: eventRows.map(({ e, actorName, actorTokenId }) => ({
+    events: eventRows.map(({ e, actor }) => ({
       id: e.id,
       type: e.type as ThreadDetail['events'][number]['type'],
-      actor: toPerson(e.actorId, actorName, actorTokenId),
+      actor: toPerson(e.actorId, actor),
       createdAt: e.createdAt,
     })),
   }
@@ -291,8 +286,8 @@ export async function deleteThread(
     )
     .limit(1)
   if (!found[0]) throw notFound()
-  const author = await resolveActorAuthor(env, project, actor)
-  if (actor.kind === 'device' && found[0].createdBy !== author.id) throw notYours()
+  const author = await ensureAuthor(env, project.id, actor)
+  if (!canDelete(actor, author.id, found[0].createdBy)) throw notYours()
 
   const now = Date.now()
   await d.batch([
@@ -324,18 +319,7 @@ async function liveThread(env: Env, projectId: string, threadId: string) {
   return rows[0]
 }
 
-export async function actionAuthor(
-  env: Env,
-  project: ProjectRow,
-  actor: Actor,
-): Promise<AuthorRef> {
-  if (actor.kind === 'token' || actor.name) return ensureAuthor(env, project.id, actor)
-  const author = await findDeviceAuthor(env, project.id, actor.deviceId)
-  if (!author) throw invalidInput()
-  return author
-}
-
-async function detailOrThrow(env: Env, projectId: string, threadId: string, author: AuthorRef) {
+async function detailOrThrow(env: Env, projectId: string, threadId: string, author: Person) {
   const detail = await getThread(env, projectId, threadId, { authorId: author.id })
   if (!detail) throw notFound()
   return detail
@@ -393,7 +377,7 @@ export async function resolveThread(
   opts: { changes?: Change[]; deployVersion?: string } = {},
 ): Promise<ThreadDetail> {
   const found = await liveThread(env, project.id, threadId)
-  const author = await actionAuthor(env, project, actor)
+  const author = await ensureAuthor(env, project.id, actor)
   if (found.kind === 'keep') throw keepCannotResolve()
   if (found.status === 'resolved') throw alreadyResolved()
 
@@ -451,7 +435,7 @@ export async function reopenThread(
   threadId: string,
 ): Promise<ThreadDetail> {
   const found = await liveThread(env, project.id, threadId)
-  const author = await actionAuthor(env, project, actor)
+  const author = await ensureAuthor(env, project.id, actor)
   if (found.status !== 'resolved') throw notResolved()
 
   const now = Date.now()

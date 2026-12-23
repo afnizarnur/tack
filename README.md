@@ -34,6 +34,26 @@ Create a project through the MCP (`create_project`) with the origins the prototy
 
 The review link is the prototype's address with `?review=<review code>` added.
 
+## Set up Google sign-in
+
+People sign in with Google to post, react, resolve and move pins. Reading only needs the review link. Each Tack needs its own Google client, because Google ties one to a fixed address.
+
+1. In [Google Cloud](https://console.cloud.google.com), create a project, then open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and press Get started. Choose the External audience.
+2. Under Clients, create a Web application. Leave the JavaScript origins empty and add this redirect address: `https://<your-tack-address>/auth/google/callback`. For local work, also add `http://localhost:8787/auth/google/callback`.
+3. Under Branding, add your home page `https://<your-tack-address>` and privacy page `https://<your-tack-address>/privacy`. Both live in `packages/widget/public`. The privacy page names the person running this Tack and a contact email, so put in your own before you deploy.
+4. Under Audience, publish the app. While it is in testing, only the test users you list can sign in. Tack asks only for name, email and photo.
+5. In `packages/api`, save the three settings as Worker secrets. Each command asks for the value:
+
+```sh
+bunx wrangler secret put GOOGLE_CLIENT_ID
+bunx wrangler secret put GOOGLE_CLIENT_SECRET
+bunx wrangler secret put OWNER_EMAIL
+```
+
+`OWNER_EMAIL` is used once: the first person to sign in with that Google email becomes the owner. After that, changing it does nothing.
+
+For local work, put the same three names in `packages/api/.dev.vars`, which git ignores. If the Google settings are missing, comments can be read but nobody can sign in, and `/auth/google/start` names what is missing.
+
 ## Deploy
 
 1. In `packages/api`, create the database with `bunx wrangler d1 create tack`.
@@ -46,17 +66,22 @@ For local work, `bunx wrangler d1 migrations apply tack --local` prepares the lo
 ## For reviewers
 
 - Open the review link once. The code is saved in that browser for that address and removed from the address bar.
-- Each address is separate. On a new preview URL you need the review link again, your name is asked again, your earlier comments are no longer editable by you, and everything shows as unread. Use a stable branch URL when you can.
+- Anyone with the link can read. To post, reply, react, resolve or move a pin, choose "Continue with Google". You can write first; your text is kept while you sign in, and nothing is sent until you press Post.
+- Each address and each project asks you to sign in once. A sign-in ends after 30 days without use. On a new preview URL you need the review link again, and everything shows as unread. Use a stable branch URL when you can.
+- Your name and photo come from Google and update when you sign in. Comments you made in this browser before sign-in existed become yours when you sign in there.
 - A row under "Other pages" that shows another host opens that host with the review code attached.
 - A state of the prototype is its query string, such as `?state=empty`. A comment shows only on the state it was left on; the others are listed under "Other states". The order of the parameters, `utm_*` and Tack's own parameters do not count.
-- Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone with the review link can move any pin. A pin follows the element it was dropped on. If that element is gone it stays at its last spot, faded.
+- Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone signed in can move any pin. A pin follows the element it was dropped on. If that element is gone it stays at its last spot, faded.
 - "Copy link" in the thread's menu gives a link that opens that thread. It contains the review code, so it gives access to every comment in the project.
 - `Shift+C` hides and shows the pins.
-- Press `C` or the toolbar button, click an element, write, and post. The first comment asks for your name once. To change it later, open the comments list and choose Edit next to your name; your earlier comments follow.
+- Press `C` or the toolbar button, click an element, write, and post.
+- Only you can edit your comment. You or an owner can delete it.
 
 ## Privacy
 
-- A comment stores: the page address including its query string (a hash is kept only when it is used for routing, such as `#/settings`), the window size, light or dark, the browser's user agent, your name, the element's visible text (up to 500 characters) and a trimmed copy of its markup.
+- A comment stores: the page address including its query string (a hash is kept only when it is used for routing, such as `#/settings`), the window size, light or dark, the browser's user agent, who wrote it, the element's visible text (up to 500 characters) and a trimmed copy of its markup.
+- For each person who signs in, Tack stores their Google name, email, the link to their photo and Google's id for them. Google's access keys are not kept. Everyone with the review link can see names and photos. Only an owner can see emails.
+- Photos load from Google's servers in each reviewer's browser.
 - Typed field values and password fields are never stored.
 - The kept attributes are `id`, `class`, `role`, `type`, `name`, `for`, `placeholder`, `alt`, `title`, `aria-label`, `href` and `src` (address and path only), `disabled`, `open`, `lang`, `dir`, and the test and id data attributes (`data-testid`, `data-test`, `data-cy`, `data-qa`, `data-id`, `data-tack-id`).
 - Put `data-tack-ignore` on any part that shows real data, including text your app renders from what someone typed. Tack then stores no text, markup or ids from it, only its position in the page.
@@ -65,12 +90,20 @@ For local work, `bunx wrangler d1 migrations apply tack --local` prepares the lo
 ## Security
 
 - The project key is public. The review code is a shared, low-secrecy password.
-- The code is kept in the prototype's own `localStorage` and on the widget's script tag, so any script on the prototype can read it. With it, that script can read every comment in the project and post, resolve or react as anyone. It can also edit or delete the comments made from that browser.
+- The code and your sign-in are kept in the prototype's own `localStorage`, so any script on the prototype can read them. With them, that script can read every comment in the project and act as you, in that project. It cannot reach your Google account.
+- Prototypes under one address, such as `example.com/a/` and `example.com/b/`, share this storage. A script on one can use the sign-ins of the others, and an owner's sign-in can also delete comments and look up emails. Only put prototypes you trust on a shared address, and give others their own subdomain.
+- A wildcard address such as `https://myproto-*.vercel.app` also matches names strangers can register. Use exact addresses where you can.
+- Signing out, or 30 days without use, ends the sign-in on the server too. If you sign out while offline, it only ends in that browser until the 30 days pass.
+- A Google account stops simple bots. A real person can still post spam. The API can block a person (`/v1/blocks`, owners only), but the widget has no buttons for it yet. Replacing the review code shuts out everyone who does not get the new link.
 - Analytics that record the first page URL may record the code.
 - If a link leaks, replace the code with `update_project`. Everyone's widget then disappears on its next sync, losing any unsent text, until they get the new link.
 
 ## Known limits
 
+- Pages that send `Cross-Origin-Opener-Policy: same-origin` cannot receive the sign-in from its window.
+- Sign-in needs `https`, or localhost.
+- Google refuses to sign people in inside some apps' built-in browsers. Open the review link in a normal browser.
+- A page whose Content Security Policy blocks images from `lh3.googleusercontent.com` shows initials instead of photos.
 - Pins follow elements by a CSS path unless the element has an `id`, `data-testid`, `data-id` or `data-tack-id`. After a layout change a pin can fade at its last spot or move onto a neighbouring element, for example when one of several similar items is removed. Add `data-tack-id` to things that matter.
 - State that is not in the URL cannot be told apart from a removed element, so those pins stay on screen, faded. Comments from before pins had a saved spot wait in "Not on screen" until their element is seen once.
 - A saved spot is a place on the page. In a page that scrolls inside its own container, a faded pin does not scroll with the content.

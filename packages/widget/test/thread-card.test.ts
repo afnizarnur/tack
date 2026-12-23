@@ -15,7 +15,13 @@ function mount(node: ComponentChild) {
   return root
 }
 
-const agent = { id: 'tok1', name: 'Claude, for Rodrigo', isAgent: true }
+const agent = {
+  id: 'tok1',
+  name: 'Claude, for Rodrigo',
+  isAgent: true,
+  picture: null,
+  signedIn: false,
+}
 const now = new Date(2026, 11, 21, 12).getTime()
 
 function comment(overrides: Partial<Comment> = {}): Comment {
@@ -60,7 +66,13 @@ describe('comment row', () => {
     const body =
       '<b>bold</b><img src=x onerror=alert(1)> see https://a.test/x and javascript:alert(1)'
     const root = mount(
-      h(CommentRow, { comment: comment({ body, author: { ...agent, isAgent: false } }), now }),
+      h(CommentRow, {
+        comment: comment({
+          body,
+          author: { ...agent, isAgent: false, picture: null, signedIn: false },
+        }),
+        now,
+      }),
     )
     const text = root.querySelector('.comment-body') as HTMLElement
     expect(text.querySelector('b, img')).toBeNull()
@@ -75,7 +87,11 @@ describe('comment row', () => {
     const onEdit = vi.fn()
     const root = mount(
       h(CommentRow, {
-        comment: comment({ mine: true, editedAt: now, author: { ...agent, isAgent: false } }),
+        comment: comment({
+          mine: true,
+          editedAt: now,
+          author: { ...agent, isAgent: false, picture: null, signedIn: false },
+        }),
         now,
         onEdit,
       }),
@@ -86,6 +102,31 @@ describe('comment row', () => {
     expect(named('Delete')).toBeDefined()
     named('Edit')?.click()
     expect(onEdit).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives the owner Delete, but not Edit, on a comment by someone else', () => {
+    const labels = (props: object) =>
+      Array.from(
+        mount(h(CommentRow, { now, comment: comment({}), ...props })).querySelectorAll('button'),
+        (b) => b.getAttribute('aria-label'),
+      )
+    expect(labels({ canDelete: true })).toEqual(['Add reaction', 'Delete'])
+    expect(labels({ canDelete: true, readOnly: true })).toEqual([])
+  })
+
+  it('shows reactions but lets nobody press them when read only', () => {
+    const onReact = vi.fn()
+    const reactions = [{ emoji: '👍' as const, count: 2, mine: false, names: ['Ann', 'Ben'] }]
+    const root = mount(
+      h(CommentRow, { comment: comment({ reactions }), now, readOnly: true, onReact }),
+    )
+    const chip = root.querySelector<HTMLElement>('.chip')
+    expect(chip?.textContent).toBe('👍2')
+    expect(chip?.getAttribute('aria-disabled')).toBe('true')
+    chip?.click()
+    expect(onReact).not.toHaveBeenCalled()
+    expect(root.querySelector('[role=tooltip]')?.textContent).toBe('Ann, Ben')
+    expect(root.querySelector('.comment-tools')).toBeNull()
   })
 
   it('names reaction chips with the count and whether you reacted', () => {

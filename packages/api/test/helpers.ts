@@ -1,8 +1,11 @@
 import { env, exports } from 'cloudflare:workers'
 import { eq } from 'drizzle-orm'
 import { db } from '../src/db/client'
-import { authors, projects } from '../src/db/schema'
+import { authors, members, projects } from '../src/db/schema'
 import { newId, newKey, newReviewCode } from '../src/lib/ids'
+import { claimAuthor } from '../src/services/claim'
+import { createSession } from '../src/services/sessions'
+import { signInUser } from '../src/services/users'
 
 export async function seedProject(
   overrides: { name?: string; allowedOrigins?: string[] } = {},
@@ -20,15 +23,19 @@ export async function seedProject(
   return { id: row.id, key: row.key, reviewCode: row.reviewCode }
 }
 
-export function call(path: string, init?: RequestInit): Promise<Response> {
-  return exports.default.fetch(new Request(`http://tack.test${path}`, init))
+export function call(
+  path: string,
+  init?: RequestInit,
+  base = 'http://tack.test',
+): Promise<Response> {
+  return exports.default.fetch(new Request(`${base}${path}`, init))
 }
 
 export type TestProject = { id: string; key: string; reviewCode: string }
 
 export function headersFor(
   p: TestProject,
-  opts: { device?: string; ip?: string; origin?: string } = {},
+  opts: { device?: string; ip?: string; origin?: string; session?: string } = {},
 ): Record<string, string> {
   return {
     'X-Tack-Key': p.key,
@@ -37,6 +44,7 @@ export function headersFor(
     Origin: opts.origin ?? 'https://proto.pages.dev',
     'CF-Connecting-IP': opts.ip ?? crypto.randomUUID(),
     'Content-Type': 'application/json',
+    ...(opts.session ? { 'X-Tack-Session-Key': opts.session } : {}),
   }
 }
 
@@ -49,7 +57,6 @@ export function validInput(overrides: Record<string, unknown> = {}) {
     theme: 'light',
     userAgent: 'vitest',
     body: 'Needs work',
-    authorName: 'Rodrigo',
     ...overrides,
   }
 }
@@ -57,4 +64,38 @@ export function validInput(overrides: Record<string, unknown> = {}) {
 export async function countAuthors(projectId: string): Promise<number> {
   const rows = await db(env).select().from(authors).where(eq(authors.projectId, projectId))
   return rows.length
+}
+
+export async function signIn(
+  p: TestProject,
+  opts: {
+    email?: string
+    name?: string
+    origin?: string
+    device?: string
+    owner?: boolean
+  } = {},
+): Promise<{ headers: Record<string, string>; userId: string; authorId: string }> {
+  const email = opts.email ?? `${crypto.randomUUID()}@example.com`
+  const origin = opts.origin ?? 'https://proto.pages.dev'
+  const device = opts.device ?? crypto.randomUUID()
+  const user = await signInUser(env, {
+    subject: `sub-${email}`,
+    email,
+    name: opts.name ?? 'Rodrigo',
+    picture: null,
+  })
+  if (opts.owner) {
+    await db(env)
+      .insert(members)
+      .values({ workspaceId: 'default', userId: user.id, role: 'owner', createdAt: 0 })
+      .onConflictDoNothing()
+  }
+  const author = await claimAuthor(env, { projectId: p.id, deviceId: device, user })
+  const session = await createSession(env, { userId: user.id, projectId: p.id, origin })
+  return {
+    headers: headersFor(p, { device, origin, session }),
+    userId: user.id,
+    authorId: author.id,
+  }
 }

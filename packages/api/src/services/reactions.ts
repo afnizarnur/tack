@@ -5,10 +5,9 @@ import { authors, comments, reactions } from '../db/schema'
 import type { Env } from '../env'
 import { newId } from '../lib/ids'
 import type { Actor } from './authors'
-import { toPerson } from './authors'
+import { ensureAuthor, personColumns, toPerson } from './authors'
 import { liveComment, toComment } from './comments'
 import type { ProjectRow } from './projects'
-import { actionAuthor } from './threads'
 
 const MAX_NAMES = 10
 
@@ -87,7 +86,7 @@ export async function setReaction(
   on: boolean,
 ): Promise<Comment> {
   const existing = await liveComment(env, project.id, commentId)
-  const viewer = await actionAuthor(env, project, actor)
+  const viewer = await ensureAuthor(env, project.id, actor)
   const d = db(env)
   if (on) {
     await d
@@ -106,17 +105,9 @@ export async function setReaction(
       )
   }
   const [authorRows, grouped] = await Promise.all([
-    d
-      .select({ name: authors.name, tokenId: authors.tokenId })
-      .from(authors)
-      .where(eq(authors.id, existing.authorId))
-      .limit(1),
+    d.select(personColumns).from(authors).where(eq(authors.id, existing.authorId)).limit(1),
     loadCommentReactions(env, [commentId], viewer.id),
   ])
-  const author = toPerson(
-    existing.authorId,
-    authorRows[0]?.name ?? null,
-    authorRows[0]?.tokenId ?? null,
-  )
+  const author = toPerson(existing.authorId, authorRows[0])
   return toComment(existing, author, viewer.id, grouped.get(commentId))
 }

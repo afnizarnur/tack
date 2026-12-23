@@ -9,7 +9,7 @@ import {
   type ThreadApi,
   toSummary,
 } from '../src/state'
-import { markSeen, seen, name as storedName } from '../src/storage'
+import { markSeen, seen } from '../src/storage'
 import {
   checkRoute,
   createRefresher,
@@ -434,7 +434,7 @@ function summary(id: string, overrides: Partial<ThreadSummary> = {}): ThreadSumm
     deployVersion: null,
     kind: null,
     status: 'open',
-    createdBy: { id: 'a1', name: 'Ann', isAgent: false },
+    createdBy: { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
     createdAt: 10,
     resolvedBy: null,
     resolvedAt: null,
@@ -479,8 +479,8 @@ describe('mergeThreads', () => {
   })
 })
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false }
-const ben = { id: 'b1', name: 'Ben', isAgent: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
+const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false }
 
 function comment(overrides: Partial<Comment> = {}): Comment {
   return {
@@ -538,6 +538,7 @@ function serverWith(initial: ThreadDetail[]) {
   }
   const state = createState()
   state.attach(api as unknown as ThreadApi, null, 'pk_test')
+  state.me.value = { id: 'a1', name: 'Ann', picture: null, isOwner: false, isBlocked: false }
   state.threads.value = initial.map(toSummary)
   return {
     state,
@@ -636,7 +637,7 @@ describe('state.refresh', () => {
     await flush()
     const rebuilt = state.threads.value[0]
     expect(Object.keys(rebuilt).indexOf('element')).not.toBe(4)
-    const ann = { id: 'a1', name: 'Ann', isAgent: false }
+    const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
     const row: ThreadSummary = {
       id: 't1',
       pagePath: '/',
@@ -913,7 +914,7 @@ describe('state.refresh', () => {
     const pending = deferred<ThreadSummary[]>()
     setList(() => pending.promise)
     const refreshing = state.refresh()
-    expect(await state.resolve('Ann')).toBe(true)
+    expect(await state.resolve()).toBe(true)
     expect(state.threads.value.find((t) => t.id === 't1')?.status).toBe('resolved')
     pending.resolve(stale.map((t) => (t.id === 't2' ? { ...t, commentCount: 5 } : t)))
     await refreshing
@@ -925,7 +926,7 @@ describe('state.refresh', () => {
     const { state, server } = serverWith([detail('t1')])
     state.open('t1')
     await flush()
-    await state.resolve('Ann')
+    await state.resolve()
     server.set('t1', detail('t1', { status: 'open', commentCount: 3 }))
     await state.refresh()
     expect(state.threads.value[0]).toMatchObject({ status: 'open', commentCount: 3 })
@@ -954,21 +955,23 @@ describe('state.refresh', () => {
     const refreshing = state.refresh()
     const replied = deferred<Comment>()
     api.reply.mockImplementationOnce(() => replied.promise)
-    const replying = state.reply('Late reply', 'Zed')
+    const replying = state.reply('Late reply')
     server.set('t1', detail('t1'))
     state.stop()
     thread.resolve(detail('t1', { lastActivityAt: 99 }))
     listed.resolve([])
     replied.resolve(
-      comment({ id: 'c5', mine: true, author: { id: 'z1', name: 'Zed', isAgent: false } }),
+      comment({
+        id: 'c5',
+        mine: true,
+        author: { id: 'z1', name: 'Zed', isAgent: false, picture: null, signedIn: false },
+      }),
     )
     await refreshing
     expect(await replying).toBe(false)
     await flush()
     expect(api.reply).toHaveBeenCalledTimes(1)
     expect(seen('pk_stop')).toEqual({})
-    expect(storedName()).not.toBe('Zed')
-    expect(state.name.value).toBeNull()
     expect(state.threads.value.map((t) => t.id)).toEqual(['t1'])
     expect(state.openDetail.value).toBeNull()
   })

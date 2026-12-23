@@ -1,5 +1,5 @@
 import type { Anchor, Change, ElementRecord } from '@tack/shared'
-import { index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core'
+import { index, integer, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 export const workspaces = sqliteTable('workspaces', {
   id: text('id').primaryKey(),
@@ -35,11 +35,95 @@ export const authors = sqliteTable(
     deviceId: text('device_id'),
     tokenId: text('token_id'),
     userId: text('user_id'),
+    picture: text('picture'),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [
     unique('authors_project_device').on(t.projectId, t.deviceId),
     unique('authors_project_token').on(t.projectId, t.tokenId),
+    uniqueIndex('authors_user_project').on(t.userId, t.projectId),
+  ],
+)
+
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  picture: text('picture'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export const identities = sqliteTable(
+  'identities',
+  {
+    id: text('id').primaryKey(),
+    provider: text('provider').notNull(),
+    subject: text('subject').notNull(),
+    userId: text('user_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('identities_provider_subject').on(t.provider, t.subject)],
+)
+
+export const members = sqliteTable(
+  'members',
+  {
+    workspaceId: text('workspace_id').notNull(),
+    userId: text('user_id').notNull(),
+    role: text('role').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('members_workspace_user').on(t.workspaceId, t.userId)],
+)
+
+export const blocks = sqliteTable(
+  'blocks',
+  {
+    workspaceId: text('workspace_id').notNull(),
+    userId: text('user_id').notNull(),
+    blockedBy: text('blocked_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('blocks_workspace_user').on(t.workspaceId, t.userId)],
+)
+
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    hash: text('hash').notNull(),
+    userId: text('user_id').notNull(),
+    projectId: text('project_id').notNull(),
+    origin: text('origin').notNull(),
+    createdAt: integer('created_at').notNull(),
+    lastUsedAt: integer('last_used_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+  },
+  (t) => [uniqueIndex('sessions_hash').on(t.hash), index('sessions_expires').on(t.expiresAt)],
+)
+
+export const authRequests = sqliteTable(
+  'auth_requests',
+  {
+    id: text('id').primaryKey(),
+    stateHash: text('state_hash').notNull(),
+    cookieHash: text('cookie_hash').notNull(),
+    projectId: text('project_id').notNull(),
+    origin: text('origin').notNull(),
+    challenge: text('challenge').notNull(),
+    nonce: text('nonce').notNull(),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    usedAt: integer('used_at'),
+    userId: text('user_id'),
+    codeHash: text('code_hash'),
+    codeExpiresAt: integer('code_expires_at'),
+  },
+  (t) => [
+    uniqueIndex('auth_requests_state').on(t.stateHash),
+    uniqueIndex('auth_requests_code').on(t.codeHash),
+    index('auth_requests_expires').on(t.expiresAt),
   ],
 )
 

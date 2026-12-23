@@ -4,8 +4,8 @@ import { Kind, originAllowed, pagePath, ReactionEmoji } from '@tack/shared'
 import { z } from 'zod'
 import type { Env } from './env'
 import { invalidInput, notFound, ServiceError } from './lib/errors'
-import type { Actor } from './services/authors'
-import { addComment, deleteComment, resolveActorAuthor } from './services/comments'
+import { type Actor, ensureAuthor } from './services/authors'
+import { addComment, deleteComment } from './services/comments'
 import {
   createProject,
   getProjectById,
@@ -67,7 +67,7 @@ export function createServer(ctx: McpContext): McpServer {
     return project
   }
   const detail = async (project: ProjectRow, threadId: string) => {
-    const author = await resolveActorAuthor(env, project, actor)
+    const author = await ensureAuthor(env, project.id, actor)
     const found = await getThread(env, project.id, threadId, { authorId: author.id })
     if (!found) throw notFound()
     return found

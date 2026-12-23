@@ -8,12 +8,12 @@ import { db } from '../src/db/client'
 import { authors, comments, reactions, threads } from '../src/db/schema'
 import { newId } from '../src/lib/ids'
 import { createServer } from '../src/mcp'
-import { call, headersFor, seedProject, validInput } from './helpers'
+import { call, headersFor, seedProject, signIn, validInput } from './helpers'
 
 async function setup() {
   const project = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
-  const deviceA = headersFor(project)
-  const deviceB = headersFor(project)
+  const deviceA = (await signIn(project, { name: 'Rodrigo' })).headers
+  const deviceB = (await signIn(project, { name: 'Nico' })).headers
   const send = (method: string, path: string, body: unknown, h: Record<string, string>) =>
     call(path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) })
   const post = (path: string, body: unknown, h = deviceA) => send('POST', path, body, h)
@@ -58,8 +58,8 @@ describe('reactions', () => {
     ).json()) as Comment
     expect(r.reactions).toEqual([{ emoji: '👍', count: 1, mine: true, names: ['Rodrigo'] }])
     await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, deviceA)
-    await put(`/v1/comments/${c}/reactions`, { emoji: '👍', authorName: 'Nico' }, deviceB)
-    await put(`/v1/comments/${c}/reactions`, { emoji: '🎉', authorName: 'Nico' }, deviceB)
+    await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, deviceB)
+    await put(`/v1/comments/${c}/reactions`, { emoji: '🎉' }, deviceB)
 
     const d = await getJson(`/v1/threads/${t.id}`, deviceB)
     expect(d.comments[0].reactions).toEqual([
@@ -85,37 +85,16 @@ describe('reactions', () => {
     expect(rows).toHaveLength(2)
   })
 
-  it('rejects bad emoji, a nameless new device and another project', async () => {
-    const { project, deviceA, put, del, thread } = await setup()
+  it('rejects bad emoji and another project', async () => {
+    const { deviceA, put, del, thread } = await setup()
     const t = await thread()
     const c = t.comments[0].id
     expect((await put(`/v1/comments/${c}/reactions`, { emoji: '🍕' }, deviceA)).status).toBe(400)
     expect((await del(`/v1/comments/${c}/reactions`, { emoji: '🍕' }, deviceA)).status).toBe(400)
-    expect(
-      (await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, headersFor(project))).status,
-    ).toBe(400)
-    expect(
-      (
-        await put(
-          `/v1/comments/${c}/reactions`,
-          { emoji: '👍', authorName: '  ' },
-          headersFor(project),
-        )
-      ).status,
-    ).toBe(400)
-    const other = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
-    expect(
-      (
-        await put(
-          `/v1/comments/${c}/reactions`,
-          { emoji: '👍', authorName: 'X' },
-          headersFor(other),
-        )
-      ).status,
-    ).toBe(404)
-    expect(
-      (await del(`/v1/comments/${c}/reactions`, { emoji: '👍' }, headersFor(other))).status,
-    ).toBe(404)
+    const elsewhere = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
+    const other = (await signIn(elsewhere)).headers
+    expect((await put(`/v1/comments/${c}/reactions`, { emoji: '👍' }, other)).status).toBe(404)
+    expect((await del(`/v1/comments/${c}/reactions`, { emoji: '👍' }, other)).status).toBe(404)
   })
 
   it('round-trips the heart with its variation selector', async () => {
@@ -138,7 +117,7 @@ describe('reactions', () => {
     const { deviceA, post, put, thread } = await setup()
     const t = await thread()
     const reply = (await (
-      await post(`/v1/threads/${t.id}/comments`, { body: 'x', authorName: 'Rodrigo' })
+      await post(`/v1/threads/${t.id}/comments`, { body: 'x' })
     ).json()) as Comment
     await call(`/v1/comments/${reply.id}`, { method: 'DELETE', headers: deviceA })
     expect((await put(`/v1/comments/${reply.id}/reactions`, { emoji: '👍' })).status).toBe(404)
@@ -182,7 +161,7 @@ describe('reactions', () => {
     const { deviceA, post, put, getJson, thread } = await setup()
     const t = await thread()
     const reply = (await (
-      await post(`/v1/threads/${t.id}/comments`, { body: 'x', authorName: 'Rodrigo' })
+      await post(`/v1/threads/${t.id}/comments`, { body: 'x' })
     ).json()) as Comment
     await put(`/v1/comments/${reply.id}/reactions`, { emoji: '👀' })
     await db(env).update(comments).set({ deletedAt: Date.now() }).where(eq(comments.id, reply.id))

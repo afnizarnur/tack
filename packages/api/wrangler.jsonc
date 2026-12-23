@@ -5,7 +5,7 @@
   "routes": [{ "pattern": "tack.afnizarnur.com", "custom_domain": true }],
   "workers_dev": false,
   "assets": { "directory": "../widget/dist" },
-  "observability": { "enabled": true },
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "d1_databases": [
     {
       "binding": "DB",

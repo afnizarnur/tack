@@ -2,7 +2,8 @@ import type { ThreadDetail } from '@tack/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
 import { createState, pageUrlFor, saveErrorText, type ThreadApi } from '../src/state'
-import { name as storedName } from '../src/storage'
+
+const me = { id: 'a1', name: 'Rodrigo', picture: null, isOwner: false, isBlocked: false }
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -66,7 +67,7 @@ function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
     deployVersion: null,
     kind: null,
     status: 'open',
-    createdBy: { id: 'a1', name: 'Rodrigo', isAgent: false },
+    createdBy: { id: 'a1', name: 'Rodrigo', isAgent: false, picture: null, signedIn: false },
     createdAt: 1,
     resolvedBy: null,
     resolvedAt: null,
@@ -83,6 +84,7 @@ function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
 function setup(createThread = vi.fn(async () => detail())) {
   const state = createState()
   state.attach({ createThread } as unknown as ThreadApi, 'v42')
+  state.me.value = me
   const card = document.createElement('div')
   card.innerHTML = '<h1>Hello there</h1><input value="typed secret">'
   document.body.append(card)
@@ -116,7 +118,7 @@ describe('drafts', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
     state.pick(el, 25, 10)
     state.toggleMode()
-    expect(await state.submitDraft('  Too tight  ', ' Rodrigo ')).toBe(true)
+    expect(await state.submitDraft('  Too tight  ')).toBe(true)
     expect(createThread).toHaveBeenCalledTimes(1)
     const input = createThread.mock.calls[0][0 as never] as Record<string, unknown>
     expect(input).toMatchObject({
@@ -128,7 +130,6 @@ describe('drafts', () => {
       deployVersion: 'v42',
       kind: null,
       body: 'Too tight',
-      authorName: 'Rodrigo',
     })
     expect(String(input.userAgent).length).toBeLessThanOrEqual(512)
     expect(state.draft.value).toBeNull()
@@ -137,20 +138,18 @@ describe('drafts', () => {
     expect(state.openDetail.value?.id).toBe('t1')
     expect(state.threads.value.map((t) => t.id)).toEqual(['t1'])
     expect('markup' in state.threads.value[0].element).toBe(false)
-    expect(state.name.value).toBe('Rodrigo')
-    expect(storedName()).toBe('Rodrigo')
-    expect(state.me.value).toEqual({ id: 'a1', name: 'Rodrigo' })
   })
 
   it('leaves deployVersion out when there is none', async () => {
     const createThread = vi.fn(async () => detail())
     const state = createState()
     state.attach({ createThread } as unknown as ThreadApi, null)
+    state.me.value = me
     const el = document.createElement('p')
     el.textContent = 'Some text'
     document.body.append(el)
     state.pick(el, 0, 0)
-    await state.submitDraft('Body', 'Nico')
+    await state.submitDraft('Body')
     expect(createThread.mock.calls[0][0 as never]).not.toHaveProperty('deployVersion')
   })
 
@@ -160,12 +159,11 @@ describe('drafts', () => {
     })
     const { state, el } = setup(createThread as never)
     state.pick(el, 25, 10)
-    expect(await state.submitDraft('Too tight', 'Rodrigo')).toBe(false)
+    expect(await state.submitDraft('Too tight')).toBe(false)
     expect(state.draft.value?.el).toBe(el)
     expect(state.saveError.value).toBe("Couldn't save. Try again.")
     expect(state.saving.value).toBe(false)
     expect(state.threads.value).toEqual([])
-    expect(state.name.value).toBeNull()
     expect(state.openThreadId.value).toBeNull()
   })
 
@@ -175,27 +173,25 @@ describe('drafts', () => {
     })
     const { state, el } = setup(createThread as never)
     state.pick(el, 25, 10)
-    expect(await state.submitDraft('Body', 'Nico')).toBe(false)
+    expect(await state.submitDraft('Body')).toBe(false)
     expect(state.saveError.value).toBe(
       `Comments can't be saved from this address. Ask the project owner to add ${location.origin} to the project.`,
     )
   })
 
-  it('sends nothing for an empty or too long body or name', async () => {
+  it('sends nothing for an empty or too long body', async () => {
     const { state, el, createThread } = setup()
     state.pick(el, 25, 10)
-    expect(await state.submitDraft('   ', 'Rodrigo')).toBe(false)
-    expect(await state.submitDraft('x'.repeat(5001), 'Rodrigo')).toBe(false)
-    expect(await state.submitDraft('ok', '  ')).toBe(false)
-    expect(await state.submitDraft('ok', 'n'.repeat(61))).toBe(false)
+    expect(await state.submitDraft('   ')).toBe(false)
+    expect(await state.submitDraft('x'.repeat(5001))).toBe(false)
     expect(createThread).not.toHaveBeenCalled()
-    expect(await state.submitDraft('x'.repeat(5000), 'n'.repeat(60))).toBe(true)
+    expect(await state.submitDraft('x'.repeat(5000))).toBe(true)
   })
 
   it('sends one request even when submitted twice quickly', async () => {
     const { state, el, createThread } = setup()
     state.pick(el, 25, 10)
-    await Promise.all([state.submitDraft('One', 'Rodrigo'), state.submitDraft('One', 'Rodrigo')])
+    await Promise.all([state.submitDraft('One'), state.submitDraft('One')])
     expect(createThread).toHaveBeenCalledTimes(1)
   })
 })
@@ -208,7 +204,7 @@ describe('draft capture and in-flight saves', () => {
     const viewport = state.draft.value?.viewport
     history.pushState({}, '', '/somewhere-else')
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
-    await state.submitDraft('Body', 'Nico')
+    await state.submitDraft('Body')
     history.pushState({}, '', before)
     expect(createThread.mock.calls[0][0 as never]).toMatchObject({
       pageUrl: before,
@@ -223,7 +219,7 @@ describe('draft capture and in-flight saves', () => {
     const { state, el, card } = setup(createThread as never)
     state.pick(el, 25, 10)
     const first = state.draft.value
-    const saving = state.submitDraft('Body', 'Nico')
+    const saving = state.submitDraft('Body')
     expect(state.saving.value).toBe(true)
     const other = card.querySelector('input') as Element
     state.pick(other, 1, 1)
@@ -240,7 +236,7 @@ describe('draft capture and in-flight saves', () => {
     const createThread = vi.fn(() => new Promise<ThreadDetail>((resolve) => (finish = resolve)))
     const { state, el } = setup(createThread as never)
     state.pick(el, 25, 10)
-    const saving = state.submitDraft('Body', 'Nico')
+    const saving = state.submitDraft('Body')
     state.toggleMode()
     expect(state.mode.value).toBe('idle')
     finish(detail())
@@ -257,7 +253,7 @@ describe('draft capture and in-flight saves', () => {
     const draft = state.draft.value
     if (!draft) throw new Error('no draft')
     state.draft.value = { ...draft, record: { ...draft.record, markup: body } }
-    expect(await state.submitDraft('Body', 'Nico')).toBe(false)
+    expect(await state.submitDraft('Body')).toBe(false)
     expect(createThread).not.toHaveBeenCalled()
     expect(state.saveError.value).toBe(
       'This element is too large to comment on. Try a smaller one inside it.',
@@ -277,13 +273,13 @@ describe('draft capture and in-flight saves', () => {
     const draft = state.draft.value
     if (!draft) throw new Error('no draft')
     state.draft.value = { ...draft, record: { ...draft.record, markup: 'x'.repeat(60000) } }
-    expect(await state.submitDraft('Body', 'Nico')).toBe(false)
+    expect(await state.submitDraft('Body')).toBe(false)
     expect(createThread).not.toHaveBeenCalled()
     expect(state.saveError.value).toBe(
       'This element is too large to comment on. Try a smaller one inside it.',
     )
     state.draft.value = { ...draft, record: { ...draft.record, markup: 'x'.repeat(50000) } }
-    expect(await state.submitDraft('Body', 'Nico')).toBe(true)
+    expect(await state.submitDraft('Body')).toBe(true)
     expect(createThread).toHaveBeenCalledTimes(1)
   })
 })

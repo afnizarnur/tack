@@ -2,8 +2,8 @@ import type { ThreadSummary } from '@tack/shared'
 import { describe, expect, it } from 'vitest'
 import { isUnread } from '../src/unread'
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false }
-const ben = { id: 'b1', name: 'Ben', isAgent: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
+const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false }
 
 function thread(latest: ThreadSummary['latestComment'], lastActivityAt = 100): ThreadSummary {
   return {

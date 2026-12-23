@@ -191,7 +191,7 @@ describe('key hints', () => {
     const comment = {
       id: 'c1',
       threadId: 't1',
-      author: { id: 'p1', name: 'Ann', isAgent: false },
+      author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
       body: 'Hello',
       createdAt: Date.now(),
       editedAt: null,
@@ -212,7 +212,7 @@ describe('comment actions', () => {
     const comment = {
       id: 'c1',
       threadId: 't1',
-      author: { id: 'p1', name: 'Ann', isAgent: false },
+      author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
       body: 'Hello',
       createdAt: Date.now(),
       editedAt: null,
@@ -245,10 +245,11 @@ function hintOf(el: Element): string {
 }
 
 describe('send hints match the keys that send', () => {
+  const me = { id: 'p1', name: 'Ann', picture: null, isOwner: false, isBlocked: false }
   const comment = {
     id: 'c1',
     threadId: 't1',
-    author: { id: 'p1', name: 'Ann', isAgent: false },
+    author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
     body: 'Hello',
     createdAt: Date.now(),
     editedAt: null,
@@ -265,6 +266,7 @@ describe('send hints match the keys that send', () => {
       act(() => render(h(CommentRow, { comment, now: Date.now(), editing: 'Hello again' }), root))
       expect(hintOf(root)).toBe(`${keys}to save`)
       const state = createState()
+      state.me.value = me
       const el = document.createElement('p')
       document.body.append(el)
       const draft = {
@@ -282,10 +284,43 @@ describe('send hints match the keys that send', () => {
     })
   }
 
+  it('offers Resolve and Place on page only to someone who can use them', () => {
+    const shown = (person: typeof me | null) => {
+      const state = createState()
+      state.me.value = person
+      state.openDetail.value = {
+        id: 't1',
+        status: 'open',
+        comments: [],
+        createdBy: comment.author,
+      } as never
+      const props = {
+        state,
+        threadId: 't1',
+        now: Date.now(),
+        focusCard: () => {},
+        cancelRef: { current: null },
+        onClose: () => {},
+      }
+      act(() => render(null, root))
+      act(() => render(h(ThreadView, props), root))
+      act(() => root.querySelector<HTMLElement>('[aria-label="More"]')?.click())
+      const names = Array.from(
+        root.querySelectorAll('button'),
+        (b) => b.getAttribute('aria-label') ?? b.textContent,
+      )
+      return ['Resolve', 'Place on page', 'Copy link'].filter((name) => names.includes(name))
+    }
+    expect(shown(me)).toEqual(['Resolve', 'Place on page', 'Copy link'])
+    expect(shown(null)).toEqual(['Copy link'])
+    expect(shown({ ...me, isBlocked: true })).toEqual(['Copy link'])
+  })
+
   it('says Enter sends in the reply field, on every platform', () => {
     for (const platform of ['MacIntel', 'Win32']) {
       onPlatform(platform)
       const state = createState()
+      state.me.value = me
       act(() =>
         render(
           h(ThreadView, {
