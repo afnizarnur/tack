@@ -36,6 +36,7 @@ async function setUp(page: Page, attrs = {}) {
   const thread = await seed.thread(who.nico, GARDEN, 'Garden kit', 'Padding feels tight.')
   await openWithReview(page, 'basic.html', { project, as: who.rodrigo, attrs })
   await expect(pinBy(page, 'Nico')).toBeVisible()
+  await settle(page)
   return { project, who, seed, thread }
 }
 
