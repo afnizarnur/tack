@@ -7,7 +7,13 @@ export type Kind = z.infer<typeof Kind>
 export const Theme = z.enum(['light', 'dark'])
 export type Theme = z.infer<typeof Theme>
 
-export const Person = z.object({ id: z.string(), name: z.string(), isAgent: z.boolean() })
+export const Person = z.object({
+  id: z.string(),
+  name: z.string(),
+  isAgent: z.boolean(),
+  picture: z.string().nullable(),
+  signedIn: z.boolean(),
+})
 export type Person = z.infer<typeof Person>
 const Viewport = z.object({
   width: z.number().int().min(1).max(20000),

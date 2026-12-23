@@ -191,7 +191,7 @@ describe('key hints', () => {
     const comment = {
       id: 'c1',
       threadId: 't1',
-      author: { id: 'p1', name: 'Ann', isAgent: false },
+      author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
       body: 'Hello',
       createdAt: Date.now(),
       editedAt: null,
@@ -212,7 +212,7 @@ describe('comment actions', () => {
     const comment = {
       id: 'c1',
       threadId: 't1',
-      author: { id: 'p1', name: 'Ann', isAgent: false },
+      author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
       body: 'Hello',
       createdAt: Date.now(),
       editedAt: null,
@@ -248,7 +248,7 @@ describe('send hints match the keys that send', () => {
   const comment = {
     id: 'c1',
     threadId: 't1',
-    author: { id: 'p1', name: 'Ann', isAgent: false },
+    author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
     body: 'Hello',
     createdAt: Date.now(),
     editedAt: null,

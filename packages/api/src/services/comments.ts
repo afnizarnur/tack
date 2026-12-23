@@ -1,11 +1,11 @@
-import type { Comment } from '@tack/shared'
+import type { Comment, Person } from '@tack/shared'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { comments, events, threads } from '../db/schema'
 import type { Env } from '../env'
 import { notFound, notYours } from '../lib/errors'
 import { newId } from '../lib/ids'
-import { type Actor, type AuthorRef, ensureAuthor, findDeviceAuthor } from './authors'
+import { type Actor, ensureAuthor, findDeviceAuthor } from './authors'
 import type { ProjectRow } from './projects'
 import { loadCommentReactions } from './reactions'
 
@@ -13,7 +13,7 @@ export async function resolveActorAuthor(
   env: Env,
   project: ProjectRow,
   actor: Actor,
-): Promise<AuthorRef> {
+): Promise<Person> {
   if (actor.kind === 'token') return ensureAuthor(env, project.id, actor)
   const author = await findDeviceAuthor(env, project.id, actor.deviceId)
   if (!author) throw notYours()
@@ -40,7 +40,7 @@ export async function liveComment(env: Env, projectId: string, commentId: string
 
 export function toComment(
   c: typeof comments.$inferSelect,
-  author: AuthorRef,
+  author: Person,
   viewerId: string,
   reactions: Comment['reactions'] = [],
 ): Comment {

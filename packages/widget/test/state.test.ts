@@ -66,7 +66,7 @@ function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
     deployVersion: null,
     kind: null,
     status: 'open',
-    createdBy: { id: 'a1', name: 'Rodrigo', isAgent: false },
+    createdBy: { id: 'a1', name: 'Rodrigo', isAgent: false, picture: null, signedIn: false },
     createdAt: 1,
     resolvedBy: null,
     resolvedAt: null,

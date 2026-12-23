@@ -11,7 +11,13 @@ import {
   toggleReaction,
 } from '../src/thread'
 
-const person = (name: string, isAgent = false) => ({ id: `id-${name}`, name, isAgent })
+const person = (name: string, isAgent = false) => ({
+  id: `id-${name}`,
+  name,
+  isAgent,
+  picture: null,
+  signedIn: false,
+})
 describe('resolvedLine', () => {
   const now = 10_000_000_000
   const thread = (status: 'open' | 'resolved') =>

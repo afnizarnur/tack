@@ -120,7 +120,7 @@ describe('comment previews in the list', () => {
     const only = await list()
     expect(only.firstComment).toMatchObject({
       body: 'Needs work',
-      author: { name: 'Rodrigo', isAgent: false },
+      author: { name: 'Rodrigo', isAgent: false, picture: null, signedIn: false },
     })
     expect(only.latestComment).toEqual(only.firstComment)
 

@@ -434,7 +434,7 @@ function summary(id: string, overrides: Partial<ThreadSummary> = {}): ThreadSumm
     deployVersion: null,
     kind: null,
     status: 'open',
-    createdBy: { id: 'a1', name: 'Ann', isAgent: false },
+    createdBy: { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
     createdAt: 10,
     resolvedBy: null,
     resolvedAt: null,
@@ -479,8 +479,8 @@ describe('mergeThreads', () => {
   })
 })
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false }
-const ben = { id: 'b1', name: 'Ben', isAgent: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
+const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false }
 
 function comment(overrides: Partial<Comment> = {}): Comment {
   return {
@@ -636,7 +636,7 @@ describe('state.refresh', () => {
     await flush()
     const rebuilt = state.threads.value[0]
     expect(Object.keys(rebuilt).indexOf('element')).not.toBe(4)
-    const ann = { id: 'a1', name: 'Ann', isAgent: false }
+    const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
     const row: ThreadSummary = {
       id: 't1',
       pagePath: '/',
@@ -960,7 +960,11 @@ describe('state.refresh', () => {
     thread.resolve(detail('t1', { lastActivityAt: 99 }))
     listed.resolve([])
     replied.resolve(
-      comment({ id: 'c5', mine: true, author: { id: 'z1', name: 'Zed', isAgent: false } }),
+      comment({
+        id: 'c5',
+        mine: true,
+        author: { id: 'z1', name: 'Zed', isAgent: false, picture: null, signedIn: false },
+      }),
     )
     await refreshing
     expect(await replying).toBe(false)

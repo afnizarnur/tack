@@ -15,7 +15,13 @@ function mount(node: ComponentChild) {
   return root
 }
 
-const agent = { id: 'tok1', name: 'Claude, for Rodrigo', isAgent: true }
+const agent = {
+  id: 'tok1',
+  name: 'Claude, for Rodrigo',
+  isAgent: true,
+  picture: null,
+  signedIn: false,
+}
 const now = new Date(2026, 11, 21, 12).getTime()
 
 function comment(overrides: Partial<Comment> = {}): Comment {
@@ -60,7 +66,13 @@ describe('comment row', () => {
     const body =
       '<b>bold</b><img src=x onerror=alert(1)> see https://a.test/x and javascript:alert(1)'
     const root = mount(
-      h(CommentRow, { comment: comment({ body, author: { ...agent, isAgent: false } }), now }),
+      h(CommentRow, {
+        comment: comment({
+          body,
+          author: { ...agent, isAgent: false, picture: null, signedIn: false },
+        }),
+        now,
+      }),
     )
     const text = root.querySelector('.comment-body') as HTMLElement
     expect(text.querySelector('b, img')).toBeNull()
@@ -75,7 +87,11 @@ describe('comment row', () => {
     const onEdit = vi.fn()
     const root = mount(
       h(CommentRow, {
-        comment: comment({ mine: true, editedAt: now, author: { ...agent, isAgent: false } }),
+        comment: comment({
+          mine: true,
+          editedAt: now,
+          author: { ...agent, isAgent: false, picture: null, signedIn: false },
+        }),
         now,
         onEdit,
       }),

@@ -1,3 +1,4 @@
+import type { Person } from '@tack/shared'
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { authors } from '../db/schema'
@@ -8,30 +9,37 @@ export type Actor =
   | { kind: 'device'; deviceId: string; name: string }
   | { kind: 'token'; tokenId: string; ownerName: string }
 
-export type AuthorRef = { id: string; name: string; isAgent: boolean }
+type PersonRow = Pick<typeof authors.$inferSelect, 'name' | 'tokenId' | 'picture' | 'userId'>
 
-export const isAgentAuthor = (tokenId: string | null | undefined): boolean => Boolean(tokenId)
+export const personColumns = {
+  name: authors.name,
+  tokenId: authors.tokenId,
+  picture: authors.picture,
+  userId: authors.userId,
+}
 
-export const toPerson = (id: string, name: string | null, tokenId: string | null): AuthorRef => ({
+export const toPerson = (id: string, row: PersonRow | null | undefined): Person => ({
   id,
-  name: name ?? '',
-  isAgent: isAgentAuthor(tokenId),
+  name: row?.name ?? '',
+  isAgent: Boolean(row?.tokenId),
+  picture: row?.picture ?? null,
+  signedIn: Boolean(row?.userId),
 })
 
 export async function findDeviceAuthor(
   env: Env,
   projectId: string,
   deviceId: string,
-): Promise<AuthorRef | null> {
+): Promise<Person | null> {
   const rows = await db(env)
-    .select({ id: authors.id, name: authors.name, tokenId: authors.tokenId })
+    .select()
     .from(authors)
     .where(and(eq(authors.projectId, projectId), eq(authors.deviceId, deviceId)))
     .limit(1)
-  return rows[0] ? toPerson(rows[0].id, rows[0].name, rows[0].tokenId) : null
+  return rows[0] ? toPerson(rows[0].id, rows[0]) : null
 }
 
-export async function ensureAuthor(env: Env, projectId: string, actor: Actor): Promise<AuthorRef> {
+export async function ensureAuthor(env: Env, projectId: string, actor: Actor): Promise<Person> {
   const d = db(env)
   const name = actor.kind === 'device' ? actor.name : `Claude, for ${actor.ownerName}`
   const match =
@@ -57,5 +65,5 @@ export async function ensureAuthor(env: Env, projectId: string, actor: Actor): P
   if (row.name !== name) {
     await d.update(authors).set({ name }).where(eq(authors.id, row.id))
   }
-  return toPerson(row.id, name, row.tokenId)
+  return toPerson(row.id, { ...row, name })
 }
