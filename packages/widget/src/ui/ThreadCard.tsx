@@ -1,4 +1,4 @@
-import type { Comment, ReactionEmoji, ReactionSummary, ThreadSummary } from '@tack/shared'
+import type { Comment, ReactionEmoji, ReactionSummary } from '@tack/shared'
 import { REACTIONS } from '@tack/shared/reaction-list'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -12,7 +12,7 @@ import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
 import { safe } from '../sync'
-import { bodyParts, elementTag, excerpt, quoteFor, reactionNames, resolvedLine } from '../thread'
+import { bodyParts, excerpt, reactionNames, resolvedLine } from '../thread'
 import { relativeTime } from '../time'
 import { touchActive } from '../touch'
 import { type Cluster, type PagePoint, pinPoint } from '../track'
@@ -29,7 +29,6 @@ type Target = { point: { x: number; y: number }; rect: Rect }
 
 export const TICK_MS = 60_000
 const NO_IDS: string[] = []
-const UNKNOWN_TAG = 'element'
 
 export function composing(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229
@@ -277,7 +276,6 @@ export function ThreadCard({
           cancelRef={cancelRef}
           onClose={state.close}
           onStep={openId && stepFrom(points, openId, 1) ? step : undefined}
-          tag={own?.localName}
         />
       ) : (
         <ListView
@@ -368,30 +366,6 @@ export const ListView = memo(function ListView({
   )
 })
 
-function ElementTitle({
-  thread,
-  tag: liveTag,
-  class: extra,
-}: {
-  thread: Pick<ThreadSummary, 'element' | 'anchor'>
-  tag?: string
-  class?: string
-}) {
-  const quote = quoteFor(thread)
-  const tag = liveTag || elementTag(thread.anchor.selector)
-  const onPage = thread.anchor.selector === ''
-  return (
-    <span class={extra ? `head-title ${extra}` : 'head-title'}>
-      {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{onPage ? 'page' : tag}</span>}
-      {!quote.isTag && (
-        <span class="quote" dir="auto">
-          {quote.text}
-        </span>
-      )}
-    </span>
-  )
-}
-
 const COPIED_MS = 1200
 
 function selectAll(field: HTMLInputElement | null) {
@@ -416,8 +390,6 @@ export const ThreadView = memo(function ThreadView({
   onClose,
   onStep,
   lead,
-  titleClass,
-  tag,
 }: {
   state: State
   threadId: string
@@ -428,8 +400,6 @@ export const ThreadView = memo(function ThreadView({
   onClose: () => void
   onStep?: (by: 1 | -1) => void
   lead?: ComponentChildren
-  titleClass?: string
-  tag?: string
 }) {
   const detail = state.openDetail.value?.id === threadId ? state.openDetail.value : null
   const summary = state.threads.value.find((t) => t.id === threadId)
@@ -606,32 +576,31 @@ export const ThreadView = memo(function ThreadView({
             </button>
           </Tip>
         )}
-        {head && <ElementTitle thread={head} tag={tag} class={titleClass} />}
+        {onStep && (
+          <span class="head-steps">
+            <Tip label="Previous comment" side="bottom">
+              <button
+                type="button"
+                class="icon"
+                aria-label="Previous comment"
+                onClick={() => onStep(-1)}
+              >
+                <Icon>{ICONS.up}</Icon>
+              </button>
+            </Tip>
+            <Tip label="Next comment" side="bottom">
+              <button
+                type="button"
+                class="icon"
+                aria-label="Next comment"
+                onClick={() => onStep(1)}
+              >
+                <Icon>{ICONS.down}</Icon>
+              </button>
+            </Tip>
+          </span>
+        )}
         <span class="head-actions">
-          {onStep && (
-            <>
-              <Tip label="Previous comment" side="bottom">
-                <button
-                  type="button"
-                  class="icon"
-                  aria-label="Previous comment"
-                  onClick={() => onStep(-1)}
-                >
-                  <Icon>{ICONS.up}</Icon>
-                </button>
-              </Tip>
-              <Tip label="Next comment" side="bottom">
-                <button
-                  type="button"
-                  class="icon"
-                  aria-label="Next comment"
-                  onClick={() => onStep(1)}
-                >
-                  <Icon>{ICONS.down}</Icon>
-                </button>
-              </Tip>
-            </>
-          )}
           <Tip label={statusLabel} side="bottom">
             <button
               type="button"

@@ -275,7 +275,6 @@ test('a hidden element’s row opens the thread docked in the list with a note',
   await expect(list(page).getByRole('heading')).toHaveCount(0)
   await rowBy(page, 'Ben').click()
   await expect(list(page)).toContainText('This element is hidden right now.')
-  await expect(list(page).locator('.list-lead .quote')).toHaveText('Sheet hidden note')
   await expect(list(page).locator('article.comment')).toHaveText(/Where did this go\?/)
   await expect(card(page)).toHaveCount(0)
   await list(page).getByRole('button', { name: 'Back' }).click()
@@ -306,7 +305,6 @@ test('a removed element is listed under Not on screen, and can be replied to and
   await expect(row).not.toContainText('Book swap')
   await row.click()
   await expect(card(page)).toHaveCount(0)
-  await expect(list(page).locator('.list-lead .quote')).toContainText('Book swap')
   await expect(list(page).locator('article.comment')).toHaveCount(1)
 
   await list(page).getByRole('textbox', { name: 'Reply' }).fill('Next Friday works')
@@ -376,7 +374,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   await expect(pins(page)).toHaveCount(2)
   const faded = tack(page).locator('.pin.resolved')
   await expect(faded).toHaveCount(1)
-  await expect(faded.locator('.avatar')).toHaveCSS('opacity', '0.4')
+  await expect(faded.locator('.bubble')).toHaveCSS('opacity', '0.4')
   await expect(faded.locator('.badge')).toBeVisible()
 
   await status(page, 'Open').click()
@@ -439,6 +437,7 @@ test('a reply marks the pin, the toolbar and the row, and opening clears all thr
   const mine = await seedThread(page.request, project, ann, { selector: COFFEE })
   await openAs(page, project, ann)
   await expect(tack(page).locator('.dot')).toHaveCount(0)
+  await expect(tack(page).locator('.pin.unread')).toHaveCount(0)
   await expect(tack(page).getByRole('button', { name: 'Comments, 1 open' })).toBeVisible()
 
   const reply = await apiClient(page.request, project).post(`/threads/${mine.id}/comments`, {
@@ -448,7 +447,8 @@ test('a reply marks the pin, the toolbar and the row, and opening clears all thr
   expect(reply.status()).toBe(201)
   await page.reload()
   const pin = tack(page).getByRole('button', { name: 'Comment by Ann, unread', exact: true })
-  await expect(pin.locator('.dot')).toBeVisible()
+  await expect(pin).toHaveClass(/unread/)
+  await expect(pin.locator('.dot')).toHaveCount(0)
   await expect(
     tack(page).getByRole('button', { name: 'Comments, 1 open, 1 unread' }).locator('.dot'),
   ).toBeVisible()
@@ -458,9 +458,11 @@ test('a reply marks the pin, the toolbar and the row, and opening clears all thr
   await pin.click()
   await expect(card(page).locator('article.comment')).toHaveCount(2)
   await expect(tack(page).locator('.dot')).toHaveCount(0)
+  await expect(tack(page).locator('.pin.unread')).toHaveCount(0)
   await page.reload()
   await expect(pins(page)).toHaveCount(1)
   await expect(tack(page).locator('.dot')).toHaveCount(0)
+  await expect(tack(page).locator('.pin.unread')).toHaveCount(0)
 })
 
 test('Escape closes the thread card first and the list second', async ({ page }) => {
@@ -635,7 +637,6 @@ test('the list restores its scroll position after Back from a docked thread', as
   const before = await scroller.evaluate((el) => el.scrollTop)
   expect(before).toBeGreaterThan(0)
   await rowBy(page, 'Cam').click()
-  await expect(list(page).locator('.list-lead .quote')).toHaveText('Gone card')
   await list(page).getByRole('button', { name: 'Back' }).click()
   await expect(rowBy(page, 'Cam')).toBeFocused()
   expect(

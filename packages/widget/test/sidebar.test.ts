@@ -5,7 +5,6 @@ import { sheetBelow } from '../src/layout'
 import { stateHref } from '../src/link'
 import { createState, type ThreadApi } from '../src/state'
 import { markSeen, pruneSeen, seen } from '../src/storage'
-import { elementTag, quoteFor } from '../src/thread'
 import {
   filterThreads,
   groupThreads,
@@ -183,25 +182,6 @@ describe('rows', () => {
     expect(rows[0].id).toBe(`t${MAX_ROWS + 4}`)
     expect(rows.some((t) => t.id === 't0')).toBe(false)
     expect(newestRows(many.slice(0, 200)).more).toBe(false)
-  })
-
-  it('takes the tag from the selector’s last step', () => {
-    expect(elementTag('body > main:nth-of-type(1) > button:nth-of-type(2)')).toBe('button')
-    expect(elementTag('#app > my-card.big')).toBe('my-card')
-    expect(elementTag('[data-testid="card-garden"]')).toBe('element')
-  })
-
-  it('quotes the element text on one line, at most 120 characters', () => {
-    expect(quoteFor(thread({ element: { text: '  Two\n  lines ', values: {} } }))).toEqual({
-      text: 'Two lines',
-      isTag: false,
-    })
-    const long = quoteFor(thread({ element: { text: 'a'.repeat(130), values: {} } }))
-    expect(long.text).toBe(`${'a'.repeat(120)}…`)
-    expect(quoteFor(thread({ element: { text: '', values: {} } }))).toEqual({
-      text: 'h1',
-      isTag: true,
-    })
   })
 
   it('builds a label that starts with the author', () => {

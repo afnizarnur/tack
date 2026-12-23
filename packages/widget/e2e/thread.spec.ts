@@ -365,7 +365,7 @@ test('escape closes the card and focus returns to the pin', async ({ page }) => 
   await expect(card(page)).toBeVisible()
   expect(await focusedLabel(page)).toBe('Comment thread')
   await expect(pinBy(page, 'Ann')).toHaveAttribute('aria-expanded', 'true')
-  await expect(pinBy(page, 'Ann').locator('.avatar')).toHaveCSS('transform', /matrix\(1\.08/)
+  await expect(pinBy(page, 'Ann').locator('.bubble')).toHaveCSS('transform', /matrix\(1\.08/)
   await page.keyboard.press('Escape')
   await expect(card(page)).toHaveCount(0)
   expect(await focusedLabel(page)).toMatch(/^Comment by Ann/)
@@ -991,38 +991,15 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
-test('the card header shows the tag and one truncated line of element text', async ({ page }) => {
+test('the thread header names no element', async ({ page }) => {
   const project = await newProject(page.request)
   const ann = person('Ann')
-  const text = 'Garden kit '.repeat(19).slice(0, 200)
-  await apiClient(page.request, project, ann.device).post('/threads', {
-    pageUrl: `${FIXTURES}/basic.html`,
-    anchor: {
-      selector: '[data-testid="card-garden"]',
-      text: '',
-      index: 0,
-      offsetX: 10,
-      offsetY: 30,
-    },
-    element: { text, values: {}, markup: '' },
-    viewport: { width: 1280, height: 800 },
-    theme: 'light',
-    userAgent: 'e2e',
-    body: 'About the title',
-    authorName: 'Ann',
-  })
+  await seedThread(page.request, project, ann)
   await openAs(page, project, ann)
   await pinBy(page, 'Ann').click()
-  await settled(page)
-  const title = card(page).locator('.head-title')
-  await expect(title.locator('.tag')).toHaveText('li')
-  const quote = title.locator('.quote')
-  await expect(quote).toHaveCSS('text-overflow', 'ellipsis')
-  await expect(quote).toHaveCSS('white-space', 'nowrap')
-  await expect(quote).toHaveCSS('font-weight', '500')
-  expect(await quote.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
-  const line = Number.parseFloat(await quote.evaluate((el) => getComputedStyle(el).lineHeight))
-  expect((await boxOf(title)).height).toBeLessThanOrEqual(line + 1)
+  await expect(comments(page)).toHaveCount(1)
+  await expect(card(page).locator('.card-head')).not.toContainText('Garden')
+  await expect(card(page).locator('.card-head .tag')).toHaveCount(0)
 })
 
 test('a tooltip shows for keyboard focus but not for focus moved by script after a click', async ({

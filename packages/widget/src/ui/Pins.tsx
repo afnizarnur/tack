@@ -100,7 +100,7 @@ export function Pins({
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
             data-ids={cluster.ids.join(' ')}
             aria-expanded={active}
             aria-label={pinLabel(first, cluster.ids.length, unread, lost)}
@@ -115,15 +115,16 @@ export function Pins({
               state.pinClick(cluster.ids)
             }}
           >
-            {single ? (
-              <Avatar person={first.createdBy} size={28} muted={resolved} />
-            ) : (
-              <span class="avatar count" data-size="28" aria-hidden="true">
-                {cluster.ids.length}
-              </span>
-            )}
+            <span class="bubble">
+              {single ? (
+                <Avatar person={first.createdBy} size={28} muted={resolved} />
+              ) : (
+                <span class="avatar count" data-size="28" aria-hidden="true">
+                  {cluster.ids.length}
+                </span>
+              )}
+            </span>
             {resolved && <ResolvedBadge />}
-            {unread > 0 && <span class="dot" aria-hidden="true" />}
           </button>
         )
       })}

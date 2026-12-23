@@ -507,8 +507,6 @@ export function Sidebar({ state, cache }: { state: State; cache: AnchorCache }) 
           cancelRef={cancelRef}
           onBack={() => state.backToList()}
           onClose={closeList}
-          titleClass="list-lead"
-          tag={cache.element(detailId)?.localName}
           lead={
             docked === 'hidden' ? (
               <p class="meta note">This element is hidden right now.</p>
