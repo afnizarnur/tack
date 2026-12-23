@@ -122,7 +122,7 @@ All additions; nothing is dropped.
 - `auth_requests`: the short-lived sign-in requests and one-time codes, as hashes where they are secrets. Expired rows are cleared when a new sign-in starts.
 - `authors.user_id` is already there and gets used, with one author per project and user.
 
-A signed-in person's name and picture come from `users`, so a change shows on old comments after their next sign-in. The API's person gains `picture`, which can be null; only `https` links on `googleusercontent.com` are accepted. Names are cut to 60 characters, and an empty one becomes "Someone". `/boot` returns who you are, whether you're an owner, whether you're blocked and whether sign-in is set up. Emails appear only in owner-only responses.
+A signed-in person's name and picture are kept in `users` and copied to their authors at each sign-in, so a change shows on old comments after their next sign-in. The API's person gains `signedIn` (has an account) and `picture`, which can be null; only `https` links on `googleusercontent.com` are accepted. Names are cut to 60 characters, and an empty one becomes "Someone". `/boot` returns who you are, whether you're an owner, whether you're blocked and whether sign-in is set up. Emails appear only in owner-only responses.
 
 ### Claiming old comments
 
