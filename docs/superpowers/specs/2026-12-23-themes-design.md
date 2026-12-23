@@ -46,7 +46,7 @@ Where a theme is chosen:
 
 What a theme is made of:
 
-1. **Tokens plus a few named choices (proposed).** Tokens cover colour, font, corners and shadow. Four named choices cover shapes that tokens cannot. Custom themes get the same choices.
+1. **Tokens plus a few named choices (proposed).** Tokens cover colour, font, corners and shadow. Five named choices cover shapes and movement that tokens cannot. Custom themes get the same choices.
 2. **Tokens only.** Simplest, but no pin shapes or sidebar styles.
 3. **Free CSS per theme.** No limits, but every change to the widget can break 20 themes. The mockup works this way and should not be copied as is.
 
@@ -116,8 +116,9 @@ Each theme sets these. An attribute on the script tag overrides them.
 | `avatar` | `round`, `square` |
 | `sidebar` | `floating`, `docked` (full height, flush to the right edge) |
 | `rows` | `plain`, `ruled`, `cards` |
+| `motion` | `calm`, `crisp`, `springy` |
 
-The widget puts the theme and the four choices on the host element as data attributes, and the CSS keys off them. The widget does not react if the page changes them later.
+The widget puts the theme and the five choices on the host element as data attributes, and the CSS keys off them. The widget does not react if the page changes them later.
 
 A docked sidebar needs room beside the toolbar, which stays centred on the window. Below a window width of 1000 px, `docked` falls back to `floating`, which stops above the toolbar as today. The mockup's large view moves the toolbar left only to fit the frame. Do not copy that.
 
@@ -149,7 +150,7 @@ A detail file may set colour, border, shadow, filter, background, radius, title 
 - The four paths share a 28 px body. The bottom-left tip is the spot. `speech` and `tag` have a tail about 5 px below the body, so those pins sit 5 px higher to keep the tip on the spot.
 - `PIN_SIZE`, clustering, dragging and card placement keep using the 28 px body.
 - The person's initials, Google photo, Claude's spark or the cluster count sit in the body. A photo is a circle inside the shape, as today.
-- States stay as today: open has a ring, unread has a ring in the unread colour, resolved is faded with a badge, lost is faded. Rings have a line on both sides, so they show on light and dark pages.
+- States stay as today: open has a ring, unread has a ring in the unread colour, resolved is faded, lost is faded. Rings have a line on both sides, so they show on light and dark pages.
 - A person keeps the same colour slot (the existing hash) in every theme. Each theme has its own tone for the eight slots.
 
 ### Ink
