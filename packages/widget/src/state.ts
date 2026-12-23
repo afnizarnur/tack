@@ -240,6 +240,7 @@ export function createState() {
   const cardFocus = signal(0)
   const placing = signal<string | null>(null)
   const linked = signal<string | null>(null)
+  const pinsHidden = signal(false)
   const moves = new Map<string, number>()
   const dragCancel: { current: (() => boolean) | null } = { current: null }
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -671,7 +672,17 @@ export function createState() {
     placing,
     dragCancel,
     movePin,
+    pinsHidden,
+    togglePins() {
+      pinsHidden.value = !pinsHidden.value || mode.value === 'comment'
+      if (mode.value === 'comment') {
+        mode.value = 'idle'
+        placing.value = null
+      }
+      if (pinsHidden.value && !docked.value) reset(null)
+    },
     startPlacing(id: string) {
+      pinsHidden.value = false
       reset(null)
       closeList(false)
       placing.value = id
@@ -680,6 +691,7 @@ export function createState() {
     toggleMode() {
       placing.value = null
       if (saving.value && mode.value !== 'comment') return
+      pinsHidden.value = false
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
       if (mode.value === 'comment') {
         reset(null)
@@ -703,6 +715,7 @@ export function createState() {
     },
     openFromList(id: string, where: 'page' | Exclude<Docked, null>) {
       if (mode.value === 'comment') return
+      pinsHidden.value = false
       openCluster.value = null
       open(id, undefined, where === 'page' ? null : where)
     },

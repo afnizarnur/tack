@@ -627,6 +627,7 @@ kbd + kbd {
 }
 
 .bar-hint {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--tack-space-4);
@@ -2132,5 +2133,11 @@ a.list-row:focus-visible {
   :host {
     /* biome-ignore lint/complexity/noImportantStyles: must outrank the host reset */
     display: none !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .bar-hint kbd {
+    display: none;
   }
 }

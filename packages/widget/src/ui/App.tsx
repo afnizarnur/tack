@@ -279,11 +279,19 @@ export function App({ state, config }: { state: State; config: Config }) {
   const me = state.me.value
   return (
     <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
-      <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
+      {!state.pinsHidden.value && (
+        <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
+      )}
       {draft && <Composer state={state} draft={draft} />}
       {listOpen && <Sidebar state={state} cache={cache} />}
       {cardOpen && (
-        <ThreadCard state={state} clusters={clusters} cache={cache} structure={layout.structure} />
+        <ThreadCard
+          state={state}
+          clusters={clusters}
+          cache={cache}
+          structure={layout.structure}
+          points={points.filter((p) => !resolvedIds.has(p.id))}
+        />
       )}
       {state.mode.value === 'comment' && <Picker state={state} />}
       {error && (

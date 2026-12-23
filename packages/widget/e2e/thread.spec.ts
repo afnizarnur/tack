@@ -1370,3 +1370,83 @@ test('clicking another pin switches threads, and the page closes a cluster list'
   await page.locator('h1').click()
   await expect(card(page)).toHaveCount(0)
 })
+
+test('the arrows step through open comments down the page and wrap', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Low'), { selector: '#long', offsetY: 90 })
+  await seedThread(page.request, project, person('Top'), {
+    selector: 'body > main:nth-of-type(1) > h1:nth-of-type(1)',
+  })
+  await openAs(page, project, person('Dee'))
+  await pinBy(page, 'Top').click()
+  await expect(comments(page)).toContainText('Top')
+  await card(page).getByRole('button', { name: 'Next comment' }).click()
+  await expect(comments(page)).toContainText('Low')
+  await expect(pinBy(page, 'Low')).toBeInViewport()
+  await card(page).getByRole('button', { name: 'Next comment' }).click()
+  await expect(comments(page)).toContainText('Top')
+  await card(page).getByRole('button', { name: 'Previous comment' }).click()
+  await expect(comments(page)).toContainText('Low')
+})
+
+test('there are no arrows with a single comment', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  await pinBy(page, 'Ann').click()
+  await expect(comments(page)).toHaveCount(1)
+  await expect(card(page).getByRole('button', { name: 'Next comment' })).toHaveCount(0)
+})
+
+test('Shift+C and the toolbar hide pins; the dot stays, and pins return when needed', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  const pins = tack(page).locator('.pin')
+  await expect(pins).toHaveCount(1)
+  await page.keyboard.press('Shift+C')
+  await expect(pins).toHaveCount(0)
+  await expect(tack(page).locator('.bar .dot')).toBeVisible()
+  await tack(page).getByRole('button', { name: 'Show pins' }).click()
+  await expect(pins).toHaveCount(1)
+
+  await pinBy(page, 'Ann').click()
+  await expect(card(page)).toBeVisible()
+  await tack(page).getByRole('button', { name: 'Hide pins' }).click()
+  await expect(card(page)).toHaveCount(0)
+  await expect(pins).toHaveCount(0)
+  await page.keyboard.press('c')
+  await expect(pins).toHaveCount(1)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('Shift+C')
+  await expect(pins).toHaveCount(0)
+  await tack(page)
+    .getByRole('button', { name: /^Comments/ })
+    .click()
+  await tack(page).getByRole('button', { name: /^Ann,/ }).click()
+  await expect(pins).toHaveCount(1)
+  await expect(card(page)).toBeVisible()
+  await page.keyboard.press('Shift+C')
+  await page.reload()
+  await expect(pins).toHaveCount(1)
+})
+
+test('the toolbar fits a 320 px window', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 })
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  const bar = tack(page).getByRole('toolbar', { name: 'Tack' })
+  const fits = async () => {
+    const box = await boxOf(bar)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+    expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  }
+  await fits()
+  await page.keyboard.press('c')
+  await fits()
+})

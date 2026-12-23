@@ -1,4 +1,5 @@
 export const COMMENT_KEY = 'C'
+export const SHIFT_KEY = '⇧'
 export const ESCAPE_KEY = 'Esc'
 export const ENTER_KEY = '↵'
 

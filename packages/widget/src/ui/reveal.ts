@@ -1,5 +1,6 @@
 import type { ThreadSummary } from '@tack/shared'
 import { spotPoint } from '../spot'
+import { pinPoint } from '../track'
 import type { AnchorCache } from './Pins'
 
 function prefersReducedMotion(): boolean {
@@ -13,11 +14,14 @@ function prefersReducedMotion(): boolean {
 export function revealPin(cache: AnchorCache, thread: ThreadSummary): void {
   const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
   const el = cache.element(thread.id)
-  if (el) {
+  if (el && el.getBoundingClientRect().height <= innerHeight) {
     el.scrollIntoView({ block: 'center', inline: 'nearest', behavior })
     return
   }
-  if (!thread.anchor.spot) return
-  const { y } = spotPoint(thread.anchor.spot)
+  const point = el
+    ? pinPoint(thread.anchor, el)
+    : thread.anchor.spot && spotPoint(thread.anchor.spot)
+  if (!point) return
+  const { y } = point
   window.scrollBy({ top: y - innerHeight / 2, behavior })
 }

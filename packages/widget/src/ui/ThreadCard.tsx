@@ -7,6 +7,7 @@ import { draftFor } from '../drafts'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
 import { commentLink, stateHref } from '../link'
+import { stepFrom } from '../order'
 import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
@@ -14,12 +15,13 @@ import { safe } from '../sync'
 import { bodyParts, elementTag, excerpt, quoteFor, reactionNames, resolvedLine } from '../thread'
 import { relativeTime } from '../time'
 import { touchActive } from '../touch'
-import { type Cluster, pinPoint } from '../track'
+import { type Cluster, type PagePoint, pinPoint } from '../track'
 import { CloseButton } from './CloseButton'
 import { canFocus, inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
+import { revealPin } from './reveal'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
@@ -58,6 +60,8 @@ const ICONS = {
       {dot(12.25)}
     </>
   ),
+  up: <path d="M3.5 10 8 5.5l4.5 4.5" />,
+  down: <path d="M3.5 6 8 10.5 12.5 6" />,
   back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
   send: <path d="M8 12.75v-9.5M4.25 7 8 3.25 11.75 7" />,
   smile: (
@@ -164,11 +168,13 @@ export function ThreadCard({
   clusters,
   cache,
   structure,
+  points,
 }: {
   state: State
   clusters: Cluster[]
   cache: AnchorCache
   structure: number
+  points: PagePoint[]
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<(() => boolean) | null>(null)
@@ -236,6 +242,14 @@ export function ThreadCard({
     state.close()
   }
 
+  function step(by: 1 | -1) {
+    const next = openId && stepFrom(points, openId, by)
+    const thread = state.threads.value.find((t) => t.id === next)
+    if (!thread) return
+    if (!sheet || !cache.element(thread.id)) revealPin(cache, thread)
+    state.openFromList(thread.id, 'page')
+  }
+
   const focusCard = useRef(() => {
     if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
   }).current
@@ -258,6 +272,7 @@ export function ThreadCard({
           focusCard={focusCard}
           cancelRef={cancelRef}
           onClose={state.close}
+          onStep={openId && stepFrom(points, openId, 1) ? step : undefined}
           tag={own?.localName}
         />
       ) : (
@@ -395,6 +410,7 @@ export const ThreadView = memo(function ThreadView({
   cancelRef,
   onBack,
   onClose,
+  onStep,
   lead,
   titleClass,
   tag,
@@ -406,6 +422,7 @@ export const ThreadView = memo(function ThreadView({
   cancelRef: { current: (() => boolean) | null }
   onBack?: () => void
   onClose: () => void
+  onStep?: (by: 1 | -1) => void
   lead?: ComponentChildren
   titleClass?: string
   tag?: string
@@ -587,6 +604,30 @@ export const ThreadView = memo(function ThreadView({
         )}
         {head && <ElementTitle thread={head} tag={tag} class={titleClass} />}
         <span class="head-actions">
+          {onStep && (
+            <>
+              <Tip label="Previous comment" side="bottom">
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="Previous comment"
+                  onClick={() => onStep(-1)}
+                >
+                  <Icon>{ICONS.up}</Icon>
+                </button>
+              </Tip>
+              <Tip label="Next comment" side="bottom">
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="Next comment"
+                  onClick={() => onStep(1)}
+                >
+                  <Icon>{ICONS.down}</Icon>
+                </button>
+              </Tip>
+            </>
+          )}
           <Tip label={statusLabel} side="bottom">
             <button
               type="button"

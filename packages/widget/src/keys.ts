@@ -16,10 +16,11 @@ export function shortcutAction(
   event: KeyboardEvent,
   mode: Mode,
   enabled: boolean,
-): 'toggle' | 'leave' | null {
+): 'toggle' | 'leave' | 'pins' | null {
   if (event.repeat || event.isComposing) return null
-  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return null
+  if (event.metaKey || event.ctrlKey || event.altKey) return null
   if (isTextTarget(event.composedPath()[0])) return null
+  if (event.shiftKey) return enabled && event.key.toLowerCase() === 'c' ? 'pins' : null
   if (event.key === 'Escape') return mode === 'comment' ? 'leave' : null
   if (enabled && (event.key === 'c' || event.key === 'C')) return 'toggle'
   return null
@@ -91,6 +92,7 @@ export function installShortcut(state: State, enabled: boolean): () => void {
     event.preventDefault()
     event.stopPropagation()
     if (action === 'toggle') state.toggleMode()
+    else if (action === 'pins') state.togglePins()
     else state.leaveMode()
   })
   window.addEventListener('keydown', onKeyDown, true)

@@ -153,7 +153,7 @@ describe('Tip', () => {
   })
 })
 
-const REAL_KEYS = new Set(['C', 'Esc', '⌘', 'Ctrl', '↵'])
+const REAL_KEYS = new Set(['⇧', 'C', 'Esc', '⌘', 'Ctrl', '↵'])
 
 function kbds(el: Element): string[] {
   return Array.from(el.querySelectorAll('kbd'), (k) => k.textContent ?? '')
@@ -174,7 +174,7 @@ describe('key hints', () => {
   it('shows only the shortcuts that exist on the toolbar', () => {
     const state = createState()
     act(() => render(h(Launcher, { state, shortcut: true }), root))
-    expect(kbds(root)).toEqual(['C'])
+    expect(kbds(root)).toEqual(['C', '⇧', 'C'])
     act(() => {
       state.mode.value = 'comment'
     })
