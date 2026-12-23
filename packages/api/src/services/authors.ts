@@ -39,6 +39,19 @@ export async function findDeviceAuthor(
   return rows[0] ? toPerson(rows[0].id, rows[0]) : null
 }
 
+export async function findUserAuthor(
+  env: Env,
+  projectId: string,
+  userId: string,
+): Promise<Person | null> {
+  const rows = await db(env)
+    .select()
+    .from(authors)
+    .where(and(eq(authors.userId, userId), eq(authors.projectId, projectId)))
+    .limit(1)
+  return rows[0] ? toPerson(rows[0].id, rows[0]) : null
+}
+
 export async function ensureAuthor(env: Env, projectId: string, actor: Actor): Promise<Person> {
   const d = db(env)
   const name = actor.kind === 'device' ? actor.name : `Claude, for ${actor.ownerName}`

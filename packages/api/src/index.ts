@@ -7,6 +7,7 @@ import type { Env } from './env'
 import { ServiceError } from './lib/errors'
 import { createServer } from './mcp'
 import { requireToken, type TokenVariables } from './middleware/token'
+import { authRoutes } from './routes/auth'
 import { publicRoutes } from './routes/public'
 import { createProject, listProjects, withSetup } from './services/projects'
 
@@ -23,7 +24,13 @@ app.use(
   '/v1/*',
   cors({
     origin: (origin) => origin,
-    allowHeaders: ['X-Tack-Key', 'X-Tack-Review', 'X-Tack-Device', 'Content-Type'],
+    allowHeaders: [
+      'X-Tack-Key',
+      'X-Tack-Review',
+      'X-Tack-Device',
+      'X-Tack-Session',
+      'Content-Type',
+    ],
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     maxAge: 600,
   }),
@@ -36,6 +43,7 @@ app.use(
   }),
 )
 app.route('/v1', publicRoutes)
+app.route('/auth', authRoutes)
 
 app.use('/admin/*', requireToken)
 app.get('/admin/whoami', (c) => c.json({ ownerName: c.var.token?.ownerName }))

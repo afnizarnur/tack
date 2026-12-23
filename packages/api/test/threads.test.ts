@@ -47,12 +47,6 @@ describe('threads', () => {
     })
     expect(t.events.map((e: { type: string }) => e.type)).toEqual(['created'])
 
-    expect((await getJson('/v1/boot')).author).toMatchObject({
-      id: t.createdBy.id,
-      name: 'Rodrigo',
-    })
-    expect((await getJson('/v1/boot', otherDevice)).author).toBeNull()
-
     await post('/v1/threads', validInput({ authorName: 'Rodrigo N' }))
     expect(await countAuthors(project.id)).toBe(1)
     expect((await getJson(`/v1/threads/${t.id}`)).createdBy.name).toBe('Rodrigo N')

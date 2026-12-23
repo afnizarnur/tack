@@ -15,6 +15,22 @@ export const Person = z.object({
   signedIn: z.boolean(),
 })
 export type Person = z.infer<typeof Person>
+
+export const Me = z.object({
+  id: z.string(),
+  name: z.string(),
+  picture: z.string().nullable(),
+  isOwner: z.boolean(),
+  isBlocked: z.boolean(),
+})
+export type Me = z.infer<typeof Me>
+
+export const SessionInput = z.object({
+  code: z.string().min(1).max(200),
+  secret: z.string().min(1).max(200),
+})
+export type SessionInput = z.infer<typeof SessionInput>
+
 const Viewport = z.object({
   width: z.number().int().min(1).max(20000),
   height: z.number().int().min(1).max(20000),

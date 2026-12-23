@@ -102,3 +102,12 @@ export async function isOwner(env: Env, workspaceId: string, userId: string): Pr
     .limit(1)
   return rows.length > 0
 }
+
+export async function getUser(env: Env, id: string): Promise<SignedInUser | null> {
+  const rows = await db(env)
+    .select({ id: users.id, name: users.name, picture: users.picture })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1)
+  return rows[0] ?? null
+}

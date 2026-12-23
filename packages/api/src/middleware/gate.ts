@@ -2,8 +2,9 @@ import { originAllowed } from '@tack/shared'
 import { createMiddleware } from 'hono/factory'
 import type { Env } from '../env'
 import { getProjectByKey, type ProjectRow } from '../services/projects'
+import { findViewer, type Viewer } from '../services/sessions'
 
-export type GateVariables = { project: ProjectRow; deviceId: string }
+export type GateVariables = { project: ProjectRow; deviceId: string; viewer: Viewer | null }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -49,6 +50,15 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
 
     c.set('project', project)
     c.set('deviceId', deviceId)
+    c.set(
+      'viewer',
+      await findViewer(
+        c.env,
+        c.req.header('X-Tack-Session') ?? '',
+        project,
+        c.req.header('Origin'),
+      ),
+    )
     await next()
   },
 )

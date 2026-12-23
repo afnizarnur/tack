@@ -1,6 +1,7 @@
 import {
   EditCommentInput,
   Kind,
+  type Me,
   MoveThreadInput,
   NewCommentInput,
   NewThreadInput,
@@ -12,15 +13,19 @@ import {
   ReopenThreadInput,
   ResolveThreadInput,
   SaveChangesInput,
+  SessionInput,
 } from '@tack/shared'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { Env } from '../env'
 import { ServiceError } from '../lib/errors'
 import { type GateVariables, gate } from '../middleware/gate'
-import { type Actor, ensureAuthor, findDeviceAuthor } from '../services/authors'
+import { type Actor, ensureAuthor, findDeviceAuthor, findUserAuthor } from '../services/authors'
+import { claimAuthor } from '../services/claim'
 import { addComment, deleteComment, editComment } from '../services/comments'
+import { missingSettings } from '../services/google'
 import { setReaction } from '../services/reactions'
+import { createSession, endSession, findViewer, spendCode, type Viewer } from '../services/sessions'
 import {
   createThread,
   deleteThread,
@@ -33,6 +38,7 @@ import {
   saveResolvedChanges,
   type ThreadFilter,
 } from '../services/threads'
+import { getUser } from '../services/users'
 
 const ListLimit = z
   .string()
@@ -40,14 +46,51 @@ const ListLimit = z
   .transform(Number)
   .pipe(z.number().int().min(1).max(500))
 
+const toMe = (authorId: string, viewer: Viewer): Me => ({
+  id: authorId,
+  name: viewer.name,
+  picture: viewer.picture,
+  isOwner: viewer.isOwner,
+  isBlocked: viewer.isBlocked,
+})
+
 export const publicRoutes = new Hono<{ Bindings: Env; Variables: GateVariables }>()
 
 publicRoutes.use('*', gate)
 
 publicRoutes.get('/boot', async (c) => {
   const { id, name } = c.get('project')
-  const author = await findDeviceAuthor(c.env, id, c.get('deviceId'))
-  return c.json({ project: { id, name }, author })
+  const viewer = c.get('viewer')
+  const author = viewer && (await findUserAuthor(c.env, id, viewer.userId))
+  return c.json({
+    project: { id, name },
+    me: author ? toMe(author.id, viewer) : null,
+    signIn: missingSettings(c.env).length === 0 ? 'ready' : 'unavailable',
+  })
+})
+
+publicRoutes.post('/session', async (c) => {
+  const parsed = SessionInput.safeParse(await c.req.json().catch(() => undefined))
+  if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
+  const project = c.get('project')
+  const origin = c.req.header('Origin') ?? ''
+  const userId = await spendCode(c.env, { ...parsed.data, projectId: project.id, origin })
+  const user = userId && (await getUser(c.env, userId))
+  if (!user) return c.json({ error: 'invalid_input' }, 400)
+  const author = await claimAuthor(c.env, {
+    projectId: project.id,
+    deviceId: c.get('deviceId'),
+    user,
+  })
+  const sessionKey = await createSession(c.env, { userId, projectId: project.id, origin })
+  const viewer = await findViewer(c.env, sessionKey, project, origin)
+  if (!viewer) throw new Error('new session has no viewer')
+  return c.json({ sessionKey, me: toMe(author.id, viewer) })
+})
+
+publicRoutes.delete('/session', async (c) => {
+  await endSession(c.env, c.req.header('X-Tack-Session') ?? '')
+  return c.body(null, 204)
 })
 
 publicRoutes.post('/threads', async (c) => {
