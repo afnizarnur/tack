@@ -1170,6 +1170,10 @@ button.icon:disabled,
   justify-content: flex-start;
   padding: 0 var(--tack-space-4);
   font-weight: var(--tack-weight-regular);
+  color: var(--tack-text-1);
+}
+
+.menu-item.danger {
   color: var(--tack-danger);
 }
 
@@ -1757,6 +1761,8 @@ a.list-row:focus-visible {
 }
 
 .bar .dot {
+  top: var(--tack-space-1);
+  right: var(--tack-space-1);
   box-shadow: 0 0 0 var(--tack-badge-gap) var(--tack-tool);
 }
 

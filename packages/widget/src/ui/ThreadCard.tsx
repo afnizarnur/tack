@@ -668,7 +668,7 @@ export const ThreadView = memo(function ThreadView({
                   {creator && (
                     <button
                       type="button"
-                      class="menu-item"
+                      class="menu-item danger"
                       onClick={() => {
                         setMenuOpen(false)
                         setConfirm({ kind: 'thread' })

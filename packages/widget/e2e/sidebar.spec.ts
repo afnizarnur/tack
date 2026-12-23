@@ -758,7 +758,16 @@ test('Copy link gives a link that opens the thread on its state', async ({ brows
     body: 'Far down',
     pageUrl: `${FIXTURES}/states.html?state=b&tack-key=${project.key}`,
   })
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.addInitScript(() => {
+    const w = window as unknown as { __copied: string }
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text: string) => {
+          w.__copied = text
+        },
+      },
+    })
+  })
   await openAs(page, project, person('Ann'), 'states.html', '&state=b')
   await page.mouse.wheel(0, 500)
   await expect(pins(page)).toBeInViewport()
@@ -766,7 +775,7 @@ test('Copy link gives a link that opens the thread on its state', async ({ brows
   await card(page).getByRole('button', { name: 'More' }).click()
   await card(page).getByRole('button', { name: 'Copy link' }).click()
   await expect(card(page)).toContainText('Link copied')
-  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied)
   expect(new URL(copied).searchParams.get('tack')).toBe(seeded.id)
 
   const context = await browser.newContext({ viewport: { width: 1280, height: 500 } })
