@@ -249,7 +249,7 @@ export function ThreadCard({
       state.goTo(thread.id)
       return
     }
-    if (!sheet || !cache.element(thread.id)) revealPin(cache, thread)
+    if (!sheet || !cache.element(thread.id)) revealPin(cache, thread, true)
     state.openFromList(thread.id, 'page')
   }
 

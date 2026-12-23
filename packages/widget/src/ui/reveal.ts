@@ -33,8 +33,8 @@ function within(delta: number, position: number, max: number): number {
   return Math.max(-position, Math.min(delta, Math.max(0, max - position)))
 }
 
-export function revealPin(cache: AnchorCache, thread: ThreadSummary): void {
-  const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
+export function revealPin(cache: AnchorCache, thread: ThreadSummary, jump = false): void {
+  const behavior = jump ? 'instant' : prefersReducedMotion() ? 'auto' : 'smooth'
   const el = cache.element(thread.id)
   const start = el
     ? pinPoint(thread.anchor, el)
