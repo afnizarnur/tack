@@ -15,11 +15,13 @@ import { canFocus } from './focus'
 import { Launcher } from './Launcher'
 import { Picker, targetAt } from './Picker'
 import { type AnchorCache, type Layout, Pins, threadsHere, usePinPoints } from './Pins'
-import { Sidebar } from './Sidebar'
+import { revealPin } from './reveal'
+import { rowAction, Sidebar } from './Sidebar'
 import { composing, ThreadCard } from './ThreadCard'
 
 const REFRESH_AFTER_MS = 2000
 const MAX_REFRESHES = 10
+const LINK_WAIT_MS = 3000
 
 type Shown = {
   threads: ThreadSummary[]
@@ -166,6 +168,55 @@ function useHostWatchers() {
   }, [])
 }
 
+function useLinkedThread(state: State, cache: AnchorCache) {
+  const id = state.linked.value
+  const arrive = (thread: ThreadSummary, late: boolean) => {
+    const status = cache.status(thread.id)
+    const ready = status === 'pinned' || thread.anchor.selector === '' || late
+    if (!ready) return
+    state.linked.value = null
+    const onPage = status === 'pinned' || status === 'spot'
+    if (onPage) revealPin(cache, thread)
+    else state.listOpen.value = true
+    const place = rowAction(status, {
+      resolved: thread.status === 'resolved',
+      sheet: isSheet(innerWidth),
+    })
+    state.openFromList(thread.id, onPage ? place : status === 'hidden' ? 'hidden' : 'missing')
+  }
+  const find = () => state.threads.value.find((t) => t.id === id)
+  const attempt = useRef(arrive)
+  attempt.current = arrive
+
+  useEffect(() => {
+    const thread = find()
+    if (!thread) return
+    if (state.openThreadId.value || state.mode.value === 'comment') {
+      state.linked.value = null
+      return
+    }
+    if (thread.status === 'resolved' && state.listStatus.value !== 'resolved') {
+      state.listOpen.value = true
+      state.setListStatus('resolved')
+      return
+    }
+    if (cache.status(thread.id) === 'clipped') revealPin(cache, thread)
+    attempt.current(thread, false)
+  })
+
+  useEffect(() => {
+    if (!id) return
+    const timer = setTimeout(
+      safe(() => {
+        const thread = find()
+        if (thread && state.linked.value === id) attempt.current(thread, true)
+      }),
+      LINK_WAIT_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [id])
+}
+
 function pinLook(point: PagePoint, resolvedIds: Set<string>): string {
   return `${resolvedIds.has(point.id)} ${!!point.faded}`
 }
@@ -195,6 +246,7 @@ export function App({ state, config }: { state: State; config: Config }) {
   shown.current = { threads: tracked, points, cache }
   useSpotGrace(cache, redraw)
   useSpotRefresh(state, booted, `${path} ${stateKey}`, shown)
+  useLinkedThread(state, cache)
   useEscape(appRef, state)
   useSheetYieldsToCard(state, cardOpen && listOpen)
   const drag = usePinDrag((id, x, y) => {

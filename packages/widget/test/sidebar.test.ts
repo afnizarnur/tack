@@ -2,6 +2,7 @@ import type { ThreadDetail, ThreadSummary } from '@tack/shared'
 import { type ComponentChild, h, render } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sheetBelow } from '../src/layout'
+import { stateHref } from '../src/link'
 import { createState, type ThreadApi } from '../src/state'
 import { markSeen, pruneSeen, seen } from '../src/storage'
 import { elementTag, quoteFor } from '../src/thread'
@@ -13,7 +14,6 @@ import {
   pageLabel,
   rowAction,
   rowLabel,
-  stateHref,
   ThreadRow,
 } from '../src/ui/Sidebar'
 
@@ -245,7 +245,7 @@ describe('ThreadRow', () => {
       }),
     )
     const link = root.querySelector('a.list-row') as HTMLAnchorElement
-    expect(link.getAttribute('href')).toBe(url)
+    expect(link.getAttribute('href')).toBe(`${url}&tack=t1`)
     expect(link.getAttribute('target')).toBeNull()
     expect(link.getAttribute('aria-label')?.startsWith('Ann, ')).toBe(true)
     expect(root.querySelector('.row-path')?.textContent).toBe('/other.html')
@@ -400,7 +400,7 @@ describe('other-page hosts', () => {
       h(ThreadRow, { thread: remote, now, unread: false, place: 'other', origin: ORIGIN }),
     )
     const link = root.querySelector('a.list-row') as HTMLAnchorElement
-    expect(link.getAttribute('href')).toBe('https://preview-x.vercel.app/checkout?step=2')
+    expect(link.getAttribute('href')).toBe('https://preview-x.vercel.app/checkout?step=2&tack=t1')
     expect(root.querySelector('.row-path')?.textContent).toBe('preview-x.vercel.app/checkout')
     expect(link.getAttribute('aria-label')).toContain('preview-x.vercel.app/checkout')
   })
@@ -420,7 +420,7 @@ describe('other-page hosts', () => {
       }),
     )
     expect(remoteRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(
-      'https://preview-x.vercel.app/checkout?step=2&q=a+b&review=code%201%262#/pay',
+      'https://preview-x.vercel.app/checkout?step=2&q=a+b&review=code%201%262&tack=t1#/pay',
     )
     const bare = mount(
       h(ThreadRow, {
@@ -433,7 +433,7 @@ describe('other-page hosts', () => {
       }),
     )
     expect(bare.querySelector('a.list-row')?.getAttribute('href')).toBe(
-      'https://preview-x.vercel.app/checkout?review=abc',
+      'https://preview-x.vercel.app/checkout?review=abc&tack=t1',
     )
     const localRoot = mount(
       h(ThreadRow, {
@@ -445,7 +445,9 @@ describe('other-page hosts', () => {
         reviewCode: 'abc',
       }),
     )
-    expect(localRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(`${ORIGIN}/checkout`)
+    expect(localRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(
+      `${ORIGIN}/checkout?tack=t1`,
+    )
   })
 
   it('shows only the path on a same-origin row', () => {

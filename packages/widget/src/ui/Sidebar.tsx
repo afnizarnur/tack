@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
+import { commentLink, stateHref } from '../link'
 import { Avatar, PersonName } from '../people'
 import type { Docked, ListStatus, State } from '../state'
 import { stateKey } from '../state-key'
@@ -83,25 +84,16 @@ export function pageLabel(t: ThreadSummary, origin: string): string {
   }
 }
 
-function otherPageHref(pageUrl: string, origin: string, reviewCode: string): string | null {
-  const href = safeHref(pageUrl)
-  if (!href || !reviewCode) return href
-  try {
-    const url = new URL(href)
-    if (url.origin === origin) return href
-    const review = `review=${encodeURIComponent(reviewCode)}`
-    url.search = url.search ? `${url.search}&${review}` : `?${review}`
-    return url.href
-  } catch {
-    return href
-  }
-}
-
-export function stateHref(pageUrl: string, currentHref: string): string | null {
-  const href = safeHref(pageUrl)
+function awayHref(
+  t: ThreadSummary,
+  place: 'state' | 'other',
+  origin: string,
+  reviewCode: string,
+): string | null {
+  const href = safeHref(t.pageUrl)
   if (!href) return null
-  const { pathname, search, hash } = new URL(href)
-  return `${new URL(currentHref).origin}${pathname}${search}${hash}`
+  if (place === 'state') return commentLink(stateHref(href, location.href) ?? href, t.id, null)
+  return commentLink(href, t.id, new URL(href).origin === origin ? null : reviewCode)
 }
 
 function stateLabel(t: ThreadSummary): string {
@@ -242,10 +234,7 @@ export function ThreadRow({
     </>
   )
   if (away) {
-    const href =
-      place === 'state'
-        ? stateHref(thread.pageUrl, location.href)
-        : otherPageHref(thread.pageUrl, origin, reviewCode)
+    const href = awayHref(thread, place, origin, reviewCode)
     if (!href) {
       return (
         <div class="list-row static" data-thread={thread.id}>

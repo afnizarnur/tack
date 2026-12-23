@@ -6,6 +6,7 @@ import { resolveAnchor } from '../anchor/resolve'
 import { draftFor } from '../drafts'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
+import { commentLink, stateHref } from '../link'
 import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
@@ -372,6 +373,14 @@ function ElementTitle({
   )
 }
 
+const COPIED_MS = 1200
+
+function selectAll(field: HTMLInputElement | null) {
+  if (!field) return
+  field.focus({ preventScroll: true })
+  field.select()
+}
+
 type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
 type Pending =
   | { kind: 'reply' }
@@ -416,6 +425,8 @@ export const ThreadView = memo(function ThreadView({
   const [pending, setPending] = useState<Pending | null>(null)
   const [rawConfirm, setConfirm] = useState<Confirm>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [shownLink, setShownLink] = useState<string | null>(null)
   const [rawPicker, setPickerFor] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
@@ -466,6 +477,33 @@ export const ThreadView = memo(function ThreadView({
       if (cancelRef.current === cancel) cancelRef.current = null
     }
   })
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(
+      safe(() => {
+        setCopied(false)
+        setMenuOpen(false)
+        focusSoon(moreButton)
+      }),
+      COPIED_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  async function copyLink() {
+    if (!head) return
+    const here = stateHref(head.pageUrl, location.href)
+    const link = here && commentLink(here, threadId, state.reviewCode.value)
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+    } catch {
+      setMenuOpen(false)
+      setShownLink(link)
+    }
+  }
 
   function run(action: Pending, name: string) {
     if (action.kind === 'reply') {
@@ -583,6 +621,9 @@ export const ThreadView = memo(function ThreadView({
                   >
                     Place on page
                   </button>
+                  <button type="button" class="menu-item" onClick={() => void copyLink()}>
+                    <span aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
+                  </button>
                   {creator && (
                     <button
                       type="button"
@@ -615,6 +656,18 @@ export const ThreadView = memo(function ThreadView({
           }}
           onConfirm={() => void state.deleteThread()}
         />
+      )}
+      {shownLink && (
+        <div class="link-row">
+          <input
+            class="field"
+            type="text"
+            readOnly
+            aria-label="Link to this comment"
+            value={shownLink}
+            ref={selectAll}
+          />
+        </div>
       )}
       {lead}
       <div class="thread-scroll" ref={scrollRef} aria-busy={!detail} data-tack-scroll>

@@ -103,6 +103,8 @@ async function boot() {
   if (!state.booted.value) return
   teardown.add(installShortcut(state, config.shortcut))
   teardown.add(installOutside(state))
+  const threadId = script.dataset.tackThread
+  if (threadId) state.openLink(threadId).catch(report)
   const refresh = createRefresher(() => state.refresh(), {
     end() {
       clearReviewCode(config.projectKey)

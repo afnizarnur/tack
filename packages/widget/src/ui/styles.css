@@ -1352,6 +1352,10 @@ button.icon:disabled,
   line-height: 1;
 }
 
+.link-row {
+  padding: 0 var(--tack-space-7) var(--tack-space-4);
+}
+
 .resolved-line {
   padding: var(--tack-space-2) var(--tack-space-7) var(--tack-space-3);
   white-space: normal;

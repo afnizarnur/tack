@@ -339,12 +339,12 @@ test('a thread from another page links to its exact url and draws no pin here', 
   await openList(page)
   await expect(list(page).getByRole('heading', { name: 'Other pages' })).toBeVisible()
   const link = list(page).getByRole('link', { name: /^Ben,/ })
-  await expect(link).toHaveAttribute('href', url)
+  await expect(link).toHaveAttribute('href', `${url}&tack=${saved.id}`)
   await expect(link).not.toHaveAttribute('target', /.*/)
   await expect(link).toContainText('/other.html')
   await expect(link).toContainText('Too tight')
   await link.click()
-  await expect(page).toHaveURL(url)
+  await expect(page).toHaveURL(`${url}&tack=${saved.id}`)
 })
 
 test('Resolved shows faded pins that open with Reopen, and reopening moves the thread back', async ({
@@ -741,4 +741,119 @@ test('clicking the page leaves a thread open in the list', async ({ page }) => {
   await expect(list(page).locator('article.comment')).toHaveText(/Lost/)
   await page.locator('h1').click()
   await expect(list(page).locator('article.comment')).toHaveText(/Lost/)
+})
+
+const link = (project: Project, path: string, id: string) => {
+  const url = new URL(path, FIXTURES)
+  url.searchParams.set('tack-key', project.key)
+  url.searchParams.set('review', project.reviewCode)
+  url.searchParams.set('tack', id)
+  return url.toString()
+}
+
+test('Copy link gives a link that opens the thread on its state', async ({ browser, page }) => {
+  const project = await newProject(page.request)
+  const seeded = await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="tall"]',
+    body: 'Far down',
+    pageUrl: `${FIXTURES}/states.html?state=b&tack-key=${project.key}`,
+  })
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openAs(page, project, person('Ann'), 'states.html', '&state=b')
+  await page.mouse.wheel(0, 500)
+  await expect(pins(page)).toBeInViewport()
+  await pins(page).click()
+  await card(page).getByRole('button', { name: 'More' }).click()
+  await card(page).getByRole('button', { name: 'Copy link' }).click()
+  await expect(card(page)).toContainText('Link copied')
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(new URL(copied).searchParams.get('tack')).toBe(seeded.id)
+
+  const context = await browser.newContext({ viewport: { width: 1280, height: 500 } })
+  const fresh = await context.newPage()
+  await fresh.goto(copied)
+  await expect(card(fresh).locator('article.comment')).toHaveText(/Far down/)
+  await expect(pins(fresh)).toBeInViewport()
+  const url = new URL(fresh.url())
+  expect(url.searchParams.get('state')).toBe('b')
+  expect(url.searchParams.has('tack')).toBe(false)
+  expect(url.searchParams.has('review')).toBe(false)
+  await context.close()
+})
+
+test('Copy link shows the link when the clipboard is refused', async ({ page }) => {
+  const project = await newProject(page.request)
+  const seeded = await seedThread(page.request, project, person('Ben'))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('no')) },
+    })
+  })
+  await openAs(page, project, person('Ann'))
+  await pins(page).click()
+  await card(page).getByRole('button', { name: 'More' }).click()
+  await card(page).getByRole('button', { name: 'Copy link' }).click()
+  const field = card(page).getByRole('textbox', { name: 'Link to this comment' })
+  await expect(field).toHaveValue(new RegExp(`tack=${seeded.id}`))
+  await expect(field).toBeFocused()
+})
+
+test('a link to a resolved thread opens it in the Resolved list', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const { id } = await seedThread(page.request, project, ben, { body: 'Done already' })
+  await apiClient(page.request, project, ben.device).post(`/threads/${id}/resolve`, {})
+  await page.goto(link(project, '/basic.html', id))
+  await expect(card(page).locator('article.comment')).toHaveText(/Done already/)
+  await expect(status(page, 'Resolved')).toBeChecked()
+})
+
+test('a link to a deleted thread says so', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ben = person('Ben')
+  const { id } = await seedThread(page.request, project, ben)
+  await apiClient(page.request, project, ben.device).delete(`/threads/${id}`)
+  await page.goto(link(project, '/basic.html', id))
+  await expect(tack(page).getByRole('status')).toHaveText('That comment was deleted.')
+})
+
+test('a link waits for an element that renders late', async ({ page }) => {
+  const project = await newProject(page.request)
+  const { id } = await seedThread(page.request, project, person('Ben'), { selector: BOOKS })
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const el = document.querySelector('[data-testid="card-books"]') as HTMLElement
+      const parent = el.parentElement as HTMLElement
+      el.remove()
+      setTimeout(() => parent.append(el), 1200)
+    })
+  })
+  await page.goto(link(project, '/basic.html', id))
+  await expect(card(page)).toBeVisible()
+  await expect(list(page)).toHaveCount(0)
+  await expect(pins(page)).toBeInViewport()
+})
+
+test('a link to a thread that is nowhere on the page opens it in the list', async ({ page }) => {
+  const project = await newProject(page.request)
+  const { id } = await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="never-there"]',
+    body: 'Lost',
+  })
+  await page.goto(link(project, '/basic.html', id))
+  await expect(list(page).locator('article.comment')).toHaveText(/Lost/)
+})
+
+test('a row for another state arrives with its thread open', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="shared"]',
+    body: 'On state b',
+    pageUrl: `${FIXTURES}/states.html?state=b&tack-key=${project.key}`,
+  })
+  await openAs(page, project, person('Ann'), 'states.html', '&state=a')
+  await openList(page)
+  await list(page).getByRole('link', { name: /^Ben,/ }).click()
+  await expect(card(page).locator('article.comment')).toHaveText(/On state b/)
+  expect(new URL(page.url()).searchParams.get('state')).toBe('b')
 })

@@ -1,4 +1,4 @@
-import { moveStetStorage, readConfig, shouldLoad, takeReviewCode } from './loader-lib'
+import { moveStetStorage, readConfig, shouldLoad, takeReviewCode, takeThreadId } from './loader-lib'
 
 function readStored(key: string): string | null {
   try {
@@ -23,15 +23,16 @@ function run() {
     moveStetStorage(localStorage)
   } catch {}
   const storageKey = `tack:review:${config.projectKey}`
-  const { code: urlCode, cleanHref } = takeReviewCode(location.href)
-  if (urlCode) {
-    writeStored(storageKey, urlCode)
+  const { code: urlCode, cleanHref: withoutCode } = takeReviewCode(location.href)
+  if (urlCode) writeStored(storageKey, urlCode)
+  const code = shouldLoad(readStored(storageKey), urlCode)
+  if (!code) return
+  const { id: threadId, cleanHref } = takeThreadId(withoutCode)
+  if (urlCode || threadId) {
     try {
       history.replaceState(history.state, '', cleanHref)
     } catch {}
   }
-  const code = shouldLoad(readStored(storageKey), urlCode)
-  if (!code) return
   const el = document.createElement('script')
   el.src = `${config.apiBase}/widget.js`
   el.defer = true
@@ -39,6 +40,7 @@ function run() {
     if (name.startsWith('tack') && value !== undefined) el.dataset[name] = value
   }
   el.dataset.tackReview = code
+  if (threadId) el.dataset.tackThread = threadId
   document.head.appendChild(el)
 }
 

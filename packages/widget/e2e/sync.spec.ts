@@ -309,7 +309,7 @@ test('a pin shows only on the state it was left on, and its thread closes on a s
   page,
 }) => {
   const project = await newProject(page.request)
-  await seedThread(page.request, project, person('Ben'), {
+  const thread = await seedThread(page.request, project, person('Ben'), {
     selector: SHARED,
     path: '/states.html?state=a',
   })
@@ -327,7 +327,7 @@ test('a pin shows only on the state it was left on, and its thread closes on a s
   await expect(list(page).getByRole('heading', { name: 'Other states' })).toBeVisible()
   const row = list(page).getByRole('link', { name: /^Ben,/ })
   await expect(row).toContainText('state=a')
-  await expect(row).toHaveAttribute('href', `${FIXTURES}/states.html?state=a`)
+  await expect(row).toHaveAttribute('href', `${FIXTURES}/states.html?state=a&tack=${thread.id}`)
 
   await stateButton(page, 'A').click()
   await expect(list(page).getByRole('heading', { name: 'Other states' })).toHaveCount(0)

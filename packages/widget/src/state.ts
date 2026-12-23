@@ -239,6 +239,7 @@ export function createState() {
   const noticeText = signal<string | null>(null)
   const cardFocus = signal(0)
   const placing = signal<string | null>(null)
+  const linked = signal<string | null>(null)
   const moves = new Map<string, number>()
   const dragCancel: { current: (() => boolean) | null } = { current: null }
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -651,6 +652,21 @@ export function createState() {
       deployVersion = version
       projectKey = key
       seenMap.value = key ? readSeen(key) : {}
+    },
+    linked,
+    async openLink(id: string): Promise<void> {
+      if (!api) return
+      if (!threads.value.some((t) => t.id === id)) {
+        try {
+          const thread = await api.getThread(id)
+          if (stopped) return
+          upsertSummary(thread)
+        } catch (e) {
+          if (!stopped) notice(isMissing(e) ? DELETED_NOTICE : LOAD_ERROR)
+          return
+        }
+      }
+      linked.value = id
     },
     placing,
     dragCancel,
