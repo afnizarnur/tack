@@ -22,7 +22,7 @@ import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
-import { SignInButton, SignInError, SignInPrompt } from './SignIn'
+import { SignInFoot } from './SignIn'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
@@ -493,7 +493,7 @@ export const ThreadView = memo(function ThreadView({
   function mustSignIn(text: string): boolean {
     if (me) return false
     setPrompt(text)
-    focusSoon((view) => view.querySelector<HTMLElement>('.signin-prompt .google'))
+    focusSoon((view) => view.querySelector<HTMLElement>('.google'))
     return true
   }
 
@@ -642,7 +642,6 @@ export const ThreadView = memo(function ThreadView({
           <CloseButton onClose={onClose} />
         </span>
       </div>
-      {prompt && !me && <SignInPrompt state={state} text={prompt} />}
       {confirm?.kind === 'thread' && (
         <ConfirmRow
           text="Delete this thread?"
@@ -741,26 +740,27 @@ export const ThreadView = memo(function ThreadView({
               send()
             }}
           />
-          <div class="reply-row">
-            {!touchActive.value && me && !blocked && <KeyHint keys={[ENTER_KEY]} text="to send" />}
-            {!me && !prompt && <SignInButton state={state} />}
-            {blocked && <p class="signin-note">{BLOCKED}</p>}
-            {me && !blocked && reply.trim() !== '' && (
-              <Tip label="Send">
-                <button
-                  type="submit"
-                  class="send"
-                  aria-label="Send"
-                  disabled={busy || !validBody(reply)}
-                  aria-busy={busy}
-                >
-                  <Icon>{ICONS.send}</Icon>
-                </button>
-              </Tip>
-            )}
-          </div>
+          {me && (
+            <div class="reply-row">
+              {!touchActive.value && !blocked && <KeyHint keys={[ENTER_KEY]} text="to send" />}
+              {blocked && <p class="signin-note">{BLOCKED}</p>}
+              {!blocked && reply.trim() !== '' && (
+                <Tip label="Send">
+                  <button
+                    type="submit"
+                    class="send"
+                    aria-label="Send"
+                    disabled={busy || !validBody(reply)}
+                    aria-busy={busy}
+                  >
+                    <Icon>{ICONS.send}</Icon>
+                  </button>
+                </Tip>
+              )}
+            </div>
+          )}
         </div>
-        {!me && !prompt && <SignInError state={state} />}
+        {!me && <SignInFoot state={state} why={prompt} />}
         {error && error !== BLOCKED && (
           <p class="card-error" role="alert">
             {error}

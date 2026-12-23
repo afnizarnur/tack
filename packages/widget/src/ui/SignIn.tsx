@@ -51,10 +51,14 @@ export function SignInError({ state }: { state: State }) {
   )
 }
 
-export function SignInPrompt({ state, text }: { state: State; text: string }) {
+export function SignInFoot({ state, why }: { state: State; why: string | null }) {
   return (
-    <div class="signin-prompt">
-      <p role="status">{text}</p>
+    <div class="signin-foot">
+      {why && (
+        <p class="signin-why" role="status">
+          {why}
+        </p>
+      )}
       <SignInButton state={state} />
       <SignInError state={state} />
     </div>

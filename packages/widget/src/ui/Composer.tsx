@@ -142,7 +142,15 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         aria-hidden="true"
       >
         <span class="bubble">
-          {me ? <Avatar person={me} size={28} /> : <span class="avatar" data-size="28" />}
+          {me ? (
+            <Avatar person={me} size={28} />
+          ) : (
+            <span class="avatar" data-size="28">
+              <svg class="plus" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 3.75v8.5M3.75 8h8.5" />
+              </svg>
+            </span>
+          )}
         </span>
       </span>
       <div

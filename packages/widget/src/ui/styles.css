@@ -85,6 +85,7 @@
   --tack-spark-lg: 12px;
   --tack-pin-line-gap: 1px;
   --tack-pin-line: 3px;
+  --tack-pin-photo-inset: 2px;
   --tack-label-room: 28px;
   --tack-hit: 44px;
   --tack-text-field: var(--tack-text-md);
@@ -154,8 +155,9 @@
   --tack-pick-tint: 7%;
   --tack-me-neutral: #161618;
 
-  --tack-google: #ffffff;
-  --tack-google-line: #747775;
+  --tack-google: #f2f2f2;
+  --tack-google-hover: #e8e8e8;
+  --tack-google-line: #f2f2f2;
   --tack-google-text: #1f1f1f;
   --tack-google-blue: #4285f4;
   --tack-google-green: #34a853;
@@ -213,6 +215,7 @@
     --tack-text-3: #8a8b91;
     --tack-text-4: #46474c;
     --tack-google: #131314;
+    --tack-google-hover: #222327;
     --tack-google-line: #8e918f;
     --tack-google-text: #e3e3e3;
     --tack-inverse: #ececee;
@@ -794,16 +797,20 @@ kbd + kbd {
 }
 
 .pin .avatar .photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  inset: var(--tack-pin-photo-inset);
+  width: calc(100% - 2 * var(--tack-pin-photo-inset));
+  height: calc(100% - 2 * var(--tack-pin-photo-inset));
+  border-radius: var(--tack-radius-full);
 }
 
-.avatar .spark {
+.pin .avatar .spark {
   width: var(--tack-spark-lg);
   height: var(--tack-spark-lg);
+}
+
+.pin .plus {
+  width: var(--tack-icon-md);
+  height: var(--tack-icon-md);
 }
 
 .pin.unread .bubble {
@@ -1041,17 +1048,14 @@ button.google:focus-visible {
   color: var(--tack-text-3);
 }
 
-.signin-prompt {
+.signin-foot {
   display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--tack-space-4);
-  margin: 0 var(--tack-space-3) var(--tack-space-3);
-  padding: var(--tack-space-3) var(--tack-space-3) var(--tack-space-3) var(--tack-space-5);
-  border-radius: var(--tack-radius-md);
-  background: var(--tack-hover);
+}
+
+.signin-foot .signin-why {
+  padding: var(--tack-space-2) var(--tack-space-5) 0;
   font-weight: var(--tack-weight-medium);
 }
 
@@ -1689,16 +1693,20 @@ textarea.reply-field:focus {
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--tack-space-4);
-  padding: var(--tack-space-4) var(--tack-space-4) var(--tack-space-4) var(--tack-space-5);
+  gap: var(--tack-space-5);
+  padding: var(--tack-space-4) var(--tack-space-4) var(--tack-space-4)
+    calc(var(--tack-space-3) + var(--tack-space-4));
   border-top: var(--tack-hairline) solid var(--tack-line);
+}
+
+.account-row:has(.google) {
+  padding: var(--tack-space-4);
 }
 
 .account-row .google {
   flex: 1 1 auto;
 }
 
-.signin-prompt .card-error,
 .account-row .card-error {
   flex-basis: 100%;
 }
@@ -1950,6 +1958,10 @@ a.list-row:focus-visible {
 
   .menu-item:hover {
     background: var(--tack-hover);
+  }
+
+  button.google:hover {
+    background: var(--tack-google-hover);
   }
 
   button.primary:not(:disabled):hover,
