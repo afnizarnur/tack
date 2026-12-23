@@ -1,0 +1,61 @@
+:host([data-tack-theme="taxi"]) .bar {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 6px 18px rgba(0, 0, 0, 0.2);
+}
+
+:host([data-tack-theme="taxi"]) .card .card-head,
+:host([data-tack-theme="taxi"]) .list-head {
+  border-bottom: 1.5px solid var(--tack-edge);
+  background: var(--tack-accent);
+}
+
+:host([data-tack-theme="taxi"]) .card .card-head {
+  border-radius: 9px 9px 0 0;
+}
+
+:host([data-tack-theme="taxi"]) .list-close button.icon,
+:host([data-tack-theme="taxi"]) .list-head .switch,
+:host([data-tack-theme="taxi"]) .list-head .segment,
+:host([data-tack-theme="taxi"]) .list-head .segment .n {
+  color: var(--tack-accent-text);
+}
+
+:host([data-tack-theme="taxi"]) .card .card-head button.icon {
+  color: var(--tack-accent-text);
+}
+
+:host([data-tack-theme="taxi"]) .list-head .segmented {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+:host([data-tack-theme="taxi"]) .field.search {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--tack-edge);
+}
+
+:host([data-tack-theme="taxi"]) .list-head .track {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+:host([data-tack-theme="taxi"]) .list-scroll {
+  border-top-color: transparent;
+}
+
+:host([data-tack-theme="taxi"]) .list-row[aria-current="true"] {
+  background: #fef4ce;
+}
+
+:host([data-tack-theme="taxi"]) .chip.mine {
+  border-color: var(--tack-edge);
+}
+
+:host([data-tack-theme="taxi"]) .card.sheet {
+  background:
+    linear-gradient(var(--tack-accent), var(--tack-accent)) 0 0 / 100% 48px no-repeat,
+    var(--tack-card-fill);
+}
+
+:host([data-tack-theme="taxi"]) .card.sheet .card-head {
+  border-radius: 0;
+}

@@ -1,0 +1,65 @@
+:host {
+  --tack-accent-hover: var(--tack-accent);
+  --tack-hover: var(--tack-surface-2);
+  --tack-press: var(--tack-surface-2);
+  --tack-line-2: var(--tack-line);
+  --tack-text-4: var(--tack-text-3);
+  --tack-scrollbar: var(--tack-line);
+  --tack-switch-off: var(--tack-text-3);
+  --tack-switch-on: var(--tack-accent);
+  --tack-switch-on-thumb: var(--tack-accent-text);
+  --tack-me-neutral: #6f6f78;
+  --tack-text-field: var(--tack-body-size);
+  --tack-card-clip: border-box;
+  --tack-segment-on: var(--tack-raised);
+  --tack-segment-on-shadow: var(--tack-shadow-1);
+
+  --tack-ring: 0 0 0 1px var(--tack-surface), 0 0 0 3px var(--tack-focus);
+  --tack-field-focus: inset 0 0 0 1px var(--tack-line-2), 0 0 0 3px var(--tack-hover);
+  --tack-shadow-1: 0 0 0 1px var(--tack-line), 0 1px 2px rgba(22, 22, 24, 0.04);
+  --tack-tools-shadow: 0 0 0 1px var(--tack-line), 0 1px 2px rgba(22, 22, 24, 0.08);
+  --tack-shadow-2: 0 0 0 var(--tack-edge-width) var(--tack-edge), var(--tack-shadow-menu);
+  --tack-shadow-3: 0 0 0 var(--tack-edge-width) var(--tack-edge), var(--tack-shadow-card);
+
+  --tack-tool-line: var(--tack-tool-text);
+  --tack-tool-hover: var(--tack-tool);
+  --tack-tool-key: var(--tack-tool);
+  --tack-tool-focus: 0 0 0 2px var(--tack-tool-text);
+  --tack-tip: var(--tack-tool);
+  --tack-tip-text: var(--tack-tool-text-1);
+  --tack-tip-key: var(--tack-tool-key);
+  --tack-tip-edge: inset 0 0 0 1px var(--tack-tool-line);
+  --tack-tip-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+
+  --tack-avatar-text: #ffffff;
+  --tack-avatar-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --tack-pin-shadow: 0 2px 3px rgba(0, 0, 0, 0.22);
+  --tack-pin-gap: var(--tack-raised);
+  --tack-pin-outline: var(--tack-pin-gap);
+  --tack-pin-rim: transparent;
+  --tack-agent-rim: transparent;
+  --tack-pin-rim-stroke: 2px;
+  --tack-pin-shine: rgba(255, 255, 255, 0.34);
+  --tack-pin-stroke: 3px;
+  --tack-pin-stroke-gap: 4px;
+  --tack-pin-stroke-ring: 8px;
+  --tack-pin-stroke-line: 10px;
+  --tack-agent: var(--tack-accent);
+  --tack-agent-text: var(--tack-accent-text);
+  --tack-agent-edge: 0 0 transparent;
+  --tack-cluster: var(--tack-accent);
+  --tack-cluster-text: var(--tack-accent-text);
+}
+
+@supports (color: color-mix(in srgb, red, transparent)) {
+  :host {
+    --tack-hover: color-mix(in srgb, var(--tack-text-1) var(--tack-hover-mix), transparent);
+    --tack-press: color-mix(in srgb, var(--tack-text-1) var(--tack-press-mix), transparent);
+    --tack-line-2: color-mix(in srgb, var(--tack-text-1) 22%, transparent);
+    --tack-text-4: color-mix(in srgb, var(--tack-text-1) 32%, transparent);
+    --tack-switch-off: color-mix(in srgb, var(--tack-text-1) var(--tack-switch-mix), transparent);
+    --tack-tool-line: color-mix(in srgb, var(--tack-tool-text-1) 15%, transparent);
+    --tack-tool-hover: color-mix(in srgb, var(--tack-tool-text-1) 10%, transparent);
+    --tack-tool-key: color-mix(in srgb, var(--tack-tool-text-1) 12%, transparent);
+  }
+}

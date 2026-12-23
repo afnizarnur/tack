@@ -104,7 +104,7 @@ function focusTarget(root: HTMLElement, request: NonNullable<FocusRequest>): HTM
     return root.querySelector<HTMLElement>('[data-launcher="comments"]')
   }
   if (request.kind !== 'pin') return null
-  const list = root.querySelector<HTMLElement>('.list')
+  const list = root.querySelector<HTMLElement>('.list:not(.leaving)')
   if (list) return rowFor(list, request.id) ?? pinFor(root, request.id) ?? list
   return pinFor(root, request.id) ?? null
 }
@@ -311,6 +311,7 @@ export function App({ state, config }: { state: State; config: Config }) {
         </div>
       )}
       <Launcher state={state} shortcut={config.shortcut} />
+      <div class="leaving-layer" />
     </div>
   )
 }

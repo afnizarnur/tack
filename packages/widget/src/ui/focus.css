@@ -1,0 +1,11 @@
+:host([data-tack-theme][data-tack-motion]) .bar button:focus-visible {
+  box-shadow: var(--tack-tool-focus);
+}
+
+:host([data-tack-theme][data-tack-motion]) .list-row:focus-visible {
+  box-shadow: var(--tack-ring);
+}
+
+:host([data-tack-theme][data-tack-motion]) .field.search:focus {
+  box-shadow: var(--tack-field-focus);
+}

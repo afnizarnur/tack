@@ -1,0 +1,19 @@
+:host([data-tack-theme="darkroom"]) .bar button[aria-pressed="true"],
+:host([data-tack-theme="darkroom"]) .bar button[aria-expanded="true"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #42b352;
+  color: #6bda78;
+}
+
+:host([data-tack-theme="darkroom"]) .list-row[aria-current="true"] {
+  box-shadow: inset 0 0 0 1px #42b352;
+}
+
+:host([data-tack-theme="darkroom"]) .field.search {
+  border-radius: 999px;
+}
+
+:host([data-tack-theme="darkroom"]) .comment > .avatar[data-color],
+:host([data-tack-theme="darkroom"]) .list .avatar[data-color] {
+  box-shadow: inset 0 0 0 1.5px var(--tack-avatar-ink);
+}

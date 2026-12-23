@@ -6,6 +6,7 @@ Tack collects feedback on prototypes. Reviewers leave comments pinned to element
 
 - `packages/widget`: the browser widget. `loader.js` is the small script the prototype includes; it loads `widget.js` (Preact, inside one shadow root on a `<tack-root>` element) only when a review code is present.
 - `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) that serves the built widget files, the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, and a token script for managing access.
+- `packages/tokens`: Tack's design tokens, one JSON file per theme, built into CSS with [Terrazzo](https://terrazzo.app/).
 - `packages/shared`: the Zod schemas and types shared by the API and the widget, plus origin matching, page path and viewport size helpers.
 
 ## Install and test
@@ -26,13 +27,75 @@ bun run test:e2e
 Create a project through the MCP (`create_project`) with the origins the prototype is served from. The response includes the widget key, the review code and the script snippet.
 
 - Add one classic script tag: `<script src="https://<your-tack-address>/loader.js" data-tack-key="…" defer></script>`. Put it early in `<head>`. It must not be `type="module"`. In Next.js use `next/script` or a plain tag in the root layout.
-- Optional attributes: `data-tack-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-tack-shortcut="off"` (keeps `C` and `Shift+C` for your prototype; Escape still leaves comment mode).
+- Optional attributes: `data-tack-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-tack-shortcut="off"` (keeps `C` and `Shift+C` for your prototype; Escape still leaves comment mode). Themes have their own attributes, see [Themes](#themes).
 - Add every address the prototype is served from to the project's allowed origins, with wildcards for previews such as `https://myproto-*.vercel.app`. Localhost is always allowed. On an address that is not listed, people can read comments but cannot post, and the widget says so.
 - Pages opened from `file://` cannot save comments.
 - A page with a Content Security Policy must allow the Tack address in `script-src` and `connect-src`. Pages that enforce Trusted Types are not supported.
 - If the prototype runs inside an iframe, the review link must be the iframe's own URL.
 
 The review link is the prototype's address with `?review=<review code>` added.
+
+## Themes
+
+Add a theme to the script tag. Everyone who opens the prototype sees it.
+
+```html
+<script src="https://<your-tack-address>/loader.js" data-tack-key="…" data-tack-theme="paper" defer></script>
+```
+
+- Light: `ink` (the default, also dark), `paper`, `linen`, `oracle`, `office`, `iris`, `clover`, `aubergine`, `tomato`, `frost`, `bubblegum`, `taxi`, `arcade`
+- Dark: `console`, `midnight`, `darkroom`, `nebula`, `lantern`, `ember`, `tide`, `sunset`
+
+`ink` follows the system's light or dark setting. `data-tack-mode="light"` or `"dark"` locks it. Every other theme always looks the same.
+
+Each theme picks five styles. Set one yourself to override it:
+
+| Attribute | Options |
+| --- | --- |
+| `data-tack-pin` | `teardrop`, `speech`, `tag`, `tile` |
+| `data-tack-avatar` | `round`, `square` |
+| `data-tack-sidebar` | `floating`, `docked` (full height, on windows of 1100 px and wider) |
+| `data-tack-rows` | `plain`, `ruled`, `cards` |
+| `data-tack-motion` | `calm`, `crisp`, `springy` |
+
+A name Tack does not know falls back to the default, with a warning in the console.
+
+### Make your own
+
+Start from the closest theme and change its tokens in your page's CSS:
+
+```css
+tack-root {
+  --tack-surface: #ffffff;
+  --tack-accent: #0a7a50;
+  --tack-accent-hover: #086040;
+  --tack-radius-md: 4px;
+}
+```
+
+- Start from a theme other than `ink`, or lock `ink` with `data-tack-mode`. Otherwise your light colours can meet its dark ones. `ink` also keeps its own hover, switch and tooltip colours, so for a dark look start from a dark theme.
+- Check the contrast yourself. Tack only checks its own themes.
+- Only the tokens below are safe to use. Others can change at any time.
+
+| For | Tokens |
+| --- | --- |
+| Surfaces | `--tack-surface`, `--tack-surface-2` (fields), `--tack-raised` (menus), `--tack-card-fill` (a colour or gradient), `--tack-panel` (behind comments, on gradient themes), `--tack-backdrop` (a CSS filter, for see-through cards) |
+| Lines | `--tack-line`, `--tack-edge`, `--tack-edge-width` |
+| Text | `--tack-text-1`, `--tack-text-2`, `--tack-text-3`, `--tack-danger` |
+| Buttons | `--tack-accent`, `--tack-accent-text`, `--tack-accent-hover`, `--tack-accent-edge` (a shadow) |
+| Toolbar | `--tack-tool`, `--tack-tool-text`, `--tack-tool-text-1`, `--tack-tool-on`, `--tack-tool-on-text`, `--tack-tool-shadow` |
+| Signals | `--tack-unread`, `--tack-ring-open`, `--tack-focus` |
+| Type | `--tack-font`, `--tack-font-body`, `--tack-font-title`, `--tack-font-meta`, `--tack-body-size`, `--tack-weight-medium` |
+| Corners | `--tack-radius-sm`, `--tack-radius-md`, `--tack-radius-lg`, `--tack-radius-pop` (menus), `--tack-radius-round` (toolbar and chips) |
+| Shadows | `--tack-shadow-card`, `--tack-shadow-menu` |
+| People, N is 0 to 7 | `--tack-pin-N`, `--tack-pin-text-N`, `--tack-person-N`, `--tack-person-text-N` |
+
+### Add a theme to Tack
+
+1. Add `packages/tokens/tokens/themes/<name>.json` with the same tokens as the others, and list it in `tack.resolver.json`. A dark theme also includes `dark.json`, and is named in `DARK` in `terrazzo.config.ts`.
+2. Add its five styles to `THEMES` in `packages/widget/src/theme.ts`.
+3. Run `bun run --cwd packages/tokens build`, then the tests. They check contrast.
+4. Look at it with `bun run --cwd packages/widget shots:themes -g <name>`.
 
 ## Set up Google sign-in
 
@@ -118,7 +181,8 @@ For local work, `bunx wrangler d1 migrations apply tack --local` prepares the lo
 - Touch: pinch zoom is not handled, inner scrollers do not scroll by finger in comment mode, an 8 px ring around a pin takes taps, and the iOS keyboard is untested on a real device.
 - Field borders are below 3:1 contrast.
 - In Firefox, Tab from the last Tack button returns to the open card instead of moving on to the page.
-- The widget follows the system light or dark setting, not the prototype's.
+- Tack's default look follows the system light or dark setting, not the prototype's. Lock it with `data-tack-mode`, see [Themes](#themes).
+- Two rounded themes, Arcade and Bubblegum, use a rounded font only on computers that have one.
 - Right-to-left layouts are not mirrored (comment text itself follows its own direction).
 - Hover-only states cannot be commented on.
 - With the mouse wheel over the picker in comment mode, the page scrolls as usual, but an inner scrolling panel under the pointer does not.

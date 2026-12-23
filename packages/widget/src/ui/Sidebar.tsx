@@ -15,6 +15,7 @@ import type { AnchorStatus } from '../track'
 import { isUnread } from '../unread'
 import { AccountRow } from './AccountRow'
 import { CloseButton } from './CloseButton'
+import { useLeave } from './motion'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
 import { useSheetViewport } from './sheet'
@@ -186,6 +187,7 @@ export function ThreadRow({
   place,
   origin = location.origin,
   reviewCode = '',
+  open = false,
   onChoose,
 }: {
   thread: ThreadSummary
@@ -194,6 +196,7 @@ export function ThreadRow({
   place: RowPlace
   origin?: string
   reviewCode?: string
+  open?: boolean
   onChoose?: () => void
 }) {
   const away = place === 'other' || place === 'state'
@@ -257,6 +260,7 @@ export function ThreadRow({
     <button
       type="button"
       class="list-row"
+      aria-current={open ? 'true' : undefined}
       data-thread={thread.id}
       aria-label={rowLabel(thread, now, { unread, where: null })}
       onClick={onChoose}
@@ -349,6 +353,7 @@ export function Sidebar({
   const openId = state.openThreadId.value
   const sheet = isSheet(innerWidth)
   useSheetViewport(listRef, sheet)
+  useLeave(listRef, () => !state.listOpen.value)
 
   useEffect(() => {
     const timer = setInterval(
@@ -460,6 +465,7 @@ export function Sidebar({
           thread={thread}
           now={now}
           unread={isUnread(thread, seen, myId, openId)}
+          open={thread.id === openId}
           place={place}
           reviewCode={state.reviewCode.value}
           onChoose={

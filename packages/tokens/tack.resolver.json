@@ -1,0 +1,167 @@
+{
+  "name": "Tack",
+  "version": "2025.10",
+  "sets": {
+    "ink": {
+      "sources": [
+        {
+          "$ref": "./tokens/base.json"
+        },
+        {
+          "$ref": "./tokens/light.json"
+        },
+        {
+          "$ref": "./tokens/themes/ink.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "theme": {
+      "contexts": {
+        "ink": [],
+        "ink-dark": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/ink-dark.json"
+          }
+        ],
+        "paper": [
+          {
+            "$ref": "./tokens/themes/paper.json"
+          }
+        ],
+        "linen": [
+          {
+            "$ref": "./tokens/themes/linen.json"
+          }
+        ],
+        "oracle": [
+          {
+            "$ref": "./tokens/themes/oracle.json"
+          }
+        ],
+        "office": [
+          {
+            "$ref": "./tokens/themes/office.json"
+          }
+        ],
+        "iris": [
+          {
+            "$ref": "./tokens/themes/iris.json"
+          }
+        ],
+        "console": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/console.json"
+          }
+        ],
+        "midnight": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/midnight.json"
+          }
+        ],
+        "darkroom": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/darkroom.json"
+          }
+        ],
+        "nebula": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/nebula.json"
+          }
+        ],
+        "lantern": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/lantern.json"
+          }
+        ],
+        "ember": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/ember.json"
+          }
+        ],
+        "aubergine": [
+          {
+            "$ref": "./tokens/themes/aubergine.json"
+          }
+        ],
+        "tomato": [
+          {
+            "$ref": "./tokens/themes/tomato.json"
+          }
+        ],
+        "frost": [
+          {
+            "$ref": "./tokens/themes/frost.json"
+          }
+        ],
+        "tide": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/tide.json"
+          }
+        ],
+        "sunset": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/sunset.json"
+          }
+        ],
+        "bubblegum": [
+          {
+            "$ref": "./tokens/themes/bubblegum.json"
+          }
+        ],
+        "taxi": [
+          {
+            "$ref": "./tokens/themes/taxi.json"
+          }
+        ],
+        "arcade": [
+          {
+            "$ref": "./tokens/themes/arcade.json"
+          }
+        ],
+        "clover": [
+          {
+            "$ref": "./tokens/themes/clover.json"
+          }
+        ]
+      },
+      "default": "ink"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/ink"
+    },
+    {
+      "$ref": "#/modifiers/theme"
+    }
+  ]
+}

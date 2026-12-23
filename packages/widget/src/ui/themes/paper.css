@@ -1,0 +1,27 @@
+:host([data-tack-theme="paper"]) .bar {
+  border-radius: 10px;
+}
+
+:host([data-tack-theme="paper"]) .bar button {
+  border-radius: 7px;
+}
+
+:host([data-tack-theme="paper"]) .pin-rim-inner {
+  display: block;
+  stroke: rgba(255, 248, 235, 0.6);
+  stroke-width: 6px;
+}
+
+:host([data-tack-theme="paper"]) .pin-rim {
+  stroke: var(--tack-pin-fill);
+  stroke-width: 4px;
+}
+
+:host([data-tack-theme="paper"]) .list-title {
+  font-size: 18px;
+}
+
+:host([data-tack-theme="paper"]) .list-rows > li + li {
+  border-top-style: dotted;
+  border-top-color: var(--tack-line-2);
+}

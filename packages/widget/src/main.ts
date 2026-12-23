@@ -15,9 +15,11 @@ import {
   UNREACHABLE,
   watchRoute,
 } from './sync'
+import { applyTheme, readTheme } from './theme'
 import { App } from './ui/App'
+import { css as styles } from './ui/css'
 import { guardHandlers } from './ui/handlers'
-import styles from './ui/styles.css?inline'
+import { installInput } from './ui/motion'
 
 declare const __TACK_VERSION__: string
 
@@ -92,8 +94,11 @@ async function boot() {
   if (document.querySelector('tack-root')) return
   const teardown = createTeardown()
   teardown.add(() => state.stop())
-  const { root } = mountHost()
+  const { host, root } = mountHost()
+  state.theme = readTheme(script.dataset)
+  applyTheme(host, state.theme)
   teardown.add(unmountHost)
+  teardown.add(installInput())
   adoptStyles(root)
   const container = document.createElement('div')
   root.append(container)

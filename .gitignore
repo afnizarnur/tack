@@ -2,6 +2,7 @@ node_modules
 .wrangler
 .dev.vars
 dist
+packages/tokens/build
 .superpowers
 packages/widget/e2e/.wrangler-state
 packages/widget/test-results

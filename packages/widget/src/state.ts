@@ -31,6 +31,7 @@ import { spotAt } from './spot'
 import { stateKey } from './state-key'
 import { markSeen, pruneSeen, seen as readSeen, sessionKey, setSessionKey } from './storage'
 import { mergeThreads, pathOf, report, safe } from './sync'
+import { readTheme } from './theme'
 import { mergeReaction, toggleReaction } from './thread'
 
 export type Mode = 'idle' | 'comment'
@@ -833,6 +834,7 @@ export function createState() {
     error,
     notice: noticeText,
     cardFocus,
+    theme: readTheme({}),
     project: signal<BootResponse['project'] | null>(null),
     openCluster,
     openDetail,

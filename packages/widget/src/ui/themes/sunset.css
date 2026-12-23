@@ -1,0 +1,63 @@
+:host([data-tack-theme="sunset"]) .bar {
+  background: linear-gradient(90deg, #86013c, #af2c1f);
+}
+
+:host([data-tack-theme="sunset"]) .pin-rim {
+  stroke: #fec84b;
+  stroke-width: 3px;
+}
+
+:host([data-tack-theme="sunset"]) .card-head .title,
+:host([data-tack-theme="sunset"]) .card-head button.icon,
+:host([data-tack-theme="sunset"]) .list-title,
+:host([data-tack-theme="sunset"]) .list-head .switch,
+:host([data-tack-theme="sunset"]) .list-close button.icon {
+  color: #ffffff;
+}
+
+:host([data-tack-theme="sunset"]) .comment {
+  border-bottom: 6px solid transparent;
+  background: var(--tack-panel);
+  background-clip: padding-box;
+}
+
+:host([data-tack-theme="sunset"]) .reply-box,
+:host([data-tack-theme="sunset"]) .reply-box:focus-within,
+:host([data-tack-theme="sunset"]) .composer form,
+:host([data-tack-theme="sunset"]) .list-row,
+:host([data-tack-theme="sunset"]) .thread-row,
+:host([data-tack-theme="sunset"]) .field.search,
+:host([data-tack-theme="sunset"]) .segmented,
+:host([data-tack-theme="sunset"]) .group-title,
+:host([data-tack-theme="sunset"]) .account-row,
+:host([data-tack-theme="sunset"]) .confirm,
+:host([data-tack-theme="sunset"]) .empty,
+:host([data-tack-theme="sunset"]) .cap,
+:host([data-tack-theme="sunset"]) .note,
+:host([data-tack-theme="sunset"]) .resolved-line,
+:host([data-tack-theme="sunset"]) .card-error {
+  background: var(--tack-panel);
+}
+
+:host([data-tack-theme="sunset"]) .composer form {
+  border-radius: 19px;
+}
+
+:host([data-tack-theme="sunset"]) .group-title {
+  border-radius: 8px;
+}
+
+:host([data-tack-theme="sunset"]) .list-scroll,
+:host([data-tack-theme="sunset"]) .account-row {
+  border-top-color: transparent;
+}
+
+:host([data-tack-theme="sunset"]) .list-row[aria-current="true"] {
+  box-shadow: inset 0 0 0 1px #fec84b;
+}
+
+:host([data-tack-theme="sunset"]) .group-title {
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  background-clip: padding-box;
+}

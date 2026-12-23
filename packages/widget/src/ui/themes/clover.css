@@ -1,0 +1,18 @@
+:host([data-tack-theme="clover"]) button.primary,
+:host([data-tack-theme="clover"]) button.text,
+:host([data-tack-theme="clover"]) button.icon {
+  border-radius: 999px;
+}
+
+:host([data-tack-theme="clover"]) .segmented,
+:host([data-tack-theme="clover"]) .segment {
+  border-radius: 999px;
+}
+
+:host([data-tack-theme="clover"]) .list-title {
+  font-size: 15px;
+}
+
+:host([data-tack-theme="clover"]) .list-row[aria-current="true"] {
+  background: #f3f6f4;
+}

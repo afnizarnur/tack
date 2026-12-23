@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
-import { Avatar } from '../people'
+import { Avatar, personIndex } from '../people'
 import { cardOrigin, placeCard } from '../place'
 import { BLOCKED, type Draft, type State, validBody } from '../state'
 import { touchActive } from '../touch'
@@ -9,7 +9,9 @@ import { pinPoint } from '../track'
 import { canFocus } from './focus'
 import { KeyHint, sendKeys } from './Keys'
 import { LABEL_ROOM } from './metrics'
+import { useLeave } from './motion'
 import { labelText, targetAt, useTapPicking } from './Picker'
+import { PinShape } from './PinShape'
 import { pinTransform } from './Pins'
 import { SignInButton, SignInError } from './SignIn'
 import { revealAboveSheet, useSheetViewport } from './sheet'
@@ -54,6 +56,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   const touch = touchActive.value
   const empty = body.trim() === ''
   const layerRef = useRef<HTMLDivElement>(null)
+  useLeave(cardRef, () => !state.draft.value)
   const [, setScrolled] = useState(0)
 
   useLayoutEffect(() => {
@@ -136,10 +139,12 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
       )}
       <span
         class="pin draft"
+        data-color={me ? personIndex(me.id) : undefined}
         style={{ transform: pinTransform(point.x, point.y) }}
         aria-hidden="true"
       >
         <span class="bubble">
+          <PinShape pin={state.theme.pin} />
           {me ? (
             <Avatar person={me} size={28} />
           ) : (

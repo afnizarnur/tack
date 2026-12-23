@@ -1,0 +1,27 @@
+:host([data-tack-theme="nebula"]) .pin-shine {
+  display: block;
+}
+
+:host([data-tack-theme="nebula"]) .pin-shape {
+  filter: drop-shadow(0 0 5px var(--tack-pin-fill));
+}
+
+:host([data-tack-theme="nebula"]) .bar {
+  box-shadow:
+    0 0 0 1px #b180fc73,
+    0 0 28px #8843db80;
+}
+
+:host([data-tack-theme="nebula"]) .bar button[aria-pressed="true"],
+:host([data-tack-theme="nebula"]) .bar button[aria-expanded="true"] {
+  box-shadow: 0 0 14px #9754edcc;
+}
+
+:host([data-tack-theme="nebula"]) .list-row[aria-current="true"] {
+  background: var(--tack-press);
+}
+
+:host([data-tack-theme="nebula"]) .comment > .avatar[data-color],
+:host([data-tack-theme="nebula"]) .list .avatar[data-color] {
+  box-shadow: 0 0 10px var(--tack-avatar-color);
+}

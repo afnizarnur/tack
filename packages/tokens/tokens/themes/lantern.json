@@ -1,0 +1,624 @@
+{
+  "theme": {
+    "font": {
+      "$type": "string",
+      "$value": "-apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,\"Helvetica Neue\",Arial,sans-serif",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "-apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,\"Helvetica Neue\",Arial,sans-serif"
+        }
+      }
+    },
+    "surface": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "surface-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0392, 0.0549, 0.149],
+        "alpha": 1,
+        "hex": "#0a0e26"
+      }
+    },
+    "raised": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "line": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9608, 0.949, 0.8902],
+        "alpha": 0.1294,
+        "hex": "#f5f2e3"
+      }
+    },
+    "text-1": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9608, 0.949, 0.8902],
+        "alpha": 1,
+        "hex": "#f5f2e3"
+      }
+    },
+    "text-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.7843, 0.7765, 0.7529],
+        "alpha": 1,
+        "hex": "#c8c6c0"
+      }
+    },
+    "text-3": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.6235, 0.6196, 0.6275],
+        "alpha": 1,
+        "hex": "#9f9ea0"
+      }
+    },
+    "accent": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9647, 0.9098, 0.4863],
+        "alpha": 1,
+        "hex": "#f6e87c"
+      }
+    },
+    "accent-text": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0627, 0.0078],
+        "alpha": 1,
+        "hex": "#121002"
+      }
+    },
+    "accent-hover": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.9608, 0.651],
+        "alpha": 1,
+        "hex": "#fff5a6"
+      }
+    },
+    "accent-edge": {
+      "$type": "string",
+      "$value": "0 0 transparent",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "0 0 transparent"
+        }
+      }
+    },
+    "danger": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9804, 0.5333, 0.502],
+        "alpha": 1,
+        "hex": "#fa8880"
+      }
+    },
+    "focus": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9647, 0.9098, 0.4863],
+        "alpha": 1,
+        "hex": "#f6e87c"
+      }
+    },
+    "tool": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "tool-text": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.7176, 0.7216, 0.749],
+        "alpha": 1,
+        "hex": "#b7b8bf"
+      }
+    },
+    "tool-text-1": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9333, 0.9333, 0.9333],
+        "alpha": 1,
+        "hex": "#eeeeee"
+      }
+    },
+    "tool-on": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9647, 0.9098, 0.4863],
+        "alpha": 1,
+        "hex": "#f6e87c"
+      }
+    },
+    "tool-on-text": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0627, 0.0078],
+        "alpha": 1,
+        "hex": "#121002"
+      }
+    },
+    "tool-shadow": {
+      "$type": "string",
+      "$value": "0 0 0 1px #f6e87c61,0 6px 18px rgba(0,0,0,.18)",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "0 0 0 1px #f6e87c61,0 6px 18px rgba(0,0,0,.18)"
+        }
+      }
+    },
+    "unread": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.6471, 0.4431],
+        "alpha": 1,
+        "hex": "#ffa571"
+      }
+    },
+    "radius-sm": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "radius-md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "radius-lg": {
+      "$type": "dimension",
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      }
+    },
+    "radius-pop": {
+      "$type": "dimension",
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      }
+    },
+    "weight-medium": {
+      "$type": "number",
+      "$value": 500
+    },
+    "card-fill": {
+      "$type": "string",
+      "$value": "var(--tack-surface)",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "var(--tack-surface)"
+        }
+      }
+    },
+    "edge": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9647, 0.9098, 0.4863],
+        "alpha": 0.3804,
+        "hex": "#f6e87c"
+      }
+    },
+    "edge-width": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    },
+    "shadow-card": {
+      "$type": "string",
+      "$value": "0 8px 20px rgba(0,0,0,.35),0 28px 56px -12px rgba(0,0,0,.6)",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "0 8px 20px rgba(0,0,0,.35),0 28px 56px -12px rgba(0,0,0,.6)"
+        }
+      }
+    },
+    "shadow-menu": {
+      "$type": "string",
+      "$value": "0 8px 24px rgba(0,0,0,.5)",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "0 8px 24px rgba(0,0,0,.5)"
+        }
+      }
+    },
+    "radius-round": {
+      "$type": "dimension",
+      "$value": {
+        "value": 999,
+        "unit": "px"
+      }
+    },
+    "ring-open": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9647, 0.9098, 0.4863],
+        "alpha": 1,
+        "hex": "#f6e87c"
+      }
+    },
+    "font-body": {
+      "$type": "string",
+      "$value": "-apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,\"Helvetica Neue\",Arial,sans-serif",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "-apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,\"Helvetica Neue\",Arial,sans-serif"
+        }
+      }
+    },
+    "font-title": {
+      "$type": "string",
+      "$value": "ui-rounded,\"SF Pro Rounded\",\"Hiragino Maru Gothic ProN\",\"Arial Rounded MT Bold\",Nunito,sans-serif",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "ui-rounded,\"SF Pro Rounded\",\"Hiragino Maru Gothic ProN\",\"Arial Rounded MT Bold\",Nunito,sans-serif"
+        }
+      }
+    },
+    "font-meta": {
+      "$type": "string",
+      "$value": "-apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,\"Helvetica Neue\",Arial,sans-serif",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "-apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,\"Helvetica Neue\",Arial,sans-serif"
+        }
+      }
+    },
+    "body-size": {
+      "$type": "dimension",
+      "$value": {
+        "value": 13,
+        "unit": "px"
+      }
+    },
+    "person-0": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-0": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.6863, 0.7961, 1],
+        "alpha": 1,
+        "hex": "#afcbff"
+      }
+    },
+    "pin-0": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.6431, 0.7725, 1],
+        "alpha": 1,
+        "hex": "#a4c5ff"
+      }
+    },
+    "pin-text-0": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0549, 0.0863, 0.1412],
+        "alpha": 1,
+        "hex": "#0e1624"
+      }
+    },
+    "person-1": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-1": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.8078, 0.7529, 1],
+        "alpha": 1,
+        "hex": "#cec0ff"
+      }
+    },
+    "pin-1": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.7843, 0.7176, 1],
+        "alpha": 1,
+        "hex": "#c8b7ff"
+      }
+    },
+    "pin-text-1": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0902, 0.0745, 0.1333],
+        "alpha": 1,
+        "hex": "#171322"
+      }
+    },
+    "person-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.6863, 0.8118],
+        "alpha": 1,
+        "hex": "#ffafcf"
+      }
+    },
+    "pin-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.6431, 0.7882],
+        "alpha": 1,
+        "hex": "#ffa4c9"
+      }
+    },
+    "pin-text-2": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1294, 0.0627, 0.0902],
+        "alpha": 1,
+        "hex": "#211017"
+      }
+    },
+    "person-3": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-3": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.7098, 0.6745],
+        "alpha": 1,
+        "hex": "#ffb5ac"
+      }
+    },
+    "pin-3": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.6706, 0.6314],
+        "alpha": 1,
+        "hex": "#ffaba1"
+      }
+    },
+    "pin-text-3": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1333, 0.0667, 0.0588],
+        "alpha": 1,
+        "hex": "#22110f"
+      }
+    },
+    "person-4": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-4": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.7176, 0.6078],
+        "alpha": 1,
+        "hex": "#ffb79b"
+      }
+    },
+    "pin-4": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 0.6784, 0.5529],
+        "alpha": 1,
+        "hex": "#ffad8d"
+      }
+    },
+    "pin-text-4": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1333, 0.0667, 0.0431],
+        "alpha": 1,
+        "hex": "#22110b"
+      }
+    },
+    "person-5": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-5": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9765, 0.7451, 0.4706],
+        "alpha": 1,
+        "hex": "#f9be78"
+      }
+    },
+    "pin-5": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.9647, 0.7137, 0.4118],
+        "alpha": 1,
+        "hex": "#f6b669"
+      }
+    },
+    "pin-text-5": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1216, 0.0745, 0.0235],
+        "alpha": 1,
+        "hex": "#1f1306"
+      }
+    },
+    "person-6": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-6": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.5647, 0.8314, 1],
+        "alpha": 1,
+        "hex": "#90d4ff"
+      }
+    },
+    "pin-6": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.502, 0.8078, 1],
+        "alpha": 1,
+        "hex": "#80ceff"
+      }
+    },
+    "pin-text-6": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0314, 0.0941, 0.1333],
+        "alpha": 1,
+        "hex": "#081822"
+      }
+    },
+    "person-7": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0706, 0.0863, 0.1961],
+        "alpha": 1,
+        "hex": "#121632"
+      }
+    },
+    "person-text-7": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.7412, 0.7765, 1],
+        "alpha": 1,
+        "hex": "#bdc6ff"
+      }
+    },
+    "pin-7": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.7098, 0.749, 1],
+        "alpha": 1,
+        "hex": "#b5bfff"
+      }
+    },
+    "pin-text-7": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0745, 0.0824, 0.1412],
+        "alpha": 1,
+        "hex": "#131524"
+      }
+    },
+    "backdrop": {
+      "$type": "string",
+      "$value": "none",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "none"
+        }
+      }
+    },
+    "panel": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0, 0, 0],
+        "alpha": 0,
+        "hex": "#000000"
+      }
+    }
+  }
+}
