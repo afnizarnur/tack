@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { call, headersFor, seedProject, validInput } from './helpers'
+import { call, seedProject, signIn, validInput } from './helpers'
 
 async function setup(allowedOrigins = ['https://proto.pages.dev']) {
   const project = await seedProject({ allowedOrigins })
-  const headers = headersFor(project)
+  const { headers } = await signIn(project)
   const post = (body: unknown) =>
     call('/v1/threads', { method: 'POST', headers, body: JSON.stringify(body) })
   return { project, headers, post }

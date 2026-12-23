@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
 import { comments, events, threads } from '../src/db/schema'
-import { call, headersFor, seedProject, validInput } from './helpers'
+import { call, seedProject, signIn, validInput } from './helpers'
 
 type Json = { body: string; editedAt: number | null; error: string }
 
@@ -12,8 +12,8 @@ const readJson = <T = Json>(r: Response) => r.json() as Promise<T>
 
 async function setup() {
   const project = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
-  const deviceA = headersFor(project)
-  const deviceB = headersFor(project)
+  const deviceA = (await signIn(project, { name: 'Rodrigo' })).headers
+  const deviceB = (await signIn(project, { name: 'Nico' })).headers
   const send = (method: string, path: string, body: unknown, h: Record<string, string>) =>
     call(path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) })
   const post = (path: string, body: unknown, h = deviceA) => send('POST', path, body, h)
@@ -35,11 +35,7 @@ describe('replies, edits and deletes', () => {
     const { deviceA, deviceB, post, patch, del, getJson, thread } = await setup()
     const t = await thread()
 
-    const reply = await post(
-      `/v1/threads/${t.id}/comments`,
-      { body: 'Agree', authorName: 'Nico' },
-      deviceB,
-    )
+    const reply = await post(`/v1/threads/${t.id}/comments`, { body: 'Agree' }, deviceB)
     expect(reply.status).toBe(201)
     let d = await getJson(`/v1/threads/${t.id}`)
     expect(d.commentCount).toBe(2)
@@ -70,7 +66,7 @@ describe('replies, edits and deletes', () => {
     const { deviceB, post, del, getJson, thread } = await setup()
     const t = await thread()
     const reply = await readJson<{ id: string }>(
-      await post(`/v1/threads/${t.id}/comments`, { body: 'Hi', authorName: 'Nico' }, deviceB),
+      await post(`/v1/threads/${t.id}/comments`, { body: 'Hi' }, deviceB),
     )
     expect((await getJson(`/v1/threads/${t.id}`)).commentCount).toBe(2)
     await del(`/v1/comments/${reply.id}`, deviceB)
@@ -99,7 +95,7 @@ describe('replies, edits and deletes', () => {
   it('deleting one of two comments keeps the thread, even the first one', async () => {
     const { deviceB, post, del, getJson, thread } = await setup()
     const t = await thread()
-    await post(`/v1/threads/${t.id}/comments`, { body: 'Agree', authorName: 'Nico' }, deviceB)
+    await post(`/v1/threads/${t.id}/comments`, { body: 'Agree' }, deviceB)
     expect((await del(`/v1/comments/${t.comments[0].id}`)).status).toBe(204)
     const d = await getJson(`/v1/threads/${t.id}`)
     expect(d.comments.map((c) => c.body)).toEqual(['Agree'])
@@ -110,11 +106,7 @@ describe('replies, edits and deletes', () => {
     const { deviceB, post, getJson, thread } = await setup()
     const t = await thread()
     await db(env).update(threads).set({ status: 'resolved' }).where(eq(threads.id, t.id))
-    const r = await post(
-      `/v1/threads/${t.id}/comments`,
-      { body: 'Still ok', authorName: 'Nico' },
-      deviceB,
-    )
+    const r = await post(`/v1/threads/${t.id}/comments`, { body: 'Still ok' }, deviceB)
     expect(r.status).toBe(201)
     expect((await getJson(`/v1/threads/${t.id}`)).status).toBe('resolved')
   })
@@ -127,15 +119,9 @@ describe('replies, edits and deletes', () => {
     const otherComment = otherThread.comments[0].id
 
     expect((await del(`/v1/threads/${t.id}`)).status).toBe(204)
-    expect(
-      (await post(`/v1/threads/${t.id}/comments`, { body: 'x', authorName: 'N' })).status,
-    ).toBe(404)
-    expect((await post('/v1/threads/nope/comments', { body: 'x', authorName: 'N' })).status).toBe(
-      404,
-    )
-    expect(
-      (await post(`/v1/threads/${otherThread.id}/comments`, { body: 'x', authorName: 'N' })).status,
-    ).toBe(404)
+    expect((await post(`/v1/threads/${t.id}/comments`, { body: 'x' })).status).toBe(404)
+    expect((await post('/v1/threads/nope/comments', { body: 'x' })).status).toBe(404)
+    expect((await post(`/v1/threads/${otherThread.id}/comments`, { body: 'x' })).status).toBe(404)
     expect((await patch(`/v1/comments/${otherComment}`, { body: 'x' }, deviceA)).status).toBe(404)
     expect((await del(`/v1/comments/${otherComment}`, deviceA)).status).toBe(404)
     expect((await del(`/v1/threads/${otherThread.id}`, deviceA)).status).toBe(404)
@@ -152,33 +138,26 @@ describe('replies, edits and deletes', () => {
     expect((await patch(`/v1/comments/${id}`, { body: 'x' })).status).toBe(404)
   })
 
-  it('gives 403 not_yours to a device with no author row', async () => {
+  it('gives 403 not_yours to someone who has written nothing', async () => {
     const { project, patch, del, thread } = await setup()
     const t = await thread()
-    const stranger = headersFor(project)
+    const stranger = (await signIn(project)).headers
     const r = await patch(`/v1/comments/${t.comments[0].id}`, { body: 'x' }, stranger)
     expect(r.status).toBe(403)
     expect(await readJson(r)).toMatchObject({ error: 'not_yours' })
     expect((await del(`/v1/threads/${t.id}`, stranger)).status).toBe(403)
   })
 
-  it('validates reply and edit bodies and the reply name', async () => {
+  it('validates reply and edit bodies', async () => {
     const { post, patch, thread } = await setup()
     const t = await thread()
     const path = `/v1/threads/${t.id}/comments`
-    for (const body of [
-      { body: '   ', authorName: 'N' },
-      { body: '', authorName: 'N' },
-      { body: 'x'.repeat(5001), authorName: 'N' },
-      { body: 'ok', authorName: '  ' },
-      { body: 'ok', authorName: 'n'.repeat(61) },
-      { body: 'ok' },
-    ]) {
+    for (const body of [{ body: '   ' }, { body: '' }, { body: 'x'.repeat(5001) }]) {
       const r = await post(path, body)
       expect(r.status).toBe(400)
       expect(await readJson(r)).toMatchObject({ error: 'invalid_input' })
     }
-    expect((await post(path, { body: '  trimmed  ', authorName: ' N ' })).status).toBe(201)
+    expect((await post(path, { body: '  trimmed  ' })).status).toBe(201)
     const id = t.comments[0].id
     expect((await patch(`/v1/comments/${id}`, { body: '  ' })).status).toBe(400)
     expect((await patch(`/v1/comments/${id}`, { body: 'x'.repeat(5001) })).status).toBe(400)
@@ -187,23 +166,9 @@ describe('replies, edits and deletes', () => {
   })
 })
 
-describe('renaming yourself', () => {
-  it("changes the name on your own comments and nobody else's", async () => {
-    const { deviceB, post, patch, getJson, thread } = await setup()
-    const t = await thread()
-    await post(`/v1/threads/${t.id}/comments`, { body: 'Agree', authorName: 'Nico' }, deviceB)
-
-    const res = await patch('/v1/me', { authorName: '  Nicolas ' }, deviceB)
-    expect(res.status).toBe(200)
-    expect(await readJson<{ name: string }>(res)).toMatchObject({ name: 'Nicolas' })
-
-    const names = (await getJson(`/v1/threads/${t.id}`)).comments.map((c) => c.author.name)
-    expect(names).toEqual([t.createdBy.name, 'Nicolas'])
-  })
-
-  it('refuses an empty or overlong name', async () => {
-    const { patch } = await setup()
-    expect((await patch('/v1/me', { authorName: '  ' })).status).toBe(400)
-    expect((await patch('/v1/me', { authorName: 'n'.repeat(61) })).status).toBe(400)
-  })
+it('ignores the name an old widget still sends', async () => {
+  const { post, thread } = await setup()
+  const t = await thread()
+  const reply = await post(`/v1/threads/${t.id}/comments`, { body: 'Hi', authorName: 'Someone' })
+  expect((await readJson<{ author: { name: string } }>(reply)).author.name).toBe('Rodrigo')
 })

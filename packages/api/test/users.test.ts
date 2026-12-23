@@ -7,7 +7,7 @@ import type { Env } from '../src/env'
 import { newId } from '../src/lib/ids'
 import { getThread } from '../src/services/threads'
 import { type GoogleProfile, isOwner, signInUser } from '../src/services/users'
-import { call, headersFor, seedProject, validInput } from './helpers'
+import { call, seedProject, signIn, validInput } from './helpers'
 
 const PHOTO = 'https://lh3.googleusercontent.com/a/x'
 
@@ -54,7 +54,7 @@ describe('signInUser', () => {
     const p = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
     const res = await call('/v1/threads', {
       method: 'POST',
-      headers: headersFor(p),
+      headers: (await signIn(p)).headers,
       body: JSON.stringify(validInput()),
     })
     const thread = (await res.json()) as { id: string; createdBy: { id: string } }

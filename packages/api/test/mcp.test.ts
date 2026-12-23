@@ -30,12 +30,12 @@ async function connect(baseUrl = 'https://tack.example.workers.dev') {
 async function seedThread(
   project: Pick<ProjectRow, 'id'>,
   overrides: Record<string, unknown> = {},
-  device = 'Rodrigo',
+  name = 'Rodrigo',
 ) {
   return createThread(
     env,
     project as ProjectRow,
-    { kind: 'device', deviceId: crypto.randomUUID(), name: device },
+    { kind: 'user', userId: crypto.randomUUID(), name, picture: null, isOwner: false },
     validInput(overrides) as NewThreadInput,
   )
 }
@@ -250,7 +250,7 @@ describe('mcp server', () => {
     expect(json(noProject)).toEqual({ error: 'not_found' })
   })
 
-  it('lets the token delete a device comment', async () => {
+  it("lets the token delete a reviewer's comment", async () => {
     const { run, json } = await connect()
     const project = await seedProject()
     const thread = await seedThread(project)

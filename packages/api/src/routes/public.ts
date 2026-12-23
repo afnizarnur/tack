@@ -1,4 +1,5 @@
 import {
+  BlockInput,
   EditCommentInput,
   Kind,
   type Me,
@@ -9,8 +10,6 @@ import {
   ReactionInput,
   RefreshSpotInput,
   RemoveReactionInput,
-  RenameInput,
-  ReopenThreadInput,
   ResolveThreadInput,
   SaveChangesInput,
   SessionInput,
@@ -18,9 +17,10 @@ import {
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { Env } from '../env'
-import { ServiceError } from '../lib/errors'
+import { notYours, ServiceError } from '../lib/errors'
 import { type GateVariables, gate } from '../middleware/gate'
-import { type Actor, ensureAuthor, findDeviceAuthor, findUserAuthor } from '../services/authors'
+import { type Actor, findUserAuthor } from '../services/authors'
+import { blockAuthor, getPerson, listBlocked, unblock } from '../services/blocks'
 import { claimAuthor } from '../services/claim'
 import { addComment, deleteComment, editComment } from '../services/comments'
 import { missingSettings } from '../services/google'
@@ -45,6 +45,25 @@ const ListLimit = z
   .regex(/^\d{1,3}$/)
   .transform(Number)
   .pipe(z.number().int().min(1).max(500))
+
+type Ctx = Context<{ Bindings: Env; Variables: GateVariables }>
+
+function signedIn(c: Ctx): Viewer {
+  const viewer = c.get('viewer')
+  if (!viewer) throw new Error('a write route ran without a viewer')
+  return viewer
+}
+
+const userActor = (c: Ctx): Actor => {
+  const { userId, name, picture, isOwner } = signedIn(c)
+  return { kind: 'user', userId, name, picture, isOwner }
+}
+
+async function viewerAuthor(c: Ctx): Promise<{ authorId: string } | undefined> {
+  const viewer = c.get('viewer')
+  const author = viewer && (await findUserAuthor(c.env, c.get('project').id, viewer.userId))
+  return author ? { authorId: author.id } : undefined
+}
 
 const toMe = (authorId: string, viewer: Viewer): Me => ({
   id: authorId,
@@ -103,12 +122,7 @@ publicRoutes.post('/threads', async (c) => {
     return c.json({ error: 'invalid_input' }, 400)
   }
 
-  const thread = await createThread(
-    c.env,
-    project,
-    { kind: 'device', deviceId: c.get('deviceId'), name: parsed.data.authorName },
-    parsed.data,
-  )
+  const thread = await createThread(c.env, project, userActor(c), parsed.data)
   return c.json(thread, 201)
 })
 
@@ -137,23 +151,9 @@ publicRoutes.get('/threads', async (c) => {
 
 publicRoutes.get('/threads/:id', async (c) => {
   const project = c.get('project')
-  const viewer = await findDeviceAuthor(c.env, project.id, c.get('deviceId'))
-  const thread = await getThread(
-    c.env,
-    project.id,
-    c.req.param('id'),
-    viewer ? { authorId: viewer.id } : undefined,
-  )
+  const thread = await getThread(c.env, project.id, c.req.param('id'), await viewerAuthor(c))
   if (!thread) return c.json({ error: 'not_found' }, 404)
   return c.json(thread)
-})
-
-type Ctx = Context<{ Bindings: Env; Variables: GateVariables }>
-
-const deviceActor = (c: Ctx, name = ''): Actor => ({
-  kind: 'device',
-  deviceId: c.get('deviceId'),
-  name,
 })
 
 async function optionalJson(c: Ctx): Promise<unknown> {
@@ -175,12 +175,35 @@ async function guarded(c: Ctx, run: () => Promise<Response>): Promise<Response> 
   }
 }
 
-publicRoutes.patch('/me', async (c) => {
-  const parsed = RenameInput.safeParse(await c.req.json().catch(() => undefined))
-  if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
-  const actor = deviceActor(c, parsed.data.authorName)
-  return c.json(await ensureAuthor(c.env, c.get('project').id, actor))
-})
+const ownerOnly = (c: Ctx, run: () => Promise<Response>) =>
+  guarded(c, async () => {
+    if (!c.get('viewer')?.isOwner) throw notYours()
+    return run()
+  })
+
+publicRoutes.get('/people/:id', (c) =>
+  ownerOnly(c, async () => c.json(await getPerson(c.env, c.get('project'), c.req.param('id')))),
+)
+
+publicRoutes.get('/blocks', (c) =>
+  ownerOnly(c, async () => c.json({ blocked: await listBlocked(c.env, c.get('project')) })),
+)
+
+publicRoutes.post('/blocks', (c) =>
+  ownerOnly(c, async () => {
+    const parsed = BlockInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
+    await blockAuthor(c.env, c.get('project'), parsed.data.authorId, signedIn(c).userId)
+    return c.body(null, 204)
+  }),
+)
+
+publicRoutes.delete('/blocks/:userId', (c) =>
+  ownerOnly(c, async () => {
+    await unblock(c.env, c.get('project'), c.req.param('userId'))
+    return c.body(null, 204)
+  }),
+)
 
 publicRoutes.post('/threads/:id/comments', (c) =>
   guarded(c, async () => {
@@ -189,7 +212,7 @@ publicRoutes.post('/threads/:id/comments', (c) =>
     const comment = await addComment(
       c.env,
       c.get('project'),
-      deviceActor(c, parsed.data.authorName),
+      userActor(c),
       c.req.param('id'),
       parsed.data.body,
     )
@@ -204,7 +227,7 @@ publicRoutes.patch('/comments/:id', (c) =>
     const comment = await editComment(
       c.env,
       c.get('project'),
-      deviceActor(c),
+      userActor(c),
       c.req.param('id'),
       parsed.data.body,
     )
@@ -214,14 +237,14 @@ publicRoutes.patch('/comments/:id', (c) =>
 
 publicRoutes.delete('/comments/:id', (c) =>
   guarded(c, async () => {
-    await deleteComment(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
+    await deleteComment(c.env, c.get('project'), userActor(c), c.req.param('id'))
     return c.body(null, 204)
   }),
 )
 
 publicRoutes.delete('/threads/:id', (c) =>
   guarded(c, async () => {
-    await deleteThread(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
+    await deleteThread(c.env, c.get('project'), userActor(c), c.req.param('id'))
     return c.body(null, 204)
   }),
 )
@@ -241,14 +264,7 @@ publicRoutes.patch('/threads/:id/position', (c) =>
     if (!originAllowed(new URL(move.data.pageUrl).origin, project.allowedOrigins)) {
       return c.json({ error: 'invalid_input' }, 400)
     }
-    const viewer = await findDeviceAuthor(c.env, project.id, c.get('deviceId'))
-    const thread = await moveThread(
-      c.env,
-      project,
-      id,
-      move.data,
-      viewer ? { authorId: viewer.id } : undefined,
-    )
+    const thread = await moveThread(c.env, project, id, move.data, await viewerAuthor(c))
     return c.json(thread)
   }),
 )
@@ -257,13 +273,12 @@ publicRoutes.post('/threads/:id/resolve', (c) =>
   guarded(c, async () => {
     const parsed = ResolveThreadInput.safeParse(await optionalJson(c))
     if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
-    const { authorName, ...opts } = parsed.data
     const thread = await resolveThread(
       c.env,
       c.get('project'),
-      deviceActor(c, authorName),
+      userActor(c),
       c.req.param('id'),
-      opts,
+      parsed.data,
     )
     return c.json(thread)
   }),
@@ -271,14 +286,8 @@ publicRoutes.post('/threads/:id/resolve', (c) =>
 
 publicRoutes.post('/threads/:id/reopen', (c) =>
   guarded(c, async () => {
-    const parsed = ReopenThreadInput.safeParse(await optionalJson(c))
-    if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
-    const thread = await reopenThread(
-      c.env,
-      c.get('project'),
-      deviceActor(c, parsed.data.authorName),
-      c.req.param('id'),
-    )
+    if ((await optionalJson(c)) === undefined) return c.json({ error: 'invalid_input' }, 400)
+    const thread = await reopenThread(c.env, c.get('project'), userActor(c), c.req.param('id'))
     return c.json(thread)
   }),
 )
@@ -304,7 +313,7 @@ publicRoutes.put('/comments/:id/reactions', (c) =>
     const comment = await setReaction(
       c.env,
       c.get('project'),
-      deviceActor(c, parsed.data.authorName),
+      userActor(c),
       c.req.param('id'),
       parsed.data.emoji,
       true,
@@ -320,7 +329,7 @@ publicRoutes.delete('/comments/:id/reactions', (c) =>
     const comment = await setReaction(
       c.env,
       c.get('project'),
-      deviceActor(c),
+      userActor(c),
       c.req.param('id'),
       parsed.data.emoji,
       false,

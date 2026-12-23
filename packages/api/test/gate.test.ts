@@ -1,5 +1,9 @@
+import { env } from 'cloudflare:workers'
+import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { call, countAuthors, seedProject, validInput } from './helpers'
+import type { Env } from '../src/env'
+import { type GateVariables, gate } from '../src/middleware/gate'
+import { call, headersFor, seedProject } from './helpers'
 
 async function setup() {
   const p = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
@@ -61,18 +65,19 @@ describe('gate', () => {
     expect((await call('/v1/boot', { headers: { ...h, 'X-Tack-Device': '' } })).status).toBe(400)
   })
 
-  it('treats a device id in two cases as one author', async () => {
-    const { p, h } = await setup()
+  it('treats a device id in two cases as one browser', async () => {
+    const { p } = await setup()
     const device = crypto.randomUUID()
-    const post = (id: string, name: string) =>
-      call('/v1/threads', {
-        method: 'POST',
-        headers: { ...h, 'X-Tack-Device': id, 'Content-Type': 'application/json' },
-        body: JSON.stringify(validInput({ authorName: name })),
-      })
-    expect((await post(device.toLowerCase(), 'Ana')).status).toBe(201)
-    expect((await post(device.toUpperCase(), 'Ana')).status).toBe(201)
-    expect(await countAuthors(p.id)).toBe(1)
+    let seen = ''
+    const app = new Hono<{ Bindings: Env; Variables: GateVariables }>()
+    app.use('*', gate)
+    app.get('/', (c) => {
+      seen = c.get('deviceId')
+      return c.body(null, 204)
+    })
+    const headers = headersFor(p, { device: device.toUpperCase() })
+    expect((await app.request('/', { headers }, env)).status).toBe(204)
+    expect(seen).toBe(device)
   })
 
   it('checks origin on writes only', async () => {
@@ -84,7 +89,8 @@ describe('gate', () => {
     expect(await res.json()).toEqual({ error: 'origin_not_allowed' })
     const { Origin: _o, ...noOrigin } = h
     expect((await post(noOrigin)).status).toBe(403)
-    expect((await post(h)).status).toBe(400)
+    const signedOut = await post(h)
+    expect(await signedOut.json()).toEqual({ error: 'sign_in_required' })
   })
 
   it('answers preflight before the gate', async () => {
@@ -108,7 +114,7 @@ describe('gate', () => {
 
   it('rate limits the 31st write from one device', async () => {
     const { h } = await setup()
-    for (let i = 0; i < 30; i++) expect((await post(h)).status).toBe(400)
+    for (let i = 0; i < 30; i++) expect((await post(h)).status).toBe(403)
     const res = await post(h)
     expect(res.status).toBe(429)
     expect(await res.json()).toEqual({ error: 'rate_limited' })
@@ -134,7 +140,7 @@ describe('gate', () => {
   it('does not let a rotating device id escape the IP limit', async () => {
     const { h } = await setup()
     const fresh = () => ({ ...h, 'X-Tack-Device': crypto.randomUUID() })
-    for (let i = 0; i < 300; i++) expect((await post(fresh())).status).toBe(400)
+    for (let i = 0; i < 300; i++) expect((await post(fresh())).status).toBe(403)
     const res = await post(fresh())
     expect(res.status).toBe(429)
     expect(await res.json()).toEqual({ error: 'rate_limited' })

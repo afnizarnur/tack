@@ -57,7 +57,6 @@ export function validInput(overrides: Record<string, unknown> = {}) {
     theme: 'light',
     userAgent: 'vitest',
     body: 'Needs work',
-    authorName: 'Rodrigo',
     ...overrides,
   }
 }

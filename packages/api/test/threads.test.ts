@@ -1,26 +1,25 @@
 import type { ThreadDetail } from '@tack/shared'
 import { describe, expect, it } from 'vitest'
-import { call, countAuthors, headersFor, seedProject, validInput } from './helpers'
+import { call, headersFor, seedProject, signIn, validInput } from './helpers'
 
 type Body = ThreadDetail & {
   threads: ThreadDetail[]
   error: string
-  author: { name: string } | null
 }
 
 async function setup() {
   const project = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
-  const mine = headersFor(project)
-  const otherDevice = headersFor(project)
+  const mine = (await signIn(project)).headers
+  const other = (await signIn(project)).headers
   const post = (path: string, body: unknown, h = mine) =>
     call(path, { method: 'POST', headers: h, body: JSON.stringify(body) })
   const getJson = async (path: string, h = mine) => (await call(path, { headers: h })).json<Body>()
-  return { project, mine, otherDevice, post, getJson }
+  return { project, mine, other, post, getJson }
 }
 
 describe('threads', () => {
   it('creates, lists and reads threads', async () => {
-    const { project, otherDevice, post, getJson } = await setup()
+    const { other, post, getJson } = await setup()
     const created = await post(
       '/v1/threads',
       validInput({
@@ -28,7 +27,6 @@ describe('threads', () => {
         viewport: { width: 390, height: 844 },
         kind: 'copy',
         body: 'Too long',
-        authorName: 'Rodrigo',
       }),
     )
     expect(created.status).toBe(201)
@@ -47,9 +45,7 @@ describe('threads', () => {
     })
     expect(t.events.map((e: { type: string }) => e.type)).toEqual(['created'])
 
-    await post('/v1/threads', validInput({ authorName: 'Rodrigo N' }))
-    expect(await countAuthors(project.id)).toBe(1)
-    expect((await getJson(`/v1/threads/${t.id}`)).createdBy.name).toBe('Rodrigo N')
+    await post('/v1/threads', validInput())
 
     expect((await getJson('/v1/threads')).threads).toHaveLength(2)
     expect((await getJson('/v1/threads?path=/profile')).threads).toHaveLength(1)
@@ -57,7 +53,7 @@ describe('threads', () => {
     expect((await getJson('/v1/threads?status=resolved')).threads).toHaveLength(0)
     expect((await getJson('/v1/threads?status=all')).threads).toHaveLength(2)
 
-    expect((await getJson(`/v1/threads/${t.id}`, otherDevice)).comments[0].mine).toBe(false)
+    expect((await getJson(`/v1/threads/${t.id}`, other)).comments[0].mine).toBe(false)
     expect((await getJson(`/v1/threads/${t.id}`)).comments[0].mine).toBe(true)
   })
 
@@ -69,7 +65,7 @@ describe('threads', () => {
     expect(ids).toEqual([b.id, a.id])
   })
 
-  it('caps element text and markup and enforces body and name limits', async () => {
+  it('caps element text and markup and enforces the body limit', async () => {
     const { post } = await setup()
     const big = await post(
       '/v1/threads',
@@ -81,17 +77,13 @@ describe('threads', () => {
     expect(bigT.element.text).toHaveLength(500)
     expect(bigT.element.markup).toHaveLength(4096)
     expect((await post('/v1/threads', validInput({ body: 'z'.repeat(5001) }))).status).toBe(400)
-    expect((await post('/v1/threads', validInput({ authorName: '' }))).status).toBe(400)
-    expect(
-      (await post('/v1/threads', validInput({ body: 'Rapi 👍', authorName: 'Nico é' }))).status,
-    ).toBe(201)
+    expect((await post('/v1/threads', validInput({ body: 'Rapi 👍' }))).status).toBe(201)
   })
 
   it('rejects bad input with 400 invalid_input', async () => {
     const { mine, post } = await setup()
     for (const body of [
       validInput({ body: '   \n ' }),
-      validInput({ authorName: '   ' }),
       validInput({ pageUrl: 'not a url' }),
       validInput({ kind: 'nope' }),
     ]) {

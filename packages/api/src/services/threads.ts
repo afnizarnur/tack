@@ -21,7 +21,6 @@ import type { Env } from '../env'
 import {
   alreadyResolved,
   changesAlreadySaved,
-  invalidInput,
   keepCannotResolve,
   moved,
   notFound,
@@ -29,8 +28,7 @@ import {
   notYours,
 } from '../lib/errors'
 import { newId } from '../lib/ids'
-import { type Actor, ensureAuthor, findDeviceAuthor, personColumns, toPerson } from './authors'
-import { resolveActorAuthor } from './comments'
+import { type Actor, canDelete, ensureAuthor, personColumns, toPerson } from './authors'
 import type { ProjectRow } from './projects'
 import { groupReactions, loadThreadReactions } from './reactions'
 
@@ -288,8 +286,8 @@ export async function deleteThread(
     )
     .limit(1)
   if (!found[0]) throw notFound()
-  const author = await resolveActorAuthor(env, project, actor)
-  if (actor.kind === 'device' && found[0].createdBy !== author.id) throw notYours()
+  const author = await ensureAuthor(env, project.id, actor)
+  if (!canDelete(actor, author.id, found[0].createdBy)) throw notYours()
 
   const now = Date.now()
   await d.batch([
@@ -319,13 +317,6 @@ async function liveThread(env: Env, projectId: string, threadId: string) {
     .limit(1)
   if (!rows[0]) throw notFound()
   return rows[0]
-}
-
-export async function actionAuthor(env: Env, project: ProjectRow, actor: Actor): Promise<Person> {
-  if (actor.kind === 'token' || actor.name) return ensureAuthor(env, project.id, actor)
-  const author = await findDeviceAuthor(env, project.id, actor.deviceId)
-  if (!author) throw invalidInput()
-  return author
 }
 
 async function detailOrThrow(env: Env, projectId: string, threadId: string, author: Person) {
@@ -386,7 +377,7 @@ export async function resolveThread(
   opts: { changes?: Change[]; deployVersion?: string } = {},
 ): Promise<ThreadDetail> {
   const found = await liveThread(env, project.id, threadId)
-  const author = await actionAuthor(env, project, actor)
+  const author = await ensureAuthor(env, project.id, actor)
   if (found.kind === 'keep') throw keepCannotResolve()
   if (found.status === 'resolved') throw alreadyResolved()
 
@@ -444,7 +435,7 @@ export async function reopenThread(
   threadId: string,
 ): Promise<ThreadDetail> {
   const found = await liveThread(env, project.id, threadId)
-  const author = await actionAuthor(env, project, actor)
+  const author = await ensureAuthor(env, project.id, actor)
   if (found.status !== 'resolved') throw notResolved()
 
   const now = Date.now()

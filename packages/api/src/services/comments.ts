@@ -5,20 +5,9 @@ import { comments, events, threads } from '../db/schema'
 import type { Env } from '../env'
 import { notFound, notYours } from '../lib/errors'
 import { newId } from '../lib/ids'
-import { type Actor, ensureAuthor, findDeviceAuthor } from './authors'
+import { type Actor, canDelete, ensureAuthor } from './authors'
 import type { ProjectRow } from './projects'
 import { loadCommentReactions } from './reactions'
-
-export async function resolveActorAuthor(
-  env: Env,
-  project: ProjectRow,
-  actor: Actor,
-): Promise<Person> {
-  if (actor.kind === 'token') return ensureAuthor(env, project.id, actor)
-  const author = await findDeviceAuthor(env, project.id, actor.deviceId)
-  if (!author) throw notYours()
-  return author
-}
 
 export async function liveComment(env: Env, projectId: string, commentId: string) {
   const rows = await db(env)
@@ -106,7 +95,7 @@ export async function editComment(
   body: string,
 ): Promise<Comment> {
   const existing = await liveComment(env, project.id, commentId)
-  const author = await resolveActorAuthor(env, project, actor)
+  const author = await ensureAuthor(env, project.id, actor)
   if (existing.authorId !== author.id) throw notYours()
 
   const now = Date.now()
@@ -133,8 +122,8 @@ export async function deleteComment(
   commentId: string,
 ): Promise<void> {
   const existing = await liveComment(env, project.id, commentId)
-  const author = await resolveActorAuthor(env, project, actor)
-  if (actor.kind === 'device' && existing.authorId !== author.id) throw notYours()
+  const author = await ensureAuthor(env, project.id, actor)
+  if (!canDelete(actor, author.id, existing.authorId)) throw notYours()
 
   const now = Date.now()
   const d = db(env)

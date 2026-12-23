@@ -5,10 +5,9 @@ import { authors, comments, reactions } from '../db/schema'
 import type { Env } from '../env'
 import { newId } from '../lib/ids'
 import type { Actor } from './authors'
-import { personColumns, toPerson } from './authors'
+import { ensureAuthor, personColumns, toPerson } from './authors'
 import { liveComment, toComment } from './comments'
 import type { ProjectRow } from './projects'
-import { actionAuthor } from './threads'
 
 const MAX_NAMES = 10
 
@@ -87,7 +86,7 @@ export async function setReaction(
   on: boolean,
 ): Promise<Comment> {
   const existing = await liveComment(env, project.id, commentId)
-  const viewer = await actionAuthor(env, project, actor)
+  const viewer = await ensureAuthor(env, project.id, actor)
   const d = db(env)
   if (on) {
     await d

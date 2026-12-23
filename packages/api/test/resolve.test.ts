@@ -4,14 +4,14 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
 import { comments, events } from '../src/db/schema'
-import { call, headersFor, seedProject, validInput } from './helpers'
+import { call, seedProject, signIn, validInput } from './helpers'
 
 type Json = ThreadDetail & { threads: Thread[]; error: string }
 
 async function setup() {
   const project = await seedProject({ allowedOrigins: ['https://proto.pages.dev'] })
-  const deviceA = headersFor(project)
-  const deviceB = headersFor(project)
+  const deviceA = (await signIn(project, { name: 'Rodrigo' })).headers
+  const deviceB = (await signIn(project, { name: 'Nico' })).headers
   const send = (method: string, path: string, body: unknown, h: Record<string, string>) =>
     call(path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) })
   const post = (path: string, body: unknown, h = deviceA) => send('POST', path, body, h)
@@ -20,7 +20,7 @@ async function setup() {
     (await call(path, { headers: h })).json() as Promise<Json>
   const thread = async (overrides: Record<string, unknown> = {}, h = deviceA) =>
     (await post('/v1/threads', validInput(overrides), h)).json() as Promise<Json>
-  return { project, deviceA, deviceB, post, put, getJson, thread }
+  return { deviceA, deviceB, post, put, getJson, thread }
 }
 
 async function eventRows(threadId: string, type: string) {
@@ -39,11 +39,7 @@ describe('resolve, reopen and saved changes', () => {
     const t = await thread()
 
     const r = (await (
-      await post(
-        `/v1/threads/${t.id}/resolve`,
-        { changes, deployVersion: 'v2', authorName: 'Nico' },
-        deviceB,
-      )
+      await post(`/v1/threads/${t.id}/resolve`, { changes, deployVersion: 'v2' }, deviceB)
     ).json()) as Json
     expect(r).toMatchObject({
       status: 'resolved',
@@ -98,18 +94,6 @@ describe('resolve, reopen and saved changes', () => {
     ).toBe(404)
   })
 
-  it('needs a name from a device with no author', async () => {
-    const { project, post, thread } = await setup()
-    const t = await thread()
-    const stranger = headersFor(project)
-    const r = await post(`/v1/threads/${t.id}/resolve`, {}, stranger)
-    expect(r.status).toBe(400)
-    expect(((await r.json()) as Json).error).toBe('invalid_input')
-    expect((await post(`/v1/threads/${t.id}/resolve`, { authorName: '  ' }, stranger)).status).toBe(
-      400,
-    )
-  })
-
   it('rejects bad changes and deploy versions', async () => {
     const { post, thread } = await setup()
     const t = await thread()
@@ -156,7 +140,7 @@ describe('resolve, reopen and saved changes', () => {
     const t = await thread()
     const results = await Promise.all([
       post(`/v1/threads/${t.id}/resolve`, {}, deviceA),
-      post(`/v1/threads/${t.id}/resolve`, { authorName: 'Nico' }, deviceB),
+      post(`/v1/threads/${t.id}/resolve`, {}, deviceB),
     ])
     expect(results.map((r) => r.status).sort()).toEqual([200, 409])
     const d = (await (await call(`/v1/threads/${t.id}`, { headers: deviceA })).json()) as Json
@@ -197,10 +181,10 @@ describe('resolve, reopen and saved changes', () => {
     const { deviceA, deviceB, post, thread } = await setup()
     const t = await thread()
     await post(`/v1/threads/${t.id}/resolve`, {})
-    await post(`/v1/threads/${t.id}/resolve`, { authorName: 'Nico' }, deviceB).catch(() => {})
+    await post(`/v1/threads/${t.id}/resolve`, {}, deviceB).catch(() => {})
     const results = await Promise.all([
       post(`/v1/threads/${t.id}/reopen`, {}, deviceA),
-      post(`/v1/threads/${t.id}/reopen`, { authorName: 'Nico' }, deviceB),
+      post(`/v1/threads/${t.id}/reopen`, {}, deviceB),
     ])
     expect(results.map((r) => r.status).sort()).toEqual([200, 409])
     expect(await eventRows(t.id, 'reopened')).toHaveLength(1)
