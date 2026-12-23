@@ -1,6 +1,6 @@
 # Tack: sign in with Google
 
-Status: waiting for Afnizar's approval.
+Status: approved by Afnizar on 2026-12-23.
 
 ## Why
 
