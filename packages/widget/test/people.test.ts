@@ -68,6 +68,8 @@ describe('Avatar', () => {
     expect(photo?.getAttribute('src')).toBe(picture)
     expect(photo?.getAttribute('alt')).toBe('')
     expect(photo?.getAttribute('referrerpolicy')).toBe('no-referrer')
+    const order = photo?.getAttributeNames() ?? []
+    expect(order.indexOf('referrerpolicy')).toBeLessThan(order.indexOf('src'))
     photo?.dispatchEvent(new Event('error'))
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(el.querySelector('img')).toBeNull()

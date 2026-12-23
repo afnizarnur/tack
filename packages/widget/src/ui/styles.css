@@ -1354,6 +1354,10 @@ button.icon:disabled,
   color: var(--tack-text-2);
 }
 
+.chip[aria-disabled] {
+  cursor: default;
+}
+
 .chip .glyph {
   font-size: var(--tack-text-emoji);
   line-height: 1;
@@ -1977,11 +1981,11 @@ a.list-row:focus-visible {
     opacity: 1;
   }
 
-  .chip:hover {
+  .chip:not([aria-disabled]):hover {
     background: var(--tack-press);
   }
 
-  .chip.mine:hover {
+  .chip.mine:not([aria-disabled]):hover {
     background: var(--tack-press);
     /* biome-ignore lint/suspicious/noDuplicateProperties: fallback for browsers without color-mix() */
     background: color-mix(in srgb, var(--tack-me) var(--tack-chip-mine-tint-hover), transparent);

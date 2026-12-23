@@ -407,8 +407,6 @@ for (const scheme of SCHEMES) {
         .click()
       const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
       await expect(card.locator('article.comment')).toHaveCount(3)
-      await card.getByRole('button', { name: 'Resolve' }).click()
-      await expect(card.getByText('Sign in to resolve this.')).toBeVisible()
       await settle(card)
       await shot(page, '18-thread-signed-out', scheme)
     })

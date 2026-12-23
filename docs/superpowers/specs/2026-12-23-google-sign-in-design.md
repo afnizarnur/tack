@@ -45,7 +45,7 @@ It has failed if someone loses a half-written comment by signing in, if a protot
 
 - Pins, threads and the list are readable as today.
 - You can write first. Where Post would be, the button is "Continue with Google". The name field is gone everywhere.
-- Reacting, resolving, reopening and "Place on page" open a small prompt with the same button. Pins can't be dragged.
+- Resolve, Reopen, "Place on page" and "Add reaction" are hidden. Existing reactions show but can't be pressed. Pins can't be dragged.
 - The bottom of the comments list shows "Continue with Google" in place of the name row.
 
 ### Signing in

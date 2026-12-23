@@ -220,7 +220,7 @@ test('typing in the search field never triggers the C shortcut', async ({ page }
   await expect(list(page)).toContainText('Nothing matches')
 })
 
-test('clicking a row scrolls its element into view and opens a card beside the list', async ({
+test('clicking a row scrolls its element into view and opens a card by its pin, clear of the list', async ({
   page,
   browserName,
 }) => {
@@ -247,10 +247,14 @@ test('clicking a row scrolls its element into view and opens a card beside the l
   await settled(card(page))
   await expect
     .poll(async () => {
-      const [c, l, e] = await Promise.all([boxOf(card(page)), boxOf(list(page)), boxOf(element)])
-      return { list: overlaps(c, l), element: overlaps(c, e) }
+      const [c, l, p] = await Promise.all([
+        boxOf(card(page)),
+        boxOf(list(page)),
+        boxOf(tack(page).locator('.pin.active')),
+      ])
+      return { list: overlaps(c, l), pin: overlaps(c, p) }
     })
-    .toEqual({ list: false, element: false })
+    .toEqual({ list: false, pin: false })
   await expect(card(page).locator('article.comment')).toHaveCount(1)
 })
 

@@ -444,7 +444,7 @@ test('a cluster pin lists its threads and Back returns to the list', async ({ pa
   await expect(card(page)).toHaveCount(0)
 })
 
-test('the card sits beside its element, not over it', async ({ page }) => {
+test('the card opens right beside its pin, level with it', async ({ page }) => {
   const project = await newProject(page.request)
   const ann = person('Ann')
   await seedThread(page.request, project, ann)
@@ -453,10 +453,12 @@ test('the card sits beside its element, not over it', async ({ page }) => {
   await expect(comments(page)).toHaveCount(1)
   await settled(page)
   const c = await boxOf(card(page))
-  const el = await boxOf(page.locator(GARDEN))
-  const overlaps =
-    c.x < el.x + el.width && c.x + c.width > el.x && c.y < el.y + el.height && c.y + c.height > el.y
-  expect(overlaps).toBe(false)
+  const pin = pinBy(page, 'Ann')
+  const { x, y } = await pin
+    .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform))
+    .then((m) => ({ x: m.e, y: m.f }))
+  expect(Math.abs(c.x - (x + 28 + 12))).toBeLessThanOrEqual(1)
+  expect(Math.abs(c.y - y)).toBeLessThanOrEqual(1)
   expect(c.width).toBe(300)
   expect(c.x + c.width).toBeLessThanOrEqual(1280)
   expect(c.y + c.height).toBeLessThanOrEqual(800)

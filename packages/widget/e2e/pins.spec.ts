@@ -954,13 +954,17 @@ function inside(a: Box, viewport: { width: number; height: number }) {
 }
 
 for (const id of ['middle', 'right-edge', 'bottom-edge']) {
-  test(`the composer does not cover the element: ${id}`, async ({ page }) => {
+  test(`the composer opens beside the new pin: ${id}`, async ({ page }) => {
     await openWithReview(page, 'placement.html')
     await ready(page)
     await pick(page, `#${id}`)
+    await composer(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     const card = await boxOf(composer(page))
-    const el = await boxOf(page.locator(`#${id}`))
-    expect(overlaps(card, el)).toBe(false)
+    const pin = await boxOf(tack(page).locator('.pin.draft'))
+    expect(overlaps(card, pin)).toBe(false)
+    const gap = card.x > pin.x ? card.x - (pin.x + pin.width) : pin.x - (card.x + card.width)
+    expect(gap).toBeGreaterThanOrEqual(11)
+    expect(gap).toBeLessThanOrEqual(13)
     expect(inside(card, { width: 1280, height: 800 })).toBe(true)
   })
 }

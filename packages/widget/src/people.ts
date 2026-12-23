@@ -65,9 +65,10 @@ function Photo({ src }: { src: string }) {
   if (failed) return null
   return h('img', {
     class: 'photo',
-    src,
     alt: '',
+    // Safari starts loading as soon as src is set, so the policy has to come first.
     referrerpolicy: 'no-referrer',
+    src,
     draggable: false,
     onError: () => setFailed(true),
   })

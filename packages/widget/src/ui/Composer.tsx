@@ -24,10 +24,8 @@ function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null }
   return { x: draft.x, y: draft.y, rect: null }
 }
 
-function place(card: HTMLElement, point: { x: number; y: number; rect: DOMRect | null }) {
-  const element = point.rect ?? { left: point.x, top: point.y, width: 0, height: 0 }
+function place(card: HTMLElement, point: { x: number; y: number }) {
   const placement = placeCard(
-    element,
     point,
     { width: card.offsetWidth, height: card.offsetHeight },
     { width: innerWidth, height: innerHeight },

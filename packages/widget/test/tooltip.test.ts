@@ -284,6 +284,38 @@ describe('send hints match the keys that send', () => {
     })
   }
 
+  it('offers Resolve and Place on page only to someone who can use them', () => {
+    const shown = (person: typeof me | null) => {
+      const state = createState()
+      state.me.value = person
+      state.openDetail.value = {
+        id: 't1',
+        status: 'open',
+        comments: [],
+        createdBy: comment.author,
+      } as never
+      const props = {
+        state,
+        threadId: 't1',
+        now: Date.now(),
+        focusCard: () => {},
+        cancelRef: { current: null },
+        onClose: () => {},
+      }
+      act(() => render(null, root))
+      act(() => render(h(ThreadView, props), root))
+      act(() => root.querySelector<HTMLElement>('[aria-label="More"]')?.click())
+      const names = Array.from(
+        root.querySelectorAll('button'),
+        (b) => b.getAttribute('aria-label') ?? b.textContent,
+      )
+      return ['Resolve', 'Place on page', 'Copy link'].filter((name) => names.includes(name))
+    }
+    expect(shown(me)).toEqual(['Resolve', 'Place on page', 'Copy link'])
+    expect(shown(null)).toEqual(['Copy link'])
+    expect(shown({ ...me, isBlocked: true })).toEqual(['Copy link'])
+  })
+
   it('says Enter sends in the reply field, on every platform', () => {
     for (const platform of ['MacIntel', 'Win32']) {
       onPlatform(platform)

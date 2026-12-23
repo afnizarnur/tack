@@ -114,6 +114,21 @@ describe('comment row', () => {
     expect(labels({ canDelete: true, readOnly: true })).toEqual([])
   })
 
+  it('shows reactions but lets nobody press them when read only', () => {
+    const onReact = vi.fn()
+    const reactions = [{ emoji: '👍' as const, count: 2, mine: false, names: ['Ann', 'Ben'] }]
+    const root = mount(
+      h(CommentRow, { comment: comment({ reactions }), now, readOnly: true, onReact }),
+    )
+    const chip = root.querySelector<HTMLElement>('.chip')
+    expect(chip?.textContent).toBe('👍2')
+    expect(chip?.getAttribute('aria-disabled')).toBe('true')
+    chip?.click()
+    expect(onReact).not.toHaveBeenCalled()
+    expect(root.querySelector('[role=tooltip]')?.textContent).toBe('Ann, Ben')
+    expect(root.querySelector('.comment-tools')).toBeNull()
+  })
+
   it('names reaction chips with the count and whether you reacted', () => {
     const root = mount(
       h(CommentRow, {

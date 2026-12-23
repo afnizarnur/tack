@@ -169,7 +169,7 @@ test('another tab signs in and out with you, and keeps a half-typed reply', asyn
   expect(writes).toEqual([])
 })
 
-test('signed out, you can read but every action asks you to sign in', async ({ page }) => {
+test('signed out, you can read, and only what you can start is offered', async ({ page }) => {
   const project = await newProject(page.request)
   const thread = await seed(page, project, reviewer('Ann'))
   await openWithReview(page, 'basic.html', { project, as: null })
@@ -184,17 +184,13 @@ test('signed out, you can read but every action asks you to sign in', async ({ p
 
   if (!(await card(page).isVisible())) await pin(page, 'Ann').click()
   await expect(card(page).locator('article.comment')).toHaveText(/Too tight/)
-  await card(page).getByRole('button', { name: 'Resolve' }).click()
-  await expect(card(page).getByText('Sign in to resolve this.')).toBeVisible()
-  await expect(google(card(page))).toHaveCount(1)
+  await expect(card(page).getByRole('button', { name: 'Resolve' })).toHaveCount(0)
   await card(page).locator('article.comment').hover()
-  await card(page).getByRole('button', { name: 'Add reaction' }).click()
-  await card(page).getByRole('button', { name: '👍', exact: true }).click()
-  await expect(card(page).getByText('Sign in to react.')).toBeVisible()
+  await expect(card(page).getByRole('button', { name: 'Add reaction' })).toHaveCount(0)
+  await expect(google(card(page))).toHaveCount(1)
   await card(page).getByRole('button', { name: 'More' }).click()
-  await card(page).getByRole('button', { name: 'Place on page' }).click()
-  await expect(card(page).getByText('Sign in to move this pin.')).toBeVisible()
-  await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(card(page).getByRole('button', { name: 'Copy link' })).toBeVisible()
+  await expect(card(page).getByRole('button', { name: 'Place on page' })).toHaveCount(0)
   expect(writes).toEqual([])
   const after = await (await apiClient(page.request, project).get(`/threads/${thread.id}`)).json()
   expect(after.anchor.selector).toBe(GARDEN)
@@ -248,6 +244,23 @@ test('you can edit your comment from a second browser', async ({ page, browser }
   } finally {
     await context.close()
   }
+})
+
+test('asks for a photo without saying which page it is on', async ({ page }) => {
+  const referers: (string | undefined)[] = []
+  await page.route(PHOTO, async (route) => {
+    referers.push((await route.request().allHeaders()).referer)
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>',
+    })
+  })
+  const project = await newProject(page.request)
+  await seed(page, project, { ...reviewer('Nico'), picture: PHOTO })
+  await openWithReview(page, 'basic.html', { project, as: null })
+  await expect(pin(page, 'Nico').locator('img')).toBeVisible()
+  await expect.poll(() => referers.length).toBeGreaterThan(0)
+  expect(referers.every((referer) => !referer)).toBe(true)
 })
 
 test('a photo that will not load leaves the initials', async ({ page }) => {

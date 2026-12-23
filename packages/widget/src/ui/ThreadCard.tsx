@@ -9,7 +9,7 @@ import { isSheet } from '../layout'
 import { commentLink, stateHref } from '../link'
 import { stepFrom } from '../order'
 import { Avatar, PersonName } from '../people'
-import { cardOrigin, placeCard, type Rect } from '../place'
+import { cardOrigin, placeCard } from '../place'
 import { BLOCKED, type State, validBody } from '../state'
 import { safe } from '../sync'
 import { bodyParts, excerpt, reactionNames, resolvedLine } from '../thread'
@@ -26,7 +26,7 @@ import { SignInFoot } from './SignIn'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
-type Target = { point: { x: number; y: number }; rect: Rect }
+type Point = { x: number; y: number }
 
 export const TICK_MS = 60_000
 const NO_IDS: string[] = []
@@ -82,15 +82,6 @@ function widthBeside(card: HTMLElement): number {
   return Math.min(innerWidth, list.getBoundingClientRect().left)
 }
 
-function union(rects: Rect[]): Rect | null {
-  if (rects.length === 0) return null
-  const left = Math.min(...rects.map((r) => r.left))
-  const top = Math.min(...rects.map((r) => r.top))
-  const right = Math.max(...rects.map((r) => r.left + r.width))
-  const bottom = Math.max(...rects.map((r) => r.top + r.height))
-  return { left, top, width: right - left, height: bottom - top }
-}
-
 function useOwnElement(
   state: State,
   id: string | null,
@@ -116,32 +107,16 @@ function useOwnElement(
   return ref.current?.el ?? null
 }
 
-function targetFor(
-  state: State,
-  clusters: Cluster[],
-  elementFor: (id: string) => Element | null,
-): Target | null {
+function pinOf(state: State, clusters: Cluster[], own: Element | null): Point | null {
   const id = state.openThreadId.value
   const ids = id ? [id] : (state.openCluster.value ?? [])
   const cluster = clusters.find((c) => c.ids.some((other) => ids.includes(other)))
-  const rects = ids.flatMap((other) => {
-    const el = elementFor(other)
-    return el ? [el.getBoundingClientRect()] : []
-  })
-  const rect = union(rects)
-  if (cluster)
-    return {
-      point: { x: cluster.x, y: cluster.y },
-      rect: rect ?? { left: cluster.x, top: cluster.y, width: 0, height: 0 },
-    }
-  if (!id) return null
-  const el = elementFor(id)
+  if (cluster) return { x: cluster.x, y: cluster.y }
   const anchor =
     state.threads.value.find((t) => t.id === id)?.anchor ?? state.openDetail.value?.anchor
-  if (!el || !anchor) return null
-  const point = pinPoint(anchor, el)
-  if (!point.visible) return null
-  return { point, rect: el.getBoundingClientRect() }
+  if (!own || !anchor) return null
+  const point = pinPoint(anchor, own)
+  return point.visible ? point : null
 }
 
 function useResized(ref: { current: HTMLElement | null }) {
@@ -178,13 +153,12 @@ export function ThreadCard({
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<(() => boolean) | null>(null)
-  const last = useRef<Target | null>(null)
+  const last = useRef<Point | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const openId = state.openThreadId.value
   const cluster = state.openCluster.value
   const own = useOwnElement(state, openId, structure, openId ? cache.element(openId) : null)
-  const elementFor = (id: string) => (id === openId ? own : cache.element(id))
-  const target = targetFor(state, clusters, elementFor)
+  const target = pinOf(state, clusters, own)
   if (target) last.current = target
   const view = openId ? `thread ${openId}` : `list ${cluster?.join(' ') ?? ''}`
   const sheet = isSheet(innerWidth)
@@ -218,19 +192,15 @@ export function ThreadCard({
       card.style.removeProperty('top')
       return
     }
-    const at = last.current ?? {
-      point: { x: innerWidth - 16, y: 16 },
-      rect: { left: innerWidth - 16, top: 16, width: 0, height: 0 },
-    }
+    const pin = last.current ?? { x: innerWidth - 16, y: 16 }
     const placement = placeCard(
-      at.rect,
-      at.point,
+      pin,
       { width: card.offsetWidth, height: card.offsetHeight },
       { width: widthBeside(card), height: innerHeight },
     )
     card.style.left = `${placement.x}px`
     card.style.top = `${placement.y}px`
-    card.style.transformOrigin = cardOrigin(placement, at.point)
+    card.style.transformOrigin = cardOrigin(placement, pin)
     card.dataset.side = placement.side
     card.dataset.enter ??= placement.side
   })
@@ -405,6 +375,7 @@ export const ThreadView = memo(function ThreadView({
   const error = state.threadError.value
   const me = state.me.value
   const blocked = !!me?.isBlocked
+  const writable = state.canWrite.value
   const draft = draftFor(state.drafts.value, threadId)
   const reply = draft.reply
   const ids = detail?.comments.map((c) => c.id) ?? []
@@ -501,13 +472,12 @@ export const ThreadView = memo(function ThreadView({
   }
 
   function changeStatus() {
-    if (mustSignIn(resolved ? 'Sign in to reopen this.' : 'Sign in to resolve this.')) return
     void (resolved ? state.reopen() : state.resolve())
   }
 
   function place() {
     setMenuOpen(false)
-    if (!mustSignIn('Sign in to move this pin.')) state.startPlacing(threadId)
+    state.startPlacing(threadId)
   }
 
   function send() {
@@ -526,7 +496,7 @@ export const ThreadView = memo(function ThreadView({
 
   function react(comment: Comment, emoji: ReactionEmoji, keyboard = false) {
     setPickerFor(null)
-    if (blocked || mustSignIn('Sign in to react.')) return
+    if (!writable) return
     const on = !comment.reactions.find((r) => r.emoji === emoji)?.mine
     pick.current = { emoji, keyboard, on }
     void state.react(comment.id, emoji)
@@ -586,7 +556,7 @@ export const ThreadView = memo(function ThreadView({
           </span>
         )}
         <span class="head-actions">
-          {!blocked && (
+          {writable && (
             <Tip label={statusLabel} side="bottom">
               <button
                 type="button"
@@ -615,7 +585,7 @@ export const ThreadView = memo(function ThreadView({
               </Tip>
               {menuOpen && (
                 <div class="menu" id={menuId}>
-                  {!blocked && (
+                  {writable && (
                     <button type="button" class="menu-item" onClick={place}>
                       Place on page
                     </button>
@@ -682,7 +652,7 @@ export const ThreadView = memo(function ThreadView({
             confirmText={onlyComment ? 'Delete this thread?' : 'Delete this comment?'}
             locked={confirm !== null}
             pickerOpen={pickerFor === comment.id}
-            readOnly={blocked}
+            readOnly={!writable}
             onEdit={() => {
               setConfirm(null)
               state.setEditing(threadId, { commentId: comment.id, text: comment.body })
@@ -866,7 +836,7 @@ export function CommentRow({
   const editRef = useRef<HTMLTextAreaElement>(null)
   const pickedByKeyboard = useRef(false)
   const isEditing = editing !== null
-  const free = !readOnly && !isEditing && !confirming && !locked
+  const free = !isEditing && !confirming && !locked
   useLayoutEffect(() => {
     if (isEditing && canFocus(editRef.current)) editRef.current?.focus({ preventScroll: true })
   }, [isEditing])
@@ -931,10 +901,10 @@ export function CommentRow({
             onConfirm={onConfirmDelete}
           />
         )}
-        <Reactions comment={comment} onReact={onReact} />
+        <Reactions comment={comment} readOnly={readOnly} onReact={onReact} />
       </div>
-      <div class="comment-tools">
-        {!readOnly && (
+      {!readOnly && (
+        <div class="comment-tools">
           <Tip label="Add reaction">
             <button
               type="button"
@@ -949,22 +919,22 @@ export function CommentRow({
               <Icon>{ICONS.smile}</Icon>
             </button>
           </Tip>
-        )}
-        {free && comment.mine && (
-          <Tip label="Edit">
-            <button type="button" class="tool-btn" aria-label="Edit" onClick={onEdit}>
-              <Icon>{ICONS.pencil}</Icon>
-            </button>
-          </Tip>
-        )}
-        {free && canDelete && (
-          <Tip label="Delete">
-            <button type="button" class="tool-btn" aria-label="Delete" onClick={onDelete}>
-              <Icon>{ICONS.trash}</Icon>
-            </button>
-          </Tip>
-        )}
-      </div>
+          {free && comment.mine && (
+            <Tip label="Edit">
+              <button type="button" class="tool-btn" aria-label="Edit" onClick={onEdit}>
+                <Icon>{ICONS.pencil}</Icon>
+              </button>
+            </Tip>
+          )}
+          {free && canDelete && (
+            <Tip label="Delete">
+              <button type="button" class="tool-btn" aria-label="Delete" onClick={onDelete}>
+                <Icon>{ICONS.trash}</Icon>
+              </button>
+            </Tip>
+          )}
+        </div>
+      )}
       {pickerOpen && <EmojiPicker focusFirst={pickedByKeyboard.current} onReact={onReact} />}
     </article>
   )
@@ -980,9 +950,11 @@ function revealPicker(picker: HTMLElement) {
 
 function Reactions({
   comment,
+  readOnly,
   onReact,
 }: {
   comment: Comment
+  readOnly: boolean
   onReact: (emoji: ReactionEmoji) => void
 }) {
   if (comment.reactions.length === 0) return null
@@ -993,6 +965,7 @@ function Reactions({
           key={reaction.emoji}
           id={`tip-${comment.id}-${REACTIONS.indexOf(reaction.emoji)}`}
           reaction={reaction}
+          readOnly={readOnly}
           onClick={() => onReact(reaction.emoji)}
         />
       ))}
@@ -1049,10 +1022,12 @@ function EmojiPicker({
 function Chip({
   id,
   reaction,
+  readOnly,
   onClick,
 }: {
   id: string
   reaction: ReactionSummary
+  readOnly: boolean
   onClick: () => void
 }) {
   const label = `${reaction.emoji} ${reaction.count}${reaction.mine ? ', you reacted' : ''}`
@@ -1063,7 +1038,8 @@ function Chip({
         class={reaction.mine ? 'chip mine' : 'chip'}
         aria-label={label}
         aria-describedby={id}
-        onClick={onClick}
+        aria-disabled={readOnly || undefined}
+        onClick={readOnly ? undefined : onClick}
       >
         <span class="glyph" aria-hidden="true">
           {reaction.emoji}
