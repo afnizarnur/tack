@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { type Values, valuesFor } from '../../tokens/test/css'
 import { PERSON_COLORS } from '../src/people'
 import * as metrics from '../src/ui/metrics'
 
@@ -26,16 +27,11 @@ function props(source: string): Record<string, string> {
 }
 
 const NEUTRAL_VIEWER = { '--tack-me': 'var(--tack-me-neutral)' }
-const app = (source: string) => props(block(source, source.search(/^\s*\.app \{/m)))
-const light = { ...props(block(css, css.indexOf(':host'))), ...app(css) }
-const darkMedia = [...css.matchAll(/@media \(prefers-color-scheme: dark\)/g)]
-  .map((m) => block(css, m.index ?? 0))
-  .join('\n')
-const dark = {
-  ...light,
-  ...props(block(darkMedia, darkMedia.indexOf(':host'))),
-  ...app(darkMedia),
-}
+const read = (path: string) => readFileSync(join(UI, path), 'utf8')
+const tokens = `${read('derived.css')}\n${read('../../../tokens/generated/tokens.css')}`
+const app = props(block(css, css.search(/^\s*\.app \{/m)))
+const light: Values = { ...valuesFor(tokens, 'ink', 'light'), ...app }
+const dark: Values = { ...valuesFor(tokens, 'ink', 'dark'), ...app }
 
 type Rgba = [number, number, number, number]
 
@@ -52,10 +48,11 @@ function resolve(theme: Record<string, string>, value: string): string {
 }
 
 function parse(value: string): Rgba {
-  const hex = /^#([0-9a-f]{6})$/i.exec(value)
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(value)
   if (hex) {
-    const n = Number.parseInt(hex[1], 16)
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]
+    const full = hex[1].length < 6 ? hex[1].replace(/./g, '$&$&') : hex[1]
+    const [r, g, b, a = 255] = (full.match(/../g) ?? []).map((part) => Number.parseInt(part, 16))
+    return [r, g, b, a / 255]
   }
   const rgba = /^rgba?\(([^)]+)\)$/.exec(value)
   if (rgba) {
@@ -108,9 +105,9 @@ const pairs: [fg: string, layers: string[], min: number][] = [
   ['--tack-text-2', ['--tack-surface', '--tack-press'], TEXT],
   ['--tack-text-1', ['--tack-surface', '--tack-segment-on'], TEXT],
   ['--tack-danger', ['--tack-surface'], TEXT],
-  ['--tack-inverse-text', ['--tack-inverse'], TEXT],
+  ['--tack-accent-text', ['--tack-accent'], TEXT],
   ['--tack-google-text', ['--tack-google'], TEXT],
-  ['--tack-inverse-text', ['--tack-inverse-hover'], TEXT],
+  ['--tack-accent-text', ['--tack-accent-hover'], TEXT],
   ['--tack-tool-text', ['--tack-tool'], TEXT],
   ['--tack-tool-text-1', ['--tack-tool'], TEXT],
   ['--tack-tool-text-1', ['--tack-tool', '--tack-tool-hover'], TEXT],

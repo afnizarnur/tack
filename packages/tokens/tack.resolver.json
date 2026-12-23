@@ -1,0 +1,23 @@
+{
+  "name": "Tack",
+  "version": "2025.10",
+  "sets": {
+    "ink": {
+      "sources": [
+        { "$ref": "./tokens/base.json" },
+        { "$ref": "./tokens/light.json" },
+        { "$ref": "./tokens/themes/ink.json" }
+      ]
+    }
+  },
+  "modifiers": {
+    "theme": {
+      "contexts": {
+        "ink": [],
+        "ink-dark": [{ "$ref": "./tokens/dark.json" }, { "$ref": "./tokens/themes/ink-dark.json" }]
+      },
+      "default": "ink"
+    }
+  },
+  "resolutionOrder": [{ "$ref": "#/sets/ink" }, { "$ref": "#/modifiers/theme" }]
+}

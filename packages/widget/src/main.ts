@@ -16,8 +16,8 @@ import {
   watchRoute,
 } from './sync'
 import { App } from './ui/App'
+import { css as styles } from './ui/css'
 import { guardHandlers } from './ui/handlers'
-import styles from './ui/styles.css?inline'
 
 declare const __TACK_VERSION__: string
 
@@ -92,7 +92,8 @@ async function boot() {
   if (document.querySelector('tack-root')) return
   const teardown = createTeardown()
   teardown.add(() => state.stop())
-  const { root } = mountHost()
+  const { host, root } = mountHost()
+  host.dataset.tackTheme = 'ink'
   teardown.add(unmountHost)
   adoptStyles(root)
   const container = document.createElement('div')

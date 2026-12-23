@@ -11,7 +11,8 @@
     "shots": "playwright test --config playwright.shots.config.ts"
   },
   "dependencies": {
-    "@tack/shared": "workspace:*"
+    "@tack/shared": "workspace:*",
+    "@tack/tokens": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

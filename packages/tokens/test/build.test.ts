@@ -1,0 +1,37 @@
+import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { formatHex8, parse } from 'culori'
+import { buildCss } from '../scripts/build'
+import { resolve, type Values, valuesFor } from './css'
+import before from './ink-before.json'
+
+const generated = readFileSync(join(import.meta.dir, '../generated/tokens.css'), 'utf8')
+const derived = readFileSync(join(import.meta.dir, '../../widget/src/ui/derived.css'), 'utf8')
+
+const now = (name: string) => name.replace('--tack-inverse', '--tack-accent')
+
+function normal(value: string): string {
+  return value
+    .replace(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi, (colour) => formatHex8(parse(colour)) ?? colour)
+    .replace(/\b0px\b/g, '0')
+    .replace(/["']/g, '')
+    .replace(/\s*,\s*/g, ', ')
+}
+
+for (const mode of ['light', 'dark'] as const) {
+  test(`Ink in ${mode} has the values Tack had before themes`, () => {
+    const values = valuesFor(`${derived}\n${generated}`, 'ink', mode)
+    const old: Values = before[mode]
+    const changed = Object.keys(old).flatMap((name) => {
+      const was = normal(resolve(old, old[name]))
+      const is = values[now(name)] && normal(resolve(values, values[now(name)]))
+      return was === is ? [] : [`${name}: ${was} is now ${is}`]
+    })
+    expect(changed).toEqual([])
+  })
+}
+
+test('the committed CSS is up to date', async () => {
+  expect(await buildCss()).toBe(generated)
+})

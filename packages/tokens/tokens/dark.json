@@ -1,0 +1,103 @@
+{
+  "mode": {
+    "chip-mine-tint": {
+      "$type": "string",
+      "$value": "22%",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "22%"
+        }
+      }
+    },
+    "chip-mine-tint-hover": {
+      "$type": "string",
+      "$value": "28%",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "28%"
+        }
+      }
+    },
+    "chip-mine-edge": {
+      "$type": "string",
+      "$value": "55%",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "55%"
+        }
+      }
+    },
+    "pick-tint": {
+      "$type": "string",
+      "$value": "12%",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "12%"
+        }
+      }
+    },
+    "google": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0745, 0.0745, 0.0784],
+        "alpha": 1,
+        "hex": "#131314"
+      }
+    },
+    "google-hover": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1333, 0.1373, 0.1529],
+        "alpha": 1,
+        "hex": "#222327"
+      }
+    },
+    "google-line": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.5569, 0.5686, 0.5608],
+        "alpha": 1,
+        "hex": "#8e918f"
+      }
+    },
+    "google-text": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.8902, 0.8902, 0.8902],
+        "alpha": 1,
+        "hex": "#e3e3e3"
+      }
+    },
+    "hover-mix": {
+      "$type": "string",
+      "$value": "8%",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "8%"
+        }
+      }
+    },
+    "press-mix": {
+      "$type": "string",
+      "$value": "14%",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "14%"
+        }
+      }
+    },
+    "switch-mix": {
+      "$type": "string",
+      "$value": "32%",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "32%"
+        }
+      }
+    }
+  }
+}
