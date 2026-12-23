@@ -1,18 +1,14 @@
-import type { ReactionEmoji, ReactionSummary, ThreadEvent, ThreadSummary } from '@tack/shared'
+import type { ReactionEmoji, ReactionSummary, ThreadSummary } from '@tack/shared'
 import { REACTIONS } from '@tack/shared/reaction-list'
 import { clipCodePoints } from './sanitize'
+import { relativeTime } from './time'
 
-const SENTENCES: Record<ThreadEvent['type'], string> = {
-  created: 'commented',
-  replied: 'replied',
-  edited: 'edited a comment',
-  deleted: 'deleted a comment',
-  resolved: 'resolved',
-  reopened: 'reopened',
-}
-
-export function historySentence(event: ThreadEvent): string {
-  return `${event.actor.name} ${SENTENCES[event.type]}`
+export function resolvedLine(
+  t: Pick<ThreadSummary, 'status' | 'resolvedBy' | 'resolvedAt'>,
+  now: number,
+): string | null {
+  if (t.status !== 'resolved' || !t.resolvedBy || t.resolvedAt === null) return null
+  return `Resolved by ${t.resolvedBy.name}, ${relativeTime(t.resolvedAt, now)}`
 }
 
 function inOrder(list: ReactionSummary[]): ReactionSummary[] {

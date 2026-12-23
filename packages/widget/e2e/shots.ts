@@ -359,17 +359,6 @@ for (const scheme of SCHEMES) {
       await shot(page, '05-thread', scheme)
     })
 
-    test(`thread history, ${scheme}`, async ({ page }) => {
-      const card = await openThread(page, scheme)
-      await card.getByRole('button', { name: 'History' }).click()
-      await expect(card.locator('.history-list li')).toHaveCount(3)
-      await card.locator('.thread-scroll').evaluate((el) => {
-        el.scrollTop = el.scrollHeight
-      })
-      await page.mouse.move(1, 1)
-      await shot(page, '06-thread-history', scheme)
-    })
-
     test(`comments list, ${scheme}`, async ({ page }) => {
       const list = await openList(page, scheme, await listProject(page.request))
       await expect(list.locator('.list-row')).toHaveCount(7)

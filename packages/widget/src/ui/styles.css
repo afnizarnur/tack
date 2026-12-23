@@ -1342,56 +1342,9 @@ button.icon:disabled,
   line-height: 1;
 }
 
-.history {
-  margin: var(--tack-space-2) var(--tack-space-3) 0;
-}
-
-.history-toggle {
-  width: 100%;
-  justify-content: flex-start;
-  height: var(--tack-control-lg);
-  padding: 0 var(--tack-space-4);
-  font-size: var(--tack-text-sm);
-  line-height: var(--tack-line-sm);
-  letter-spacing: var(--tack-tracking-small);
-  color: var(--tack-text-2);
-}
-
-.history-toggle svg {
-  color: var(--tack-text-3);
-}
-
-.history-toggle .meta {
-  font-weight: var(--tack-weight-regular);
-}
-
-.history-toggle .chev {
-  margin-left: auto;
-  transition: transform var(--tack-move) var(--tack-ease);
-}
-
-.history-toggle[aria-expanded="true"] .chev {
-  transform: rotate(90deg);
-}
-
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tack-space-2);
-  margin: 0;
-  padding: var(--tack-space-1) var(--tack-space-4) var(--tack-space-4)
-    calc(var(--tack-space-4) + var(--tack-icon-md) + var(--tack-space-3));
-  list-style: none;
-  font-size: var(--tack-text-sm);
-  line-height: var(--tack-line-sm);
-  letter-spacing: var(--tack-tracking-small);
-  color: var(--tack-text-2);
-}
-
-.history-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--tack-space-4);
+.resolved-line {
+  padding: var(--tack-space-2) var(--tack-space-7) var(--tack-space-3);
+  white-space: normal;
 }
 
 .reply {
@@ -1827,29 +1780,26 @@ a.list-row:focus-visible {
   height: var(--tack-icon-sm);
 }
 
-.quote.tag {
-  font-size: var(--tack-text-sm);
+.row-comment {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.row-reply {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--tack-text-3);
 }
 
-.list-row .quote:not(.tag)::before {
-  content: "\201C";
-}
-
-.list-row .quote:not(.tag)::after {
-  content: "\201D";
-}
-
-.row-quote {
-  display: flex;
-  align-items: baseline;
-  gap: var(--tack-space-3);
-  min-width: 0;
+.row-reply-name {
+  color: var(--tack-text-2);
 }
 
 .row-path {
-  flex: none;
-  max-width: 50%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1954,8 +1904,7 @@ a.list-row:focus-visible {
 
 .thread-row:active,
 .list-row:active,
-.switch:active,
-.history-toggle:active {
+.switch:active {
   transform: none;
 }
 
@@ -1978,7 +1927,6 @@ a.list-row:focus-visible {
   button.text:not(:disabled):hover,
   button.icon:not(:disabled):hover,
   .tool-btn:not(:disabled):hover,
-  .history-toggle:hover,
   .picker .emoji:hover {
     background: var(--tack-hover);
     color: var(--tack-text-1);

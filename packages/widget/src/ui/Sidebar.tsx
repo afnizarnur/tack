@@ -1,4 +1,4 @@
-import type { ThreadSummary } from '@tack/shared'
+import type { CommentPreview, ThreadSummary } from '@tack/shared'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
@@ -6,7 +6,7 @@ import { isSheet } from '../layout'
 import { Avatar, PersonName } from '../people'
 import { type Docked, type ListStatus, pageUrlFor, type State } from '../state'
 import { pathOf, safe } from '../sync'
-import { quoteFor, safeHref } from '../thread'
+import { excerpt, safeHref } from '../thread'
 
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
@@ -53,9 +53,13 @@ export function filterThreads(
     if (t.status !== opts.status) return false
     if (opts.onlyMine && (opts.myId === null || t.createdBy.id !== opts.myId)) return false
     if (!query) return true
-    return [t.element.text, t.createdBy.name, t.pagePath].some((field) =>
-      field.toLowerCase().includes(query),
-    )
+    return [
+      t.createdBy.name,
+      t.pagePath,
+      t.firstComment?.body,
+      t.latestComment?.author.name,
+      t.latestComment?.body,
+    ].some((field) => field?.toLowerCase().includes(query))
   })
 }
 
@@ -114,22 +118,33 @@ export function rowAction(
   return 'page'
 }
 
+const ROW_TEXT_MAX = 200
+
+function commentText(t: ThreadSummary): string {
+  return t.firstComment ? excerpt(t.firstComment.body, ROW_TEXT_MAX) : ''
+}
+
+function latestReply(t: ThreadSummary): CommentPreview | null {
+  return t.commentCount > 1 ? t.latestComment : null
+}
+
 export function rowLabel(
   t: ThreadSummary,
   now: number,
   opts: { unread: boolean; otherPage: boolean; origin: string },
 ): string {
-  const quote = quoteFor(t)
+  const reply = latestReply(t)
   return [
     t.createdBy.name,
     relativeTime(t.lastActivityAt, now),
-    quote.isTag ? quote.text : `"${quote.text}"`,
+    commentText(t),
+    reply ? `${reply.author.name}: ${excerpt(reply.body, ROW_TEXT_MAX)}` : null,
     t.commentCount > 1 ? `${t.commentCount} comments` : null,
     t.size,
     opts.otherPage ? pageLabel(t, opts.origin) : null,
     opts.unread ? 'unread' : null,
   ]
-    .filter((part) => part !== null)
+    .filter((part) => !!part)
     .join(', ')
 }
 
@@ -186,7 +201,7 @@ export function ThreadRow({
   onChoose?: () => void
 }) {
   const other = place === 'other'
-  const quote = quoteFor(thread)
+  const reply = latestReply(thread)
   const content = (
     <>
       {unread && <span class="dot" aria-hidden="true" />}
@@ -196,12 +211,16 @@ export function ThreadRow({
           <PersonName person={thread.createdBy} />
           <span class="meta">{relativeTime(thread.lastActivityAt, now)}</span>
         </span>
-        <span class="row-quote">
-          {other && <span class="row-path meta">{pageLabel(thread, origin)}</span>}
-          <span class={quote.isTag ? 'quote tag' : 'quote'} dir="auto">
-            {quote.text}
-          </span>
+        <span class="row-comment" dir="auto">
+          {commentText(thread)}
         </span>
+        {reply && (
+          <span class="row-reply" dir="auto">
+            <span class="row-reply-name">{reply.author.name}</span>
+            {`: ${excerpt(reply.body, ROW_TEXT_MAX)}`}
+          </span>
+        )}
+        {other && <span class="row-path meta">{pageLabel(thread, origin)}</span>}
         <span class="row-side meta">
           {thread.commentCount > 1 && (
             <span class="row-count">

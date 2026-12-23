@@ -155,7 +155,8 @@ test('search and Only mine narrow the list, and Only mine works right after a fi
   const ben = person('Ben')
   await seedThread(page.request, project, ben, {
     selector: GARDEN,
-    text: 'Garden kit Seeds and soil for a balcony.',
+    text: 'Garden kit',
+    body: 'Seeds and soil for a balcony',
   })
   await openAs(page, project, person('Ann'))
 
@@ -182,9 +183,9 @@ test('search and Only mine narrow the list, and Only mine works right after a fi
   await search(page).fill('  BEN ')
   await expect(rows(page)).toHaveCount(1)
   await expect(rowBy(page, 'Ben')).toBeVisible()
-  await search(page).fill('coffee')
+  await search(page).fill('mine')
   await expect(rows(page)).toHaveCount(1)
-  await expect(rowBy(page, 'Ann')).toContainText('Coffee club')
+  await expect(rowBy(page, 'Ann')).toContainText('Mine')
   await search(page).fill('balcony')
   await expect(rows(page)).toHaveCount(1)
   await expect(rowBy(page, 'Ben')).toBeVisible()
@@ -296,7 +297,8 @@ test('a removed element is listed under Not on screen, and can be replied to and
   await openList(page)
   await expect(list(page).getByRole('heading', { name: 'Not on screen' })).toBeVisible()
   const row = rowBy(page, 'Ann')
-  await expect(row).toContainText('Book swap')
+  await expect(row).toContainText('The swap needs a date')
+  await expect(row).not.toContainText('Book swap')
   await row.click()
   await expect(card(page)).toHaveCount(0)
   await expect(list(page).locator('.list-lead .quote')).toContainText('Book swap')
@@ -335,7 +337,7 @@ test('a thread from another page links to its exact url and draws no pin here', 
   await expect(link).toHaveAttribute('href', url)
   await expect(link).not.toHaveAttribute('target', /.*/)
   await expect(link).toContainText('/other.html')
-  await expect(link).toContainText('Starter plan')
+  await expect(link).toContainText('Too tight')
   await link.click()
   await expect(page).toHaveURL(url)
 })
@@ -349,6 +351,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   const done = await seedThread(page.request, project, ben, {
     selector: GARDEN,
     text: 'Garden kit',
+    body: 'Garden first',
   })
   const res = await apiClient(page.request, project, ben.device).post(
     `/threads/${done.id}/resolve`,
@@ -364,7 +367,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   await status(page, 'Resolved').click()
   await expect(status(page, 'Resolved')).toBeChecked()
   await expect(rows(page)).toHaveCount(1)
-  await expect(rowBy(page, 'Ben')).toContainText('Garden kit')
+  await expect(rowBy(page, 'Ben')).toContainText('Garden first')
   await expect(pins(page)).toHaveCount(2)
   const faded = tack(page).locator('.pin.resolved')
   await expect(faded).toHaveCount(1)
@@ -381,6 +384,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   await openList(page)
   await status(page, 'Resolved').click()
   await faded.click()
+  await expect(card(page).locator('.resolved-line')).toHaveText('Resolved by Ben, now')
   await card(page).getByRole('button', { name: 'Reopen' }).click()
   await expect(card(page).getByRole('button', { name: 'Resolve' })).toBeVisible()
   await expect(list(page)).toContainText('No resolved comments')

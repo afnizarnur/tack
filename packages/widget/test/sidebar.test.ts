@@ -26,6 +26,7 @@ afterEach(() => {
 
 const ann = { id: 'a1', name: 'Ann', isAgent: false }
 const ben = { id: 'b1', name: 'Ben Ode', isAgent: false }
+const cat = { id: 'c1', name: 'Cat', isAgent: false }
 const now = new Date(2026, 11, 21, 12).getTime()
 
 function thread(overrides: Partial<ThreadSummary> = {}): ThreadSummary {
@@ -100,23 +101,33 @@ describe('groupThreads', () => {
 })
 
 describe('filterThreads', () => {
-  const tight = thread({ id: 'tight', element: { text: 'Too tight spacing', values: {} } })
+  const said = (body: string, author = ann) => ({ author, body, createdAt: 1 })
+  const tight = thread({
+    id: 'tight',
+    element: { text: 'Element words', values: {} },
+    firstComment: said('Too tight spacing'),
+    latestComment: said('Fixed on Monday', cat),
+  })
   const loose = thread({
     id: 'loose',
-    element: { text: 'Loose', values: {} },
+    firstComment: said('Loose', ben),
+    latestComment: said('Loose', ben),
     createdBy: ben,
     pagePath: '/pricing',
   })
   const done = thread({
     id: 'done',
     status: 'resolved',
-    element: { text: 'tight too', values: {} },
+    firstComment: said('tight too'),
   })
   const base = { query: '', status: 'open' as const, onlyMine: false, myId: null }
   const ids = (list: ThreadSummary[]) => list.map((t) => t.id)
 
-  it('matches the element text case-insensitively', () => {
+  it('matches the first comment and the latest reply, not the element text', () => {
     expect(ids(filterThreads([tight, loose], { ...base, query: 'TIGHT' }))).toEqual(['tight'])
+    expect(ids(filterThreads([tight, loose], { ...base, query: 'monday' }))).toEqual(['tight'])
+    expect(ids(filterThreads([tight, loose], { ...base, query: 'cat' }))).toEqual(['tight'])
+    expect(filterThreads([tight, loose], { ...base, query: 'element words' })).toEqual([])
   })
 
   it('matches the author name and the page path, ignoring outer spaces', () => {
@@ -182,17 +193,19 @@ describe('rows', () => {
       commentCount: 3,
       size: 'phone',
       lastActivityAt: now - 5 * 60_000,
+      firstComment: { author: ben, body: 'Make\nthis calmer', createdAt: 1 },
+      latestComment: { author: cat, body: 'Agreed', createdAt: 2 },
     })
     expect(rowLabel(t, now, { unread: true, otherPage: false, origin: ORIGIN })).toBe(
-      'Ben Ode, 5m ago, "Too tight spacing", 3 comments, phone, unread',
+      'Ben Ode, 5m ago, Make this calmer, Cat: Agreed, 3 comments, phone, unread',
     )
     expect(
-      rowLabel(thread({ element: { text: '', values: {} }, pagePath: '/other.html' }), now, {
+      rowLabel(thread({ pagePath: '/other.html' }), now, {
         unread: false,
         otherPage: true,
         origin: ORIGIN,
       }),
-    ).toBe('Ann, 1m ago, h1, desktop, /other.html')
+    ).toBe('Ann, 1m ago, Make this calmer, desktop, /other.html')
   })
 })
 
@@ -234,6 +247,28 @@ describe('ThreadRow', () => {
     expect(root.querySelector('a')).toBeNull()
     expect(root.querySelector('[href]')).toBeNull()
     expect(root.querySelector('.list-row.static')?.textContent).toContain('Ann')
+  })
+
+  it('leads with the comment, adds the latest reply and never shows the element', () => {
+    const replied = mount(
+      h(ThreadRow, {
+        thread: thread({
+          commentCount: 2,
+          latestComment: { author: ben, body: 'Agreed, on it', createdAt: now },
+        }),
+        now,
+        unread: false,
+        place: 'pinned',
+      }),
+    )
+    expect(replied.querySelector('.row-comment')?.textContent).toBe('Make this calmer')
+    expect(replied.querySelector('.row-reply')?.textContent).toBe('Ben Ode: Agreed, on it')
+    expect(replied.textContent).not.toContain('Too tight spacing')
+    expect(replied.querySelector('.tag, .quote')).toBeNull()
+
+    const single = mount(h(ThreadRow, { thread: thread(), now, unread: false, place: 'pinned' }))
+    expect(single.querySelector('.row-comment')?.textContent).toBe('Make this calmer')
+    expect(single.querySelector('.row-reply')).toBeNull()
   })
 
   it('shows the dot, the count above one and the size', () => {

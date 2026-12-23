@@ -203,13 +203,7 @@ test('reply, edit, delete, resolve and reopen', async ({ browser, page }) => {
     await card(b).getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(comments(b)).toHaveCount(1)
 
-    await card(b).getByRole('button', { name: 'History' }).click()
-    await expect(card(b).locator('.history-list li span:first-child')).toHaveText([
-      'Ann commented',
-      'Ben replied',
-      'Ben edited a comment',
-      'Ben deleted a comment',
-    ])
+    await expect(card(b).getByRole('button', { name: 'History' })).toHaveCount(0)
 
     await card(b).getByRole('button', { name: 'Resolve' }).click()
     await expect(card(b)).toHaveCount(0)
@@ -816,7 +810,6 @@ test('the reaction picker stays inside the comments area', async ({ page }) => {
   await card(page).getByRole('button', { name: 'Add reaction' }).click()
   const picker = await boxOf(card(page).getByRole('toolbar', { name: 'Reactions' }))
   const area = await boxOf(card(page).locator('.thread-scroll'))
-  const history = await boxOf(card(page).getByRole('button', { name: 'History' }))
   const reply = await boxOf(replyField(page))
   expect(picker.y).toBeGreaterThanOrEqual(area.y - 1)
   expect(picker.y + picker.height).toBeLessThanOrEqual(area.y + area.height + 1)
@@ -826,7 +819,6 @@ test('the reaction picker stays inside the comments area', async ({ page }) => {
     picker.x + picker.width > b.x &&
     picker.y < b.y + b.height &&
     picker.y + picker.height > b.y
-  expect(covers(history)).toBe(false)
   expect(covers(reply)).toBe(false)
 })
 

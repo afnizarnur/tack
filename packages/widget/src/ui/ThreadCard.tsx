@@ -10,7 +10,7 @@ import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
 import { safe } from '../sync'
-import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
+import { bodyParts, elementTag, excerpt, quoteFor, reactionNames, resolvedLine } from '../thread'
 import { relativeTime } from '../time'
 import { touchActive } from '../touch'
 import { type Cluster, pinPoint } from '../track'
@@ -69,13 +69,6 @@ const ICONS = {
   trash: (
     <path d="M2.75 4.5h10.5M6.25 4.5V3h3.5v1.5M4 4.5l.55 8.1a1 1 0 0 0 1 .9h4.9a1 1 0 0 0 1-.9L12 4.5" />
   ),
-  clock: (
-    <>
-      <circle cx="8" cy="8" r="5.75" />
-      <path d="M8 5v3l2 1.25" />
-    </>
-  ),
-  chevron: <path d="M6.5 4.5 10 8l-3.5 3.5" />,
 }
 
 function widthBeside(card: HTMLElement): number {
@@ -378,10 +371,6 @@ function ElementTitle({
   )
 }
 
-function updatesText(count: number): string {
-  return `${count} ${count === 1 ? 'update' : 'updates'}`
-}
-
 type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
 type Pending =
   | { kind: 'reply' }
@@ -427,7 +416,6 @@ export const ThreadView = memo(function ThreadView({
   const [rawConfirm, setConfirm] = useState<Confirm>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [rawPicker, setPickerFor] = useState<string | null>(null)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const replyBoxRef = useRef<HTMLDivElement>(null)
@@ -441,6 +429,7 @@ export const ThreadView = memo(function ThreadView({
   const pickerFor = rawPicker && ids.includes(rawPicker) ? rawPicker : null
   const creator = !!head && head.createdBy.id === state.me.value?.id
   const resolved = head?.status === 'resolved'
+  const resolvedText = head ? resolvedLine(head, now) : null
   const onlyComment = ids.length === 1
   const lastId = ids[ids.length - 1] ?? null
 
@@ -664,33 +653,7 @@ export const ThreadView = memo(function ThreadView({
             onReact={(emoji, keyboard) => react(comment, emoji, keyboard)}
           />
         ))}
-        {detail && detail.events.length > 0 && (
-          <div class="history">
-            <button
-              type="button"
-              class="history-toggle"
-              aria-expanded={historyOpen}
-              onClick={() => setHistoryOpen(!historyOpen)}
-            >
-              <Icon>{ICONS.clock}</Icon>
-              History
-              <span class="meta" aria-hidden="true">
-                {updatesText(detail.events.length)}
-              </span>
-              <Icon class="chev">{ICONS.chevron}</Icon>
-            </button>
-            {historyOpen && (
-              <ol class="history-list">
-                {detail.events.map((event) => (
-                  <li key={event.id}>
-                    <span>{historySentence(event)}</span>
-                    <span class="meta">{relativeTime(event.createdAt, now)}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
+        {detail && resolvedText && <p class="resolved-line meta">{resolvedText}</p>}
       </div>
       <form
         class="reply"
