@@ -759,24 +759,6 @@
         }
       }
     },
-    "shadow-2": {
-      "$type": "string",
-      "$value": "0 0 0 1px var(--tack-line), 0 1px 1px rgba(22, 22, 24, 0.03), 0 4px 8px -2px rgba(22, 22, 24, 0.06), 0 12px 24px -8px rgba(22, 22, 24, 0.1)",
-      "$extensions": {
-        "com.afnizarnur.tack": {
-          "css": "0 0 0 1px var(--tack-line), 0 1px 1px rgba(22, 22, 24, 0.03), 0 4px 8px -2px rgba(22, 22, 24, 0.06), 0 12px 24px -8px rgba(22, 22, 24, 0.1)"
-        }
-      }
-    },
-    "shadow-3": {
-      "$type": "string",
-      "$value": "0 0 0 1px var(--tack-line), 0 2px 2px rgba(22, 22, 24, 0.03), 0 6px 12px -4px rgba(22, 22, 24, 0.07), 0 24px 48px -12px rgba(22, 22, 24, 0.18)",
-      "$extensions": {
-        "com.afnizarnur.tack": {
-          "css": "0 0 0 1px var(--tack-line), 0 2px 2px rgba(22, 22, 24, 0.03), 0 6px 12px -4px rgba(22, 22, 24, 0.07), 0 24px 48px -12px rgba(22, 22, 24, 0.18)"
-        }
-      }
-    },
     "tool-line": {
       "$type": "color",
       "$value": {

@@ -37,6 +37,9 @@ function normal(value: string): string {
     .replace(/\b0px\b/g, '0')
     .replace(/["']/g, '')
     .replace(/\s*,\s*/g, ', ')
+    .split(/, (?=(?:inset )?-?\d)/)
+    .sort()
+    .join(', ')
 }
 
 for (const mode of ['light', 'dark'] as const) {

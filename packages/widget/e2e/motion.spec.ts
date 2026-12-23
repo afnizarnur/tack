@@ -39,6 +39,11 @@ async function setUp(page: Page, attrs = {}) {
   return { project, who, seed, thread }
 }
 
+const settle = (page: Page) =>
+  tack(page).evaluate(async (host) => {
+    await Promise.all(host.shadowRoot?.getAnimations().map((a) => a.finished) ?? [])
+  })
+
 const refresh = (page: Page) =>
   page.evaluate(() =>
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
@@ -86,6 +91,11 @@ test('a pin from someone else lands, your own stays put after posting', async ({
   await refresh(page)
   await expect(pinBy(page, 'Maya Lee')).toBeVisible()
   await expect.poll(() => moves(page)).toContain('tack-land bubble')
+  await settle(page)
+  await page.evaluate(() => window.dispatchEvent(new Event('scroll')))
+  await refresh(page)
+  await page.waitForTimeout(200)
+  expect(await moves(page)).not.toContain('tack-pop')
 
   await commentButton(page).click()
   const box = await page.locator('[data-testid="card-coffee"]').boundingBox()
@@ -94,9 +104,7 @@ test('a pin from someone else lands, your own stays put after posting', async ({
   const composer = tack(page).getByRole('dialog', { name: 'New comment' })
   await composer.getByRole('textbox').fill('Swap these?')
   await expect.poll(() => moves(page)).toContain('tack-land bubble')
-  await tack(page).evaluate((host) =>
-    Promise.all(host.shadowRoot?.getAnimations().map((a) => a.finished) ?? []),
-  )
+  await settle(page)
   await watch(page)
   await composer.getByRole('button', { name: 'Post' }).click()
   await expect(pinBy(page, 'Rodrigo N')).toBeVisible()
@@ -169,4 +177,53 @@ test('reduced motion only fades', async ({ page }) => {
     })
     expect(left, theme).toEqual([])
   }
+})
+
+test('closing a card does not replay the reply or reaction inside it', async ({ page }) => {
+  await setUp(page)
+  await pinBy(page, 'Nico').click()
+  await expect(card(page).locator('article.comment')).toHaveCount(1)
+  await card(page).getByRole('textbox', { name: 'Reply' }).fill('Fixed.')
+  await card(page).getByRole('button', { name: 'Send' }).click()
+  await expect(card(page).locator('article.comment')).toHaveCount(2)
+  await settle(page)
+  await watch(page)
+  const close = card(page).getByRole('button', { name: 'Close' })
+  await close.hover()
+  await page.waitForTimeout(700)
+  await close.click()
+  await expect.poll(() => moves(page)).toContain('tack-out leaving card')
+  expect(await moves(page)).not.toContain('tack-reply')
+})
+
+test('a reply on your own new pin rings it without making it pop', async ({ page }) => {
+  const { who, seed } = await setUp(page)
+  const mine = await seed.thread(who.rodrigo, BOOKS, 'Book swap', 'Needs a date.')
+  await refresh(page)
+  await expect(pinBy(page, 'Rodrigo N')).toBeVisible()
+  await settle(page)
+  await watch(page)
+  await seed.reply(who.nico, mine.id, 'Added one.')
+  await refresh(page)
+  await expect.poll(() => moves(page)).toContain('tack-ping')
+  expect(await moves(page)).not.toMatch(/tack-(pop|land)/)
+})
+
+test('an open card is in its final place as soon as the list closes', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 })
+  await setUp(page)
+  const comments = tack(page).locator('[data-launcher="comments"]')
+  await comments.click()
+  await pinBy(page, 'Nico').click()
+  await expect(card(page).locator('article.comment')).toHaveCount(1)
+  await settle(page)
+  await comments.click()
+  await expect(tack(page).getByRole('dialog', { name: 'Comments', exact: true })).toHaveCount(0)
+  const left = () => card(page).evaluate((el) => (el as HTMLElement).style.left)
+  const first = await left()
+  await settle(page)
+  await refresh(page)
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+  await page.waitForTimeout(200)
+  expect(first).toBe(await left())
 })

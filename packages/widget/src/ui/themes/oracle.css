@@ -1,4 +1,5 @@
 :host([data-tack-theme="oracle"]) {
+  --tack-tool-focus: inset 0 0 0 2px var(--tack-tool-text);
   --tack-bar-pad: 0px;
 }
 

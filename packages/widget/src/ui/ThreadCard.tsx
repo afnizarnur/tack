@@ -78,7 +78,7 @@ const ICONS = {
 }
 
 function widthBeside(card: HTMLElement): number {
-  const list = (card.getRootNode() as ParentNode).querySelector?.('.list')
+  const list = (card.getRootNode() as ParentNode).querySelector?.('.list:not(.leaving)')
   if (!list || isSheet(innerWidth)) return innerWidth
   return Math.min(innerWidth, list.getBoundingClientRect().left)
 }

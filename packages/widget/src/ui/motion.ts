@@ -32,6 +32,7 @@ export function leave(el: HTMLElement | null, layer: Element | null, always = fa
   copy.setAttribute('aria-hidden', 'true')
   copy.setAttribute('inert', '')
   copy.classList.add('leaving')
+  for (const tip of copy.querySelectorAll('.tooltip')) tip.remove()
   const fields = copy.querySelectorAll('textarea')
   el.querySelectorAll('textarea').forEach((field, i) => {
     fields[i].value = field.value

@@ -1,4 +1,5 @@
 import type { ThreadSummary } from '@tack/shared'
+import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
 import { isSheet } from '../layout'
@@ -39,6 +40,25 @@ export function usePinPoints(threads: ThreadSummary[], structure: number) {
   const full = generation.current !== structure
   generation.current = structure
   return { points: cache.current.points(threads, full), cache: cache.current }
+}
+
+type Enter = 'landed' | 'placed' | 'pop'
+
+function Bubble({
+  enter,
+  onEntered,
+  children,
+}: {
+  enter: Enter
+  onEntered: () => void
+  children: ComponentChildren
+}) {
+  // Kept from the first render: a changed animation name would play a second entrance.
+  const first = useRef(enter).current
+  useLayoutEffect(() => {
+    if (first !== 'pop') onEntered()
+  }, [])
+  return <span class={`bubble ${first}`}>{children}</span>
 }
 
 function PinExit({ state, id }: { state: State; id: string }) {
@@ -118,7 +138,7 @@ export function Pins({
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${single && first.createdBy.isAgent ? ' agent' : ''}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${look ? ` ${look}` : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${single && first.createdBy.isAgent ? ' agent' : ''}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
             data-ids={cluster.ids.join(' ')}
             data-color={
               single && !first.createdBy.isAgent ? personIndex(first.createdBy.id) : undefined
@@ -136,9 +156,9 @@ export function Pins({
               state.pinClick(cluster.ids)
             }}
           >
-            <span
-              class="bubble"
-              onAnimationEnd={look === 'landed' ? () => settle(cluster.ids) : undefined}
+            <Bubble
+              enter={look === 'landed' || look === 'placed' ? look : 'pop'}
+              onEntered={() => settle(cluster.ids)}
             >
               <PinShape pin={state.theme.pin} />
               {single ? (
@@ -148,7 +168,7 @@ export function Pins({
                   {cluster.ids.length}
                 </span>
               )}
-            </span>
+            </Bubble>
             {look === 'pinged' && <span class="ping" onAnimationEnd={() => settle(cluster.ids)} />}
             {single && <PinExit state={state} id={first.id} />}
           </button>

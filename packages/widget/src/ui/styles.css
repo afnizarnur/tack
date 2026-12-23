@@ -581,6 +581,9 @@ kbd + kbd {
   height: var(--tack-pin-size);
   transform-origin: 0 100%;
   transition: transform var(--tack-move) var(--tack-ease);
+}
+
+.bubble.pop {
   animation: tack-pop var(--tack-dur-2) var(--tack-ease);
 }
 
@@ -957,14 +960,10 @@ button.icon:disabled,
 }
 
 .pin.draft .bubble,
-.pin.landed .bubble {
+.bubble.landed {
   animation:
     tack-fade 90ms ease backwards,
     tack-land var(--tack-land-time) var(--tack-land-ease) backwards;
-}
-
-.pin.placed .bubble {
-  animation: none;
 }
 
 .ping {
@@ -1004,6 +1003,11 @@ button.icon:disabled,
 .leaving,
 .leaving * {
   pointer-events: none;
+}
+
+.card.leaving *,
+.list.leaving * {
+  animation: none;
 }
 
 .card.leaving {

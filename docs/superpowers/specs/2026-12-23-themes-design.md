@@ -120,7 +120,7 @@ Each theme sets these. An attribute on the script tag overrides them.
 
 The widget puts the theme and the five choices on the host element as data attributes, and the CSS keys off them. The widget does not react if the page changes them later.
 
-A docked sidebar needs room beside the toolbar, which stays centred on the window. Below a window width of 1000 px, `docked` falls back to `floating`, which stops above the toolbar as today. The mockup's large view moves the toolbar left only to fit the frame. Do not copy that.
+A docked sidebar needs room beside the toolbar, which stays centred on the window. Below a window width of 1100 px, `docked` falls back to `floating`, which stops above the toolbar as today. The mockup's large view moves the toolbar left only to fit the frame. Do not copy that.
 
 ### Theme details
 

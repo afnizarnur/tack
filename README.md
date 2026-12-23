@@ -54,7 +54,7 @@ Each theme picks five styles. Set one yourself to override it:
 | --- | --- |
 | `data-tack-pin` | `teardrop`, `speech`, `tag`, `tile` |
 | `data-tack-avatar` | `round`, `square` |
-| `data-tack-sidebar` | `floating`, `docked` (full height, on windows of 1000 px and wider) |
+| `data-tack-sidebar` | `floating`, `docked` (full height, on windows of 1100 px and wider) |
 | `data-tack-rows` | `plain`, `ruled`, `cards` |
 | `data-tack-motion` | `calm`, `crisp`, `springy` |
 
@@ -73,7 +73,7 @@ tack-root {
 }
 ```
 
-- Start from a theme other than `ink`, or lock `ink` with `data-tack-mode`. Otherwise your light colours can meet its dark ones.
+- Start from a theme other than `ink`, or lock `ink` with `data-tack-mode`. Otherwise your light colours can meet its dark ones. `ink` also keeps its own hover, switch and tooltip colours, so for a dark look start from a dark theme.
 - Check the contrast yourself. Tack only checks its own themes.
 - Only the tokens below are safe to use. Others can change at any time.
 

@@ -43,6 +43,12 @@ describe('leave', () => {
     expect(copy.querySelector('[data-thread], [data-tack-scroll]')).toBeNull()
   })
 
+  it('leaves an open tooltip out of the copy', () => {
+    card.innerHTML = '<span class="tooltip">Close</span>'
+    leave(card, layer)
+    expect(layer.querySelector('.tooltip')).toBeNull()
+  })
+
   it('does nothing after a key press or without a layer', () => {
     leave(card, null)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))

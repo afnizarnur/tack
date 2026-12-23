@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
+import { THEMES } from '../src/theme'
 import {
   apiClient,
   commentButton,
@@ -153,20 +154,30 @@ test('a docked sidebar gives way on narrow windows', async ({ page }) => {
 })
 
 test('a docked sidebar never covers the toolbar', async ({ page }) => {
-  await openList(page, { sidebar: 'docked' })
+  await pinAt(page, { theme: 'console' })
+  const comments = tack(page).locator('[data-launcher="comments"]')
   await commentButton(page).evaluate((el: HTMLElement) => el.click())
   await expect(tack(page).getByText('Click anything to comment')).toBeVisible()
-  if (!(await list(page).isVisible()))
-    await tack(page)
-      .locator('[data-launcher="comments"]')
-      .evaluate((el: HTMLElement) => el.click())
+  await comments.evaluate((el: HTMLElement) => el.click())
   await expect(list(page)).toBeVisible()
-  const covered: number[] = []
-  for (let width = 980; width <= 1200; width += 10) {
-    await page.setViewportSize({ width, height: 500 })
-    const bar = await settledBox(toolbar(page))
-    const side = await settledBox(list(page))
-    if (side.left < bar.right && side.bottom > bar.top) covered.push(width)
+  const covered: string[] = []
+  for (const hint of ['Click anything to comment', 'Click where this comment belongs']) {
+    await tack(page).evaluate((host, text) => {
+      const node = host.shadowRoot?.querySelector('.bar-hint')?.firstChild
+      if (node) node.nodeValue = text
+    }, hint)
+    for (const theme of ['console', 'oracle', 'office', 'aubergine']) {
+      await tack(page).evaluate((host, id) => {
+        host.dataset.tackTheme = id
+      }, theme)
+      for (let width = 980; width <= 1240; width += 20) {
+        await page.setViewportSize({ width, height: 500 })
+        const bar = await settledBox(toolbar(page))
+        const side = await settledBox(list(page))
+        if (side.left < bar.right && side.bottom > bar.top)
+          covered.push(`${theme} ${hint} ${width}`)
+      }
+    }
   }
   expect(covered).toEqual([])
 })
@@ -213,4 +224,48 @@ test("a theme's own row colour wins over the shared card rows", async ({ page })
     'background-color',
     'rgba(34, 8, 18, 0.7)',
   )
+})
+
+test('keyboard focus can be seen in every theme', async ({ page }) => {
+  await pinAt(page, {})
+  await tack(page)
+    .locator('[data-launcher="comments"]')
+    .evaluate((el: HTMLElement) => el.click())
+  await expect(list(page).locator('.list-row')).toHaveCount(1)
+  await page.keyboard.press('Tab')
+  const hidden = await tack(page).evaluate((host, themes) => {
+    const root = host.shadowRoot as ShadowRoot
+    const parts = ['[data-launcher="comments"]', '[data-launcher="pins"]', '.list-row', '.search']
+    root.querySelector('.list-row')?.setAttribute('aria-current', 'true')
+    const style = document.createElement('style')
+    style.textContent = '* { transition: none !important }'
+    root.append(style)
+    return themes.flatMap((theme) => {
+      host.dataset.tackTheme = theme
+      return parts
+        .filter((part) => {
+          const el = root.querySelector(part) as HTMLElement
+          el.blur()
+          const plain = getComputedStyle(el).boxShadow
+          el.focus()
+          const focused = getComputedStyle(el).boxShadow
+          return focused === plain || focused === 'none'
+        })
+        .map((part) => `${theme} ${part}`)
+    })
+  }, Object.keys(THEMES))
+  expect(hidden).toEqual([])
+})
+
+test("Ink's card shadow and edge follow the public tokens", async ({ page }) => {
+  for (const mode of ['light', 'dark']) {
+    await openList(page, { mode })
+    await page.addStyleTag({
+      content:
+        'tack-root { --tack-edge: rgb(1, 2, 3); --tack-edge-width: 3px; --tack-shadow-card: 0 9px 9px rgb(4, 5, 6) }',
+    })
+    await expect
+      .poll(() => list(page).evaluate((el) => getComputedStyle(el).boxShadow))
+      .toBe('rgb(1, 2, 3) 0px 0px 0px 3px, rgb(4, 5, 6) 0px 9px 9px 0px')
+  }
 })
