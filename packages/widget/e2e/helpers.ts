@@ -15,11 +15,16 @@ export const reviewer = (name = 'Rodrigo'): Reviewer => ({
 
 export const OWNER: Reviewer = { email: 'owner@example.com', name: 'Owner' }
 
+export type ThemeAttrs = Partial<
+  Record<'theme' | 'mode' | 'pin' | 'avatar' | 'sidebar' | 'rows', string>
+>
+
 export type OpenOptions = {
   as?: Reviewer | null
   project?: Project
   shortcut?: 'off'
   loaders?: 2
+  attrs?: ThemeAttrs
 }
 
 export async function newProject(request: APIRequestContext): Promise<Project> {
@@ -33,6 +38,8 @@ export function fixtureUrl(fixture: string, project: Project | null, options: Op
   if (project) url.searchParams.set('tack-key', project.key)
   if (options.shortcut) url.searchParams.set('tack-shortcut', options.shortcut)
   if (options.loaders) url.searchParams.set('tack-loaders', String(options.loaders))
+  for (const [name, value] of Object.entries(options.attrs ?? {}))
+    url.searchParams.set(`tack-${name}`, value)
   if (project) url.searchParams.set('review', project.reviewCode)
   return url.toString()
 }

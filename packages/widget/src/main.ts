@@ -15,6 +15,7 @@ import {
   UNREACHABLE,
   watchRoute,
 } from './sync'
+import { applyTheme, readTheme } from './theme'
 import { App } from './ui/App'
 import { css as styles } from './ui/css'
 import { guardHandlers } from './ui/handlers'
@@ -93,7 +94,7 @@ async function boot() {
   const teardown = createTeardown()
   teardown.add(() => state.stop())
   const { host, root } = mountHost()
-  host.dataset.tackTheme = 'ink'
+  applyTheme(host, readTheme(script.dataset))
   teardown.add(unmountHost)
   adoptStyles(root)
   const container = document.createElement('div')

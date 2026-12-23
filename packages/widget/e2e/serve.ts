@@ -13,6 +13,9 @@ function projectKey(index: number) {
   return `pk_e2e_${String(index).padStart(21, '0')}`
 }
 
+const THEME_ATTRS = ['theme', 'mode', 'pin', 'avatar', 'sidebar', 'rows']
+const THEME_VALUE = /^[a-z]{1,20}$/i
+
 const TEST_ID = /^[\w-]{1,60}$/
 
 function removeScript(params: URLSearchParams) {
@@ -28,6 +31,10 @@ function loaderTag(params: URLSearchParams) {
     `data-tack-key="${KEY.test(key) ? key : projectKey(0)}"`,
   ]
   if (params.get('tack-shortcut') === 'off') attrs.push('data-tack-shortcut="off"')
+  for (const name of THEME_ATTRS) {
+    const value = params.get(`tack-${name}`) ?? ''
+    if (THEME_VALUE.test(value)) attrs.push(`data-tack-${name}="${value}"`)
+  }
   const tag = `<script ${attrs.join(' ')} defer></script>`
   return params.get('tack-loaders') === '2' ? `${tag}\n${tag}` : tag
 }

@@ -19,6 +19,11 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: '**/touch.spec.ts' },
     { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: '**/sign-in.spec.ts' },
     {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      testMatch: '**/themes.spec.ts',
+    },
+    {
       name: 'touch',
       use: { ...devices['iPhone 14'], browserName: 'chromium' },
       testMatch: '**/touch.spec.ts',
