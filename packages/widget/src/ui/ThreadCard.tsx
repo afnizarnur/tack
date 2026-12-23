@@ -510,7 +510,7 @@ export const ThreadView = memo(function ThreadView({
   function send() {
     if (busy || !validBody(reply)) return
     if (!me) {
-      viewRef.current?.querySelector<HTMLElement>('.reply .google')?.focus({ preventScroll: true })
+      viewRef.current?.querySelector<HTMLElement>('.google')?.focus({ preventScroll: true })
       return
     }
     focusSoon(replyField, true)
@@ -743,7 +743,7 @@ export const ThreadView = memo(function ThreadView({
           />
           <div class="reply-row">
             {!touchActive.value && me && !blocked && <KeyHint keys={[ENTER_KEY]} text="to send" />}
-            {!me && <SignInButton state={state} />}
+            {!me && !prompt && <SignInButton state={state} />}
             {blocked && <p class="signin-note">{BLOCKED}</p>}
             {me && !blocked && reply.trim() !== '' && (
               <Tip label="Send">

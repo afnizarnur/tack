@@ -3,6 +3,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "../widget/dist" },
+  "vars": {
+    "GOOGLE_CLIENT_ID": "e2e-client",
+    "GOOGLE_CLIENT_SECRET": "e2e-secret",
+    "GOOGLE_TEST_BASE": "http://localhost:4180",
+    "OWNER_EMAIL": "owner@example.com"
+  },
   "d1_databases": [
     {
       "binding": "DB",

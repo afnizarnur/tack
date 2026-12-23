@@ -35,6 +35,13 @@ export default defineConfig({
       env: { WRANGLER_SEND_METRICS: 'false' },
     },
     {
+      name: 'google',
+      command: 'bun e2e/port-free.ts 4180 && bun e2e/google.ts',
+      url: 'http://localhost:4180/',
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
       name: 'fixtures',
       command: 'bun e2e/port-free.ts 4173 && bun e2e/serve.ts',
       url: 'http://localhost:4173/basic.html',

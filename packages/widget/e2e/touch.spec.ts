@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { HIT_SIZE } from '../src/ui/metrics'
 import {
@@ -8,13 +7,16 @@ import {
   fixtureUrl,
   newProject,
   type Project,
+  type Reviewer,
+  reviewer,
+  signInPage,
   tack,
 } from './helpers'
 
-type Person = { device: ReturnType<typeof randomUUID>; name: string }
+type Person = Reviewer
 type Box = { x: number; y: number; width: number; height: number }
 
-const person = (name: string): Person => ({ device: randomUUID(), name })
+const person = reviewer
 
 const composer = (page: Page) => tack(page).getByRole('dialog', { name: 'New comment' })
 const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
@@ -39,12 +41,7 @@ async function settled(locator: Locator) {
 }
 
 async function openAs(page: Page, project: Project, who: Person | null) {
-  if (who) {
-    await page.addInitScript(({ device, name }) => {
-      localStorage.setItem('tack:device', device)
-      localStorage.setItem('tack:name', name)
-    }, who)
-  }
+  await signInPage(page, project, who)
   await page.goto(fixtureUrl('basic.html', project))
   await expect(commentButton(page)).toBeVisible()
 }
@@ -56,7 +53,7 @@ async function seedThread(
   selector = GARDEN,
   body = 'Too tight',
 ) {
-  const res = await apiClient(request, project, who.device).post('/threads', {
+  const res = await apiClient(request, project, who).post('/threads', {
     pageUrl: `${FIXTURES}/basic.html`,
     anchor: { selector, text: '', index: 0, offsetX: 20, offsetY: 50 },
     element: { text: '', values: {}, markup: '' },
@@ -64,7 +61,6 @@ async function seedThread(
     theme: 'light',
     userAgent: 'e2e',
     body,
-    authorName: who.name,
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as { id: string; comments: { id: string }[] }
@@ -113,7 +109,7 @@ test('tap to pick, the element stays in view above the composer sheet, the comme
   page,
 }) => {
   const project = await newProject(page.request)
-  await openAs(page, project, null)
+  await openAs(page, project, person('Rodrigo'))
   await commentButton(page).tap()
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
   await expect(tack(page).locator('.bar-hint')).toHaveText('Tap anything to comment')
@@ -124,8 +120,6 @@ test('tap to pick, the element stays in view above the composer sheet, the comme
   const picked = await boxOf(tack(page).locator('.target'))
   expect(picked.y).toBeGreaterThanOrEqual(0)
   expect(picked.y + picked.height).toBeLessThanOrEqual(sheet.y)
-  await tack(page).getByRole('textbox', { name: 'Your name' }).tap()
-  await page.keyboard.type('Rodrigo')
   await tack(page).getByRole('textbox', { name: 'Comment', exact: true }).tap()
   await page.keyboard.type('Needs a date')
   const response = page.waitForResponse(
@@ -307,7 +301,7 @@ test('a faded cluster tapped with Resolved selected opens docked in the list she
     [cat, 'Second resolved'],
   ] as const) {
     const thread = await seedThread(page.request, project, who, GARDEN, body)
-    const res = await apiClient(page.request, project, who.device).post(
+    const res = await apiClient(page.request, project, who).post(
       `/threads/${thread.id}/resolve`,
       {},
     )
@@ -335,10 +329,7 @@ test('a faded pin tapped with Resolved selected opens docked in the list sheet',
   const project = await newProject(page.request)
   const ben = person('Ben')
   const thread = await seedThread(page.request, project, ben)
-  const res = await apiClient(page.request, project, ben.device).post(
-    `/threads/${thread.id}/resolve`,
-    {},
-  )
+  const res = await apiClient(page.request, project, ben).post(`/threads/${thread.id}/resolve`, {})
   expect(res.status()).toBe(200)
   await openAs(page, project, person('Ann'))
   await commentsButton(page).tap()
@@ -364,7 +355,7 @@ test('fields use a 16 px font and no tooltip appears on tap', async ({ page }) =
   await page.waitForTimeout(600)
   await expect(tack(page).locator('.tooltip:not([hidden])')).toHaveCount(0)
   await tapCenter(page, page.locator(GARDEN))
-  for (const name of ['Your name', 'Comment']) {
+  for (const name of ['Comment']) {
     await expect(tack(page).getByRole('textbox', { name, exact: true })).toHaveCSS(
       'font-size',
       '16px',

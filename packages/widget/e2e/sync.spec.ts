@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import {
   apiClient,
@@ -7,12 +6,15 @@ import {
   fixtureUrl,
   newProject,
   type Project,
+  type Reviewer,
+  reviewer,
+  signInPage,
   tack,
 } from './helpers'
 
-type Person = { device: ReturnType<typeof randomUUID>; name: string }
+type Person = Reviewer
 
-const person = (name: string): Person => ({ device: randomUUID(), name })
+const person = reviewer
 
 const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
 const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
@@ -37,14 +39,8 @@ async function boxOf(locator: Locator) {
   return box
 }
 
-async function openAs(page: Page, project: Project, who: Person, fixture = 'basic.html') {
-  await page.addInitScript(
-    ({ device, name }) => {
-      localStorage.setItem('tack:device', device)
-      localStorage.setItem('tack:name', name)
-    },
-    { device: who.device, name: who.name },
-  )
+async function openAs(page: Page, project: Project, who: Person | null, fixture = 'basic.html') {
+  await signInPage(page, project, who)
   await page.goto(fixtureUrl(fixture, project))
   await expect(commentButton(page)).toBeVisible()
 }
@@ -55,7 +51,7 @@ async function seedThread(
   who: Person,
   options: { selector?: string; path?: string; body?: string } = {},
 ) {
-  const res = await apiClient(request, project, who.device).post('/threads', {
+  const res = await apiClient(request, project, who).post('/threads', {
     pageUrl: `${FIXTURES}${options.path ?? '/basic.html'}`,
     anchor: {
       selector: options.selector ?? GARDEN,
@@ -69,7 +65,6 @@ async function seedThread(
     theme: 'light',
     userAgent: 'e2e',
     body: options.body ?? 'Too tight',
-    authorName: who.name,
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as { id: string; comments: { id: string }[] }
@@ -109,10 +104,9 @@ test("a reply from someone else appears in the open card and keeps the viewer's 
   const thread = await seedThread(page.request, project, ben)
   await openAs(page, project, person('Ann'))
   await openCardWithDraft(page, 'Ben', 'Half typed')
-  const res = await apiClient(page.request, project, ben.device).post(
-    `/threads/${thread.id}/comments`,
-    { body: 'Fixed it', authorName: 'Ben' },
-  )
+  const res = await apiClient(page.request, project, ben).post(`/threads/${thread.id}/comments`, {
+    body: 'Fixed it',
+  })
   expect(res.status()).toBe(201)
   await refreshOnFocus(page)
   await expect(comments(page)).toHaveCount(2)
@@ -133,10 +127,7 @@ test('a thread resolved by someone else loses its pin, the open card shows it re
   await openAs(page, project, person('Ann'))
   await expect(pins(page)).toHaveCount(2)
   await openCardWithDraft(page, 'Ben', 'Not sent yet')
-  const res = await apiClient(page.request, project, ben.device).post(
-    `/threads/${thread.id}/resolve`,
-    { authorName: 'Ben' },
-  )
+  const res = await apiClient(page.request, project, ben).post(`/threads/${thread.id}/resolve`, {})
   expect(res.status()).toBe(200)
   await refreshOnFocus(page)
   await expect(card(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
@@ -152,7 +143,7 @@ test('a thread deleted by someone else closes the open card quietly', async ({ p
   await openAs(page, project, person('Ann'))
   await pinBy(page, 'Ben').click()
   await expect(comments(page)).toHaveCount(1)
-  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+  const res = await apiClient(page.request, project, ben).delete(`/threads/${thread.id}`)
   expect(res.ok()).toBe(true)
   await refreshOnFocus(page)
   await expect(card(page)).toHaveCount(0)
@@ -173,7 +164,7 @@ test('a deleted thread with a typed reply says so and moves focus to the toolbar
   await replyField(page).click()
   await page.keyboard.type('About to reply')
   await expect(replyField(page)).toBeFocused()
-  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+  const res = await apiClient(page.request, project, ben).delete(`/threads/${thread.id}`)
   expect(res.ok()).toBe(true)
   await refreshOnFocus(page)
   await expect(card(page)).toHaveCount(0)
@@ -194,7 +185,7 @@ test('a deleted thread with a typed reply leaves focus in the page input', async
   await openCardWithDraft(page, 'Ben', 'Typed but not sent')
   await page.locator('#name-input').focus()
   await page.keyboard.type('ab')
-  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+  const res = await apiClient(page.request, project, ben).delete(`/threads/${thread.id}`)
   expect(res.ok()).toBe(true)
   await refreshOnFocus(page)
   await expect(card(page)).toHaveCount(0)
@@ -222,7 +213,7 @@ test('a background change to an open card never takes focus from the list search
   const search = list(page).getByRole('textbox', { name: 'Search comments' })
   await search.click()
   await page.keyboard.type('ab')
-  const res = await apiClient(page.request, project, ben.device).delete(`/threads/${second.id}`)
+  const res = await apiClient(page.request, project, ben).delete(`/threads/${second.id}`)
   expect(res.ok()).toBe(true)
   await refreshOnFocus(page)
   await expect(card(page).locator('.thread-item')).toHaveCount(2)
@@ -474,10 +465,8 @@ for (const change of ['resolved', 'deleted'] as const) {
     await page.keyboard.type('ab')
     const res =
       change === 'resolved'
-        ? await apiClient(page.request, project, ben.device).post(`/threads/${thread.id}/resolve`, {
-            authorName: 'Ben',
-          })
-        : await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
+        ? await apiClient(page.request, project, ben).post(`/threads/${thread.id}/resolve`, {})
+        : await apiClient(page.request, project, ben).delete(`/threads/${thread.id}`)
     expect(res.ok()).toBe(true)
     await refreshOnFocus(page)
     if (change === 'resolved') {
@@ -558,7 +547,6 @@ test('a route change made while boot is in flight is the page the pins follow', 
     await gate
     await route.continue()
   })
-  await page.addInitScript(() => localStorage.setItem('tack:name', 'Ann'))
   await page.goto(fixtureUrl('spa.html', project))
   await bootRequested
   await page.evaluate(() => history.replaceState({}, '', '/spa/dashboard'))
@@ -642,7 +630,7 @@ test('a background change to an open cluster never takes focus from a list row',
   const row = list(page).getByRole('button', { name: /^Ben,/ })
   await row.focus()
   await expect(row).toBeFocused()
-  const res = await apiClient(page.request, project, cleo.device).delete(`/threads/${gone.id}`)
+  const res = await apiClient(page.request, project, cleo).delete(`/threads/${gone.id}`)
   expect(res.ok()).toBe(true)
   await refreshOnFocus(page)
   await expect(card(page).locator('.thread-item')).toHaveCount(2)
@@ -693,7 +681,7 @@ test('a failed refetch keeps the old row with Retry, and the next refresh brings
     attempts++
     return attempts === 1 ? route.abort() : route.continue()
   })
-  const res = await apiClient(page.request, project, ben.device).patch(
+  const res = await apiClient(page.request, project, ben).patch(
     `/comments/${second.comments[0].id}`,
     { body: 'Second note, edited' },
   )
@@ -722,7 +710,7 @@ test('Back from a thread in a cluster shows a member that changed meanwhile', as
   await expect(excerpts).toHaveText(['First note', 'Second note'])
   await card(page).locator('.thread-row').first().click()
   await expect(comments(page)).toHaveCount(1)
-  const res = await apiClient(page.request, project, ben.device).patch(
+  const res = await apiClient(page.request, project, ben).patch(
     `/comments/${second.comments[0].id}`,
     { body: 'Second note, edited' },
   )

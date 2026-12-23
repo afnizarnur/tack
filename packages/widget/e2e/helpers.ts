@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { APIRequestContext, Browser, BrowserContextOptions, Page } from '@playwright/test'
 
 export const FIXTURES = 'http://localhost:4173'
@@ -6,7 +6,17 @@ export const API = 'http://localhost:8787'
 
 export type Project = { key: string; reviewCode: string }
 
+export type Reviewer = { email: string; name: string; picture?: string }
+
+export const reviewer = (name = 'Rodrigo'): Reviewer => ({
+  email: `${randomUUID()}@example.com`,
+  name,
+})
+
+export const OWNER: Reviewer = { email: 'owner@example.com', name: 'Owner' }
+
 export type OpenOptions = {
+  as?: Reviewer | null
   project?: Project
   shortcut?: 'off'
   loaders?: 2
@@ -33,6 +43,7 @@ export async function openWithReview(
   options: OpenOptions = {},
 ): Promise<Project> {
   const project = options.project ?? (await newProject(page.request))
+  await signInPage(page, project, options.as === undefined ? reviewer() : options.as)
   await page.goto(fixtureUrl(fixture, project, options))
   return project
 }
@@ -41,27 +52,93 @@ export async function openAsSecondPerson(
   browser: Browser,
   project: Project,
   fixture: string,
+  who: Reviewer | null = reviewer('Ben'),
   contextOptions: BrowserContextOptions = {},
 ) {
   const context = await browser.newContext(contextOptions)
   const page = await context.newPage()
-  await openWithReview(page, fixture, { project })
+  await openWithReview(page, fixture, { project, as: who })
   return { context, page }
 }
 
-export function apiClient(request: APIRequestContext, project: Project, deviceId = randomUUID()) {
-  const headers = {
-    'X-Tack-Key': project.key,
-    'X-Tack-Review': project.reviewCode,
-    'X-Tack-Device': deviceId,
-    Origin: FIXTURES,
+async function startSession(
+  request: APIRequestContext,
+  project: Project,
+  who: Reviewer,
+): Promise<string> {
+  const secret = randomUUID()
+  const start = new URL(`${API}/auth/google/start`)
+  start.search = new URLSearchParams({
+    key: project.key,
+    origin: FIXTURES,
+    challenge: createHash('sha256').update(secret).digest('base64url'),
+  }).toString()
+  const toGoogle = await request.get(start.toString(), { maxRedirects: 0 })
+  const google = new URL(toGoogle.headers().location)
+  google.pathname = '/auth/approve'
+  for (const [key, value] of Object.entries(who)) google.searchParams.set(key, value)
+  const html = await (await request.get(google.toString())).text()
+  const json = /id="tack-result">(.*?)<\/script>/s.exec(html)?.[1]
+  if (!json) throw new Error(`sign-in failed: ${html}`)
+  const res = await request.post(`${API}/v1/session`, {
+    headers: baseHeaders(project),
+    data: { code: JSON.parse(json).message.code, secret },
+  })
+  if (!res.ok()) throw new Error(`no session: ${await res.text()}`)
+  return (await res.json()).sessionKey as string
+}
+
+const baseHeaders = (project: Project) => ({
+  'X-Tack-Key': project.key,
+  'X-Tack-Review': project.reviewCode,
+  'X-Tack-Device': randomUUID(),
+  Origin: FIXTURES,
+})
+
+const sessions = new Map<string, Promise<string>>()
+
+export function sessionFor(request: APIRequestContext, project: Project, who: Reviewer) {
+  const id = `${project.key} ${who.email}`
+  const known = sessions.get(id)
+  if (known) return known
+  const started = startSession(request, project, who)
+  sessions.set(id, started)
+  return started
+}
+
+export async function signInPage(page: Page, project: Project, who: Reviewer | null) {
+  if (!who) return
+  const session = await sessionFor(page.request, project, who)
+  await page.addInitScript(
+    ({ name, session }) => {
+      if (sessionStorage.getItem('e2e:signed-in')) return
+      sessionStorage.setItem('e2e:signed-in', '1')
+      localStorage.setItem(name, session)
+    },
+    { name: `tack:session:${project.key}`, session },
+  )
+}
+
+export function apiClient(
+  request: APIRequestContext,
+  project: Project,
+  who: Reviewer = reviewer('E2E'),
+) {
+  const send = async (
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
+    path: string,
+    data?: unknown,
+  ) => {
+    const session = await sessionFor(request, project, who)
+    const headers = { ...baseHeaders(project), 'X-Tack-Session': session }
+    return request[method](`${API}/v1${path}`, { headers, data })
   }
   return {
-    get: (path: string) => request.get(`${API}/v1${path}`, { headers }),
-    post: (path: string, data: unknown) => request.post(`${API}/v1${path}`, { headers, data }),
-    put: (path: string, data: unknown) => request.put(`${API}/v1${path}`, { headers, data }),
-    patch: (path: string, data: unknown) => request.patch(`${API}/v1${path}`, { headers, data }),
-    delete: (path: string) => request.delete(`${API}/v1${path}`, { headers }),
+    get: (path: string) => send('get', path),
+    post: (path: string, data: unknown) => send('post', path, data),
+    put: (path: string, data: unknown) => send('put', path, data),
+    patch: (path: string, data: unknown) => send('patch', path, data),
+    delete: (path: string) => send('delete', path),
   }
 }
 

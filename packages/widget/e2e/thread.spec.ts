@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   type APIRequestContext,
   type Browser,
@@ -15,17 +14,19 @@ import {
   fixtureUrl,
   newProject,
   type Project,
+  type Reviewer,
+  reviewer,
+  signInPage,
   tack,
 } from './helpers'
 
-type Person = { device: ReturnType<typeof randomUUID>; name: string | null }
+type Person = Reviewer
 
-const person = (name: string | null): Person => ({ device: randomUUID(), name })
+const person = reviewer
 
 const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
 const comments = (page: Page) => card(page).locator('article.comment')
 const replyField = (page: Page) => card(page).getByRole('textbox', { name: 'Reply' })
-const nameField = (page: Page) => card(page).getByRole('textbox', { name: 'Your name' })
 const sendButton = (page: Page) => card(page).getByRole('button', { name: 'Send' })
 const errorLine = (page: Page) => card(page).getByRole('alert')
 const pinBy = (page: Page, name: string) =>
@@ -43,19 +44,18 @@ async function settled(page: Page) {
   await card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
 }
 
-async function openAs(page: Page, project: Project, who: Person, fixture = 'basic.html') {
-  await page.addInitScript(
-    ({ device, name }) => {
-      localStorage.setItem('tack:device', device)
-      if (name) localStorage.setItem('tack:name', name)
-    },
-    { device: who.device, name: who.name },
-  )
+async function openAs(page: Page, project: Project, who: Person | null, fixture = 'basic.html') {
+  await signInPage(page, project, who)
   await page.goto(fixtureUrl(fixture, project))
   await expect(commentButton(page)).toBeVisible()
 }
 
-async function contextFor(browser: Browser, project: Project, who: Person, fixture = 'basic.html') {
+async function contextFor(
+  browser: Browser,
+  project: Project,
+  who: Person | null,
+  fixture = 'basic.html',
+) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()
   await openAs(page, project, who, fixture)
@@ -74,7 +74,7 @@ async function seedThread(
     offsetY?: number
   } = {},
 ) {
-  const res = await apiClient(request, project, who.device).post('/threads', {
+  const res = await apiClient(request, project, who).post('/threads', {
     pageUrl: `${FIXTURES}${options.path ?? '/basic.html'}`,
     anchor: {
       selector: options.selector ?? GARDEN,
@@ -88,7 +88,6 @@ async function seedThread(
     theme: 'light',
     userAgent: 'e2e',
     body: options.body ?? 'Too tight',
-    authorName: who.name ?? 'Someone',
   })
   expect(res.status()).toBe(201)
   return (await res.json()) as {
@@ -106,9 +105,8 @@ async function seedReply(
   threadId: string,
   body: string,
 ) {
-  const res = await apiClient(request, project, who.device).post(`/threads/${threadId}/comments`, {
+  const res = await apiClient(request, project, who).post(`/threads/${threadId}/comments`, {
     body,
-    authorName: who.name ?? 'Someone',
   })
   expect(res.status()).toBe(201)
 }
@@ -170,13 +168,12 @@ test('reply, edit, delete, resolve and reopen', async ({ browser, page }) => {
   const project = await newProject(page.request)
   const ann = person('Ann')
   const thread = await seedThread(page.request, project, ann, { body: 'Too tight' })
-  const ben = await contextFor(browser, project, person(null))
+  const ben = await contextFor(browser, project, person('Ben'))
   try {
     const b = ben.page
     await pinBy(b, 'Ann').click()
     await expect(card(b)).toBeVisible()
     await expect(comments(b)).toHaveCount(1)
-    await nameField(b).fill('Ben')
     expect((await sendReply(b, 'Agree')).status()).toBe(201)
     await expect(comments(b)).toHaveCount(2)
     await expect(comments(b).nth(1)).toContainText('Agree')
@@ -282,11 +279,10 @@ test('a failed reaction rolls back, and focus shows who reacted', async ({ page 
   const thread = await seedThread(page.request, project, ann)
   const commentId = thread.comments[0].id
   for (const who of [ann, ben]) {
-    const res = await apiClient(page.request, project, who.device).put(
+    const res = await apiClient(page.request, project, who).put(
       `/comments/${commentId}/reactions`,
       {
         emoji: '🎉',
-        authorName: who.name,
       },
     )
     expect(res.status()).toBe(200)
@@ -546,47 +542,6 @@ test('many comments scroll inside the card, opening at the newest', async ({ pag
   await expect(comments(page).first()).not.toBeInViewport()
 })
 
-test('a reply with no saved name asks for the name once', async ({ page }) => {
-  const project = await newProject(page.request)
-  await seedThread(page.request, project, person('Ann'))
-  await openAs(page, project, person(null))
-  await pinBy(page, 'Ann').click()
-  await expect(nameField(page)).toBeVisible()
-  await nameField(page).fill('Ben')
-  expect((await sendReply(page, 'First reply')).status()).toBe(201)
-  await expect(nameField(page)).toHaveCount(0)
-  expect(await page.evaluate(() => localStorage.getItem('tack:name'))).toBe('Ben')
-  expect((await sendReply(page, 'Second reply')).status()).toBe(201)
-  await expect(comments(page)).toHaveCount(3)
-  await expect(comments(page).nth(2)).toContainText('Ben')
-  await page.reload()
-  await pinBy(page, 'Ann').click()
-  await expect(comments(page)).toHaveCount(3)
-  await expect(nameField(page)).toHaveCount(0)
-})
-
-test('resolving as a second person with no saved name asks for the name', async ({ page }) => {
-  const project = await newProject(page.request)
-  const thread = await seedThread(page.request, project, person('Ann'))
-  await openAs(page, project, person(null))
-  const resolves: string[] = []
-  page.on('request', (r) => {
-    if (r.url().endsWith('/resolve')) resolves.push(r.url())
-  })
-  await pinBy(page, 'Ann').click()
-  await card(page).getByRole('button', { name: 'Resolve' }).click()
-  await expect(nameField(page)).toBeFocused()
-  await expect(card(page).getByText('Add your name to continue.')).toBeVisible()
-  expect(resolves).toEqual([])
-  await nameField(page).fill('Ben')
-  await nameField(page).press('Enter')
-  await expect(card(page)).toHaveCount(0)
-  await expect(pinBy(page, 'Ann')).toHaveCount(0)
-  const after = await getThread(page.request, project, thread.id)
-  expect(after.body?.status).toBe('resolved')
-  expect(after.body?.resolvedBy?.name).toBe('Ben')
-})
-
 test('a reply to a thread deleted elsewhere closes the card and removes the pin', async ({
   page,
 }) => {
@@ -596,7 +551,7 @@ test('a reply to a thread deleted elsewhere closes the card and removes the pin'
   await openAs(page, project, person('Ben'))
   await pinBy(page, 'Ann').click()
   await expect(comments(page)).toHaveCount(1)
-  const gone = await apiClient(page.request, project, ann.device).delete(`/threads/${thread.id}`)
+  const gone = await apiClient(page.request, project, ann).delete(`/threads/${thread.id}`)
   expect(gone.status()).toBe(204)
   await replyField(page).fill('Anyone there?')
   await sendButton(page).click()
@@ -612,10 +567,7 @@ test('resolving a thread someone else just resolved shows Reopen', async ({ page
   await openAs(page, project, person('Ben'))
   await pinBy(page, 'Ann').click()
   await expect(comments(page)).toHaveCount(1)
-  const res = await apiClient(page.request, project, ann.device).post(
-    `/threads/${thread.id}/resolve`,
-    {},
-  )
+  const res = await apiClient(page.request, project, ann).post(`/threads/${thread.id}/resolve`, {})
   expect(res.status()).toBe(200)
   await card(page).getByRole('button', { name: 'Resolve' }).click()
   await expect(card(page).getByRole('button', { name: 'Reopen' })).toBeVisible()
@@ -735,43 +687,6 @@ test('text typed while a reply is sending stays in the field', async ({ page }) 
   await expect(comments(page)).toHaveCount(2)
   await expect(comments(page).nth(1).locator('.comment-body')).toHaveText('First thought')
   await expect(replyField(page)).toHaveValue('Second thought')
-})
-
-test('Continue after the name prompt sends the current text', async ({ page }) => {
-  const project = await newProject(page.request)
-  await seedThread(page.request, project, person('Ann'))
-  await openAs(page, project, person(null))
-  await pinBy(page, 'Ann').click()
-  await replyField(page).fill('Old text')
-  await sendButton(page).click()
-  await expect(card(page).getByText('Add your name to continue.')).toBeVisible()
-  await replyField(page).fill('New text')
-  await nameField(page).fill('Ben')
-  const response = page.waitForResponse(
-    (r) => r.url().endsWith('/comments') && r.request().method() === 'POST',
-  )
-  await card(page).getByRole('button', { name: 'Continue' }).click()
-  expect((await response).request().postDataJSON()).toMatchObject({ body: 'New text' })
-  await expect(comments(page).nth(1).locator('.comment-body')).toHaveText('New text')
-  await expect(replyField(page)).toHaveValue('')
-})
-
-test('a first reaction with no saved name asks for the name, then reacts', async ({ page }) => {
-  const project = await newProject(page.request)
-  await seedThread(page.request, project, person('Ann'))
-  await openAs(page, project, person(null))
-  await pinBy(page, 'Ann').click()
-  await comments(page).first().hover()
-  await card(page).getByRole('button', { name: 'Add reaction' }).click()
-  await card(page).getByRole('button', { name: '🔥', exact: true }).click()
-  await expect(nameField(page)).toBeFocused()
-  await expect(card(page).getByRole('button', { name: /^🔥/ })).toHaveCount(0)
-  await nameField(page).fill('Ben')
-  const put = page.waitForResponse((r) => r.url().endsWith('/reactions'))
-  await nameField(page).press('Enter')
-  expect((await put).request().postDataJSON()).toMatchObject({ emoji: '🔥', authorName: 'Ben' })
-  await expect(card(page).getByRole('button', { name: '🔥 1, you reacted' })).toBeVisible()
-  await expect(nameField(page)).toHaveCount(0)
 })
 
 test('Escape in the reaction picker returns focus to Add reaction', async ({ page }) => {
@@ -1145,9 +1060,7 @@ test('edit, delete, the More list and Send keep keyboard focus inside the card',
   await expect.poll(() => focusedName(page)).toBe('Reply')
 })
 
-test('Continue after the name prompt and Back in a cluster keep focus inside the card', async ({
-  page,
-}) => {
+test('Sending and Back in a cluster keep focus inside the card', async ({ page }) => {
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ann'), {
     path: '/pins.html',
@@ -1157,17 +1070,12 @@ test('Continue after the name prompt and Back in a cluster keep focus inside the
     path: '/pins.html',
     selector: '#near-b',
   })
-  await openAs(page, project, person(null), 'pins.html')
+  await openAs(page, project, person('Ben'), 'pins.html')
   await tack(page).getByRole('button', { name: '2 comments' }).click()
   await card(page).locator('.thread-row').first().click()
   await expect(comments(page)).toHaveCount(1)
   await tabTo(page, 'Reply')
   await page.keyboard.type('Hello')
-  await page.keyboard.press('Enter')
-  await expect(nameField(page)).toBeFocused()
-  await page.keyboard.type('Ben')
-  await page.keyboard.press('Tab')
-  expect(await focusedName(page)).toBe('Continue')
   await page.keyboard.press('Enter')
   await expect(comments(page)).toHaveCount(2)
   expect(await focusInCard(page)).toBe(true)

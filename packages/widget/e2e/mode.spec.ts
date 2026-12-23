@@ -393,7 +393,6 @@ const threadInput = {
   theme: 'light',
   userAgent: 'e2e',
   body: 'Only on this project',
-  authorName: 'E2E',
 }
 
 test('each test project sees only its own threads', async ({ request }) => {
