@@ -906,3 +906,21 @@ test('a row scrolls to its pin on an element taller than its scroll area', async
   await expect(card(page)).toBeVisible()
   await expect.poll(() => inPane(page, 'Ben')).toBe(true)
 })
+
+test('an open list notices an element that renders late', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), { selector: BOOKS })
+  await openAs(page, project, person('Ann'), 'basic.html', '&tack-remove=card-books')
+  await openList(page)
+  await expect(list(page).getByRole('heading', { name: 'Not on screen' })).toBeVisible()
+  await page.waitForTimeout(2500)
+  await page.evaluate(() => {
+    const card = document.createElement('li')
+    card.dataset.testid = 'card-books'
+    card.textContent = 'Book swap'
+    document.querySelector('.cards')?.append(card)
+  })
+  await expect(pins(page)).toHaveCount(1)
+  await expect(list(page).getByRole('heading', { name: 'Not on screen' })).toHaveCount(0)
+  await expect(rowBy(page, 'Ben')).toBeVisible()
+})
