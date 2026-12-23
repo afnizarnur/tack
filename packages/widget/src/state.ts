@@ -2,9 +2,12 @@ import { batch, signal } from '@preact/signals'
 import type {
   Anchor,
   Comment,
+  CommentPreview,
   ElementRecord,
+  MoveThreadInput,
   NewThreadInput,
   ReactionEmoji,
+  Spot,
   ThreadDetail,
   ThreadSummary,
 } from '@tack/shared'
@@ -22,6 +25,8 @@ import {
 } from './drafts'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
+import { spotAt } from './spot'
+import { stateKey } from './state-key'
 import { markSeen, pruneSeen, seen as readSeen, setName } from './storage'
 import { mergeThreads, pathOf, report, safe } from './sync'
 import { mergeReaction, toggleReaction } from './thread'
@@ -66,6 +71,8 @@ export type ThreadApi = Pick<
   | 'reopen'
   | 'react'
   | 'rename'
+  | 'move'
+  | 'refreshSpot'
 >
 
 const SAVE_ERROR = "Couldn't save. Try again."
@@ -127,8 +134,24 @@ export function pageUrlFor(href: string): string {
   }
 }
 
-function toSummary({ comments: _c, events: _e, element, ...thread }: ThreadDetail): ThreadSummary {
-  return { ...thread, element: { text: element.text, values: element.values } }
+function previewOf(comment: Comment | undefined): CommentPreview | null {
+  return comment
+    ? { author: comment.author, body: comment.body, createdAt: comment.createdAt }
+    : null
+}
+
+export function toSummary({
+  comments,
+  events: _events,
+  element,
+  ...thread
+}: ThreadDetail): ThreadSummary {
+  return {
+    ...thread,
+    element: { text: element.text, values: element.values },
+    firstComment: previewOf(comments[0]),
+    latestComment: previewOf(comments[comments.length - 1]),
+  }
 }
 
 function withPersonName<T>(value: T, id: string, name: string): T {
@@ -211,9 +234,16 @@ export function createState() {
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
   const path = signal(currentPath())
+  const currentState = signal(stateKey(location.href))
   const error = signal<string | null>(null)
   const noticeText = signal<string | null>(null)
   const cardFocus = signal(0)
+  const placing = signal<string | null>(null)
+  const linked = signal<string | null>(null)
+  const pinsHidden = signal(false)
+  const moves = new Map<string, number>()
+  const placedAt = new Map<string, number>()
+  const dragCancel: { current: (() => boolean) | null } = { current: null }
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
   let api: ThreadApi | null = null
@@ -268,6 +298,23 @@ export function createState() {
     if (openCluster.value?.includes(id)) {
       const left = openCluster.value.filter((other) => other !== id)
       openCluster.value = left.length > 0 ? left : null
+    }
+  }
+
+  async function fetchThread(client: ThreadApi, id: string): Promise<ThreadDetail> {
+    const started = ++clock
+    const thread = await client.getThread(id)
+    const local = threads.value.find((t) => t.id === id)
+    if (!local || (placedAt.get(id) ?? 0) <= started) return thread
+    const { anchor, pageUrl, pagePath, viewport, size, element } = local
+    return {
+      ...thread,
+      anchor,
+      pageUrl,
+      pagePath,
+      viewport,
+      size,
+      element: { ...thread.element, ...element },
     }
   }
 
@@ -378,7 +425,7 @@ export function createState() {
   async function load(id: string, gen: number) {
     if (!api) return
     try {
-      const thread = await api.getThread(id)
+      const thread = await fetchThread(api, id)
       if (stopped) return
       if (gen !== generation) {
         upsertSummary(thread)
@@ -433,8 +480,7 @@ export function createState() {
     if (!api || fetching.has(id)) return
     fetching.add(id)
     listFailed.value = listFailed.value.filter((other) => other !== id)
-    api
-      .getThread(id)
+    fetchThread(api, id)
       .then(
         (thread) => {
           if (stopped) return
@@ -469,7 +515,7 @@ export function createState() {
       return
     }
     try {
-      const thread = await api.getThread(id)
+      const thread = await fetchThread(api, id)
       if (stopped) return
       if (gen === generation) show(thread)
       else upsertSummary(thread)
@@ -500,7 +546,9 @@ export function createState() {
       apply(result, id, gen === generation && openThreadId.value === id)
       return true
     } catch (e) {
-      if (!stopped && gen === generation) await recover(e, id, gen).catch(report)
+      if (stopped) return false
+      if (gen === generation) await recover(e, id, gen).catch(report)
+      else if (!isRace(e)) notice(isMissing(e) ? DELETED_NOTICE : saveErrorText(e))
       return false
     } finally {
       end(id)
@@ -511,6 +559,74 @@ export function createState() {
   function updateDetail(id: string, change: (thread: ThreadDetail) => ThreadDetail) {
     const current = openDetail.value
     if (current?.id === id) openDetail.value = change(current)
+  }
+
+  async function movePin(id: string, el: Element | null, x: number, y: number): Promise<boolean> {
+    const before = threads.value.find((t) => t.id === id)
+    if (!before || !api || stopped) return false
+    const target = el && anchorTarget(el)
+    const anchor = target
+      ? buildAnchor(target, x, y)
+      : { selector: '', text: '', offsetX: 0, offsetY: 0, spot: spotAt(x, y) }
+    const input: MoveThreadInput = {
+      anchor: { ...anchor, spot: anchor.spot ?? spotAt(x, y) },
+      element: target ? buildRecord(target) : { text: '', values: {}, markup: '' },
+      pageUrl: pageUrlFor(location.href),
+      viewport: { width: innerWidth, height: innerHeight },
+    }
+    const turn = (moves.get(id) ?? 0) + 1
+    moves.set(id, turn)
+    placedAt.set(id, Number.POSITIVE_INFINITY)
+    const { text, values } = input.element
+    patchSummary(id, () => ({
+      anchor: input.anchor,
+      element: { text, values },
+      pageUrl: input.pageUrl,
+      pagePath: pathOf(input.pageUrl),
+    }))
+    begin(id)
+    try {
+      const saved = await api.move(id, input)
+      if (stopped || moves.get(id) !== turn) return true
+      const { anchor: placed, element, pageUrl, pagePath, viewport, size } = saved
+      const place = { anchor: placed, pageUrl, pagePath, viewport, size }
+      patchSummary(id, () => ({
+        ...place,
+        element: { text: element.text, values: element.values },
+      }))
+      updateDetail(id, (thread) => ({ ...thread, ...place, element }))
+      return true
+    } catch (e) {
+      if (stopped || moves.get(id) !== turn) return false
+      if (isMissing(e)) {
+        removeThread(id)
+        if (openThreadId.value === id) reset(null)
+        notice(DELETED_NOTICE)
+        return false
+      }
+      const { anchor: old, element, pageUrl, pagePath } = before
+      patchSummary(id, () => ({ anchor: old, element, pageUrl, pagePath }))
+      notice(saveErrorText(e))
+      return false
+    } finally {
+      end(id)
+      if (moves.get(id) === turn) placedAt.set(id, clock)
+    }
+  }
+
+  async function showMissed(id: string, sentId: string) {
+    const known = openDetail.value?.id === id ? openDetail.value.comments.length : 0
+    const gen = generation
+    const client = api
+    if (!client) return
+    try {
+      const thread = await fetchThread(client, id)
+      if (stopped || gen !== generation) return
+      const complete = thread.comments.some((c) => c.id === sentId)
+      if (complete && thread.comments.length > known) show(thread)
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
+    }
   }
 
   function setReactions(
@@ -545,6 +661,7 @@ export function createState() {
     saveError,
     focusRequest,
     path,
+    stateKey: currentState,
     booted: signal(false),
     reviewCode: signal(''),
     error,
@@ -573,8 +690,49 @@ export function createState() {
       projectKey = key
       seenMap.value = key ? readSeen(key) : {}
     },
+    linked,
+    goTo(id: string) {
+      reset(null)
+      linked.value = id
+    },
+    async openLink(id: string): Promise<void> {
+      if (!api) return
+      if (!threads.value.some((t) => t.id === id)) {
+        try {
+          const thread = await fetchThread(api, id)
+          if (stopped) return
+          upsertSummary(thread)
+        } catch (e) {
+          if (!stopped) notice(isMissing(e) ? DELETED_NOTICE : LOAD_ERROR)
+          return
+        }
+      }
+      linked.value = id
+    },
+    placing,
+    dragCancel,
+    movePin,
+    pinsHidden,
+    togglePins() {
+      dragCancel.current?.()
+      pinsHidden.value = !pinsHidden.value || mode.value === 'comment'
+      if (mode.value === 'comment') {
+        mode.value = 'idle'
+        placing.value = null
+      }
+      if (pinsHidden.value && !docked.value) reset(null)
+    },
+    startPlacing(id: string) {
+      pinsHidden.value = false
+      reset(null)
+      closeList(false)
+      placing.value = id
+      mode.value = 'comment'
+    },
     toggleMode() {
+      placing.value = null
       if (saving.value && mode.value !== 'comment') return
+      pinsHidden.value = false
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
       if (mode.value === 'comment') {
         reset(null)
@@ -582,6 +740,7 @@ export function createState() {
       }
     },
     leaveMode() {
+      placing.value = null
       mode.value = 'idle'
     },
     toggleList() {
@@ -597,6 +756,7 @@ export function createState() {
     },
     openFromList(id: string, where: 'page' | Exclude<Docked, null>) {
       if (mode.value === 'comment') return
+      pinsHidden.value = false
       openCluster.value = null
       open(id, undefined, where === 'page' ? null : where)
     },
@@ -619,6 +779,15 @@ export function createState() {
       if (!listOpen.value) return false
       closeList(true)
       return true
+    },
+    pageClicked() {
+      if (mode.value === 'comment') return
+      const { body, name: typedName } = composerText.value
+      if (draft.value && !saving.value && body.trim() === '' && typedName.trim() === '') {
+        draft.value = null
+        saveError.value = null
+      }
+      if (!docked.value && (openThreadId.value || openCluster.value)) reset(null)
     },
     pruneSeen() {
       keepSeen(new Set(threads.value.map((t) => t.id)))
@@ -676,7 +845,7 @@ export function createState() {
       const draftBefore = hasDraft(drafts.value[openId])
       let thread: ThreadDetail
       try {
-        thread = await client.getThread(openId)
+        thread = await fetchThread(client, openId)
       } catch (e) {
         if (stopped) return
         if (!isMissing(e)) throw e
@@ -691,6 +860,7 @@ export function createState() {
     },
     routeChanged() {
       path.value = currentPath()
+      currentState.value = stateKey(location.href)
       if (openThreadId.value || openCluster.value) closeInBackground()
     },
     stop() {
@@ -704,8 +874,17 @@ export function createState() {
     isStale(id: string): boolean {
       return staleIds.has(id)
     },
-    pick(el: Element, x: number, y: number) {
-      if (saving.value) return
+    pick(el: Element | null, x: number, y: number) {
+      const moving = placing.value
+      if (moving) {
+        placing.value = null
+        mode.value = 'idle'
+        movePin(moving, el, x, y).catch(report)
+        openCluster.value = null
+        open(moving)
+        return
+      }
+      if (saving.value || !el) return
       mode.value = 'idle'
       const target = anchorTarget(el)
       saveError.value = null
@@ -769,6 +948,7 @@ export function createState() {
           patchSummary(id, (t) => ({
             commentCount: t.commentCount + 1,
             lastActivityAt: comment.createdAt,
+            latestComment: previewOf(comment),
           }))
           seen(id, comment.createdAt)
           if (!current) return
@@ -787,6 +967,7 @@ export function createState() {
               },
             ],
           }))
+          showMissed(id, comment.id).catch(report)
         },
       )
     },
@@ -822,7 +1003,7 @@ export function createState() {
         async (client, id) => {
           await client.deleteComment(commentId)
           if (stopped) return null
-          return client.getThread(id).catch((e) => (isMissing(e) ? 'gone' : null))
+          return fetchThread(client, id).catch((e) => (isMissing(e) ? 'gone' : null))
         },
         (thread, id, current) => {
           if (thread === 'gone') {
@@ -926,6 +1107,19 @@ export function createState() {
         reacting.delete(key)
         end(id)
       }
+    },
+    async refreshSpot(id: string, spot: Spot): Promise<void> {
+      const anchor = threads.value.find((t) => t.id === id)?.anchor
+      if (!api || !anchor || stopped) return
+      const { selector, offsetX, offsetY } = anchor
+      try {
+        await api.refreshSpot(id, { spot, was: { selector, offsetX, offsetY } })
+      } catch (e) {
+        if (!(e instanceof ApiError)) report(e)
+        return
+      }
+      if (stopped) return
+      patchSummary(id, (t) => (t.anchor === anchor ? { anchor: { ...anchor, spot } } : {}))
     },
     async rename(newName: string): Promise<string | null> {
       if (!api || !validName(newName)) return SAVE_ERROR

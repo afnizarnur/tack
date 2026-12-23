@@ -4,7 +4,10 @@ import { resolveAnchor } from '../anchor/resolve'
 import { isSheet } from '../layout'
 import { Avatar } from '../people'
 import type { State } from '../state'
+import { stateKey } from '../state-key'
 import { type Cluster, createAnchorCache } from '../track'
+import { isUnread } from '../unread'
+import type { PinDrag } from './drag'
 import { PIN_SIZE } from './metrics'
 
 export type Layout = { tick: number; structure: number }
@@ -12,10 +15,11 @@ export type Layout = { tick: number; structure: number }
 export function threadsHere(
   threads: ThreadSummary[],
   path: string,
+  key: string,
   status: ThreadSummary['status'] = 'open',
 ): ThreadSummary[] {
   return threads
-    .filter((t) => t.status === status && t.pagePath === path)
+    .filter((t) => t.status === status && t.pagePath === path && stateKey(t.pageUrl) === key)
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
@@ -44,6 +48,17 @@ function ResolvedBadge() {
   )
 }
 
+function pinLabel(first: ThreadSummary, count: number, unread: number, lost: boolean): string {
+  const single = count === 1
+  return [
+    single ? `Comment by ${first.createdBy.name}` : `${count} comments`,
+    unread > 0 ? (single ? 'unread' : `${unread} unread`) : null,
+    lost ? 'element gone' : null,
+  ]
+    .filter((part) => part !== null)
+    .join(', ')
+}
+
 function isActive(state: State, ids: string[]): boolean {
   const openId = state.openThreadId.value
   const cluster = state.openCluster.value
@@ -54,12 +69,19 @@ export function Pins({
   state,
   threads,
   clusters,
+  lostIds,
+  drag,
 }: {
   state: State
   threads: ThreadSummary[]
   clusters: Cluster[]
+  lostIds: Set<string>
+  drag: PinDrag
 }) {
   const byId = new Map(threads.map((t) => [t.id, t]))
+  const seen = state.seenMap.value
+  const myId = state.me.value?.id ?? null
+  const openId = state.openThreadId.value
   const passive = state.mode.value === 'comment'
   return (
     <div class={passive ? 'pins passive' : 'pins'}>
@@ -68,18 +90,22 @@ export function Pins({
         if (!first) return null
         const single = cluster.ids.length === 1
         const active = isActive(state, cluster.ids)
+        const lost = lostIds.has(cluster.ids[0])
         const resolved = first.status === 'resolved'
+        const unread = cluster.ids.filter((id) => {
+          const thread = byId.get(id)
+          return !!thread && isUnread(thread, seen, myId, openId)
+        }).length
         return (
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
             data-ids={cluster.ids.join(' ')}
             aria-expanded={active}
-            aria-label={
-              single ? `Comment by ${first.createdBy.name}` : `${cluster.ids.length} comments`
-            }
+            aria-label={pinLabel(first, cluster.ids.length, unread, lost)}
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
+            {...(single ? drag.bind(first.id, cluster) : {})}
             onClick={() => {
               if (resolved && state.listOpen.value && isSheet(innerWidth)) {
                 if (single) state.openFromList(first.id, 'sheet')
@@ -89,13 +115,15 @@ export function Pins({
               state.pinClick(cluster.ids)
             }}
           >
-            {single ? (
-              <Avatar person={first.createdBy} size={28} muted={resolved} />
-            ) : (
-              <span class="avatar count" data-size="28" aria-hidden="true">
-                {cluster.ids.length}
-              </span>
-            )}
+            <span class="bubble">
+              {single ? (
+                <Avatar person={first.createdBy} size={28} muted={resolved} />
+              ) : (
+                <span class="avatar count" data-size="28" aria-hidden="true">
+                  {cluster.ids.length}
+                </span>
+              )}
+            </span>
             {resolved && <ResolvedBadge />}
           </button>
         )

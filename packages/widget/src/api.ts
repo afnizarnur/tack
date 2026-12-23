@@ -1,8 +1,10 @@
 import type {
   Comment,
+  MoveThreadInput,
   NewThreadInput,
   Person,
   ReactionEmoji,
+  RefreshSpotInput,
   ThreadDetail,
   ThreadSummary,
 } from '@tack/shared'
@@ -88,6 +90,10 @@ export function createApi(config: Config, reviewCode: string, deviceId: string) 
       ).threads,
     getThread: (threadId: string) => request<ThreadDetail>('GET', `/threads/${id(threadId)}`),
     createThread: (input: NewThreadInput) => request<ThreadDetail>('POST', '/threads', input),
+    move: (threadId: string, input: MoveThreadInput) =>
+      request<ThreadDetail>('PATCH', `/threads/${id(threadId)}/position`, input),
+    refreshSpot: (threadId: string, input: RefreshSpotInput) =>
+      request<void>('PATCH', `/threads/${id(threadId)}/position`, input),
     reply: (threadId: string, body: string, authorName: string) =>
       request<Comment>('POST', `/threads/${id(threadId)}/comments`, { body, authorName }),
     editComment: (commentId: string, body: string) =>

@@ -1,38 +1,29 @@
-import type { ReactionSummary, ThreadEvent } from '@tack/shared'
+import type { ReactionSummary, ThreadSummary } from '@tack/shared'
 import { describe, expect, it } from 'vitest'
 import {
   bodyParts,
   excerpt,
-  historySentence,
   linkEnd,
   MAX_LINK,
   mergeReaction,
   reactionNames,
+  resolvedLine,
   toggleReaction,
 } from '../src/thread'
 
 const person = (name: string, isAgent = false) => ({ id: `id-${name}`, name, isAgent })
-const event = (type: ThreadEvent['type'], name: string, isAgent = false): ThreadEvent => ({
-  id: `e-${type}`,
-  type,
-  actor: person(name, isAgent),
-  createdAt: 1,
-})
+describe('resolvedLine', () => {
+  const now = 10_000_000_000
+  const thread = (status: 'open' | 'resolved') =>
+    ({
+      status,
+      resolvedBy: status === 'resolved' ? person('Nico') : null,
+      resolvedAt: status === 'resolved' ? now - 2 * 3_600_000 : null,
+    }) as ThreadSummary
 
-describe('historySentence', () => {
-  it('writes each event type as a plain sentence', () => {
-    expect(historySentence(event('created', 'Rodrigo'))).toBe('Rodrigo commented')
-    expect(historySentence(event('replied', 'Nico'))).toBe('Nico replied')
-    expect(historySentence(event('edited', 'Nico'))).toBe('Nico edited a comment')
-    expect(historySentence(event('deleted', 'Nico'))).toBe('Nico deleted a comment')
-    expect(historySentence(event('resolved', 'Nico'))).toBe('Nico resolved')
-    expect(historySentence(event('reopened', 'Rodrigo'))).toBe('Rodrigo reopened')
-  })
-
-  it("keeps an agent's name as the API sends it", () => {
-    expect(historySentence(event('replied', 'Claude, for Rodrigo', true))).toBe(
-      'Claude, for Rodrigo replied',
-    )
+  it('says who resolved a thread and when, and nothing for an open one', () => {
+    expect(resolvedLine(thread('resolved'), now)).toBe('Resolved by Nico, 2h ago')
+    expect(resolvedLine(thread('open'), now)).toBeNull()
   })
 })
 

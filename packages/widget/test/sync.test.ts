@@ -1,7 +1,14 @@
 import type { Comment, ThreadDetail, ThreadSummary } from '@tack/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, DELETED_NOTICE, NOTICE_MS, summaryKey, type ThreadApi } from '../src/state'
+import {
+  createState,
+  DELETED_NOTICE,
+  NOTICE_MS,
+  summaryKey,
+  type ThreadApi,
+  toSummary,
+} from '../src/state'
 import { markSeen, seen, name as storedName } from '../src/storage'
 import {
   checkRoute,
@@ -435,6 +442,8 @@ function summary(id: string, overrides: Partial<ThreadSummary> = {}): ThreadSumm
     resolvedChanges: null,
     commentCount: 1,
     lastActivityAt: 10,
+    firstComment: { author: ann, body: 'First', createdAt: 10 },
+    latestComment: { author: ann, body: 'First', createdAt: 10 },
     ...overrides,
   }
 }
@@ -488,7 +497,7 @@ function comment(overrides: Partial<Comment> = {}): Comment {
 }
 
 function detail(id: string, overrides: Partial<ThreadDetail> = {}): ThreadDetail {
-  const { element: _e, ...rest } = summary(id)
+  const { element: _e, firstComment: _f, latestComment: _l, ...rest } = summary(id)
   return {
     ...rest,
     element: { text: '', values: {}, markup: '' },
@@ -496,11 +505,6 @@ function detail(id: string, overrides: Partial<ThreadDetail> = {}): ThreadDetail
     events: [{ id: `e-${id}`, type: 'created', actor: ann, createdAt: 10 }],
     ...overrides,
   }
-}
-
-function toSummary(thread: ThreadDetail): ThreadSummary {
-  const { comments: _c, events: _e, element, ...rest } = thread
-  return { ...rest, element: { text: element.text, values: element.values } }
 }
 
 function serverWith(initial: ThreadDetail[]) {
@@ -653,6 +657,8 @@ describe('state.refresh', () => {
       resolvedChanges: null,
       commentCount: 1,
       lastActivityAt: 10,
+      firstComment: { author: ann, body: 'First', createdAt: 10 },
+      latestComment: { author: ann, body: 'First', createdAt: 10 },
     }
     expect(Object.keys(row).indexOf('element')).toBe(4)
     expect(JSON.stringify(row)).not.toBe(JSON.stringify(rebuilt))
@@ -671,16 +677,8 @@ describe('state.refresh', () => {
     const details = state.listDetails.value
     expect(Object.keys(details).sort()).toEqual(['t1', 't2'])
     const rows = [...server.values()].map((t) => {
-      const { comments: _c, events: _e, element, ...rest } = t
-      const { id, pagePath, pageUrl, anchor, ...tail } = rest
-      return {
-        id,
-        pagePath,
-        pageUrl,
-        anchor,
-        element: { text: element.text, values: element.values },
-        ...tail,
-      }
+      const { id, pagePath, pageUrl, anchor, element, ...tail } = toSummary(t)
+      return { id, pagePath, pageUrl, anchor, element, ...tail }
     })
     setList(async () => rows)
     api.getThread.mockClear()
@@ -994,9 +992,10 @@ describe('state.routeChanged', () => {
     state.setReply('t1', 'kept')
     const draft = { pageUrl: 'http://localhost:3000/' } as never
     state.draft.value = draft
-    history.pushState({}, '', '/elsewhere')
+    history.pushState({}, '', '/elsewhere?tab=2')
     state.routeChanged()
     expect(state.path.value).toBe('/elsewhere')
+    expect(state.stateKey.value).toBe('tab=2')
     expect(state.openThreadId.value).toBeNull()
     expect(state.docked.value).toBeNull()
     expect(state.listOpen.value).toBe(true)
@@ -1020,7 +1019,7 @@ describe('watchRoute', () => {
     vi.useFakeTimers()
   })
 
-  it('fires once per path change and not for a query or hash change', async () => {
+  it('fires once per path or state change and not for a hash or tracking change', async () => {
     const seenHrefs: string[] = []
     const stop = watchRoute((href) => seenHrefs.push(new URL(href).pathname))
     const nativePush = History.prototype.pushState
@@ -1028,12 +1027,16 @@ describe('watchRoute', () => {
     await vi.advanceTimersByTimeAsync(500)
     await vi.advanceTimersByTimeAsync(2_000)
     expect(seenHrefs).toEqual(['/next'])
-    history.pushState({}, '', '/next?tab=2')
-    await withHashChange(() => history.pushState({}, '', '/next?tab=2#section'))
+    history.pushState({}, '', '/next?utm_source=x')
+    await withHashChange(() => history.pushState({}, '', '/next?utm_source=x#section'))
     await vi.advanceTimersByTimeAsync(1_000)
     window.dispatchEvent(new Event('popstate'))
     expect(seenHrefs).toEqual(['/next'])
-    await withHashChange(() => history.replaceState({}, '', '/again'))
+    await withHashChange(() => history.pushState({}, '', '/next?tab=2'))
+    expect(seenHrefs).toEqual(['/next', '/next'])
+    seenHrefs.pop()
+    history.replaceState({}, '', '/again')
+    await vi.advanceTimersByTimeAsync(500)
     expect(seenHrefs).toEqual(['/next', '/again'])
     checkRoute()
     expect(seenHrefs).toEqual(['/next', '/again'])

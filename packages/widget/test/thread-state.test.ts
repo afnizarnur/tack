@@ -1,7 +1,7 @@
-import type { Comment, ThreadDetail } from '@tack/shared'
+import type { Comment, MoveThreadInput, ThreadDetail } from '@tack/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, type ThreadApi } from '../src/state'
+import { createState, type ThreadApi, toSummary } from '../src/state'
 import { seen, name as storedName } from '../src/storage'
 
 afterEach(() => {
@@ -53,11 +53,6 @@ function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
   }
 }
 
-function summary(thread: ThreadDetail) {
-  const { comments: _c, events: _e, element, ...rest } = thread
-  return { ...rest, element: { text: element.text, values: element.values } }
-}
-
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
   let reject: (error: unknown) => void = () => {}
@@ -87,12 +82,14 @@ function setup(overrides: Partial<Record<keyof ThreadApi, ReturnType<typeof vi.f
     ),
     reopen: vi.fn(),
     react: vi.fn(),
+    refreshSpot: vi.fn(),
+    move: vi.fn(),
     createThread: vi.fn(),
     ...overrides,
   }
   const state = createState()
   state.attach(api as unknown as ThreadApi, null, 'pk_test')
-  state.threads.value = [summary(threads.t1), summary(threads.t2)]
+  state.threads.value = [toSummary(threads.t1), toSummary(threads.t2)]
   return { state, api, threads }
 }
 
@@ -207,6 +204,7 @@ describe('actions', () => {
     expect(state.openDetail.value?.comments.map((c) => c.body)).toEqual(['First', 'Agree'])
     expect(state.openDetail.value?.events.map((e) => e.type)).toEqual(['created', 'replied'])
     expect(state.threads.value[0]).toMatchObject({ commentCount: 2, lastActivityAt: 50 })
+    expect(state.threads.value[0].latestComment).toMatchObject({ author: ben, createdAt: 50 })
     expect(storedName()).toBe('Ben')
     expect(state.name.value).toBe('Ben')
     expect(state.me.value).toEqual({ id: 'b1', name: 'Ben' })
@@ -524,5 +522,193 @@ describe('cluster list failures', () => {
     expect(state.listFailed.value).toEqual([])
     await flush()
     expect(Object.keys(state.listDetails.value).sort()).toEqual(['t1', 't2'])
+  })
+})
+
+describe('refreshing a saved spot', () => {
+  it('saves where the pin is now and remembers it', async () => {
+    const refreshSpot = vi.fn(async () => undefined)
+    const { state } = setup({ refreshSpot })
+    await state.refreshSpot('t1', { x: 0.1, y: 80 })
+    expect(refreshSpot).toHaveBeenCalledWith('t1', {
+      spot: { x: 0.1, y: 80 },
+      was: { selector: 'h1', offsetX: 50, offsetY: 50 },
+    })
+    expect(state.threads.value[0].anchor.spot).toEqual({ x: 0.1, y: 80 })
+    expect(state.threads.value[0].lastActivityAt).toBe(10)
+  })
+
+  it('says nothing when it fails', async () => {
+    const { state } = setup({
+      refreshSpot: vi.fn(async () => {
+        throw new ApiError(409, 'moved')
+      }),
+    })
+    await state.refreshSpot('t1', { x: 0.1, y: 80 })
+    expect(state.threads.value[0].anchor.spot).toBeUndefined()
+    expect(state.error.value).toBeNull()
+    expect(state.notice.value).toBeNull()
+  })
+})
+
+describe('moving a pin', () => {
+  function target() {
+    document.body.innerHTML = '<p id="new-home">New home</p>'
+    const el = document.getElementById('new-home') as Element
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 40 }) as DOMRect
+    return el
+  }
+
+  it('moves at once, saves the new place and does not count as activity', async () => {
+    const pending = deferred<ThreadDetail>()
+    const move = vi.fn((_id: string, _input: MoveThreadInput) => pending.promise)
+    const { state } = setup({ move })
+    const saving = state.movePin('t1', target(), 25, 10)
+    const [row] = state.threads.value
+    expect(row.anchor).toMatchObject({ selector: '#new-home', offsetX: 25, offsetY: 25 })
+    expect(row.element.text).toBe('New home')
+    expect(row.lastActivityAt).toBe(10)
+    expect(move.mock.calls[0]).toEqual([
+      't1',
+      {
+        anchor: row.anchor,
+        element: expect.objectContaining({ text: 'New home' }),
+        pageUrl: location.href,
+        viewport: { width: innerWidth, height: innerHeight },
+      },
+    ])
+    pending.resolve(detail({ anchor: row.anchor }))
+    expect(await saving).toBe(true)
+    expect(state.threads.value[0].anchor).toEqual(row.anchor)
+  })
+
+  it('goes back and says so when the save fails', async () => {
+    const move = vi.fn(async () => {
+      throw new ApiError(429, 'rate_limited')
+    })
+    const { state } = setup({ move })
+    const before = state.threads.value[0]
+    expect(await state.movePin('t1', target(), 25, 10)).toBe(false)
+    expect(state.threads.value[0]).toEqual(before)
+    expect(state.notice.value).toBe('Too many changes at once. Try again in a minute.')
+  })
+
+  it('is not undone by a list that was fetched before the save finished', async () => {
+    const pending = deferred<ThreadDetail>()
+    const { state, threads } = setup({
+      move: vi.fn(() => pending.promise),
+      listThreads: vi.fn(async () => [toSummary(threads.t1), toSummary(threads.t2)]),
+    })
+    const saving = state.movePin('t1', target(), 25, 10)
+    await state.refresh()
+    expect(state.threads.value.find((t) => t.id === 't1')?.anchor.selector).toBe('#new-home')
+    pending.resolve(detail({ anchor: state.threads.value[0].anchor }))
+    await saving
+  })
+
+  it('keeps the last of two quick moves', async () => {
+    const first = deferred<ThreadDetail>()
+    const second = deferred<ThreadDetail>()
+    const move = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { state } = setup({ move })
+    const el = target()
+    const a = state.movePin('t1', el, 10, 10)
+    const b = state.movePin('t1', el, 90, 10)
+    second.resolve(detail({ anchor: state.threads.value[0].anchor }))
+    await b
+    first.resolve(detail({ anchor: { ...state.threads.value[0].anchor, offsetX: 10 } }))
+    await a
+    expect(state.threads.value[0].anchor.offsetX).toBe(90)
+  })
+
+  it('stores a place on the empty page without an element', async () => {
+    const move = vi.fn(async (_id: string, input: MoveThreadInput) =>
+      detail({ anchor: input.anchor }),
+    )
+    const { state } = setup({ move })
+    await state.movePin('t1', null, 40, 90)
+    expect(state.threads.value[0].anchor).toMatchObject({ selector: '', text: '' })
+    expect(state.threads.value[0].anchor.spot?.y).toBe(90)
+  })
+
+  it('places a thread by picking, then opens it; leaving comment mode forgets it', async () => {
+    const move = vi.fn(async (_id: string, input: MoveThreadInput) =>
+      detail({ anchor: input.anchor }),
+    )
+    const { state } = setup({ move })
+    state.startPlacing('t1')
+    expect(state.mode.value).toBe('comment')
+    state.leaveMode()
+    expect(state.placing.value).toBeNull()
+    state.startPlacing('t1')
+    state.pick(target(), 25, 10)
+    expect(move).toHaveBeenCalledTimes(1)
+    expect(state.draft.value).toBeNull()
+    expect(state.mode.value).toBe('idle')
+    expect(state.placing.value).toBeNull()
+    expect(state.openThreadId.value).toBe('t1')
+  })
+})
+
+describe('what a slow answer may not undo', () => {
+  function target() {
+    document.body.innerHTML = '<p id="new-home">New home</p>'
+    return document.getElementById('new-home') as Element
+  }
+
+  it('keeps a placed pin when the thread loads before the move is saved', async () => {
+    const saving = deferred<ThreadDetail>()
+    const { state } = setup({ move: vi.fn(() => saving.promise) })
+    state.startPlacing('t1')
+    state.pick(target(), 25, 10)
+    await flush()
+    expect(state.openDetail.value?.id).toBe('t1')
+    expect(state.threads.value.find((t) => t.id === 't1')?.anchor.selector).toBe('#new-home')
+    expect(state.openDetail.value?.anchor.selector).toBe('#new-home')
+  })
+
+  it('keeps a placed pin when an older answer arrives after the move is saved', async () => {
+    const loading = deferred<ThreadDetail>()
+    const { state } = setup({
+      getThread: vi.fn(() => loading.promise),
+      move: vi.fn(async (_id: string, input: MoveThreadInput) => detail({ anchor: input.anchor })),
+    })
+    state.startPlacing('t1')
+    state.pick(target(), 25, 10)
+    await flush()
+    loading.resolve(detail())
+    await flush()
+    expect(state.threads.value.find((t) => t.id === 't1')?.anchor.selector).toBe('#new-home')
+  })
+
+  it('shows a reply that arrived just before mine', async () => {
+    const mine = comment({ id: 'c3', author: ben, body: 'Mine', createdAt: 50, mine: true })
+    const { state, threads } = setup({ reply: vi.fn(async () => mine) })
+    state.open('t1')
+    await flush()
+    const theirs = comment({ id: 'c2', author: ann, body: 'Theirs', createdAt: 40 })
+    threads.t1 = detail({
+      commentCount: 3,
+      lastActivityAt: 50,
+      comments: [comment(), theirs, mine],
+    })
+    expect(await state.reply('Mine', 'Ben')).toBe(true)
+    await flush()
+    expect(state.openDetail.value?.comments.map((c) => c.id)).toEqual(['c1', 'c2', 'c3'])
+  })
+
+  it('says so when a reply fails after its thread was closed, and keeps the text', async () => {
+    const sending = deferred<Comment>()
+    const { state } = setup({ reply: vi.fn(() => sending.promise) })
+    state.open('t1')
+    await flush()
+    state.setReply('t1', 'Do not lose me')
+    const sent = state.reply('Do not lose me', 'Ben')
+    state.pageClicked()
+    expect(state.openThreadId.value).toBeNull()
+    sending.reject(new ApiError(500, 'x'))
+    expect(await sent).toBe(false)
+    expect(state.notice.value).toBe("Couldn't save. Try again.")
+    expect(state.drafts.value.t1?.reply).toBe('Do not lose me')
   })
 })

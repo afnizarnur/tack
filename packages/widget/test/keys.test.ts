@@ -32,13 +32,26 @@ describe('shortcutAction', () => {
       { key: 'c', metaKey: true },
       { key: 'c', ctrlKey: true },
       { key: 'c', altKey: true },
-      { key: 'C', shiftKey: true },
+      { key: 'C', shiftKey: true, metaKey: true },
+      { key: 'Escape', shiftKey: true },
       { key: 'c', repeat: true },
       { key: 'c', isComposing: true },
       { key: 'Escape', metaKey: true },
     ]) {
       expect(shortcutAction(press(document.body, init), 'comment', true)).toBeNull()
     }
+  })
+
+  it('hides and shows pins on Shift+C, only where c works', () => {
+    const shiftC = { key: 'C', shiftKey: true }
+    expect(shortcutAction(press(document.body, shiftC), 'idle', true)).toBe('pins')
+    expect(shortcutAction(press(document.body, { key: 'c', shiftKey: true }), 'idle', true)).toBe(
+      'pins',
+    )
+    expect(shortcutAction(press(document.body, shiftC), 'idle', false)).toBeNull()
+    document.body.innerHTML = '<input id="i">'
+    const field = document.getElementById('i') as HTMLElement
+    expect(shortcutAction(press(field, shiftC), 'idle', true)).toBeNull()
   })
 
   it('ignores c when the shortcut is off but still leaves on Escape', () => {

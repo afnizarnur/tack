@@ -1,18 +1,14 @@
-import type { ReactionEmoji, ReactionSummary, ThreadEvent, ThreadSummary } from '@tack/shared'
+import type { ReactionEmoji, ReactionSummary, ThreadSummary } from '@tack/shared'
 import { REACTIONS } from '@tack/shared/reaction-list'
 import { clipCodePoints } from './sanitize'
+import { relativeTime } from './time'
 
-const SENTENCES: Record<ThreadEvent['type'], string> = {
-  created: 'commented',
-  replied: 'replied',
-  edited: 'edited a comment',
-  deleted: 'deleted a comment',
-  resolved: 'resolved',
-  reopened: 'reopened',
-}
-
-export function historySentence(event: ThreadEvent): string {
-  return `${event.actor.name} ${SENTENCES[event.type]}`
+export function resolvedLine(
+  t: Pick<ThreadSummary, 'status' | 'resolvedBy' | 'resolvedAt'>,
+  now: number,
+): string | null {
+  if (t.status !== 'resolved' || !t.resolvedBy || t.resolvedAt === null) return null
+  return `Resolved by ${t.resolvedBy.name}, ${relativeTime(t.resolvedAt, now)}`
 }
 
 function inOrder(list: ReactionSummary[]): ReactionSummary[] {
@@ -121,25 +117,4 @@ export function excerpt(body: string, max = 80): string {
   const line = body.replace(/\s+/g, ' ').trim()
   const cut = clipCodePoints(line, max)
   return cut === line ? line : `${cut}…`
-}
-
-const QUOTE_MAX = 120
-
-export function elementTag(selector: string): string {
-  const steps = selector.trim().split(/\s*>\s*|\s+/)
-  const last = steps[steps.length - 1] ?? ''
-  return /^[a-z][a-z0-9-]*/i.exec(last)?.[0].toLowerCase() ?? 'element'
-}
-
-export function quoteFor(t: Pick<ThreadSummary, 'element' | 'anchor'>): {
-  text: string
-  isTag: boolean
-} {
-  const line = t.element.text.replace(/\s+/g, ' ').trim()
-  if (!line) return { text: elementTag(t.anchor.selector), isTag: true }
-  const chars = Array.from(line)
-  return {
-    text: chars.length > QUOTE_MAX ? `${chars.slice(0, QUOTE_MAX).join('')}…` : line,
-    isTag: false,
-  }
 }

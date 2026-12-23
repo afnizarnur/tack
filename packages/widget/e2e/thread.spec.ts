@@ -203,13 +203,7 @@ test('reply, edit, delete, resolve and reopen', async ({ browser, page }) => {
     await card(b).getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(comments(b)).toHaveCount(1)
 
-    await card(b).getByRole('button', { name: 'History' }).click()
-    await expect(card(b).locator('.history-list li span:first-child')).toHaveText([
-      'Ann commented',
-      'Ben replied',
-      'Ben edited a comment',
-      'Ben deleted a comment',
-    ])
+    await expect(card(b).getByRole('button', { name: 'History' })).toHaveCount(0)
 
     await card(b).getByRole('button', { name: 'Resolve' }).click()
     await expect(card(b)).toHaveCount(0)
@@ -371,10 +365,10 @@ test('escape closes the card and focus returns to the pin', async ({ page }) => 
   await expect(card(page)).toBeVisible()
   expect(await focusedLabel(page)).toBe('Comment thread')
   await expect(pinBy(page, 'Ann')).toHaveAttribute('aria-expanded', 'true')
-  await expect(pinBy(page, 'Ann').locator('.avatar')).toHaveCSS('transform', /matrix\(1\.08/)
+  await expect(pinBy(page, 'Ann').locator('.bubble')).toHaveCSS('transform', /matrix\(1\.08/)
   await page.keyboard.press('Escape')
   await expect(card(page)).toHaveCount(0)
-  expect(await focusedLabel(page)).toBe('Comment by Ann')
+  expect(await focusedLabel(page)).toMatch(/^Comment by Ann/)
   await expect(pinBy(page, 'Ann')).toHaveAttribute('aria-expanded', 'false')
 })
 
@@ -421,18 +415,6 @@ test('the same pin toggles the card, another pin switches, comment mode closes i
   await expect(pinBy(page, 'Ann')).toHaveAttribute('aria-expanded', 'false')
   await commentButton(page).click()
   await expect(card(page)).toHaveCount(0)
-})
-
-test('a click on the page keeps the card and the typed reply', async ({ page }) => {
-  const project = await newProject(page.request)
-  const ann = person('Ann')
-  await seedThread(page.request, project, ann)
-  await openAs(page, project, ann)
-  await pinBy(page, 'Ann').click()
-  await replyField(page).fill('Half a thought')
-  await page.locator('h1').click()
-  await expect(card(page)).toBeVisible()
-  await expect(replyField(page)).toHaveValue('Half a thought')
 })
 
 test('a cluster pin lists its threads and Back returns to the list', async ({ page }) => {
@@ -657,7 +639,9 @@ test('only the creator can delete the thread, and it removes the pin', async ({
   try {
     await pinBy(ben.page, 'Ann').click()
     await expect(comments(ben.page)).toHaveCount(1)
-    await expect(card(ben.page).getByRole('button', { name: 'More' })).toHaveCount(0)
+    await card(ben.page).getByRole('button', { name: 'More' }).click()
+    await expect(card(ben.page).getByRole('button', { name: 'Place on page' })).toBeVisible()
+    await expect(card(ben.page).getByRole('button', { name: 'Delete thread' })).toHaveCount(0)
   } finally {
     await ben.context.close()
   }
@@ -816,7 +800,6 @@ test('the reaction picker stays inside the comments area', async ({ page }) => {
   await card(page).getByRole('button', { name: 'Add reaction' }).click()
   const picker = await boxOf(card(page).getByRole('toolbar', { name: 'Reactions' }))
   const area = await boxOf(card(page).locator('.thread-scroll'))
-  const history = await boxOf(card(page).getByRole('button', { name: 'History' }))
   const reply = await boxOf(replyField(page))
   expect(picker.y).toBeGreaterThanOrEqual(area.y - 1)
   expect(picker.y + picker.height).toBeLessThanOrEqual(area.y + area.height + 1)
@@ -826,7 +809,6 @@ test('the reaction picker stays inside the comments area', async ({ page }) => {
     picker.x + picker.width > b.x &&
     picker.y < b.y + b.height &&
     picker.y + picker.height > b.y
-  expect(covers(history)).toBe(false)
   expect(covers(reply)).toBe(false)
 })
 
@@ -1009,38 +991,15 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
-test('the card header shows the tag and one truncated line of element text', async ({ page }) => {
+test('the thread header names no element', async ({ page }) => {
   const project = await newProject(page.request)
   const ann = person('Ann')
-  const text = 'Garden kit '.repeat(19).slice(0, 200)
-  await apiClient(page.request, project, ann.device).post('/threads', {
-    pageUrl: `${FIXTURES}/basic.html`,
-    anchor: {
-      selector: '[data-testid="card-garden"]',
-      text: '',
-      index: 0,
-      offsetX: 10,
-      offsetY: 30,
-    },
-    element: { text, values: {}, markup: '' },
-    viewport: { width: 1280, height: 800 },
-    theme: 'light',
-    userAgent: 'e2e',
-    body: 'About the title',
-    authorName: 'Ann',
-  })
+  await seedThread(page.request, project, ann)
   await openAs(page, project, ann)
   await pinBy(page, 'Ann').click()
-  await settled(page)
-  const title = card(page).locator('.head-title')
-  await expect(title.locator('.tag')).toHaveText('li')
-  const quote = title.locator('.quote')
-  await expect(quote).toHaveCSS('text-overflow', 'ellipsis')
-  await expect(quote).toHaveCSS('white-space', 'nowrap')
-  await expect(quote).toHaveCSS('font-weight', '500')
-  expect(await quote.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
-  const line = Number.parseFloat(await quote.evaluate((el) => getComputedStyle(el).lineHeight))
-  expect((await boxOf(title)).height).toBeLessThanOrEqual(line + 1)
+  await expect(comments(page)).toHaveCount(1)
+  await expect(card(page).locator('.card-head')).not.toContainText('Garden')
+  await expect(card(page).locator('.card-head .tag')).toHaveCount(0)
 })
 
 test('a tooltip shows for keyboard focus but not for focus moved by script after a click', async ({
@@ -1161,10 +1120,16 @@ test('edit, delete, the More list and Send keep keyboard focus inside the card',
   await tabTo(page, 'More', 'Shift+Tab')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Place on page')
+  await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Copy link')
+  await page.keyboard.press('Tab')
   expect(await focusedName(page)).toBe('Delete thread')
   await page.keyboard.press('Escape')
   expect(await focusedName(page)).toBe('More')
   await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   expect(await focusedName(page)).toBe('Cancel')
@@ -1264,7 +1229,7 @@ test('typing in the page while a reply is sending keeps focus in the page', asyn
     (r) => r.url().endsWith('/comments') && r.request().method() === 'POST',
   )
   await sendButton(page).click()
-  await page.locator('#name-input').click()
+  await page.locator('#name-input').focus()
   await page.keyboard.type('hello')
   release()
   expect((await response).status()).toBe(201)
@@ -1293,4 +1258,172 @@ test('a failed send never pulls focus back from the page later', async ({ page }
   await page.keyboard.type('y')
   await expect(page.locator('#name-input')).toHaveValue('xy')
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('name-input')
+})
+
+test('clicking the page closes the thread, and the click still works', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await replyField(page).fill('Half typed')
+  await page.locator('#counter-button').click()
+  await expect(card(page)).toHaveCount(0)
+  await expect(page.locator('#counter')).toHaveText('1')
+  await expect(page.locator('#counter-button')).toBeFocused()
+  await pinBy(page, 'Ann').click()
+  await expect(replyField(page)).toHaveValue('Half typed')
+
+  await comments(page).first().hover()
+  await comments(page).first().getByRole('button', { name: 'Edit' }).click()
+  await card(page).getByRole('textbox', { name: 'Edit comment' }).fill('Better words')
+  await page.locator('h1').click()
+  await expect(card(page)).toHaveCount(0)
+  await pinBy(page, 'Ann').click()
+  await expect(card(page).getByRole('textbox', { name: 'Edit comment' })).toHaveValue(
+    'Better words',
+  )
+})
+
+test('a page that keeps its clicks to itself still closes the thread', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await page.addInitScript(() => {
+    document.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as Element).localName !== 'tack-root') e.stopImmediatePropagation()
+      },
+      true,
+    )
+  })
+  await openAs(page, project, person('Ben'))
+  await pinBy(page, 'Ann').click()
+  await expect(card(page)).toBeVisible()
+  await page.locator('h1').click()
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('selecting text, scrolling, keys and clicks made by the page keep the thread open', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  await pinBy(page, 'Ann').click()
+  const title = await boxOf(page.locator('h1'))
+  await page.mouse.move(title.x + 4, title.y + title.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(title.x + 120, title.y + title.height / 2)
+  await page.mouse.up()
+  await page.mouse.wheel(0, 40)
+  await page.evaluate(() => document.getElementById('counter-button')?.click())
+  await page.locator('#counter-button').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#counter')).toHaveText('2')
+  await expect(card(page)).toBeVisible()
+})
+
+test('clicking another pin switches threads, and the page closes a cluster list', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'), { body: 'From Ann' })
+  await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="card-books"]',
+    body: 'From Ben',
+  })
+  await seedThread(page.request, project, person('Cat'), {
+    selector: '[data-testid="card-books"]',
+    body: 'From Cat',
+  })
+  await openAs(page, project, person('Dee'))
+  await pinBy(page, 'Ann').click()
+  await expect(comments(page)).toContainText('From Ann')
+  await tack(page)
+    .getByRole('button', { name: /^2 comments/ })
+    .click()
+  await expect(card(page)).toContainText('From Cat')
+  await page.locator('h1').click()
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('the arrows step through open comments down the page and wrap', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Low'), { selector: '#long', offsetY: 90 })
+  await seedThread(page.request, project, person('Top'), {
+    selector: 'body > main:nth-of-type(1) > h1:nth-of-type(1)',
+  })
+  await openAs(page, project, person('Dee'))
+  await pinBy(page, 'Top').click()
+  await expect(comments(page)).toContainText('Top')
+  await card(page).getByRole('button', { name: 'Next comment' }).click()
+  await expect(comments(page)).toContainText('Low')
+  await expect(pinBy(page, 'Low')).toBeInViewport()
+  await card(page).getByRole('button', { name: 'Next comment' }).click()
+  await expect(comments(page)).toContainText('Top')
+  await card(page).getByRole('button', { name: 'Previous comment' }).click()
+  await expect(comments(page)).toContainText('Low')
+})
+
+test('there are no arrows with a single comment', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  await pinBy(page, 'Ann').click()
+  await expect(comments(page)).toHaveCount(1)
+  await expect(card(page).getByRole('button', { name: 'Next comment' })).toHaveCount(0)
+})
+
+test('Shift+C and the toolbar hide pins; the dot stays, and pins return when needed', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  const pins = tack(page).locator('.pin')
+  await expect(pins).toHaveCount(1)
+  await page.keyboard.press('Shift+C')
+  await expect(pins).toHaveCount(0)
+  await expect(tack(page).locator('.bar .dot')).toBeVisible()
+  await tack(page).getByRole('button', { name: 'Show pins' }).click()
+  await expect(pins).toHaveCount(1)
+
+  await pinBy(page, 'Ann').click()
+  await expect(card(page)).toBeVisible()
+  await tack(page).getByRole('button', { name: 'Hide pins' }).click()
+  await expect(card(page)).toHaveCount(0)
+  await expect(pins).toHaveCount(0)
+  await page.keyboard.press('c')
+  await expect(pins).toHaveCount(1)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('Shift+C')
+  await expect(pins).toHaveCount(0)
+  await tack(page)
+    .getByRole('button', { name: /^Comments/ })
+    .click()
+  await tack(page).getByRole('button', { name: /^Ann,/ }).click()
+  await expect(pins).toHaveCount(1)
+  await expect(card(page)).toBeVisible()
+  await page.keyboard.press('Shift+C')
+  await page.reload()
+  await expect(pins).toHaveCount(1)
+})
+
+test('the toolbar fits a 320 px window', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 })
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  const bar = tack(page).getByRole('toolbar', { name: 'Tack' })
+  const fits = async () => {
+    const box = await boxOf(bar)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+    expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  }
+  await fits()
+  await page.keyboard.press('c')
+  await fits()
 })

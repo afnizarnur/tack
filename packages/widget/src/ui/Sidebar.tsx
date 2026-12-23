@@ -1,28 +1,32 @@
-import type { ThreadSummary } from '@tack/shared'
+import type { CommentPreview, ThreadSummary } from '@tack/shared'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
+import { commentLink, stateHref } from '../link'
 import { Avatar, PersonName } from '../people'
-import { type Docked, type ListStatus, pageUrlFor, type State } from '../state'
-import { pathOf, safe } from '../sync'
-import { quoteFor, safeHref } from '../thread'
+import type { Docked, ListStatus, State } from '../state'
+import { stateKey } from '../state-key'
+import { safe } from '../sync'
+import { excerpt, safeHref } from '../thread'
 
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
+import { isUnread } from '../unread'
 import { CloseButton } from './CloseButton'
 import { NameRow } from './NameRow'
+import type { AnchorCache } from './Pins'
+import { revealPin } from './reveal'
 import { useSheetViewport } from './sheet'
 import { composing, ListView, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
 const SCROLL_WAIT_MS = 1000
 
-type ListCache = { element(id: string): Element | null; status(id: string): AnchorStatus }
-
 type Groups = {
   here: ThreadSummary[]
   notOnScreen: ThreadSummary[]
+  otherStates: ThreadSummary[]
   otherPages: ThreadSummary[]
 }
 
@@ -32,11 +36,12 @@ function byNewest(a: ThreadSummary, b: ThreadSummary): number {
 
 export function groupThreads(
   threads: ThreadSummary[],
-  ctx: { path: string; resolved: (t: ThreadSummary) => AnchorStatus },
+  ctx: { path: string; stateKey: string; resolved: (t: ThreadSummary) => AnchorStatus },
 ): Groups {
-  const groups: Groups = { here: [], notOnScreen: [], otherPages: [] }
+  const groups: Groups = { here: [], notOnScreen: [], otherStates: [], otherPages: [] }
   for (const t of [...threads].sort(byNewest)) {
     if (t.pagePath !== ctx.path) groups.otherPages.push(t)
+    else if (stateKey(t.pageUrl) !== ctx.stateKey) groups.otherStates.push(t)
     else if (ctx.resolved(t) === 'missing') groups.notOnScreen.push(t)
     else groups.here.push(t)
   }
@@ -52,20 +57,14 @@ export function filterThreads(
     if (t.status !== opts.status) return false
     if (opts.onlyMine && (opts.myId === null || t.createdBy.id !== opts.myId)) return false
     if (!query) return true
-    return [t.element.text, t.createdBy.name, t.pagePath].some((field) =>
-      field.toLowerCase().includes(query),
-    )
+    return [
+      t.createdBy.name,
+      t.pagePath,
+      t.firstComment?.body,
+      t.latestComment?.author.name,
+      t.latestComment?.body,
+    ].some((field) => field?.toLowerCase().includes(query))
   })
-}
-
-export function isUnread(
-  t: ThreadSummary,
-  seen: Record<string, number>,
-  myId: string | null,
-): boolean {
-  if (myId !== null && t.createdBy.id === myId && t.commentCount === 1) return false
-  const at = seen[t.id]
-  return typeof at !== 'number' || at < t.lastActivityAt
 }
 
 export function newestRows(
@@ -85,31 +84,23 @@ export function pageLabel(t: ThreadSummary, origin: string): string {
   }
 }
 
-function otherPageHref(pageUrl: string, origin: string, reviewCode: string): string | null {
-  const href = safeHref(pageUrl)
-  if (!href || !reviewCode) return href
-  try {
-    const url = new URL(href)
-    if (url.origin === origin) return href
-    const review = `review=${encodeURIComponent(reviewCode)}`
-    url.search = url.search ? `${url.search}&${review}` : `?${review}`
-    return url.href
-  } catch {
-    return href
-  }
+function awayHref(
+  t: ThreadSummary,
+  place: 'state' | 'other',
+  origin: string,
+  reviewCode: string,
+): string | null {
+  const href = safeHref(t.pageUrl)
+  if (!href) return null
+  if (place === 'state') return commentLink(stateHref(href, location.href) ?? href, t.id, null)
+  return commentLink(href, t.id, new URL(href).origin === origin ? null : reviewCode)
 }
 
-export function variantHref(pageUrl: string, currentHref: string): string | null {
-  const href = safeHref(pageUrl)
-  if (!href) return null
-  try {
-    const saved = new URL(href)
-    const here = new URL(currentHref)
-    const samePage = saved.origin === here.origin && pathOf(href) === pathOf(currentHref)
-    return samePage && saved.search !== here.search ? href : null
-  } catch {
-    return null
-  }
+function stateLabel(t: ThreadSummary): string {
+  const params = [...new URLSearchParams(stateKey(t.pageUrl))]
+  return params.length > 0
+    ? params.map(([name, value]) => (value ? `${name}=${value}` : name)).join(', ')
+    : 'Default state'
 }
 
 type RowOpen = 'page' | Exclude<Docked, null>
@@ -123,22 +114,33 @@ export function rowAction(
   return 'page'
 }
 
+const ROW_TEXT_MAX = 200
+
+function commentText(t: ThreadSummary): string {
+  return t.firstComment ? excerpt(t.firstComment.body, ROW_TEXT_MAX) : ''
+}
+
+function latestReply(t: ThreadSummary): CommentPreview | null {
+  return t.commentCount > 1 ? t.latestComment : null
+}
+
 export function rowLabel(
   t: ThreadSummary,
   now: number,
-  opts: { unread: boolean; otherPage: boolean; origin: string },
+  opts: { unread: boolean; where: string | null },
 ): string {
-  const quote = quoteFor(t)
+  const reply = latestReply(t)
   return [
     t.createdBy.name,
     relativeTime(t.lastActivityAt, now),
-    quote.isTag ? quote.text : `"${quote.text}"`,
+    commentText(t),
+    reply ? `${reply.author.name}: ${excerpt(reply.body, ROW_TEXT_MAX)}` : null,
     t.commentCount > 1 ? `${t.commentCount} comments` : null,
     t.size,
-    opts.otherPage ? pageLabel(t, opts.origin) : null,
+    opts.where,
     opts.unread ? 'unread' : null,
   ]
-    .filter((part) => part !== null)
+    .filter((part) => !!part)
     .join(', ')
 }
 
@@ -175,7 +177,7 @@ function SearchIcon() {
   )
 }
 
-type RowPlace = AnchorStatus | 'other'
+type RowPlace = AnchorStatus | 'state' | 'other'
 
 export function ThreadRow({
   thread,
@@ -194,8 +196,9 @@ export function ThreadRow({
   reviewCode?: string
   onChoose?: () => void
 }) {
-  const other = place === 'other'
-  const quote = quoteFor(thread)
+  const away = place === 'other' || place === 'state'
+  const where = place === 'state' ? stateLabel(thread) : pageLabel(thread, origin)
+  const reply = latestReply(thread)
   const content = (
     <>
       {unread && <span class="dot" aria-hidden="true" />}
@@ -205,12 +208,16 @@ export function ThreadRow({
           <PersonName person={thread.createdBy} />
           <span class="meta">{relativeTime(thread.lastActivityAt, now)}</span>
         </span>
-        <span class="row-quote">
-          {other && <span class="row-path meta">{pageLabel(thread, origin)}</span>}
-          <span class={quote.isTag ? 'quote tag' : 'quote'} dir="auto">
-            {quote.text}
-          </span>
+        <span class="row-comment" dir="auto">
+          {commentText(thread)}
         </span>
+        {reply && (
+          <span class="row-reply" dir="auto">
+            <span class="row-reply-name">{reply.author.name}</span>
+            {`: ${excerpt(reply.body, ROW_TEXT_MAX)}`}
+          </span>
+        )}
+        {away && <span class="row-path meta">{where}</span>}
         <span class="row-side meta">
           {thread.commentCount > 1 && (
             <span class="row-count">
@@ -226,8 +233,8 @@ export function ThreadRow({
       </span>
     </>
   )
-  if (other) {
-    const href = otherPageHref(thread.pageUrl, origin, reviewCode)
+  if (away) {
+    const href = awayHref(thread, place, origin, reviewCode)
     if (!href) {
       return (
         <div class="list-row static" data-thread={thread.id}>
@@ -240,7 +247,7 @@ export function ThreadRow({
         class="list-row"
         href={href}
         data-thread={thread.id}
-        aria-label={rowLabel(thread, now, { unread, otherPage: true, origin })}
+        aria-label={rowLabel(thread, now, { unread, where })}
       >
         {content}
       </a>
@@ -251,20 +258,12 @@ export function ThreadRow({
       type="button"
       class="list-row"
       data-thread={thread.id}
-      aria-label={rowLabel(thread, now, { unread, otherPage: false, origin })}
+      aria-label={rowLabel(thread, now, { unread, where: null })}
       onClick={onChoose}
     >
       {content}
     </button>
   )
-}
-
-function prefersReducedMotion(): boolean {
-  try {
-    return matchMedia('(prefers-reduced-motion: reduce)').matches
-  } catch {
-    return false
-  }
 }
 
 function typingInField(root: Node | null): boolean {
@@ -323,7 +322,7 @@ function Group({ title, children }: { title?: string; children: ComponentChildre
   )
 }
 
-export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
+export function Sidebar({ state, cache }: { state: State; cache: AnchorCache }) {
   const [query, setQuery] = useState('')
   const [onlyMine, setOnlyMine] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -339,6 +338,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const docKey = detailId ?? dockedIds?.join(' ') ?? null
   const myId = state.me.value?.id ?? null
   const seen = state.seenMap.value
+  const openId = state.openThreadId.value
   const sheet = isSheet(innerWidth)
   useSheetViewport(listRef, sheet)
 
@@ -403,11 +403,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
       state.openFromList(thread.id, where)
       return
     }
-    cache.element(thread.id)?.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    })
+    revealPin(cache, thread)
     if (place === 'clipped') setWaiting(thread.id)
     else openOnPage(thread.id)
   }
@@ -425,6 +421,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const places = threads.map((t) => cache.status(t.id))
   const placeKey = places.join(' ')
   const path = state.path.value
+  const currentState = state.stateKey.value
   const view = useMemo(() => {
     const options = { query, onlyMine, myId }
     const filtered = filterThreads(threads, { ...options, status })
@@ -432,6 +429,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
     const placeOf = new Map(threads.map((t, i) => [t.id, places[i]]))
     const groups = groupThreads(rows, {
       path,
+      stateKey: currentState,
       resolved: (t) => placeOf.get(t.id) ?? cache.status(t.id),
     })
     const counts: Record<ListStatus, number> = {
@@ -445,28 +443,23 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           : filterThreads(threads, { ...options, status: 'resolved' }).length,
     }
     return { rows, more, groups, counts, placeOf }
-  }, [threads, query, status, onlyMine, myId, placeKey, path])
+  }, [threads, query, status, onlyMine, myId, placeKey, path, currentState])
   const { rows, more, groups, counts, placeOf } = view
   const empty = rows.length === 0
 
-  const here = pageUrlFor(location.href)
   const row = (thread: ThreadSummary, place: RowPlace) => {
-    const variant = place === 'missing' ? variantHref(thread.pageUrl, here) : null
     return (
       <li key={thread.id}>
         <ThreadRow
           thread={thread}
           now={now}
-          unread={isUnread(thread, seen, myId)}
+          unread={isUnread(thread, seen, myId, openId)}
           place={place}
           reviewCode={state.reviewCode.value}
-          onChoose={place === 'other' ? undefined : () => choose(thread, place)}
+          onChoose={
+            place === 'other' || place === 'state' ? undefined : () => choose(thread, place)
+          }
         />
-        {variant && (
-          <a class="variant-link" href={variant}>
-            Open where it was made
-          </a>
-        )}
       </li>
     )
   }
@@ -483,13 +476,16 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           {groups.notOnScreen.length > 0 && (
             <Group title="Not on screen">{groups.notOnScreen.map((t) => row(t, 'missing'))}</Group>
           )}
+          {groups.otherStates.length > 0 && (
+            <Group title="Other states">{groups.otherStates.map((t) => row(t, 'state'))}</Group>
+          )}
           {groups.otherPages.length > 0 && (
             <Group title="Other pages">{groups.otherPages.map((t) => row(t, 'other'))}</Group>
           )}
           {more && <p class="meta cap">{`Showing the newest ${MAX_ROWS}`}</p>}
         </>
       ),
-    [view, seen, now, here],
+    [view, seen, openId, now],
   )
 
   return (
@@ -511,8 +507,6 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           cancelRef={cancelRef}
           onBack={() => state.backToList()}
           onClose={closeList}
-          titleClass="list-lead"
-          tag={cache.element(detailId)?.localName}
           lead={
             docked === 'hidden' ? (
               <p class="meta note">This element is hidden right now.</p>

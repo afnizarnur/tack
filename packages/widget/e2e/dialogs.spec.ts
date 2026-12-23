@@ -10,7 +10,7 @@ const bodyField = (page: Page) => tack(page).getByRole('textbox', { name: 'Comme
 const pinBy = (page: Page, name: string) =>
   tack(page).getByRole('button', { name: `Comment by ${name}` })
 const commentsButton = (page: Page) =>
-  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?(, \d+ unread)?$/ })
 
 type TrapOptions = {
   phase?: 'bubble' | 'capture'
@@ -394,7 +394,7 @@ test('the page field still sees its own blur and focusout when focus moves into 
   await post(page, 'Say who gets emailed')
   await openTrap(page, { focusout: true })
   const seen = await watchField(page)
-  await page.locator('#trap-input').click()
+  await page.locator('#trap-input').focus()
   const reply = threadCard(page).getByRole('textbox', { name: 'Reply' })
   await reply.click()
   await page.keyboard.type('Only admins')
@@ -446,7 +446,7 @@ test('Escape on the page leaves a typed draft alone and closes an empty one', as
 
   await pickIn(page, '[data-testid="card-books"]')
   await expect(bodyField(page)).toHaveValue('')
-  await page.locator('#counter-button').click()
+  await page.locator('#counter-button').focus()
   await page.keyboard.press('Escape')
   await expect(composer(page)).toHaveCount(0)
   expect(await escapes()).toEqual([false])

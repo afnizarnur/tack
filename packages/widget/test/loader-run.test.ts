@@ -63,6 +63,29 @@ describe('loader run', () => {
     expect(scripts[0].dataset.tackReview).toBe('abc')
   })
 
+  test('a comment link is cleaned from the url and passed on', async () => {
+    window.happyDOM.setURL('https://p.dev/a?review=abc&tack=t1&tab=2#x')
+    await runLoader()
+    expect(location.href).toBe('https://p.dev/a?tab=2#x')
+    expect(appended()[0].dataset.tackThread).toBe('t1')
+  })
+
+  test('a comment link works with a code from an earlier visit', async () => {
+    localStorage.setItem(KEY, 'old')
+    window.happyDOM.setURL('https://p.dev/a?tack=t1')
+    await runLoader()
+    expect(location.href).toBe('https://p.dev/a')
+    expect(appended()[0].dataset.tackReview).toBe('old')
+    expect(appended()[0].dataset.tackThread).toBe('t1')
+  })
+
+  test('a comment link with no code is left alone', async () => {
+    window.happyDOM.setURL('https://p.dev/a?tack=t1')
+    await runLoader()
+    expect(appended()).toHaveLength(0)
+    expect(location.href).toBe('https://p.dev/a?tack=t1')
+  })
+
   test('a stored code loads the widget without touching the url', async () => {
     localStorage.setItem(KEY, 'old')
     setItem.mockClear()

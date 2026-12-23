@@ -1,6 +1,7 @@
 import type { State } from '../state'
 import { touchActive } from '../touch'
-import { COMMENT_KEY, ESCAPE_KEY, Keys } from './Keys'
+import { isUnread } from '../unread'
+import { COMMENT_KEY, ESCAPE_KEY, Keys, SHIFT_KEY } from './Keys'
 import { Tip } from './Tooltip'
 
 function BrandMark() {
@@ -28,9 +29,32 @@ function ListIcon() {
   )
 }
 
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8Z" />
+      <circle cx="8" cy="8" r="1.75" />
+      {off && <path d="m3 13 10-10" />}
+    </svg>
+  )
+}
+
+function commentsLabel(open: number, unread: number): string {
+  const parts = ['Comments']
+  if (open > 0) parts.push(`${open} open`)
+  if (unread > 0) parts.push(`${unread} unread`)
+  return parts.join(', ')
+}
+
 export function Launcher({ state, shortcut }: { state: State; shortcut: boolean }) {
+  const hidden = state.pinsHidden.value
+  const placing = state.placing.value !== null
   const commenting = state.mode.value === 'comment'
-  const open = state.threads.value.filter((t) => t.status === 'open').length
+  const openThreads = state.threads.value.filter((t) => t.status === 'open')
+  const open = openThreads.length
+  const seen = state.seenMap.value
+  const myId = state.me.value?.id ?? null
+  const unread = openThreads.filter((t) => isUnread(t, seen, myId, state.openThreadId.value)).length
   return (
     <div class="bar" role="toolbar" aria-label="Tack">
       <span class="brand" aria-hidden="true">
@@ -52,7 +76,7 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
         <button
           type="button"
           class={open > 0 ? 'with-count' : undefined}
-          aria-label={open > 0 ? `Comments, ${open} open` : 'Comments'}
+          aria-label={commentsLabel(open, unread)}
           aria-expanded={state.listOpen.value}
           data-launcher="comments"
           onClick={() => state.toggleList()}
@@ -63,14 +87,33 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
               {open}
             </span>
           )}
+          {unread > 0 && <span class="dot" aria-hidden="true" />}
         </button>
       </Tip>
+      {!commenting && (
+        <Tip
+          label={hidden ? 'Show pins' : 'Hide pins'}
+          keys={shortcut ? [SHIFT_KEY, COMMENT_KEY] : undefined}
+        >
+          <button
+            type="button"
+            aria-label={hidden ? 'Show pins' : 'Hide pins'}
+            aria-keyshortcuts={shortcut ? 'Shift+C' : undefined}
+            data-launcher="pins"
+            onClick={() => state.togglePins()}
+          >
+            <EyeIcon off={hidden} />
+          </button>
+        </Tip>
+      )}
       {commenting &&
         (touchActive.value ? (
-          <span class="bar-hint">Tap anything to comment</span>
+          <span class="bar-hint">
+            {placing ? 'Tap where this comment belongs' : 'Tap anything to comment'}
+          </span>
         ) : (
           <span class="bar-hint">
-            Click anything to comment
+            {placing ? 'Click where this comment belongs' : 'Click anything to comment'}
             <Keys keys={[ESCAPE_KEY]} />
           </span>
         ))}

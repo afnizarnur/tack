@@ -6,6 +6,7 @@ export type ServiceErrorCode =
   | 'already_resolved'
   | 'not_resolved'
   | 'changes_already_saved'
+  | 'moved'
 
 export class ServiceError extends Error {
   constructor(
@@ -22,4 +23,5 @@ export const invalidInput = () => new ServiceError('invalid_input', 400)
 export const keepCannotResolve = () => new ServiceError('keep_cannot_resolve', 409)
 export const alreadyResolved = () => new ServiceError('already_resolved', 409)
 export const notResolved = () => new ServiceError('not_resolved', 409)
+export const moved = () => new ServiceError('moved', 409)
 export const changesAlreadySaved = () => new ServiceError('changes_already_saved', 409)

@@ -1,5 +1,6 @@
 import type { Anchor } from '@tack/shared'
 import { isInsideTackRoot } from './anchor/selector'
+import { spotPoint } from './spot'
 import { checkRoute, safe } from './sync'
 import { CLUSTER_RADIUS } from './ui/metrics'
 
@@ -264,7 +265,11 @@ export function startTracking(onChange: (full: boolean) => void, follower?: Foll
 
 type Tracked = { id: string; anchor: Anchor }
 
-export type AnchorStatus = 'pinned' | 'clipped' | 'hidden' | 'missing'
+export type PagePoint = { id: string; x: number; y: number; faded?: true }
+
+export const SPOT_GRACE_MS = 1000
+
+export type AnchorStatus = 'pinned' | 'spot' | 'clipped' | 'hidden' | 'missing'
 
 const CLOSED_DIALOG = 'dialog:not([open]), [role="dialog"][hidden], [role="alertdialog"][hidden]'
 
@@ -278,43 +283,97 @@ export function inClosedDialog(el: Element): boolean {
 
 export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const cache = new Map<string, Element | null>()
+  const targets = new Map<string, string>()
   const visible = new Set<string>()
-  const clipped = new Set<string>()
+  const clipped = new Map<string, PagePoint>()
+  const spotted = new Set<string>()
+  const missingSince = new Map<string, number>()
+  const givenUp = new Set<string>()
+
+  function graceOver(id: string): boolean {
+    const since = missingSince.get(id)
+    return since !== undefined && Date.now() - since >= SPOT_GRACE_MS
+  }
+
+  function lostPoint({ id, anchor }: Tracked): PagePoint | null {
+    if (!anchor.spot) return null
+    if (anchor.selector === '') return { id, ...spotPoint(anchor.spot) }
+    const since = missingSince.get(id) ?? Date.now()
+    missingSince.set(id, since)
+    if (!graceOver(id)) return null
+    return { id, ...spotPoint(anchor.spot), faded: true }
+  }
+
   return {
+    clippedPoints(): PagePoint[] {
+      return [...clipped.values()]
+    },
+    waitMs(): number | null {
+      const waits = [...missingSince.values()]
+        .map((since) => since + SPOT_GRACE_MS - Date.now())
+        .filter((ms) => ms > 0)
+      return waits.length > 0 ? Math.min(...waits) : null
+    },
     element(id: string): Element | null {
       const el = cache.get(id)
       return el?.isConnected ? el : null
     },
     status(id: string): AnchorStatus {
       const el = cache.get(id)
+      if (spotted.has(id)) return 'spot'
       if (!el?.isConnected) return 'missing'
       if (visible.has(id)) return 'pinned'
       if (inClosedDialog(el)) return 'missing'
       return clipped.has(id) ? 'clipped' : 'hidden'
     },
-    points(threads: Tracked[], full: boolean): { id: string; x: number; y: number }[] {
+    points(threads: Tracked[], full: boolean): PagePoint[] {
       if (full) cache.clear()
       visible.clear()
       clipped.clear()
+      spotted.clear()
       const live = new Set<string>()
-      const points: { id: string; x: number; y: number }[] = []
+      const points: PagePoint[] = []
       for (const thread of threads) {
         live.add(thread.id)
+        const { selector, index, text, stableId } = thread.anchor
+        const target = JSON.stringify([selector, index, text, stableId])
+        if (targets.get(thread.id) !== target) {
+          targets.set(thread.id, target)
+          cache.delete(thread.id)
+          missingSince.delete(thread.id)
+          givenUp.delete(thread.id)
+        }
         try {
           let el = cache.get(thread.id)
-          if (el === undefined || (el !== null && !el.isConnected)) {
+          const lastLook = el === null && graceOver(thread.id) && !givenUp.has(thread.id)
+          if (lastLook) givenUp.add(thread.id)
+          if (el === undefined || lastLook || (el !== null && !el.isConnected)) {
             el = resolve(thread.anchor)
             cache.set(thread.id, el)
           }
-          if (!el) continue
+          if (!el) {
+            const lost = lostPoint(thread)
+            if (!lost) continue
+            spotted.add(thread.id)
+            points.push(lost)
+            continue
+          }
+          missingSince.delete(thread.id)
+          givenUp.delete(thread.id)
           const point = pinPoint(thread.anchor, el)
-          if (point.clipped) clipped.add(thread.id)
+          if (point.clipped) clipped.set(thread.id, { id: thread.id, x: point.x, y: point.y })
           if (!point.visible) continue
           visible.add(thread.id)
           points.push({ id: thread.id, x: point.x, y: point.y })
         } catch {}
       }
       for (const id of cache.keys()) if (!live.has(id)) cache.delete(id)
+      for (const id of targets.keys()) {
+        if (live.has(id)) continue
+        targets.delete(id)
+        missingSince.delete(id)
+        givenUp.delete(id)
+      }
       return points
     },
   }

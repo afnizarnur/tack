@@ -4,25 +4,32 @@ import type { Config } from '../config'
 import { startDialogWatch } from '../dialogs'
 import { isSheet } from '../layout'
 import { personIndex } from '../people'
+import { needsRefresh, spotAt } from '../spot'
 import type { FocusRequest, State } from '../state'
-import { safe } from '../sync'
+import { report, safe } from '../sync'
 import { watchPointerKind } from '../touch'
-import { clusterPins, type Follower, pointsMoved, startTracking } from '../track'
+import { clusterPins, type Follower, type PagePoint, pointsMoved, startTracking } from '../track'
 import { Composer } from './Composer'
+import { usePinDrag } from './drag'
 import { canFocus } from './focus'
 import { Launcher } from './Launcher'
-import { Picker } from './Picker'
+import { Picker, targetAt } from './Picker'
 import { type AnchorCache, type Layout, Pins, threadsHere, usePinPoints } from './Pins'
-import { Sidebar } from './Sidebar'
+import { revealPin } from './reveal'
+import { rowAction, Sidebar } from './Sidebar'
 import { composing, ThreadCard } from './ThreadCard'
+
+const REFRESH_AFTER_MS = 2000
+const MAX_REFRESHES = 10
+const LINK_WAIT_MS = 3000
 
 type Shown = {
   threads: ThreadSummary[]
-  points: { id: string; x: number; y: number }[]
+  points: PagePoint[]
   cache: AnchorCache | null
 }
 
-function useLayout(active: boolean, shown: { current: Shown }): Layout {
+function useLayout(active: boolean, shown: { current: Shown }): [Layout, () => void] {
   const [layout, setLayout] = useState<Layout>({ tick: 0, structure: 0 })
   useEffect(() => {
     if (!active) return
@@ -44,7 +51,40 @@ function useLayout(active: boolean, shown: { current: Shown }): Layout {
       follower,
     )
   }, [active, shown])
-  return layout
+  const redraw = useRef(() => setLayout((prev) => ({ ...prev, tick: prev.tick + 1 }))).current
+  return [layout, redraw]
+}
+
+function useSpotGrace(cache: AnchorCache, redraw: () => void) {
+  const wait = cache.waitMs()
+  useEffect(() => {
+    if (wait === null) return
+    const timer = setTimeout(safe(redraw), wait)
+    return () => clearTimeout(timer)
+  })
+}
+
+function useSpotRefresh(state: State, booted: boolean, page: string, shown: { current: Shown }) {
+  const tried = useRef(new Set<string>()).current
+  useEffect(() => {
+    if (!booted) return
+    const timer = setTimeout(
+      safe(() => {
+        const { threads, points, cache } = shown.current
+        for (const thread of threads) {
+          const point = points.find((p) => p.id === thread.id)
+          if (!point || tried.has(thread.id) || tried.size >= MAX_REFRESHES) continue
+          if (cache?.status(thread.id) !== 'pinned') continue
+          const spot = spotAt(point.x, point.y)
+          if (!needsRefresh(thread, spot, innerWidth)) continue
+          tried.add(thread.id)
+          state.refreshSpot(thread.id, spot).catch(report)
+        }
+      }),
+      REFRESH_AFTER_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [booted, page])
 }
 
 function pinFor(root: HTMLElement, id: string): HTMLElement | undefined {
@@ -128,6 +168,64 @@ function useHostWatchers() {
   }, [])
 }
 
+function useLinkedThread(state: State, cache: AnchorCache) {
+  const id = state.linked.value
+  const arrive = (thread: ThreadSummary, late: boolean) => {
+    const status = cache.status(thread.id)
+    const ready = status === 'pinned' || thread.anchor.selector === '' || late
+    if (!ready) return
+    state.linked.value = null
+    const onPage = status === 'pinned' || status === 'spot'
+    if (onPage) revealPin(cache, thread)
+    else state.listOpen.value = true
+    const place = rowAction(status, {
+      resolved: thread.status === 'resolved',
+      sheet: isSheet(innerWidth),
+    })
+    state.openFromList(thread.id, onPage ? place : status === 'hidden' ? 'hidden' : 'missing')
+  }
+  const find = () => state.threads.value.find((t) => t.id === id)
+  const attempt = useRef(arrive)
+  attempt.current = arrive
+  const revealed = useRef<string | null>(null)
+  if (!id) revealed.current = null
+
+  useEffect(() => {
+    const thread = find()
+    if (!thread) return
+    if (state.openThreadId.value || state.mode.value === 'comment') {
+      state.linked.value = null
+      return
+    }
+    if (thread.status === 'resolved' && state.listStatus.value !== 'resolved') {
+      state.listOpen.value = true
+      state.setListStatus('resolved')
+      return
+    }
+    if (cache.status(thread.id) === 'clipped' && revealed.current !== id) {
+      revealed.current = id
+      revealPin(cache, thread)
+    }
+    attempt.current(thread, false)
+  })
+
+  useEffect(() => {
+    if (!id) return
+    const timer = setTimeout(
+      safe(() => {
+        const thread = find()
+        if (thread && state.linked.value === id) attempt.current(thread, true)
+      }),
+      LINK_WAIT_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [id])
+}
+
+function pinLook(point: PagePoint, resolvedIds: Set<string>): string {
+  return `${resolvedIds.has(point.id)} ${!!point.faded}`
+}
+
 export function App({ state, config }: { state: State; config: Config }) {
   const appRef = useFocusRequests(state)
   useHostWatchers()
@@ -135,25 +233,43 @@ export function App({ state, config }: { state: State; config: Config }) {
   const error = state.notice.value ?? state.error.value
   const draft = state.draft.value
   const path = state.path.value
+  const stateKey = state.stateKey.value
   const listOpen = state.listOpen.value
   const fadedHere =
     listOpen && state.listStatus.value === 'resolved'
-      ? threadsHere(state.threads.value, path, 'resolved')
+      ? threadsHere(state.threads.value, path, stateKey, 'resolved')
       : []
-  const threads = [...threadsHere(state.threads.value, path), ...fadedHere]
+  const threads = [...threadsHere(state.threads.value, path, stateKey), ...fadedHere]
   const cardOpen = !state.docked.value && (!!state.openThreadId.value || !!state.openCluster.value)
   const shown = useRef<Shown>({ threads: [], points: [], cache: null })
-  const layout = useLayout(booted && (!!draft || cardOpen || listOpen || threads.length > 0), shown)
+  const [layout, redraw] = useLayout(
+    booted && (!!draft || cardOpen || listOpen || threads.length > 0),
+    shown,
+  )
   const tracked = booted ? threads : []
   const { points, cache } = usePinPoints(tracked, layout.structure)
   shown.current = { threads: tracked, points, cache }
+  useSpotGrace(cache, redraw)
+  useSpotRefresh(state, booted, `${path} ${stateKey}`, shown)
+  useLinkedThread(state, cache)
   useEscape(appRef, state)
   useSheetYieldsToCard(state, cardOpen && listOpen)
-  const faded = new Set(fadedHere.map((t) => t.id))
-  const clusters = [
-    ...clusterPins(points.filter((p) => !faded.has(p.id))),
-    ...clusterPins(points.filter((p) => faded.has(p.id))),
-  ]
+  const drag = usePinDrag((id, x, y) => {
+    state.movePin(id, targetAt(x, y), x, y).catch(report)
+  })
+  useLayoutEffect(() => {
+    state.dragCancel.current = drag.cancel
+    drag.cancel()
+  }, [path, stateKey])
+  const { dragging } = drag
+  const still = points.filter((p) => p.id !== dragging?.id)
+  const resolvedIds = new Set(fadedHere.map((t) => t.id))
+  const lostIds = new Set(still.filter((p) => p.faded).map((p) => p.id))
+  const looks = [...new Set(still.map((p) => pinLook(p, resolvedIds)))]
+  const clusters = looks.flatMap((look) =>
+    clusterPins(still.filter((p) => pinLook(p, resolvedIds) === look)),
+  )
+  if (dragging) clusters.push({ ids: [dragging.id], x: dragging.x, y: dragging.y })
   if (!booted) {
     return (
       <div class="app">
@@ -168,11 +284,19 @@ export function App({ state, config }: { state: State; config: Config }) {
   const me = state.me.value
   return (
     <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
-      <Pins state={state} threads={threads} clusters={clusters} />
+      {!state.pinsHidden.value && (
+        <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
+      )}
       {draft && <Composer state={state} draft={draft} />}
       {listOpen && <Sidebar state={state} cache={cache} />}
       {cardOpen && (
-        <ThreadCard state={state} clusters={clusters} cache={cache} structure={layout.structure} />
+        <ThreadCard
+          state={state}
+          clusters={clusters}
+          cache={cache}
+          structure={layout.structure}
+          points={[...points, ...cache.clippedPoints()].filter((p) => !resolvedIds.has(p.id))}
+        />
       )}
       {state.mode.value === 'comment' && <Picker state={state} />}
       {error && (

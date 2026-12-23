@@ -280,7 +280,7 @@ async function openList(
   )
   await viewAs(page, scheme, setup.who.rodrigo, setup.project)
   await tack(page)
-    .getByRole('button', { name: /^Comments, \d+ open$/ })
+    .getByRole('button', { name: /^Comments, \d+ open/ })
     .click()
   const list = tack(page).getByRole('dialog', { name: 'Comments' })
   await expect(list).toBeVisible()
@@ -320,7 +320,7 @@ for (const scheme of SCHEMES) {
       await viewAs(page, scheme, setup.who.rodrigo, setup.project)
       await expect(tack(page).getByRole('button', { name: '2 comments' })).toBeVisible()
       await tack(page)
-        .getByRole('button', { name: /^Comments, \d+ open$/ })
+        .getByRole('button', { name: /^Comments, \d+ open/ })
         .click()
       const list = tack(page).getByRole('dialog', { name: 'Comments' })
       await list.getByRole('radio', { name: 'Resolved' }).click()
@@ -328,6 +328,27 @@ for (const scheme of SCHEMES) {
       await expect(tack(page).locator('.avatar.agent')).toHaveCount(1)
       await page.mouse.move(1, 1)
       await shot(page, '03-pins', scheme)
+    })
+
+    test(`faded and open pins, ${scheme}`, async ({ page }) => {
+      const setup = await pinsProject(page.request)
+      await viewAs(page, scheme, setup.who.rodrigo, setup.project)
+      await page.waitForTimeout(2500)
+      await page.locator('[data-testid="card-coffee"]').evaluate((el) => {
+        const gap = document.createElement('li')
+        gap.style.height = `${(el as HTMLElement).offsetHeight}px`
+        el.replaceWith(gap)
+      })
+      await expect(tack(page).locator('.pin.faded').first()).toBeVisible()
+      await tack(page)
+        .getByRole('button', { name: /^Comment by Rodrigo/ })
+        .first()
+        .click()
+      const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
+      await expect(card.locator('article.comment').first()).toBeVisible()
+      await card.getByRole('button', { name: 'More' }).click()
+      await settle(card)
+      await shot(page, '16-open-and-faded-pins', scheme)
     })
 
     test(`composer, first time, ${scheme}`, async ({ page }) => {
@@ -359,17 +380,6 @@ for (const scheme of SCHEMES) {
       await shot(page, '05-thread', scheme)
     })
 
-    test(`thread history, ${scheme}`, async ({ page }) => {
-      const card = await openThread(page, scheme)
-      await card.getByRole('button', { name: 'History' }).click()
-      await expect(card.locator('.history-list li')).toHaveCount(3)
-      await card.locator('.thread-scroll').evaluate((el) => {
-        el.scrollTop = el.scrollHeight
-      })
-      await page.mouse.move(1, 1)
-      await shot(page, '06-thread-history', scheme)
-    })
-
     test(`comments list, ${scheme}`, async ({ page }) => {
       const list = await openList(page, scheme, await listProject(page.request))
       await expect(list.locator('.list-row')).toHaveCount(7)
@@ -382,7 +392,7 @@ for (const scheme of SCHEMES) {
 
     test(`comments list with a thread, ${scheme}`, async ({ page }) => {
       const list = await openList(page, scheme, await listProject(page.request))
-      await list.getByRole('button', { name: /^Nico, .*Garden kit/ }).click()
+      await list.getByRole('button', { name: /^Nico, .*card padding/ }).click()
       const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
       await expect(card.locator('article.comment')).toHaveCount(3)
       await settle(card)
@@ -446,7 +456,7 @@ for (const scheme of SCHEMES) {
       )
       await viewAs(page, scheme, setup.who.rodrigo, setup.project)
       await tack(page)
-        .getByRole('button', { name: /^Comments, \d+ open$/ })
+        .getByRole('button', { name: /^Comments, \d+ open/ })
         .tap()
       const list = tack(page).getByRole('dialog', { name: 'Comments' })
       await expect(list.locator('.list-row')).toHaveCount(7)

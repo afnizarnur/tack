@@ -1,4 +1,4 @@
-import type { Comment, ReactionEmoji, ReactionSummary, ThreadSummary } from '@tack/shared'
+import type { Comment, ReactionEmoji, ReactionSummary } from '@tack/shared'
 import { REACTIONS } from '@tack/shared/reaction-list'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -6,19 +6,22 @@ import { resolveAnchor } from '../anchor/resolve'
 import { draftFor } from '../drafts'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
+import { commentLink, stateHref } from '../link'
+import { stepFrom } from '../order'
 import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard, type Rect } from '../place'
 import { type State, validBody, validName } from '../state'
 import { safe } from '../sync'
-import { bodyParts, elementTag, excerpt, historySentence, quoteFor, reactionNames } from '../thread'
+import { bodyParts, excerpt, reactionNames, resolvedLine } from '../thread'
 import { relativeTime } from '../time'
 import { touchActive } from '../touch'
-import { type Cluster, pinPoint } from '../track'
+import { type Cluster, type PagePoint, pinPoint } from '../track'
 import { CloseButton } from './CloseButton'
 import { canFocus, inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import type { AnchorCache } from './Pins'
+import { revealPin } from './reveal'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
@@ -26,7 +29,6 @@ type Target = { point: { x: number; y: number }; rect: Rect }
 
 export const TICK_MS = 60_000
 const NO_IDS: string[] = []
-const UNKNOWN_TAG = 'element'
 
 export function composing(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229
@@ -57,6 +59,8 @@ const ICONS = {
       {dot(12.25)}
     </>
   ),
+  up: <path d="M3.5 10 8 5.5l4.5 4.5" />,
+  down: <path d="M3.5 6 8 10.5 12.5 6" />,
   back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
   send: <path d="M8 12.75v-9.5M4.25 7 8 3.25 11.75 7" />,
   smile: (
@@ -69,13 +73,6 @@ const ICONS = {
   trash: (
     <path d="M2.75 4.5h10.5M6.25 4.5V3h3.5v1.5M4 4.5l.55 8.1a1 1 0 0 0 1 .9h4.9a1 1 0 0 0 1-.9L12 4.5" />
   ),
-  clock: (
-    <>
-      <circle cx="8" cy="8" r="5.75" />
-      <path d="M8 5v3l2 1.25" />
-    </>
-  ),
-  chevron: <path d="M6.5 4.5 10 8l-3.5 3.5" />,
 }
 
 function widthBeside(card: HTMLElement): number {
@@ -170,11 +167,13 @@ export function ThreadCard({
   clusters,
   cache,
   structure,
+  points,
 }: {
   state: State
   clusters: Cluster[]
   cache: AnchorCache
   structure: number
+  points: PagePoint[]
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<(() => boolean) | null>(null)
@@ -242,6 +241,18 @@ export function ThreadCard({
     state.close()
   }
 
+  function step(by: 1 | -1) {
+    const next = openId && stepFrom(points, openId, by)
+    const thread = state.threads.value.find((t) => t.id === next)
+    if (!thread) return
+    if (cache.status(thread.id) === 'clipped') {
+      state.goTo(thread.id)
+      return
+    }
+    if (!sheet || !cache.element(thread.id)) revealPin(cache, thread, true)
+    state.openFromList(thread.id, 'page')
+  }
+
   const focusCard = useRef(() => {
     if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
   }).current
@@ -264,7 +275,7 @@ export function ThreadCard({
           focusCard={focusCard}
           cancelRef={cancelRef}
           onClose={state.close}
-          tag={own?.localName}
+          onStep={openId && stepFrom(points, openId, 1) ? step : undefined}
         />
       ) : (
         <ListView
@@ -355,31 +366,12 @@ export const ListView = memo(function ListView({
   )
 })
 
-function ElementTitle({
-  thread,
-  tag: liveTag,
-  class: extra,
-}: {
-  thread: Pick<ThreadSummary, 'element' | 'anchor'>
-  tag?: string
-  class?: string
-}) {
-  const quote = quoteFor(thread)
-  const tag = liveTag || elementTag(thread.anchor.selector)
-  return (
-    <span class={extra ? `head-title ${extra}` : 'head-title'}>
-      {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{tag}</span>}
-      {!quote.isTag && (
-        <span class="quote" dir="auto">
-          {quote.text}
-        </span>
-      )}
-    </span>
-  )
-}
+const COPIED_MS = 1200
 
-function updatesText(count: number): string {
-  return `${count} ${count === 1 ? 'update' : 'updates'}`
+function selectAll(field: HTMLInputElement | null) {
+  if (!field) return
+  field.focus({ preventScroll: true })
+  field.select()
 }
 
 type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
@@ -396,9 +388,8 @@ export const ThreadView = memo(function ThreadView({
   cancelRef,
   onBack,
   onClose,
+  onStep,
   lead,
-  titleClass,
-  tag,
 }: {
   state: State
   threadId: string
@@ -407,9 +398,8 @@ export const ThreadView = memo(function ThreadView({
   cancelRef: { current: (() => boolean) | null }
   onBack?: () => void
   onClose: () => void
+  onStep?: (by: 1 | -1) => void
   lead?: ComponentChildren
-  titleClass?: string
-  tag?: string
 }) {
   const detail = state.openDetail.value?.id === threadId ? state.openDetail.value : null
   const summary = state.threads.value.find((t) => t.id === threadId)
@@ -426,8 +416,9 @@ export const ThreadView = memo(function ThreadView({
   const [pending, setPending] = useState<Pending | null>(null)
   const [rawConfirm, setConfirm] = useState<Confirm>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [shownLink, setShownLink] = useState<string | null>(null)
   const [rawPicker, setPickerFor] = useState<string | null>(null)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const replyBoxRef = useRef<HTMLDivElement>(null)
@@ -441,6 +432,7 @@ export const ThreadView = memo(function ThreadView({
   const pickerFor = rawPicker && ids.includes(rawPicker) ? rawPicker : null
   const creator = !!head && head.createdBy.id === state.me.value?.id
   const resolved = head?.status === 'resolved'
+  const resolvedText = head ? resolvedLine(head, now) : null
   const onlyComment = ids.length === 1
   const lastId = ids[ids.length - 1] ?? null
 
@@ -476,6 +468,33 @@ export const ThreadView = memo(function ThreadView({
       if (cancelRef.current === cancel) cancelRef.current = null
     }
   })
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(
+      safe(() => {
+        setCopied(false)
+        setMenuOpen(false)
+        focusSoon(moreButton)
+      }),
+      COPIED_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  async function copyLink() {
+    if (!head) return
+    const here = stateHref(head.pageUrl, location.href)
+    const link = here && commentLink(here, threadId, state.reviewCode.value)
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+    } catch {
+      setMenuOpen(false)
+      setShownLink(link)
+    }
+  }
 
   function run(action: Pending, name: string) {
     if (action.kind === 'reply') {
@@ -557,7 +576,30 @@ export const ThreadView = memo(function ThreadView({
             </button>
           </Tip>
         )}
-        {head && <ElementTitle thread={head} tag={tag} class={titleClass} />}
+        {onStep && (
+          <span class="head-steps">
+            <Tip label="Previous comment" side="bottom">
+              <button
+                type="button"
+                class="icon"
+                aria-label="Previous comment"
+                onClick={() => onStep(-1)}
+              >
+                <Icon>{ICONS.up}</Icon>
+              </button>
+            </Tip>
+            <Tip label="Next comment" side="bottom">
+              <button
+                type="button"
+                class="icon"
+                aria-label="Next comment"
+                onClick={() => onStep(1)}
+              >
+                <Icon>{ICONS.down}</Icon>
+              </button>
+            </Tip>
+          </span>
+        )}
         <span class="head-actions">
           <Tip label={statusLabel} side="bottom">
             <button
@@ -570,7 +612,7 @@ export const ThreadView = memo(function ThreadView({
               <Icon>{resolved ? ICONS.reopen : ICONS.check}</Icon>
             </button>
           </Tip>
-          {creator && (
+          {head && (
             <span class="menu-wrap">
               <Tip label="More" side="bottom">
                 <button
@@ -589,16 +631,28 @@ export const ThreadView = memo(function ThreadView({
                   <button
                     type="button"
                     class="menu-item"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      setConfirm({ kind: 'thread' })
-                      focusSoon((view) =>
-                        view.querySelector<HTMLElement>(':scope > .confirm .text'),
-                      )
-                    }}
+                    onClick={() => state.startPlacing(threadId)}
                   >
-                    Delete thread
+                    Place on page
                   </button>
+                  <button type="button" class="menu-item" onClick={() => void copyLink()}>
+                    <span aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
+                  </button>
+                  {creator && (
+                    <button
+                      type="button"
+                      class="menu-item danger"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setConfirm({ kind: 'thread' })
+                        focusSoon((view) =>
+                          view.querySelector<HTMLElement>(':scope > .confirm .text'),
+                        )
+                      }}
+                    >
+                      Delete thread
+                    </button>
+                  )}
                 </div>
               )}
             </span>
@@ -616,6 +670,18 @@ export const ThreadView = memo(function ThreadView({
           }}
           onConfirm={() => void state.deleteThread()}
         />
+      )}
+      {shownLink && (
+        <div class="link-row">
+          <input
+            class="field"
+            type="text"
+            readOnly
+            aria-label="Link to this comment"
+            value={shownLink}
+            ref={selectAll}
+          />
+        </div>
       )}
       {lead}
       <div class="thread-scroll" ref={scrollRef} aria-busy={!detail} data-tack-scroll>
@@ -664,33 +730,7 @@ export const ThreadView = memo(function ThreadView({
             onReact={(emoji, keyboard) => react(comment, emoji, keyboard)}
           />
         ))}
-        {detail && detail.events.length > 0 && (
-          <div class="history">
-            <button
-              type="button"
-              class="history-toggle"
-              aria-expanded={historyOpen}
-              onClick={() => setHistoryOpen(!historyOpen)}
-            >
-              <Icon>{ICONS.clock}</Icon>
-              History
-              <span class="meta" aria-hidden="true">
-                {updatesText(detail.events.length)}
-              </span>
-              <Icon class="chev">{ICONS.chevron}</Icon>
-            </button>
-            {historyOpen && (
-              <ol class="history-list">
-                {detail.events.map((event) => (
-                  <li key={event.id}>
-                    <span>{historySentence(event)}</span>
-                    <span class="meta">{relativeTime(event.createdAt, now)}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
+        {detail && resolvedText && <p class="resolved-line meta">{resolvedText}</p>}
       </div>
       <form
         class="reply"

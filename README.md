@@ -26,7 +26,7 @@ bun run test:e2e
 Create a project through the MCP (`create_project`) with the origins the prototype is served from. The response includes the widget key, the review code and the script snippet.
 
 - Add one classic script tag: `<script src="https://<your-tack-address>/loader.js" data-tack-key="…" defer></script>`. Put it early in `<head>`. It must not be `type="module"`. In Next.js use `next/script` or a plain tag in the root layout.
-- Optional attributes: `data-tack-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-tack-shortcut="off"` (keeps the `C` key for your prototype; Escape still leaves comment mode).
+- Optional attributes: `data-tack-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-tack-shortcut="off"` (keeps `C` and `Shift+C` for your prototype; Escape still leaves comment mode).
 - Add every address the prototype is served from to the project's allowed origins, with wildcards for previews such as `https://myproto-*.vercel.app`. Localhost is always allowed. On an address that is not listed, people can read comments but cannot post, and the widget says so.
 - Pages opened from `file://` cannot save comments.
 - A page with a Content Security Policy must allow the Tack address in `script-src` and `connect-src`. Pages that enforce Trusted Types are not supported.
@@ -48,6 +48,10 @@ For local work, `bunx wrangler d1 migrations apply tack --local` prepares the lo
 - Open the review link once. The code is saved in that browser for that address and removed from the address bar.
 - Each address is separate. On a new preview URL you need the review link again, your name is asked again, your earlier comments are no longer editable by you, and everything shows as unread. Use a stable branch URL when you can.
 - A row under "Other pages" that shows another host opens that host with the review code attached.
+- A state of the prototype is its query string, such as `?state=empty`. A comment shows only on the state it was left on; the others are listed under "Other states". The order of the parameters, `utm_*` and Tack's own parameters do not count.
+- Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone with the review link can move any pin. A pin follows the element it was dropped on. If that element is gone it stays at its last spot, faded.
+- "Copy link" in the thread's menu gives a link that opens that thread. It contains the review code, so it gives access to every comment in the project.
+- `Shift+C` hides and shows the pins.
 - Press `C` or the toolbar button, click an element, write, and post. The first comment asks for your name once. To change it later, open the comments list and choose Edit next to your name; your earlier comments follow.
 
 ## Privacy
@@ -67,8 +71,10 @@ For local work, `bunx wrangler d1 migrations apply tack --local` prepares the lo
 
 ## Known limits
 
-- Pins follow elements by a CSS path unless the element has an `id`, `data-testid`, `data-id` or `data-tack-id`. After a layout change a pin can move to "Not on screen" or onto a neighbouring element. Add `data-tack-id` to things that matter.
-- State that is not in the URL is not restored; those threads wait in "Not on screen".
+- Pins follow elements by a CSS path unless the element has an `id`, `data-testid`, `data-id` or `data-tack-id`. After a layout change a pin can fade at its last spot or move onto a neighbouring element, for example when one of several similar items is removed. Add `data-tack-id` to things that matter.
+- State that is not in the URL cannot be told apart from a removed element, so those pins stay on screen, faded. Comments from before pins had a saved spot wait in "Not on screen" until their element is seen once.
+- A saved spot is a place on the page. In a page that scrolls inside its own container, a faded pin does not scroll with the content.
+- Clicks inside an iframe do not close an open thread, and dragging a pin to the edge does not scroll the page.
 - Tack cannot see inside iframes, canvas, video or another component's closed shadow root. A comment on a web component is pinned to the component.
 - Dialogs inside a page's shadow root are not detected.
 - Inside an open modal the widget's element is placed in the dialog, where page code can see it (`:last-child`, child counts).

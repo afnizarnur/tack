@@ -16,6 +16,12 @@ const Viewport = z.object({
 const Size = z.enum(['phone', 'tablet', 'desktop'])
 const percent = z.number().min(0).max(100)
 
+export const Spot = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1_000_000),
+})
+export type Spot = z.infer<typeof Spot>
+
 export const Anchor = z.object({
   selector: z.string().max(2000),
   stableId: z.string().max(200).optional(),
@@ -23,6 +29,7 @@ export const Anchor = z.object({
   index: z.number().int().min(0).optional(),
   offsetX: percent,
   offsetY: percent,
+  spot: Spot.optional(),
 })
 export type Anchor = z.infer<typeof Anchor>
 
@@ -68,6 +75,20 @@ export type RenameInput = z.infer<typeof RenameInput>
 
 export const EditCommentInput = z.object({ body: z.string().trim().min(1).max(5000) })
 export type EditCommentInput = z.infer<typeof EditCommentInput>
+
+export const MoveThreadInput = z.object({
+  pageUrl: z.url({ protocol: /^https?$/ }).max(2000),
+  anchor: Anchor.required({ spot: true }),
+  element: ElementRecord,
+  viewport: Viewport,
+})
+export type MoveThreadInput = z.infer<typeof MoveThreadInput>
+
+export const RefreshSpotInput = z.object({
+  spot: Spot,
+  was: Anchor.pick({ selector: true, offsetX: true, offsetY: true }),
+})
+export type RefreshSpotInput = z.infer<typeof RefreshSpotInput>
 
 const ChangeList = z
   .array(
@@ -117,7 +138,18 @@ export const Thread = z.object({
 })
 export type Thread = z.infer<typeof Thread>
 
-export const ThreadSummary = Thread.extend({ element: ElementRecord.omit({ markup: true }) })
+export const CommentPreview = z.object({
+  author: Person,
+  body: z.string(),
+  createdAt: z.number(),
+})
+export type CommentPreview = z.infer<typeof CommentPreview>
+
+export const ThreadSummary = Thread.extend({
+  element: ElementRecord.omit({ markup: true }),
+  firstComment: CommentPreview.nullable(),
+  latestComment: CommentPreview.nullable(),
+})
 export type ThreadSummary = z.infer<typeof ThreadSummary>
 
 export const Comment = z.object({

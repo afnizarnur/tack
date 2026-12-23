@@ -1,5 +1,6 @@
 import type { Anchor } from '@tack/shared'
 import { isIgnored, safeText } from '../sanitize'
+import { spotAt } from '../spot'
 import { isInsideTackRoot, queryAll, selectorFor, stableIdFor } from './selector'
 
 export function anchorTarget(el: Element): Element {
@@ -34,5 +35,6 @@ export function buildAnchor(el: Element, clientX: number, clientY: number): Anch
     index: Math.max(0, position),
     offsetX: percent(clientX, rect.left, rect.width),
     offsetY: percent(clientY, rect.top, rect.height),
+    spot: spotAt(clientX, clientY),
   }
 }

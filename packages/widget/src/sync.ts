@@ -1,6 +1,7 @@
 import type { ThreadSummary } from '@tack/shared'
 import { pagePath } from '@tack/shared/page-path'
 import { ApiError } from './api'
+import { stateKey } from './state-key'
 
 const SYNC_INTERVAL_MS = 30_000
 const FOCUS_GUARD_MS = 5_000
@@ -196,6 +197,7 @@ export function pathOf(href: string): string {
 export function watchRoute(onChange: (href: string) => void): () => void {
   let href = location.href
   let path = pathOf(href)
+  let key = stateKey(href)
   let timer: ReturnType<typeof setInterval> | undefined
 
   const check = safe(() => {
@@ -203,8 +205,10 @@ export function watchRoute(onChange: (href: string) => void): () => void {
     if (next === href) return
     href = next
     const nextPath = pathOf(next)
-    if (nextPath === path) return
+    const nextKey = stateKey(next)
+    if (nextPath === path && nextKey === key) return
     path = nextPath
+    key = nextKey
     onChange(next)
   })
 

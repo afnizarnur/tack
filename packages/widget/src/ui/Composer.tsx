@@ -139,8 +139,10 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
         style={{ transform: pinTransform(point.x, point.y) }}
         aria-hidden="true"
       >
-        <span class="avatar" data-size="28" data-color={me ? personIndex(me.id) : undefined}>
-          {initials(authorName)}
+        <span class="bubble">
+          <span class="avatar" data-size="28" data-color={me ? personIndex(me.id) : undefined}>
+            {initials(authorName)}
+          </span>
         </span>
       </span>
       <div

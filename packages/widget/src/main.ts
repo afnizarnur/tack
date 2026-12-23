@@ -3,7 +3,8 @@ import { ApiError, createApi } from './api'
 import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
-import { currentPath, state } from './state'
+import { installOutside } from './outside'
+import { state } from './state'
 import { clearReviewCode, deviceId, name } from './storage'
 import {
   createRefresher,
@@ -101,6 +102,9 @@ async function boot() {
   teardown.add(() => render(null, container))
   if (!state.booted.value) return
   teardown.add(installShortcut(state, config.shortcut))
+  teardown.add(installOutside(state))
+  const threadId = script.dataset.tackThread
+  if (threadId) state.openLink(threadId).catch(report)
   const refresh = createRefresher(() => state.refresh(), {
     end() {
       clearReviewCode(config.projectKey)
@@ -113,7 +117,7 @@ async function boot() {
     },
   })
   teardown.add(startSync(refresh))
-  state.path.value = currentPath()
+  state.routeChanged()
   teardown.add(watchRoute(() => state.routeChanged()))
 }
 

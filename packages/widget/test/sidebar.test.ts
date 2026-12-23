@@ -2,20 +2,18 @@ import type { ThreadDetail, ThreadSummary } from '@tack/shared'
 import { type ComponentChild, h, render } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sheetBelow } from '../src/layout'
+import { stateHref } from '../src/link'
 import { createState, type ThreadApi } from '../src/state'
 import { markSeen, pruneSeen, seen } from '../src/storage'
-import { elementTag, quoteFor } from '../src/thread'
 import {
   filterThreads,
   groupThreads,
-  isUnread,
   MAX_ROWS,
   newestRows,
   pageLabel,
   rowAction,
   rowLabel,
   ThreadRow,
-  variantHref,
 } from '../src/ui/Sidebar'
 
 const ORIGIN = 'http://localhost:4173'
@@ -27,6 +25,7 @@ afterEach(() => {
 
 const ann = { id: 'a1', name: 'Ann', isAgent: false }
 const ben = { id: 'b1', name: 'Ben Ode', isAgent: false }
+const cat = { id: 'c1', name: 'Cat', isAgent: false }
 const now = new Date(2026, 11, 21, 12).getTime()
 
 function thread(overrides: Partial<ThreadSummary> = {}): ThreadSummary {
@@ -55,6 +54,8 @@ function thread(overrides: Partial<ThreadSummary> = {}): ThreadSummary {
     resolvedChanges: null,
     commentCount: 1,
     lastActivityAt: now - 60_000,
+    firstComment: { author: ann, body: 'Make this calmer', createdAt: now - 60_000 },
+    latestComment: { author: ann, body: 'Make this calmer', createdAt: now - 60_000 },
     ...overrides,
   }
 }
@@ -65,6 +66,7 @@ describe('groupThreads', () => {
   it('puts a thread on another path under otherPages', () => {
     const groups = groupThreads([thread({ id: 'x', pagePath: '/other.html' })], {
       path: '/basic.html',
+      stateKey: '',
       resolved: allFound,
     })
     expect(groups.otherPages.map((t) => t.id)).toEqual(['x'])
@@ -76,10 +78,26 @@ describe('groupThreads', () => {
     const status = { gone: 'missing', veiled: 'hidden', shown: 'pinned' } as const
     const groups = groupThreads(
       [thread({ id: 'gone' }), thread({ id: 'veiled' }), thread({ id: 'shown' })],
-      { path: '/basic.html', resolved: (t) => status[t.id as keyof typeof status] },
+      { path: '/basic.html', stateKey: '', resolved: (t) => status[t.id as keyof typeof status] },
     )
     expect(groups.notOnScreen.map((t) => t.id)).toEqual(['gone'])
     expect(groups.here.map((t) => t.id).sort()).toEqual(['shown', 'veiled'])
+  })
+
+  it('puts a thread left on another state under otherStates, wherever its element is', () => {
+    const threads = ['pinned', 'missing'].map((id) =>
+      thread({ id, pageUrl: `${ORIGIN}/basic.html?state=b` }),
+    )
+    const ctx = {
+      path: '/basic.html',
+      resolved: (t: ThreadSummary) => t.id as 'pinned' | 'missing',
+    }
+    const away = groupThreads(threads, { ...ctx, stateKey: 'state=a' })
+    expect(away.otherStates).toHaveLength(2)
+    expect([...away.here, ...away.notOnScreen, ...away.otherPages]).toEqual([])
+    const home = groupThreads(threads, { ...ctx, stateKey: 'state=b' })
+    expect(home.otherStates).toEqual([])
+    expect(home.here.map((t) => t.id)).toEqual(['pinned'])
   })
 
   it('keeps the newest activity first in every group', () => {
@@ -91,7 +109,7 @@ describe('groupThreads', () => {
         thread({ id: 'o1', pagePath: '/x', lastActivityAt: 1 }),
         thread({ id: 'o2', pagePath: '/x', lastActivityAt: 5 }),
       ],
-      { path: '/basic.html', resolved: allFound },
+      { path: '/basic.html', stateKey: '', resolved: allFound },
     )
     expect(groups.here.map((t) => t.id)).toEqual(['new', 'mid', 'old'])
     expect(groups.otherPages.map((t) => t.id)).toEqual(['o2', 'o1'])
@@ -99,23 +117,33 @@ describe('groupThreads', () => {
 })
 
 describe('filterThreads', () => {
-  const tight = thread({ id: 'tight', element: { text: 'Too tight spacing', values: {} } })
+  const said = (body: string, author = ann) => ({ author, body, createdAt: 1 })
+  const tight = thread({
+    id: 'tight',
+    element: { text: 'Element words', values: {} },
+    firstComment: said('Too tight spacing'),
+    latestComment: said('Fixed on Monday', cat),
+  })
   const loose = thread({
     id: 'loose',
-    element: { text: 'Loose', values: {} },
+    firstComment: said('Loose', ben),
+    latestComment: said('Loose', ben),
     createdBy: ben,
     pagePath: '/pricing',
   })
   const done = thread({
     id: 'done',
     status: 'resolved',
-    element: { text: 'tight too', values: {} },
+    firstComment: said('tight too'),
   })
   const base = { query: '', status: 'open' as const, onlyMine: false, myId: null }
   const ids = (list: ThreadSummary[]) => list.map((t) => t.id)
 
-  it('matches the element text case-insensitively', () => {
+  it('matches the first comment and the latest reply, not the element text', () => {
     expect(ids(filterThreads([tight, loose], { ...base, query: 'TIGHT' }))).toEqual(['tight'])
+    expect(ids(filterThreads([tight, loose], { ...base, query: 'monday' }))).toEqual(['tight'])
+    expect(ids(filterThreads([tight, loose], { ...base, query: 'cat' }))).toEqual(['tight'])
+    expect(filterThreads([tight, loose], { ...base, query: 'element words' })).toEqual([])
   })
 
   it('matches the author name and the page path, ignoring outer spaces', () => {
@@ -143,23 +171,6 @@ describe('filterThreads', () => {
   })
 })
 
-describe('isUnread', () => {
-  it('is unread with no seen entry, read after markSeen, unread again when activity rises', () => {
-    const t = thread({ createdBy: ben, lastActivityAt: 100 })
-    expect(isUnread(t, seen('pk'), 'a1')).toBe(true)
-    markSeen('pk', t.id, 100)
-    expect(isUnread(t, seen('pk'), 'a1')).toBe(false)
-    expect(isUnread({ ...t, lastActivityAt: 150 }, seen('pk'), 'a1')).toBe(true)
-  })
-
-  it('is read for the viewer’s own fresh thread, and unread once someone replies', () => {
-    const mine = thread({ createdBy: ann, commentCount: 1 })
-    expect(isUnread(mine, {}, 'a1')).toBe(false)
-    expect(isUnread({ ...mine, commentCount: 2 }, {}, 'a1')).toBe(true)
-    expect(isUnread(mine, {}, null)).toBe(true)
-  })
-})
-
 describe('rows', () => {
   it('caps the list at the newest 200 and says there are more', () => {
     const many = Array.from({ length: MAX_ROWS + 5 }, (_, i) =>
@@ -173,42 +184,24 @@ describe('rows', () => {
     expect(newestRows(many.slice(0, 200)).more).toBe(false)
   })
 
-  it('takes the tag from the selector’s last step', () => {
-    expect(elementTag('body > main:nth-of-type(1) > button:nth-of-type(2)')).toBe('button')
-    expect(elementTag('#app > my-card.big')).toBe('my-card')
-    expect(elementTag('[data-testid="card-garden"]')).toBe('element')
-  })
-
-  it('quotes the element text on one line, at most 120 characters', () => {
-    expect(quoteFor(thread({ element: { text: '  Two\n  lines ', values: {} } }))).toEqual({
-      text: 'Two lines',
-      isTag: false,
-    })
-    const long = quoteFor(thread({ element: { text: 'a'.repeat(130), values: {} } }))
-    expect(long.text).toBe(`${'a'.repeat(120)}…`)
-    expect(quoteFor(thread({ element: { text: '', values: {} } }))).toEqual({
-      text: 'h1',
-      isTag: true,
-    })
-  })
-
   it('builds a label that starts with the author', () => {
     const t = thread({
       createdBy: ben,
       commentCount: 3,
       size: 'phone',
       lastActivityAt: now - 5 * 60_000,
+      firstComment: { author: ben, body: 'Make\nthis calmer', createdAt: 1 },
+      latestComment: { author: cat, body: 'Agreed', createdAt: 2 },
     })
-    expect(rowLabel(t, now, { unread: true, otherPage: false, origin: ORIGIN })).toBe(
-      'Ben Ode, 5m ago, "Too tight spacing", 3 comments, phone, unread',
+    expect(rowLabel(t, now, { unread: true, where: null })).toBe(
+      'Ben Ode, 5m ago, Make this calmer, Cat: Agreed, 3 comments, phone, unread',
     )
     expect(
-      rowLabel(thread({ element: { text: '', values: {} }, pagePath: '/other.html' }), now, {
+      rowLabel(thread({ pagePath: '/other.html' }), now, {
         unread: false,
-        otherPage: true,
-        origin: ORIGIN,
+        where: '/other.html',
       }),
-    ).toBe('Ann, 1m ago, h1, desktop, /other.html')
+    ).toBe('Ann, 1m ago, Make this calmer, desktop, /other.html')
   })
 })
 
@@ -232,7 +225,7 @@ describe('ThreadRow', () => {
       }),
     )
     const link = root.querySelector('a.list-row') as HTMLAnchorElement
-    expect(link.getAttribute('href')).toBe(url)
+    expect(link.getAttribute('href')).toBe(`${url}&tack=t1`)
     expect(link.getAttribute('target')).toBeNull()
     expect(link.getAttribute('aria-label')?.startsWith('Ann, ')).toBe(true)
     expect(root.querySelector('.row-path')?.textContent).toBe('/other.html')
@@ -250,6 +243,28 @@ describe('ThreadRow', () => {
     expect(root.querySelector('a')).toBeNull()
     expect(root.querySelector('[href]')).toBeNull()
     expect(root.querySelector('.list-row.static')?.textContent).toContain('Ann')
+  })
+
+  it('leads with the comment, adds the latest reply and never shows the element', () => {
+    const replied = mount(
+      h(ThreadRow, {
+        thread: thread({
+          commentCount: 2,
+          latestComment: { author: ben, body: 'Agreed, on it', createdAt: now },
+        }),
+        now,
+        unread: false,
+        place: 'pinned',
+      }),
+    )
+    expect(replied.querySelector('.row-comment')?.textContent).toBe('Make this calmer')
+    expect(replied.querySelector('.row-reply')?.textContent).toBe('Ben Ode: Agreed, on it')
+    expect(replied.textContent).not.toContain('Too tight spacing')
+    expect(replied.querySelector('.tag, .quote')).toBeNull()
+
+    const single = mount(h(ThreadRow, { thread: thread(), now, unread: false, place: 'pinned' }))
+    expect(single.querySelector('.row-comment')?.textContent).toBe('Make this calmer')
+    expect(single.querySelector('.row-reply')).toBeNull()
   })
 
   it('shows the dot, the count above one and the size', () => {
@@ -365,7 +380,7 @@ describe('other-page hosts', () => {
       h(ThreadRow, { thread: remote, now, unread: false, place: 'other', origin: ORIGIN }),
     )
     const link = root.querySelector('a.list-row') as HTMLAnchorElement
-    expect(link.getAttribute('href')).toBe('https://preview-x.vercel.app/checkout?step=2')
+    expect(link.getAttribute('href')).toBe('https://preview-x.vercel.app/checkout?step=2&tack=t1')
     expect(root.querySelector('.row-path')?.textContent).toBe('preview-x.vercel.app/checkout')
     expect(link.getAttribute('aria-label')).toContain('preview-x.vercel.app/checkout')
   })
@@ -385,7 +400,7 @@ describe('other-page hosts', () => {
       }),
     )
     expect(remoteRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(
-      'https://preview-x.vercel.app/checkout?step=2&q=a+b&review=code%201%262#/pay',
+      'https://preview-x.vercel.app/checkout?step=2&q=a+b&review=code%201%262&tack=t1#/pay',
     )
     const bare = mount(
       h(ThreadRow, {
@@ -398,7 +413,7 @@ describe('other-page hosts', () => {
       }),
     )
     expect(bare.querySelector('a.list-row')?.getAttribute('href')).toBe(
-      'https://preview-x.vercel.app/checkout?review=abc',
+      'https://preview-x.vercel.app/checkout?review=abc&tack=t1',
     )
     const localRoot = mount(
       h(ThreadRow, {
@@ -410,7 +425,9 @@ describe('other-page hosts', () => {
         reviewCode: 'abc',
       }),
     )
-    expect(localRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(`${ORIGIN}/checkout`)
+    expect(localRoot.querySelector('a.list-row')?.getAttribute('href')).toBe(
+      `${ORIGIN}/checkout?tack=t1`,
+    )
   })
 
   it('shows only the path on a same-origin row', () => {
@@ -431,6 +448,7 @@ describe('row actions', () => {
     expect(rowAction('missing', wide)).toBe('missing')
     expect(rowAction('clipped', wide)).toBe('page')
     expect(rowAction('pinned', wide)).toBe('page')
+    expect(rowAction('spot', wide)).toBe('page')
   })
 
   it('docks a resolved thread in the bottom sheet instead of floating it', () => {
@@ -444,26 +462,15 @@ describe('row actions', () => {
     expect(sheetBelow()).toBe(300 + 2 * 8 + 340 + 16)
     expect(sheetBelow()).toBeGreaterThanOrEqual(640)
   })
+})
 
-  it('links a missing thread to where it was made when only the query differs', () => {
-    const here = `${ORIGIN}/basic.html?tack-key=k`
-    expect(variantHref(`${ORIGIN}/basic.html?variant=b`, here)).toBe(
-      `${ORIGIN}/basic.html?variant=b`,
+describe('stateHref', () => {
+  it('opens the saved state on the address you are on', () => {
+    expect(stateHref('https://old-preview.test/p?state=b&n=1#/x', `${ORIGIN}/p?state=a#/x`)).toBe(
+      `${ORIGIN}/p?state=b&n=1#/x`,
     )
-    expect(variantHref(`${ORIGIN}/basic.html?tack-key=k`, here)).toBeNull()
-    expect(variantHref(`${ORIGIN}/other.html?variant=b`, here)).toBeNull()
-    expect(variantHref('https://elsewhere.test/basic.html?variant=b', here)).toBeNull()
-    expect(variantHref('javascript:alert(1)', here)).toBeNull()
-  })
-
-  it('compares page paths the way pins and groups do', () => {
-    expect(variantHref(`${ORIGIN}/docs/?variant=b`, `${ORIGIN}/docs`)).toBe(
-      `${ORIGIN}/docs/?variant=b`,
-    )
-    expect(variantHref(`${ORIGIN}/app?v=b#/settings`, `${ORIGIN}/app#/settings`)).toBe(
-      `${ORIGIN}/app?v=b#/settings`,
-    )
-    expect(variantHref(`${ORIGIN}/app?v=b#/settings`, `${ORIGIN}/app#/billing`)).toBeNull()
+    expect(stateHref(`${ORIGIN}/p`, `${ORIGIN}/p?state=a`)).toBe(`${ORIGIN}/p`)
+    expect(stateHref('javascript:alert(1)', `${ORIGIN}/p`)).toBeNull()
   })
 })
 
