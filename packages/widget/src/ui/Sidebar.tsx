@@ -14,13 +14,13 @@ import type { AnchorStatus } from '../track'
 import { isUnread } from '../unread'
 import { CloseButton } from './CloseButton'
 import { NameRow } from './NameRow'
+import type { AnchorCache } from './Pins'
+import { revealPin } from './reveal'
 import { useSheetViewport } from './sheet'
 import { composing, ListView, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
 const SCROLL_WAIT_MS = 1000
-
-type ListCache = { element(id: string): Element | null; status(id: string): AnchorStatus }
 
 type Groups = {
   here: ThreadSummary[]
@@ -277,14 +277,6 @@ export function ThreadRow({
   )
 }
 
-function prefersReducedMotion(): boolean {
-  try {
-    return matchMedia('(prefers-reduced-motion: reduce)').matches
-  } catch {
-    return false
-  }
-}
-
 function typingInField(root: Node | null): boolean {
   let active: Element | null = document.activeElement
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
@@ -341,7 +333,7 @@ function Group({ title, children }: { title?: string; children: ComponentChildre
   )
 }
 
-export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
+export function Sidebar({ state, cache }: { state: State; cache: AnchorCache }) {
   const [query, setQuery] = useState('')
   const [onlyMine, setOnlyMine] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -422,11 +414,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
       state.openFromList(thread.id, where)
       return
     }
-    cache.element(thread.id)?.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    })
+    revealPin(cache, thread)
     if (place === 'clipped') setWaiting(thread.id)
     else openOnPage(thread.id)
   }

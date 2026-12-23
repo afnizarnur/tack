@@ -456,6 +456,75 @@ test('typing c in the composer types a c and the page sees no keys', async ({ pa
   await expect(composer(page)).toBeVisible()
 })
 
+const faded = (page: Page) => tack(page).locator('.pin.faded')
+const BOOKS_CARD = '[data-testid="card-books"]'
+
+test('a pin stays where it was, faded, when its element is removed', async ({ page }) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, BOOKS_CARD)
+  await post(page, 'Keep me', 'Ann')
+  await expect(threadCard(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  const before = await boxOf(pins(page))
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="card-books"]') as HTMLElement
+    el.replaceWith(Object.assign(document.createElement('div'), { style: 'height: 900px' }))
+  })
+  await expect(faded(page)).toHaveCount(1)
+  const after = await boxOf(pins(page))
+  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(2)
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2)
+  await faded(page).click()
+  await expect(threadCard(page)).toBeVisible()
+  const card = await boxOf(threadCard(page))
+  expect(Math.abs(card.x - after.x)).toBeLessThan(400)
+})
+
+test('a page that renders late never shows the pin away from its element', async ({ page }) => {
+  const project = await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, BOOKS_CARD)
+  await post(page, 'Late', 'Ann')
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const w = window as unknown as { __faded: boolean }
+      w.__faded = false
+      const el = document.querySelector('[data-testid="card-books"]') as HTMLElement
+      const parent = el.parentElement as HTMLElement
+      el.remove()
+      setTimeout(() => parent.append(el), 500)
+      const watch = () => {
+        const root = document.querySelector('tack-root')?.shadowRoot
+        if (root?.querySelector('.pin.faded')) w.__faded = true
+        requestAnimationFrame(watch)
+      }
+      watch()
+    })
+  })
+  await openWithReview(page, 'basic.html', { project })
+  await expect(pinBy(page, 'Ann')).toBeVisible()
+  await page.waitForTimeout(1200)
+  expect(await page.evaluate(() => (window as unknown as { __faded: boolean }).__faded)).toBe(false)
+})
+
+test('an older comment gets a spot on a visit, and keeps its pin after that', async ({ page }) => {
+  const project = await openWithReview(page, 'basic.html')
+  const old = await created(
+    createThread(page.request, project, {
+      path: '/basic.html',
+      selector: BOOKS_CARD,
+      authorName: 'Nico',
+    }),
+  )
+  const url = (r: { url(): string }) => r.url().endsWith(`/threads/${old.id}/position`)
+  const saved = page.waitForResponse((r) => url(r) && r.request().method() === 'PATCH')
+  await page.reload()
+  expect((await saved).status()).toBe(204)
+  await page.goto(`${FIXTURES}/basic.html?tack-key=${project.key}&tack-remove=card-books`)
+  await expect(faded(page)).toHaveCount(1)
+})
+
 test('posting still works when the element disappears after picking', async ({ page }) => {
   const project = await openWithReview(page, 'pins.html')
   await ready(page)
@@ -467,7 +536,7 @@ test('posting still works when the element disappears after picking', async ({ p
   const saved = list.threads.find((t: { id: string }) => t.id === thread.id)
   expect(saved.anchor.selector).toContain('removable')
   expect(saved.element.text).toBe('Temporary banner')
-  await expect(pins(page)).toHaveCount(0)
+  await expect(tack(page).locator('.pin.faded')).toHaveCount(1)
 })
 
 test('two people see each other’s pins in their own colours', async ({ page, browser }) => {

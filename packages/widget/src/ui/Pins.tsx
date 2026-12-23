@@ -47,9 +47,15 @@ function ResolvedBadge() {
   )
 }
 
-function pinLabel(first: ThreadSummary, count: number, unread: number): string {
-  if (count === 1) return `Comment by ${first.createdBy.name}${unread > 0 ? ', unread' : ''}`
-  return `${count} comments${unread > 0 ? `, ${unread} unread` : ''}`
+function pinLabel(first: ThreadSummary, count: number, unread: number, lost: boolean): string {
+  const single = count === 1
+  return [
+    single ? `Comment by ${first.createdBy.name}` : `${count} comments`,
+    unread > 0 ? (single ? 'unread' : `${unread} unread`) : null,
+    lost ? 'element gone' : null,
+  ]
+    .filter((part) => part !== null)
+    .join(', ')
 }
 
 function isActive(state: State, ids: string[]): boolean {
@@ -62,10 +68,12 @@ export function Pins({
   state,
   threads,
   clusters,
+  lostIds,
 }: {
   state: State
   threads: ThreadSummary[]
   clusters: Cluster[]
+  lostIds: Set<string>
 }) {
   const byId = new Map(threads.map((t) => [t.id, t]))
   const seen = state.seenMap.value
@@ -79,6 +87,7 @@ export function Pins({
         if (!first) return null
         const single = cluster.ids.length === 1
         const active = isActive(state, cluster.ids)
+        const lost = lostIds.has(cluster.ids[0])
         const resolved = first.status === 'resolved'
         const unread = cluster.ids.filter((id) => {
           const thread = byId.get(id)
@@ -88,10 +97,10 @@ export function Pins({
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}`}
             data-ids={cluster.ids.join(' ')}
             aria-expanded={active}
-            aria-label={pinLabel(first, cluster.ids.length, unread)}
+            aria-label={pinLabel(first, cluster.ids.length, unread, lost)}
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
             onClick={() => {
               if (resolved && state.listOpen.value && isSheet(innerWidth)) {

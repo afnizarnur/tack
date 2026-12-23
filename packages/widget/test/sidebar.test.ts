@@ -466,6 +466,7 @@ describe('row actions', () => {
     expect(rowAction('missing', wide)).toBe('missing')
     expect(rowAction('clipped', wide)).toBe('page')
     expect(rowAction('pinned', wide)).toBe('page')
+    expect(rowAction('spot', wide)).toBe('page')
   })
 
   it('docks a resolved thread in the bottom sheet instead of floating it', () => {

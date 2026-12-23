@@ -6,6 +6,7 @@ import {
   FULL_PASS_MS,
   pinPoint,
   pointsMoved,
+  SPOT_GRACE_MS,
   startTracking,
 } from '../src/track'
 
@@ -581,5 +582,59 @@ describe('createAnchorCache', () => {
     resolve.mockClear()
     cache.points(threads, false)
     expect(resolve.mock.calls.map(([a]) => a.selector)).toEqual(['#a', '#nope'])
+  })
+
+  describe('with a saved spot', () => {
+    const lost = (selector: string) => [
+      { id: 't', anchor: { ...anchor(50, 50), selector, spot: { x: 0, y: 500 } } },
+    ]
+
+    it('waits before it shows a pin without its element, then shows it faded', () => {
+      vi.useFakeTimers()
+      const cache = createAnchorCache(() => null)
+      expect(cache.points(lost('#nope'), false)).toEqual([])
+      expect(cache.status('t')).toBe('missing')
+      expect(cache.waitMs()).toBe(SPOT_GRACE_MS)
+      vi.advanceTimersByTime(SPOT_GRACE_MS)
+      expect(cache.points(lost('#nope'), true)).toMatchObject([{ id: 't', faded: true }])
+      expect(cache.status('t')).toBe('spot')
+      expect(cache.waitMs()).toBeNull()
+    })
+
+    it('goes back to the element as soon as it is there, and waits again next time', () => {
+      vi.useFakeTimers()
+      const el = document.createElement('div')
+      document.body.append(el)
+      box(el, 10, 10, 100, 40)
+      let found: Element | null = null
+      const cache = createAnchorCache(() => found)
+      cache.points(lost('#late'), false)
+      vi.advanceTimersByTime(SPOT_GRACE_MS)
+      found = el
+      expect(cache.points(lost('#late'), true)).toEqual([{ id: 't', x: 60, y: 30 }])
+      expect(cache.status('t')).toBe('pinned')
+      found = null
+      expect(cache.points(lost('#late'), true)).toEqual([])
+    })
+
+    it('shows a pin that was dropped on the empty page at once, not faded', () => {
+      const cache = createAnchorCache(() => null)
+      const [point] = cache.points(lost(''), false)
+      expect(point).toMatchObject({ id: 't' })
+      expect(point.faded).toBeUndefined()
+      expect(cache.status('t')).toBe('spot')
+    })
+
+    it('keeps a pin in a closed dialog hidden', () => {
+      vi.useFakeTimers()
+      document.body.innerHTML = '<dialog><p id="in">Hi</p></dialog>'
+      const el = document.getElementById('in') as Element
+      box(el, 0, 0, 0, 0)
+      const cache = createAnchorCache(() => el)
+      cache.points(lost('#in'), false)
+      vi.advanceTimersByTime(SPOT_GRACE_MS * 2)
+      expect(cache.points(lost('#in'), true)).toEqual([])
+      expect(cache.status('t')).toBe('missing')
+    })
   })
 })

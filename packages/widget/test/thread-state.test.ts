@@ -82,6 +82,7 @@ function setup(overrides: Partial<Record<keyof ThreadApi, ReturnType<typeof vi.f
     ),
     reopen: vi.fn(),
     react: vi.fn(),
+    refreshSpot: vi.fn(),
     createThread: vi.fn(),
     ...overrides,
   }
@@ -520,5 +521,31 @@ describe('cluster list failures', () => {
     expect(state.listFailed.value).toEqual([])
     await flush()
     expect(Object.keys(state.listDetails.value).sort()).toEqual(['t1', 't2'])
+  })
+})
+
+describe('refreshing a saved spot', () => {
+  it('saves where the pin is now and remembers it', async () => {
+    const refreshSpot = vi.fn(async () => undefined)
+    const { state } = setup({ refreshSpot })
+    await state.refreshSpot('t1', { x: 0.1, y: 80 })
+    expect(refreshSpot).toHaveBeenCalledWith('t1', {
+      spot: { x: 0.1, y: 80 },
+      was: { selector: 'h1', offsetX: 50, offsetY: 50 },
+    })
+    expect(state.threads.value[0].anchor.spot).toEqual({ x: 0.1, y: 80 })
+    expect(state.threads.value[0].lastActivityAt).toBe(10)
+  })
+
+  it('says nothing when it fails', async () => {
+    const { state } = setup({
+      refreshSpot: vi.fn(async () => {
+        throw new ApiError(409, 'moved')
+      }),
+    })
+    await state.refreshSpot('t1', { x: 0.1, y: 80 })
+    expect(state.threads.value[0].anchor.spot).toBeUndefined()
+    expect(state.error.value).toBeNull()
+    expect(state.notice.value).toBeNull()
   })
 })

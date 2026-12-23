@@ -4,10 +4,11 @@ import type { Config } from '../config'
 import { startDialogWatch } from '../dialogs'
 import { isSheet } from '../layout'
 import { personIndex } from '../people'
+import { needsRefresh, spotAt } from '../spot'
 import type { FocusRequest, State } from '../state'
-import { safe } from '../sync'
+import { report, safe } from '../sync'
 import { watchPointerKind } from '../touch'
-import { clusterPins, type Follower, pointsMoved, startTracking } from '../track'
+import { clusterPins, type Follower, type PagePoint, pointsMoved, startTracking } from '../track'
 import { Composer } from './Composer'
 import { canFocus } from './focus'
 import { Launcher } from './Launcher'
@@ -16,13 +17,16 @@ import { type AnchorCache, type Layout, Pins, threadsHere, usePinPoints } from '
 import { Sidebar } from './Sidebar'
 import { composing, ThreadCard } from './ThreadCard'
 
+const REFRESH_AFTER_MS = 2000
+const MAX_REFRESHES = 10
+
 type Shown = {
   threads: ThreadSummary[]
-  points: { id: string; x: number; y: number }[]
+  points: PagePoint[]
   cache: AnchorCache | null
 }
 
-function useLayout(active: boolean, shown: { current: Shown }): Layout {
+function useLayout(active: boolean, shown: { current: Shown }): [Layout, () => void] {
   const [layout, setLayout] = useState<Layout>({ tick: 0, structure: 0 })
   useEffect(() => {
     if (!active) return
@@ -44,7 +48,40 @@ function useLayout(active: boolean, shown: { current: Shown }): Layout {
       follower,
     )
   }, [active, shown])
-  return layout
+  const redraw = useRef(() => setLayout((prev) => ({ ...prev, tick: prev.tick + 1 }))).current
+  return [layout, redraw]
+}
+
+function useSpotGrace(cache: AnchorCache, redraw: () => void) {
+  const wait = cache.waitMs()
+  useEffect(() => {
+    if (wait === null) return
+    const timer = setTimeout(safe(redraw), wait)
+    return () => clearTimeout(timer)
+  })
+}
+
+function useSpotRefresh(state: State, booted: boolean, page: string, shown: { current: Shown }) {
+  const tried = useRef(new Set<string>()).current
+  useEffect(() => {
+    if (!booted) return
+    const timer = setTimeout(
+      safe(() => {
+        const { threads, points, cache } = shown.current
+        for (const thread of threads) {
+          const point = points.find((p) => p.id === thread.id)
+          if (!point || tried.has(thread.id) || tried.size >= MAX_REFRESHES) continue
+          if (cache?.status(thread.id) !== 'pinned') continue
+          const spot = spotAt(point.x, point.y)
+          if (!needsRefresh(thread, spot, innerWidth)) continue
+          tried.add(thread.id)
+          state.refreshSpot(thread.id, spot).catch(report)
+        }
+      }),
+      REFRESH_AFTER_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [booted, page])
 }
 
 function pinFor(root: HTMLElement, id: string): HTMLElement | undefined {
@@ -128,6 +165,10 @@ function useHostWatchers() {
   }, [])
 }
 
+function pinLook(point: PagePoint, resolvedIds: Set<string>): string {
+  return `${resolvedIds.has(point.id)} ${!!point.faded}`
+}
+
 export function App({ state, config }: { state: State; config: Config }) {
   const appRef = useFocusRequests(state)
   useHostWatchers()
@@ -144,17 +185,23 @@ export function App({ state, config }: { state: State; config: Config }) {
   const threads = [...threadsHere(state.threads.value, path, stateKey), ...fadedHere]
   const cardOpen = !state.docked.value && (!!state.openThreadId.value || !!state.openCluster.value)
   const shown = useRef<Shown>({ threads: [], points: [], cache: null })
-  const layout = useLayout(booted && (!!draft || cardOpen || listOpen || threads.length > 0), shown)
+  const [layout, redraw] = useLayout(
+    booted && (!!draft || cardOpen || listOpen || threads.length > 0),
+    shown,
+  )
   const tracked = booted ? threads : []
   const { points, cache } = usePinPoints(tracked, layout.structure)
   shown.current = { threads: tracked, points, cache }
+  useSpotGrace(cache, redraw)
+  useSpotRefresh(state, booted, `${path} ${stateKey}`, shown)
   useEscape(appRef, state)
   useSheetYieldsToCard(state, cardOpen && listOpen)
-  const faded = new Set(fadedHere.map((t) => t.id))
-  const clusters = [
-    ...clusterPins(points.filter((p) => !faded.has(p.id))),
-    ...clusterPins(points.filter((p) => faded.has(p.id))),
-  ]
+  const resolvedIds = new Set(fadedHere.map((t) => t.id))
+  const lostIds = new Set(points.filter((p) => p.faded).map((p) => p.id))
+  const looks = [...new Set(points.map((p) => pinLook(p, resolvedIds)))]
+  const clusters = looks.flatMap((look) =>
+    clusterPins(points.filter((p) => pinLook(p, resolvedIds) === look)),
+  )
   if (!booted) {
     return (
       <div class="app">
@@ -169,7 +216,7 @@ export function App({ state, config }: { state: State; config: Config }) {
   const me = state.me.value
   return (
     <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
-      <Pins state={state} threads={threads} clusters={clusters} />
+      <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} />
       {draft && <Composer state={state} draft={draft} />}
       {listOpen && <Sidebar state={state} cache={cache} />}
       {cardOpen && (

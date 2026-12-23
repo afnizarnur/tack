@@ -185,6 +185,7 @@
   --tack-cluster: #161618;
   --tack-cluster-text: #ffffff;
   --tack-faded: 0.4;
+  --tack-lost: 0.55;
   --tack-badge: #4b4c52;
   --tack-badge-text: #ffffff;
   --tack-scrollbar: rgba(22, 22, 24, 0.14);
@@ -788,6 +789,10 @@ kbd + kbd {
 .pin:focus-visible .avatar.agent,
 .pin:focus-visible .avatar.count {
   --tack-pin-ring: var(--tack-focus);
+}
+
+.pin.faded .avatar {
+  opacity: var(--tack-lost);
 }
 
 .pin.resolved .avatar {

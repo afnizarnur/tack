@@ -6,6 +6,7 @@ import type {
   ElementRecord,
   NewThreadInput,
   ReactionEmoji,
+  Spot,
   ThreadDetail,
   ThreadSummary,
 } from '@tack/shared'
@@ -68,6 +69,8 @@ export type ThreadApi = Pick<
   | 'reopen'
   | 'react'
   | 'rename'
+  | 'move'
+  | 'refreshSpot'
 >
 
 const SAVE_ERROR = "Couldn't save. Try again."
@@ -948,6 +951,19 @@ export function createState() {
         reacting.delete(key)
         end(id)
       }
+    },
+    async refreshSpot(id: string, spot: Spot): Promise<void> {
+      const anchor = threads.value.find((t) => t.id === id)?.anchor
+      if (!api || !anchor || stopped) return
+      const { selector, offsetX, offsetY } = anchor
+      try {
+        await api.refreshSpot(id, { spot, was: { selector, offsetX, offsetY } })
+      } catch (e) {
+        if (!(e instanceof ApiError)) report(e)
+        return
+      }
+      if (stopped) return
+      patchSummary(id, (t) => (t.anchor === anchor ? { anchor: { ...anchor, spot } } : {}))
     },
     async rename(newName: string): Promise<string | null> {
       if (!api || !validName(newName)) return SAVE_ERROR

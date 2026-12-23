@@ -287,8 +287,13 @@ test('a removed element is listed under Not on screen, and can be replied to and
   page,
 }) => {
   const project = await newProject(page.request)
-  await openAs(page, project, person('Ann'))
-  await postComment(page, BOOKS, 'The swap needs a date')
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann, {
+    selector: BOOKS,
+    text: 'Book swap',
+    body: 'The swap needs a date',
+  })
+  await openAs(page, project, ann)
   await page.goto(`${fixtureUrl('basic.html', project)}&tack-remove=card-books`)
   await expect(commentButton(page)).toBeVisible()
   await expect(page.locator(BOOKS)).toHaveCount(0)
