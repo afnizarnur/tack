@@ -23,8 +23,8 @@ describe('spots', () => {
   })
 
   it('keeps the whole pin on a page that got shorter', () => {
-    expect(spotPoint({ x: 1, y: 9000 })).toEqual({ x: 1000 - 32, y: 2000 - 300 })
-    expect(spotPoint({ x: 0, y: 0 })).toEqual({ x: 0, y: 32 - 300 })
+    expect(spotPoint({ x: 1, y: 9000 })).toEqual({ x: 1000 - 28, y: 2000 - 300 })
+    expect(spotPoint({ x: 0, y: 0 })).toEqual({ x: 0, y: 28 - 300 })
   })
 })
 

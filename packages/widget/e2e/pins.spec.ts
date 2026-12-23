@@ -118,7 +118,7 @@ test('pin a comment and find it again after reload', async ({ page }) => {
   await page.reload()
   await expect(pin).toBeVisible()
   const p = await boxOf(pin)
-  expect(p.width).toBe(32)
+  expect(p.width).toBe(28)
   expect(Math.abs(p.x - (card.x + 20))).toBeLessThanOrEqual(1)
   expect(Math.abs(p.y + p.height - (card.y + 30))).toBeLessThanOrEqual(1)
 })

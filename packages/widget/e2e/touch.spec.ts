@@ -199,7 +199,7 @@ test('pins and toolbar buttons have a 44 px hit area on touch, without growing',
   await expect(pin).toBeVisible()
   const pinHit = await hitTarget(pin)
   expect(pinHit.hits).toEqual([true, true, true, true])
-  expect(pinHit.box.width).toBe(32)
+  expect(pinHit.box.width).toBe(28)
   const garden = await boxOf(page.locator(GARDEN))
   expect(Math.abs(pinHit.box.x - (garden.x + garden.width * 0.2))).toBeLessThanOrEqual(1)
   expect(

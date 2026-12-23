@@ -61,7 +61,6 @@
   --tack-ring-gap: 2px;
   --tack-ring-width: 3.5px;
   --tack-badge-gap: 1.5px;
-  --tack-active-ring: 1.5px;
   --tack-bar-dot: 8px;
   --tack-sep-height: 16px;
   --tack-grabber-width: 32px;
@@ -81,8 +80,11 @@
   --tack-composer-width: 300px;
   --tack-list-width: 340px;
   --tack-list-inset: 16px;
-  --tack-pin-size: 32px;
-  --tack-pin-avatar: 24px;
+  --tack-pin-size: 28px;
+  --tack-text-initials-lg: 11px;
+  --tack-spark-lg: 12px;
+  --tack-pin-line-gap: 1px;
+  --tack-pin-line: 3px;
   --tack-label-room: 28px;
   --tack-hit: 44px;
   --tack-text-field: var(--tack-text-md);
@@ -175,7 +177,7 @@
   --tack-pin-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
   --tack-pin-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
   --tack-pin-gap: #ffffff;
-  --tack-pin-face: #ffffff;
+  --tack-pin-halo: 0 0 0 1px rgba(255, 255, 255, 0.9);
   --tack-unread: #3b94fd;
   --tack-agent: #161618;
   --tack-agent-text: #ffffff;
@@ -232,7 +234,7 @@
     --tack-pin-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     --tack-pin-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     --tack-pin-gap: #161618;
-    --tack-pin-face: #2c2d31;
+    --tack-pin-halo: 0 0 0 1px rgba(0, 0, 0, 0.6);
     --tack-agent: #2c2d31;
     --tack-cluster: #ececee;
     --tack-cluster-text: #161618;
@@ -747,28 +749,40 @@ kbd + kbd {
 }
 
 .bubble {
-  display: grid;
-  place-items: center;
+  display: block;
   width: var(--tack-pin-size);
   height: var(--tack-pin-size);
   border-radius: inherit;
-  background: var(--tack-pin-face);
-  box-shadow: var(--tack-pin-edge), var(--tack-pin-shadow);
+  box-shadow: var(--tack-pin-halo), var(--tack-pin-shadow);
   transform-origin: 0 100%;
   transition:
     transform var(--tack-move) var(--tack-ease),
-    background-color var(--tack-dur-1) var(--tack-ease),
     box-shadow var(--tack-dur-1) var(--tack-ease);
   animation: tack-pop var(--tack-dur-2) var(--tack-ease);
 }
 
 .pin .avatar {
-  width: var(--tack-pin-avatar);
-  height: var(--tack-pin-avatar);
+  width: var(--tack-pin-size);
+  height: var(--tack-pin-size);
+  border-radius: inherit;
+  font-size: var(--tack-text-initials-lg);
+  box-shadow: var(--tack-pin-edge);
+}
+
+.pin .avatar.agent {
+  box-shadow: var(--tack-agent-edge);
+}
+
+.pin .avatar .spark {
+  width: var(--tack-spark-lg);
+  height: var(--tack-spark-lg);
 }
 
 .pin.unread .bubble {
-  background: var(--tack-unread);
+  box-shadow:
+    0 0 0 var(--tack-pin-line-gap) var(--tack-pin-gap),
+    0 0 0 var(--tack-pin-line) var(--tack-unread),
+    var(--tack-pin-shadow);
 }
 
 .pin.faded .bubble {
@@ -792,7 +806,8 @@ kbd + kbd {
   opacity: 1;
   transform: scale(var(--tack-hover-scale));
   box-shadow:
-    0 0 0 var(--tack-active-ring) var(--tack-text-1),
+    0 0 0 var(--tack-pin-line-gap) var(--tack-pin-gap),
+    0 0 0 var(--tack-pin-line) var(--tack-text-1),
     var(--tack-pin-shadow);
 }
 

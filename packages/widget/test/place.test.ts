@@ -16,7 +16,7 @@ describe('placeCard', () => {
 
   it('keeps clear of a marker that pokes past the right edge', () => {
     const element = { left: 400, top: 300, width: 200, height: 100 }
-    expect(placeCard(element, { x: 590, y: 340 }, card, viewport).x).toBe(590 + 32 + 12)
+    expect(placeCard(element, { x: 590, y: 340 }, card, viewport).x).toBe(590 + 28 + 12)
   })
 
   it('goes to the left when the right side has no room', () => {
@@ -49,8 +49,8 @@ describe('placeCard', () => {
   it('falls back to beside the click point, clamped, when nothing fits', () => {
     const element = { left: 0, top: 0, width: 1280, height: 800 }
     expect(placeCard(element, { x: 600, y: 400 }, card, viewport)).toEqual({
-      x: 640,
-      y: 368,
+      x: 636,
+      y: 372,
       side: 'point',
     })
     expect(placeCard(element, { x: 1200, y: 790 }, card, viewport)).toEqual({
