@@ -1242,8 +1242,7 @@ button.icon:disabled,
   color: var(--tack-text-1);
 }
 
-.comment-body a,
-.variant-link {
+.comment-body a {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--tack-line-2);
@@ -1885,18 +1884,7 @@ a.list-row:focus-visible {
   background: var(--tack-line-2);
 }
 
-.variant-link {
-  display: inline-block;
-  margin: 0 0 var(--tack-space-2)
-    calc(var(--tack-space-4) + var(--tack-avatar) + var(--tack-space-5));
-  font-size: var(--tack-text-sm);
-  line-height: var(--tack-line-sm);
-  letter-spacing: var(--tack-tracking-small);
-  color: var(--tack-text-2);
-}
-
-.comment-body a:focus-visible,
-.variant-link:focus-visible {
+.comment-body a:focus-visible {
   outline: none;
   border-radius: var(--tack-radius-sm);
   box-shadow: var(--tack-ring);
@@ -1970,8 +1958,7 @@ a.list-row:focus-visible {
     color: var(--tack-text-1);
   }
 
-  .comment-body a:hover,
-  .variant-link:hover {
+  .comment-body a:hover {
     text-decoration-color: currentColor;
   }
 }

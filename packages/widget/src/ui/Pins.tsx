@@ -4,6 +4,7 @@ import { resolveAnchor } from '../anchor/resolve'
 import { isSheet } from '../layout'
 import { Avatar } from '../people'
 import type { State } from '../state'
+import { stateKey } from '../state-key'
 import { type Cluster, createAnchorCache } from '../track'
 import { isUnread } from '../unread'
 import { PIN_SIZE } from './metrics'
@@ -13,10 +14,11 @@ export type Layout = { tick: number; structure: number }
 export function threadsHere(
   threads: ThreadSummary[],
   path: string,
+  key: string,
   status: ThreadSummary['status'] = 'open',
 ): ThreadSummary[] {
   return threads
-    .filter((t) => t.status === status && t.pagePath === path)
+    .filter((t) => t.status === status && t.pagePath === path && stateKey(t.pageUrl) === key)
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 

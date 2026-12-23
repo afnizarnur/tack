@@ -23,6 +23,7 @@ import {
 } from './drafts'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
+import { stateKey } from './state-key'
 import { markSeen, pruneSeen, seen as readSeen, setName } from './storage'
 import { mergeThreads, pathOf, report, safe } from './sync'
 import { mergeReaction, toggleReaction } from './thread'
@@ -228,6 +229,7 @@ export function createState() {
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
   const path = signal(currentPath())
+  const currentState = signal(stateKey(location.href))
   const error = signal<string | null>(null)
   const noticeText = signal<string | null>(null)
   const cardFocus = signal(0)
@@ -562,6 +564,7 @@ export function createState() {
     saveError,
     focusRequest,
     path,
+    stateKey: currentState,
     booted: signal(false),
     reviewCode: signal(''),
     error,
@@ -708,6 +711,7 @@ export function createState() {
     },
     routeChanged() {
       path.value = currentPath()
+      currentState.value = stateKey(location.href)
       if (openThreadId.value || openCluster.value) closeInBackground()
     },
     stop() {

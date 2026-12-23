@@ -284,21 +284,77 @@ test('pins follow a client-side route change', async ({ page }) => {
   await expect(replyField(page)).toHaveValue('Draft on A')
 })
 
-test('a query or hash change on the same page closes nothing', async ({ page }) => {
+test('a hash or tracking change on the same page closes nothing', async ({ page }) => {
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ben'), { selector: PANEL, path: '/spa/a' })
   await openAs(page, project, person('Ann'), 'spa.html')
   await page.getByRole('link', { name: 'Route A' }).click()
   await openCardWithDraft(page, 'Ben', 'Keep me')
-  await page.evaluate(() => history.pushState({}, '', '/spa/a?tab=2'))
+  await page.evaluate(() => history.pushState({}, '', '/spa/a?utm_source=x'))
   await page.evaluate(() => {
     location.hash = 'details'
   })
-  await expect(page).toHaveURL(`${FIXTURES}/spa/a?tab=2#details`)
+  await expect(page).toHaveURL(`${FIXTURES}/spa/a?utm_source=x#details`)
   await page.waitForTimeout(1_200)
   await expect(card(page)).toBeVisible()
   await expect(replyField(page)).toHaveValue('Keep me')
   await expect(pins(page)).toHaveCount(1)
+})
+
+const SHARED = '[data-testid="shared"]'
+const stateButton = (page: Page, name: string) =>
+  page.getByRole('button', { name: `State ${name}` })
+
+test('a pin shows only on the state it was left on, and its thread closes on a switch', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), {
+    selector: SHARED,
+    path: '/states.html?state=a',
+  })
+  await openAs(page, project, person('Ann'), 'states.html')
+  await expect(pins(page)).toHaveCount(0)
+  await stateButton(page, 'A').click()
+  await openCardWithDraft(page, 'Ben', 'Half typed')
+
+  await page.evaluate(() => history.pushState({}, '', '/states.html?state=b'))
+  await expect(card(page)).toHaveCount(0)
+  await expect(pins(page)).toHaveCount(0)
+  await tack(page)
+    .getByRole('button', { name: /^Comments/ })
+    .click()
+  await expect(list(page).getByRole('heading', { name: 'Other states' })).toBeVisible()
+  const row = list(page).getByRole('link', { name: /^Ben,/ })
+  await expect(row).toContainText('state=a')
+  await expect(row).toHaveAttribute('href', `${FIXTURES}/states.html?state=a`)
+
+  await stateButton(page, 'A').click()
+  await expect(list(page).getByRole('heading', { name: 'Other states' })).toHaveCount(0)
+  await pinBy(page, 'Ben').click()
+  await expect(replyField(page)).toHaveValue('Half typed')
+})
+
+test('an unsent comment stays open across a state switch and saves where it was picked', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'), 'states.html')
+  await stateButton(page, 'A').click()
+  await commentButton(page).click()
+  const box = await boxOf(page.locator(SHARED))
+  await page.mouse.click(box.x + 10, box.y + 10)
+  await composerField(page).fill('About state a')
+  await page.evaluate(() => history.pushState({}, '', '/states.html?state=b'))
+  await page.waitForTimeout(700)
+  await expect(composerField(page)).toHaveValue('About state a')
+  const posted = page.waitForResponse(
+    (r) => r.url() === 'http://localhost:8787/v1/threads' && r.request().method() === 'POST',
+  )
+  await tack(page).getByRole('button', { name: 'Post' }).click()
+  const saved = (await (await posted).json()) as { pageUrl: string }
+  expect(new URL(saved.pageUrl).searchParams.get('state')).toBe('a')
+  await expect(pins(page)).toHaveCount(0)
 })
 
 test('an unreachable api shows one quiet line only after two failures, and clears', async ({

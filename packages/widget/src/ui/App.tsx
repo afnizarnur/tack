@@ -135,12 +135,13 @@ export function App({ state, config }: { state: State; config: Config }) {
   const error = state.notice.value ?? state.error.value
   const draft = state.draft.value
   const path = state.path.value
+  const stateKey = state.stateKey.value
   const listOpen = state.listOpen.value
   const fadedHere =
     listOpen && state.listStatus.value === 'resolved'
-      ? threadsHere(state.threads.value, path, 'resolved')
+      ? threadsHere(state.threads.value, path, stateKey, 'resolved')
       : []
-  const threads = [...threadsHere(state.threads.value, path), ...fadedHere]
+  const threads = [...threadsHere(state.threads.value, path, stateKey), ...fadedHere]
   const cardOpen = !state.docked.value && (!!state.openThreadId.value || !!state.openCluster.value)
   const shown = useRef<Shown>({ threads: [], points: [], cache: null })
   const layout = useLayout(booted && (!!draft || cardOpen || listOpen || threads.length > 0), shown)

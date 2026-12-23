@@ -532,25 +532,6 @@ test('a row whose element is scrolled out of an inner container scrolls it into 
   expect(Math.abs(c.y - pin.y)).toBeLessThan(120)
 })
 
-test('a missing thread made on another variant of the page links to where it was made', async ({
-  page,
-}) => {
-  const project = await newProject(page.request)
-  const url = `${FIXTURES}/basic.html?variant=b`
-  await seedThread(page.request, project, person('Ben'), {
-    selector: '[data-testid="card-gone"]',
-    text: 'Only on variant b',
-    pageUrl: url,
-  })
-  await openAs(page, project, person('Ann'))
-  await openList(page)
-  await expect(list(page).getByRole('heading', { name: 'Not on screen' })).toBeVisible()
-  await expect(list(page).getByRole('link', { name: 'Open where it was made' })).toHaveAttribute(
-    'href',
-    url,
-  )
-})
-
 test('going back to Open closes a resolved thread’s card; reopening keeps it', async ({ page }) => {
   const project = await newProject(page.request)
   const ben = person('Ben')

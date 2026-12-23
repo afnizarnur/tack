@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>States fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fafafa; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 24px; }
+  .panel { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-top: 24px; }
+  .tall { height: 1200px; }
+</style>
+<script>
+  window.__errors = []
+  window.addEventListener('error', (e) => window.__errors.push(String(e.message)))
+  window.addEventListener('unhandledrejection', (e) => window.__errors.push(String(e.reason)))
+</script>
+<script src="http://localhost:8787/loader.js" data-tack-key="pk_e2e_000000000000000000000" defer></script>
+</head>
+<body>
+<main>
+  <h1 data-testid="shared">Shared header</h1>
+  <button type="button" data-state="a">State A</button>
+  <button type="button" data-state="b">State B</button>
+  <button type="button" id="tab">Switch tab</button>
+  <div id="state"></div>
+  <div id="content"><section class="panel" data-testid="tab-one">Tab one</section></div>
+  <div class="tall"></div>
+</main>
+<script>
+  const state = document.getElementById('state')
+  const render = () => {
+    const name = new URLSearchParams(location.search).get('state')
+    state.innerHTML = name ? `<section class="panel" data-testid="panel-${name}">Panel ${name}</section>` : ''
+  }
+  for (const button of document.querySelectorAll('[data-state]')) {
+    button.addEventListener('click', () => {
+      const url = new URL(location.href)
+      url.searchParams.set('state', button.dataset.state)
+      history.pushState({}, '', url)
+      render()
+    })
+  }
+  document.getElementById('tab').addEventListener('click', () => {
+    const content = document.getElementById('content')
+    const next = content.querySelector('[data-testid="tab-one"]') ? 'two' : 'one'
+    content.innerHTML = `<section class="panel" data-testid="tab-${next}">Tab ${next}</section>`
+  })
+  window.addEventListener('popstate', render)
+  render()
+</script>
+</body>
+</html>

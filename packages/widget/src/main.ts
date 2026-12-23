@@ -3,7 +3,7 @@ import { ApiError, createApi } from './api'
 import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
-import { currentPath, state } from './state'
+import { state } from './state'
 import { clearReviewCode, deviceId, name } from './storage'
 import {
   createRefresher,
@@ -113,7 +113,7 @@ async function boot() {
     },
   })
   teardown.add(startSync(refresh))
-  state.path.value = currentPath()
+  state.routeChanged()
   teardown.add(watchRoute(() => state.routeChanged()))
 }
 

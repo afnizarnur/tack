@@ -13,8 +13,8 @@ import {
   pageLabel,
   rowAction,
   rowLabel,
+  stateHref,
   ThreadRow,
-  variantHref,
 } from '../src/ui/Sidebar'
 
 const ORIGIN = 'http://localhost:4173'
@@ -67,6 +67,7 @@ describe('groupThreads', () => {
   it('puts a thread on another path under otherPages', () => {
     const groups = groupThreads([thread({ id: 'x', pagePath: '/other.html' })], {
       path: '/basic.html',
+      stateKey: '',
       resolved: allFound,
     })
     expect(groups.otherPages.map((t) => t.id)).toEqual(['x'])
@@ -78,10 +79,26 @@ describe('groupThreads', () => {
     const status = { gone: 'missing', veiled: 'hidden', shown: 'pinned' } as const
     const groups = groupThreads(
       [thread({ id: 'gone' }), thread({ id: 'veiled' }), thread({ id: 'shown' })],
-      { path: '/basic.html', resolved: (t) => status[t.id as keyof typeof status] },
+      { path: '/basic.html', stateKey: '', resolved: (t) => status[t.id as keyof typeof status] },
     )
     expect(groups.notOnScreen.map((t) => t.id)).toEqual(['gone'])
     expect(groups.here.map((t) => t.id).sort()).toEqual(['shown', 'veiled'])
+  })
+
+  it('puts a thread left on another state under otherStates, wherever its element is', () => {
+    const threads = ['pinned', 'missing'].map((id) =>
+      thread({ id, pageUrl: `${ORIGIN}/basic.html?state=b` }),
+    )
+    const ctx = {
+      path: '/basic.html',
+      resolved: (t: ThreadSummary) => t.id as 'pinned' | 'missing',
+    }
+    const away = groupThreads(threads, { ...ctx, stateKey: 'state=a' })
+    expect(away.otherStates).toHaveLength(2)
+    expect([...away.here, ...away.notOnScreen, ...away.otherPages]).toEqual([])
+    const home = groupThreads(threads, { ...ctx, stateKey: 'state=b' })
+    expect(home.otherStates).toEqual([])
+    expect(home.here.map((t) => t.id)).toEqual(['pinned'])
   })
 
   it('keeps the newest activity first in every group', () => {
@@ -93,7 +110,7 @@ describe('groupThreads', () => {
         thread({ id: 'o1', pagePath: '/x', lastActivityAt: 1 }),
         thread({ id: 'o2', pagePath: '/x', lastActivityAt: 5 }),
       ],
-      { path: '/basic.html', resolved: allFound },
+      { path: '/basic.html', stateKey: '', resolved: allFound },
     )
     expect(groups.here.map((t) => t.id)).toEqual(['new', 'mid', 'old'])
     expect(groups.otherPages.map((t) => t.id)).toEqual(['o2', 'o1'])
@@ -196,14 +213,13 @@ describe('rows', () => {
       firstComment: { author: ben, body: 'Make\nthis calmer', createdAt: 1 },
       latestComment: { author: cat, body: 'Agreed', createdAt: 2 },
     })
-    expect(rowLabel(t, now, { unread: true, otherPage: false, origin: ORIGIN })).toBe(
+    expect(rowLabel(t, now, { unread: true, where: null })).toBe(
       'Ben Ode, 5m ago, Make this calmer, Cat: Agreed, 3 comments, phone, unread',
     )
     expect(
       rowLabel(thread({ pagePath: '/other.html' }), now, {
         unread: false,
-        otherPage: true,
-        origin: ORIGIN,
+        where: '/other.html',
       }),
     ).toBe('Ann, 1m ago, Make this calmer, desktop, /other.html')
   })
@@ -463,26 +479,15 @@ describe('row actions', () => {
     expect(sheetBelow()).toBe(300 + 2 * 8 + 340 + 16)
     expect(sheetBelow()).toBeGreaterThanOrEqual(640)
   })
+})
 
-  it('links a missing thread to where it was made when only the query differs', () => {
-    const here = `${ORIGIN}/basic.html?tack-key=k`
-    expect(variantHref(`${ORIGIN}/basic.html?variant=b`, here)).toBe(
-      `${ORIGIN}/basic.html?variant=b`,
+describe('stateHref', () => {
+  it('opens the saved state on the address you are on', () => {
+    expect(stateHref('https://old-preview.test/p?state=b&n=1#/x', `${ORIGIN}/p?state=a#/x`)).toBe(
+      `${ORIGIN}/p?state=b&n=1#/x`,
     )
-    expect(variantHref(`${ORIGIN}/basic.html?tack-key=k`, here)).toBeNull()
-    expect(variantHref(`${ORIGIN}/other.html?variant=b`, here)).toBeNull()
-    expect(variantHref('https://elsewhere.test/basic.html?variant=b', here)).toBeNull()
-    expect(variantHref('javascript:alert(1)', here)).toBeNull()
-  })
-
-  it('compares page paths the way pins and groups do', () => {
-    expect(variantHref(`${ORIGIN}/docs/?variant=b`, `${ORIGIN}/docs`)).toBe(
-      `${ORIGIN}/docs/?variant=b`,
-    )
-    expect(variantHref(`${ORIGIN}/app?v=b#/settings`, `${ORIGIN}/app#/settings`)).toBe(
-      `${ORIGIN}/app?v=b#/settings`,
-    )
-    expect(variantHref(`${ORIGIN}/app?v=b#/settings`, `${ORIGIN}/app#/billing`)).toBeNull()
+    expect(stateHref(`${ORIGIN}/p`, `${ORIGIN}/p?state=a`)).toBe(`${ORIGIN}/p`)
+    expect(stateHref('javascript:alert(1)', `${ORIGIN}/p`)).toBeNull()
   })
 })
 

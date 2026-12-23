@@ -992,9 +992,10 @@ describe('state.routeChanged', () => {
     state.setReply('t1', 'kept')
     const draft = { pageUrl: 'http://localhost:3000/' } as never
     state.draft.value = draft
-    history.pushState({}, '', '/elsewhere')
+    history.pushState({}, '', '/elsewhere?tab=2')
     state.routeChanged()
     expect(state.path.value).toBe('/elsewhere')
+    expect(state.stateKey.value).toBe('tab=2')
     expect(state.openThreadId.value).toBeNull()
     expect(state.docked.value).toBeNull()
     expect(state.listOpen.value).toBe(true)
@@ -1018,7 +1019,7 @@ describe('watchRoute', () => {
     vi.useFakeTimers()
   })
 
-  it('fires once per path change and not for a query or hash change', async () => {
+  it('fires once per path or state change and not for a hash or tracking change', async () => {
     const seenHrefs: string[] = []
     const stop = watchRoute((href) => seenHrefs.push(new URL(href).pathname))
     const nativePush = History.prototype.pushState
@@ -1026,11 +1027,15 @@ describe('watchRoute', () => {
     await vi.advanceTimersByTimeAsync(500)
     await vi.advanceTimersByTimeAsync(2_000)
     expect(seenHrefs).toEqual(['/next'])
-    history.pushState({}, '', '/next?tab=2')
-    await withHashChange(() => history.pushState({}, '', '/next?tab=2#section'))
+    history.pushState({}, '', '/next?utm_source=x')
+    await withHashChange(() => history.pushState({}, '', '/next?utm_source=x#section'))
     await vi.advanceTimersByTimeAsync(1_000)
     window.dispatchEvent(new Event('popstate'))
     expect(seenHrefs).toEqual(['/next'])
+    history.pushState({}, '', '/next?tab=2')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(seenHrefs).toEqual(['/next', '/next'])
+    seenHrefs.pop()
     await withHashChange(() => history.replaceState({}, '', '/again'))
     expect(seenHrefs).toEqual(['/next', '/again'])
     checkRoute()
