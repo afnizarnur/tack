@@ -575,6 +575,15 @@ describe('createAnchorCache', () => {
     expect(cache.status('t')).toBe('pinned')
   })
 
+  it('looks again when a thread was moved to another element', () => {
+    const { threads, cache } = setupCache()
+    const before = cache.points(threads, false).map((p) => p.id)
+    expect(before).toContain('t-a')
+    const moved = [{ id: 't-a', anchor: { ...anchor(0, 0), selector: '#b' } }]
+    cache.points(moved, false)
+    expect(cache.element('t-a')?.id).toBe('b')
+  })
+
   it('prunes threads that left the list', () => {
     const { resolve, threads, cache } = setupCache()
     cache.points(threads, false)

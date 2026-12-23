@@ -651,7 +651,9 @@ test('only the creator can delete the thread, and it removes the pin', async ({
   try {
     await pinBy(ben.page, 'Ann').click()
     await expect(comments(ben.page)).toHaveCount(1)
-    await expect(card(ben.page).getByRole('button', { name: 'More' })).toHaveCount(0)
+    await card(ben.page).getByRole('button', { name: 'More' }).click()
+    await expect(card(ben.page).getByRole('button', { name: 'Place on page' })).toBeVisible()
+    await expect(card(ben.page).getByRole('button', { name: 'Delete thread' })).toHaveCount(0)
   } finally {
     await ben.context.close()
   }
@@ -1153,10 +1155,13 @@ test('edit, delete, the More list and Send keep keyboard focus inside the card',
   await tabTo(page, 'More', 'Shift+Tab')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Tab')
+  expect(await focusedName(page)).toBe('Place on page')
+  await page.keyboard.press('Tab')
   expect(await focusedName(page)).toBe('Delete thread')
   await page.keyboard.press('Escape')
   expect(await focusedName(page)).toBe('More')
   await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   expect(await focusedName(page)).toBe('Cancel')

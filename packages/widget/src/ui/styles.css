@@ -671,6 +671,7 @@ kbd + kbd {
   background: transparent;
   pointer-events: auto;
   will-change: transform;
+  touch-action: none;
   transition: none;
 }
 
@@ -797,6 +798,11 @@ kbd + kbd {
 
 .pin.resolved .avatar {
   opacity: var(--tack-faded);
+}
+
+.pin.dragging {
+  z-index: var(--tack-z-pop);
+  cursor: grabbing;
 }
 
 .pin.active {

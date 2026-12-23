@@ -4,6 +4,7 @@ import type {
   Comment,
   CommentPreview,
   ElementRecord,
+  MoveThreadInput,
   NewThreadInput,
   ReactionEmoji,
   Spot,
@@ -24,6 +25,7 @@ import {
 } from './drafts'
 import { takeReviewCode } from './loader-lib'
 import { buildRecord } from './record'
+import { spotAt } from './spot'
 import { stateKey } from './state-key'
 import { markSeen, pruneSeen, seen as readSeen, setName } from './storage'
 import { mergeThreads, pathOf, report, safe } from './sync'
@@ -236,6 +238,9 @@ export function createState() {
   const error = signal<string | null>(null)
   const noticeText = signal<string | null>(null)
   const cardFocus = signal(0)
+  const placing = signal<string | null>(null)
+  const moves = new Map<string, number>()
+  const dragCancel: { current: (() => boolean) | null } = { current: null }
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
   let api: ThreadApi | null = null
@@ -535,6 +540,57 @@ export function createState() {
     if (current?.id === id) openDetail.value = change(current)
   }
 
+  async function movePin(id: string, el: Element | null, x: number, y: number): Promise<boolean> {
+    const before = threads.value.find((t) => t.id === id)
+    if (!before || !api || stopped) return false
+    const target = el && anchorTarget(el)
+    const anchor = target
+      ? buildAnchor(target, x, y)
+      : { selector: '', text: '', offsetX: 0, offsetY: 0, spot: spotAt(x, y) }
+    const input: MoveThreadInput = {
+      anchor: { ...anchor, spot: anchor.spot ?? spotAt(x, y) },
+      element: target ? buildRecord(target) : { text: '', values: {}, markup: '' },
+      pageUrl: pageUrlFor(location.href),
+      viewport: { width: innerWidth, height: innerHeight },
+    }
+    const turn = (moves.get(id) ?? 0) + 1
+    moves.set(id, turn)
+    const { text, values } = input.element
+    patchSummary(id, () => ({
+      anchor: input.anchor,
+      element: { text, values },
+      pageUrl: input.pageUrl,
+      pagePath: pathOf(input.pageUrl),
+    }))
+    begin(id)
+    try {
+      const saved = await api.move(id, input)
+      if (stopped || moves.get(id) !== turn) return true
+      const { anchor: placed, element, pageUrl, pagePath, viewport, size } = saved
+      const place = { anchor: placed, pageUrl, pagePath, viewport, size }
+      patchSummary(id, () => ({
+        ...place,
+        element: { text: element.text, values: element.values },
+      }))
+      updateDetail(id, (thread) => ({ ...thread, ...place, element }))
+      return true
+    } catch (e) {
+      if (stopped || moves.get(id) !== turn) return false
+      if (isMissing(e)) {
+        removeThread(id)
+        if (openThreadId.value === id) reset(null)
+        notice(DELETED_NOTICE)
+        return false
+      }
+      const { anchor: old, element, pageUrl, pagePath } = before
+      patchSummary(id, () => ({ anchor: old, element, pageUrl, pagePath }))
+      notice(saveErrorText(e))
+      return false
+    } finally {
+      end(id)
+    }
+  }
+
   function setReactions(
     id: string,
     commentId: string,
@@ -596,7 +652,17 @@ export function createState() {
       projectKey = key
       seenMap.value = key ? readSeen(key) : {}
     },
+    placing,
+    dragCancel,
+    movePin,
+    startPlacing(id: string) {
+      reset(null)
+      closeList(false)
+      placing.value = id
+      mode.value = 'comment'
+    },
     toggleMode() {
+      placing.value = null
       if (saving.value && mode.value !== 'comment') return
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
       if (mode.value === 'comment') {
@@ -605,6 +671,7 @@ export function createState() {
       }
     },
     leaveMode() {
+      placing.value = null
       mode.value = 'idle'
     },
     toggleList() {
@@ -729,6 +796,15 @@ export function createState() {
       return staleIds.has(id)
     },
     pick(el: Element, x: number, y: number) {
+      const moving = placing.value
+      if (moving) {
+        placing.value = null
+        mode.value = 'idle'
+        movePin(moving, el, x, y).catch(report)
+        openCluster.value = null
+        open(moving)
+        return
+      }
       if (saving.value) return
       mode.value = 'idle'
       const target = anchorTarget(el)

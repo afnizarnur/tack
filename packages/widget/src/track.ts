@@ -283,6 +283,7 @@ export function inClosedDialog(el: Element): boolean {
 
 export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const cache = new Map<string, Element | null>()
+  const targets = new Map<string, string>()
   const visible = new Set<string>()
   const clipped = new Set<string>()
   const spotted = new Set<string>()
@@ -325,6 +326,13 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
       const points: PagePoint[] = []
       for (const thread of threads) {
         live.add(thread.id)
+        const { selector, index, text, stableId } = thread.anchor
+        const target = JSON.stringify([selector, index, text, stableId])
+        if (targets.get(thread.id) !== target) {
+          targets.set(thread.id, target)
+          cache.delete(thread.id)
+          missingSince.delete(thread.id)
+        }
         try {
           let el = cache.get(thread.id)
           if (el === undefined || (el !== null && !el.isConnected)) {
@@ -347,7 +355,11 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
         } catch {}
       }
       for (const id of cache.keys()) if (!live.has(id)) cache.delete(id)
-      for (const id of missingSince.keys()) if (!live.has(id)) missingSince.delete(id)
+      for (const id of targets.keys()) {
+        if (live.has(id)) continue
+        targets.delete(id)
+        missingSince.delete(id)
+      }
       return points
     },
   }

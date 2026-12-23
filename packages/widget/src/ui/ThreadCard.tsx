@@ -359,9 +359,10 @@ function ElementTitle({
 }) {
   const quote = quoteFor(thread)
   const tag = liveTag || elementTag(thread.anchor.selector)
+  const onPage = thread.anchor.selector === ''
   return (
     <span class={extra ? `head-title ${extra}` : 'head-title'}>
-      {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{tag}</span>}
+      {(quote.isTag || tag !== UNKNOWN_TAG) && <span class="tag">{onPage ? 'page' : tag}</span>}
       {!quote.isTag && (
         <span class="quote" dir="auto">
           {quote.text}
@@ -559,7 +560,7 @@ export const ThreadView = memo(function ThreadView({
               <Icon>{resolved ? ICONS.reopen : ICONS.check}</Icon>
             </button>
           </Tip>
-          {creator && (
+          {head && (
             <span class="menu-wrap">
               <Tip label="More" side="bottom">
                 <button
@@ -578,16 +579,25 @@ export const ThreadView = memo(function ThreadView({
                   <button
                     type="button"
                     class="menu-item"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      setConfirm({ kind: 'thread' })
-                      focusSoon((view) =>
-                        view.querySelector<HTMLElement>(':scope > .confirm .text'),
-                      )
-                    }}
+                    onClick={() => state.startPlacing(threadId)}
                   >
-                    Delete thread
+                    Place on page
                   </button>
+                  {creator && (
+                    <button
+                      type="button"
+                      class="menu-item"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setConfirm({ kind: 'thread' })
+                        focusSoon((view) =>
+                          view.querySelector<HTMLElement>(':scope > .confirm .text'),
+                        )
+                      }}
+                    >
+                      Delete thread
+                    </button>
+                  )}
                 </div>
               )}
             </span>

@@ -71,6 +71,11 @@ function pageEscapeHandled(state: State): boolean {
 
 export function installShortcut(state: State, enabled: boolean): () => void {
   const onKeyDown = safe((event: KeyboardEvent) => {
+    if (event.key === 'Escape' && state.dragCancel.current?.()) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      return
+    }
     const action = shortcutAction(event, state.mode.value, enabled)
     if (!action) {
       if (fromHost(event)) {

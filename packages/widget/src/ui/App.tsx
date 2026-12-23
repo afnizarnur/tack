@@ -10,9 +10,10 @@ import { report, safe } from '../sync'
 import { watchPointerKind } from '../touch'
 import { clusterPins, type Follower, type PagePoint, pointsMoved, startTracking } from '../track'
 import { Composer } from './Composer'
+import { usePinDrag } from './drag'
 import { canFocus } from './focus'
 import { Launcher } from './Launcher'
-import { Picker } from './Picker'
+import { Picker, targetAt } from './Picker'
 import { type AnchorCache, type Layout, Pins, threadsHere, usePinPoints } from './Pins'
 import { Sidebar } from './Sidebar'
 import { composing, ThreadCard } from './ThreadCard'
@@ -196,12 +197,22 @@ export function App({ state, config }: { state: State; config: Config }) {
   useSpotRefresh(state, booted, `${path} ${stateKey}`, shown)
   useEscape(appRef, state)
   useSheetYieldsToCard(state, cardOpen && listOpen)
+  const drag = usePinDrag((id, x, y) => {
+    state.movePin(id, targetAt(x, y), x, y).catch(report)
+  })
+  useLayoutEffect(() => {
+    state.dragCancel.current = drag.cancel
+    drag.cancel()
+  }, [path, stateKey])
+  const { dragging } = drag
+  const still = points.filter((p) => p.id !== dragging?.id)
   const resolvedIds = new Set(fadedHere.map((t) => t.id))
-  const lostIds = new Set(points.filter((p) => p.faded).map((p) => p.id))
-  const looks = [...new Set(points.map((p) => pinLook(p, resolvedIds)))]
+  const lostIds = new Set(still.filter((p) => p.faded).map((p) => p.id))
+  const looks = [...new Set(still.map((p) => pinLook(p, resolvedIds)))]
   const clusters = looks.flatMap((look) =>
-    clusterPins(points.filter((p) => pinLook(p, resolvedIds) === look)),
+    clusterPins(still.filter((p) => pinLook(p, resolvedIds) === look)),
   )
+  if (dragging) clusters.push({ ids: [dragging.id], x: dragging.x, y: dragging.y })
   if (!booted) {
     return (
       <div class="app">
@@ -216,7 +227,7 @@ export function App({ state, config }: { state: State; config: Config }) {
   const me = state.me.value
   return (
     <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
-      <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} />
+      <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
       {draft && <Composer state={state} draft={draft} />}
       {listOpen && <Sidebar state={state} cache={cache} />}
       {cardOpen && (

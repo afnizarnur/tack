@@ -433,3 +433,33 @@ test('a sheet with a focused field stays above the on-screen keyboard', async ({
   })
   await isSheetAtBottom(page, composer(page))
 })
+
+test('a pin can be dragged with a finger', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'))
+  await openAs(page, project, person('Ann'))
+  const pin = pinBy(page, 'Ben')
+  const from = await boxOf(pin)
+  const target = await boxOf(page.locator(BOOKS))
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+  const end = { x: target.x + 80, y: target.y + 30 }
+  const client = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith('/position') && r.request().method() === 'PATCH',
+  )
+  await send('touchStart', start)
+  for (let i = 1; i <= 8; i++) {
+    await send('touchMove', {
+      x: start.x + ((end.x - start.x) * i) / 8,
+      y: start.y + ((end.y - start.y) * i) / 8,
+    })
+  }
+  await send('touchEnd')
+  expect((await saved).status()).toBe(200)
+  await expect(card(page)).toHaveCount(0)
+  const after = await boxOf(pin)
+  expect(Math.abs(after.x + after.width / 2 - end.x)).toBeLessThanOrEqual(3)
+  expect(Math.abs(after.y + after.height / 2 - end.y)).toBeLessThanOrEqual(3)
+})

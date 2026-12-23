@@ -7,6 +7,7 @@ import type { State } from '../state'
 import { stateKey } from '../state-key'
 import { type Cluster, createAnchorCache } from '../track'
 import { isUnread } from '../unread'
+import type { PinDrag } from './drag'
 import { PIN_SIZE } from './metrics'
 
 export type Layout = { tick: number; structure: number }
@@ -69,11 +70,13 @@ export function Pins({
   threads,
   clusters,
   lostIds,
+  drag,
 }: {
   state: State
   threads: ThreadSummary[]
   clusters: Cluster[]
   lostIds: Set<string>
+  drag: PinDrag
 }) {
   const byId = new Map(threads.map((t) => [t.id, t]))
   const seen = state.seenMap.value
@@ -97,11 +100,12 @@ export function Pins({
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
             data-ids={cluster.ids.join(' ')}
             aria-expanded={active}
             aria-label={pinLabel(first, cluster.ids.length, unread, lost)}
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
+            {...(single ? drag.bind(first.id, cluster) : {})}
             onClick={() => {
               if (resolved && state.listOpen.value && isSheet(innerWidth)) {
                 if (single) state.openFromList(first.id, 'sheet')

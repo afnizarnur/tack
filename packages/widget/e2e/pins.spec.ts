@@ -1080,3 +1080,214 @@ test('Escape with keyCode 229 does not close the composer', async ({ page }) => 
   await expect(composer(page)).toBeVisible()
   await expect(bodyField(page)).toHaveValue('IME text')
 })
+
+const COFFEE_CARD = '[data-testid="card-coffee"]'
+const pinTip = async (page: Page) => {
+  const box = await boxOf(pins(page))
+  return { x: box.x, y: box.y + box.height }
+}
+
+async function dragPin(page: Page, to: { x: number; y: number }, drop = true) {
+  const box = await boxOf(pins(page))
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2)
+  await page.mouse.move(to.x, to.y)
+  if (drop) await page.mouse.up()
+}
+
+const moveSaved = (page: Page) =>
+  page.waitForResponse(
+    (r) => r.url().endsWith('/position') && r.request().method() === 'PATCH' && r.status() === 200,
+  )
+
+async function withPin(page: Page, fixture = 'basic.html') {
+  const project = await openWithReview(page, fixture)
+  const thread = await created(
+    createThread(page.request, project, {
+      path: `/${fixture}`,
+      selector: fixture === 'basic.html' ? COFFEE_CARD : '[data-testid="shared"]',
+      authorName: 'Nico',
+    }),
+  )
+  await page.reload()
+  await expect(pins(page)).toHaveCount(1)
+  return { project, thread }
+}
+
+test('a dragged pin belongs to what it was dropped on', async ({ page }) => {
+  await withPin(page)
+  const target = await boxOf(page.locator(BOOKS_CARD))
+  const saved = moveSaved(page)
+  await dragPin(page, { x: target.x + 60, y: target.y + 30 })
+  await saved
+  await expect(threadCard(page)).toHaveCount(0)
+  const dropped = await pinTip(page)
+  await page.reload()
+  await expect(pins(page)).toHaveCount(1)
+  const after = await pinTip(page)
+  expect(Math.abs(after.x - dropped.x)).toBeLessThanOrEqual(2)
+  expect(Math.abs(after.y - dropped.y)).toBeLessThanOrEqual(2)
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="card-books"]') as HTMLElement
+    el.style.marginTop = '100px'
+  })
+  await expect.poll(async () => Math.round((await pinTip(page)).y - after.y)).toBe(100)
+})
+
+test('a pin dropped on the empty page stays there and does not fade', async ({ page }) => {
+  await withPin(page)
+  const saved = moveSaved(page)
+  await dragPin(page, { x: 60, y: 420 })
+  await saved
+  const dropped = await pinTip(page)
+  await page.reload()
+  await expect(pins(page)).toHaveCount(1)
+  const after = await pinTip(page)
+  expect(Math.hypot(after.x - dropped.x, after.y - dropped.y)).toBeLessThanOrEqual(2)
+  await expect(faded(page)).toHaveCount(0)
+})
+
+test('a tiny movement is still a click', async ({ page }) => {
+  await withPin(page)
+  const box = await boxOf(pins(page))
+  await page.mouse.move(box.x + 14, box.y + 14)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 16, box.y + 15)
+  await page.mouse.up()
+  await expect(threadCard(page)).toBeVisible()
+})
+
+test('Escape during a drag puts the pin back and keeps the card open', async ({ page }) => {
+  await withPin(page)
+  await pins(page).click()
+  await expect(threadCard(page)).toBeVisible()
+  const before = await pinTip(page)
+  const cardBefore = await boxOf(threadCard(page))
+  await dragPin(page, { x: 700, y: 500 }, false)
+  await expect.poll(async () => (await boxOf(threadCard(page))).x).not.toBe(cardBefore.x)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(threadCard(page)).toBeVisible()
+  const after = await pinTip(page)
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThanOrEqual(3)
+})
+
+test('a sync during a drag leaves the pin under the pointer, and the drop wins', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await withPin(page)
+  await dragPin(page, { x: 700, y: 500 }, false)
+  const held = await pinTip(page)
+  await page.clock.runFor(6_000)
+  const listed = page.waitForResponse((r) => r.url().includes('/v1/threads?') && r.ok())
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await listed
+  await page.clock.runFor(100)
+  expect(await pinTip(page)).toEqual(held)
+  const saved = moveSaved(page)
+  await page.mouse.up()
+  await saved
+  await page.clock.runFor(1_500)
+  const after = await pinTip(page)
+  expect(Math.hypot(after.x - held.x, after.y - held.y)).toBeLessThanOrEqual(5)
+})
+
+test('a move that cannot be saved goes back with a notice', async ({ page }) => {
+  await withPin(page)
+  const before = await pinTip(page)
+  await page.route('**/position', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 500,
+          json: { error: 'x' },
+          headers: { 'access-control-allow-origin': '*' },
+        })
+      : route.continue(),
+  )
+  await dragPin(page, { x: 700, y: 500 })
+  await expect(tack(page).getByRole('status')).toHaveText("Couldn't save. Try again.")
+  await expect
+    .poll(async () => {
+      const at = await pinTip(page)
+      return Math.hypot(at.x - before.x, at.y - before.y)
+    })
+    .toBeLessThanOrEqual(3)
+})
+
+test('switching state during a drag lets go of the pin', async ({ page }) => {
+  await withPin(page, 'states.html')
+  await page.evaluate(() => {
+    const url = new URL(location.href)
+    url.searchParams.set('state', 'b')
+    history.replaceState({}, '', url)
+  })
+  await expect(pins(page)).toHaveCount(0)
+  await tack(page)
+    .getByRole('button', { name: /^Comments/ })
+    .click()
+  const other = tack(page).getByRole('link', { name: /^Nico,/ })
+  await expect(other).toBeVisible()
+  await page.evaluate(() => {
+    const url = new URL(location.href)
+    url.searchParams.delete('state')
+    history.replaceState({}, '', url)
+  })
+  await expect(pins(page)).toHaveCount(1)
+  await dragPin(page, { x: 400, y: 300 }, false)
+  await page.evaluate(() => {
+    const url = new URL(location.href)
+    url.searchParams.set('state', 'b')
+    history.replaceState({}, '', url)
+  })
+  await page.waitForTimeout(700)
+  await page.mouse.up()
+  await expect(tack(page).getByRole('link', { name: /^Nico,/ })).toBeVisible()
+})
+
+test('Place on page moves a lost thread with a click and opens it', async ({ page }) => {
+  const project = await openWithReview(page, 'basic.html')
+  await created(
+    createThread(page.request, project, {
+      path: '/basic.html',
+      selector: '[data-testid="never-there"]',
+      authorName: 'Nico',
+    }),
+  )
+  await page.evaluate(() => localStorage.setItem('tack:name', 'Ann'))
+  await page.reload()
+  await tack(page)
+    .getByRole('button', { name: /^Comments/ })
+    .click()
+  await tack(page)
+    .getByRole('button', { name: /^Nico,/ })
+    .click()
+  const list = tack(page).getByRole('dialog', { name: 'Comments' })
+  const place = async () => {
+    await list.getByRole('button', { name: 'More' }).click()
+    await expect(list.getByRole('button', { name: 'Delete thread' })).toHaveCount(0)
+    await list.getByRole('button', { name: 'Place on page' }).click()
+  }
+  await place()
+  await expect(tack(page).locator('.bar-hint')).toContainText('Click where this comment belongs')
+  await page.keyboard.press('Escape')
+  await expect(tack(page).locator('.bar-hint')).toHaveCount(0)
+  await expect(pins(page)).toHaveCount(0)
+
+  await tack(page)
+    .getByRole('button', { name: /^Comments/ })
+    .click()
+  await tack(page)
+    .getByRole('button', { name: /^Nico,/ })
+    .click()
+  await place()
+  const box = await boxOf(page.locator(BOOKS_CARD))
+  const saved = moveSaved(page)
+  await page.mouse.click(box.x + 30, box.y + 30)
+  await saved
+  await expect(threadCard(page)).toBeVisible()
+  await expect(pinBy(page, 'Nico')).toBeVisible()
+  await expect(composer(page)).toHaveCount(0)
+})
