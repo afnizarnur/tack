@@ -31,10 +31,17 @@
 
   --tack-avatar-text: #ffffff;
   --tack-avatar-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-  --tack-pin-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-  --tack-pin-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  --tack-pin-shadow: 0 2px 3px rgba(0, 0, 0, 0.22);
   --tack-pin-gap: var(--tack-raised);
-  --tack-pin-halo: 0 0 0 1px var(--tack-raised);
+  --tack-pin-outline: var(--tack-pin-gap);
+  --tack-pin-rim: transparent;
+  --tack-agent-rim: transparent;
+  --tack-pin-rim-stroke: 2px;
+  --tack-pin-shine: rgba(255, 255, 255, 0.34);
+  --tack-pin-stroke: 3px;
+  --tack-pin-stroke-gap: 4px;
+  --tack-pin-stroke-ring: 8px;
+  --tack-pin-stroke-line: 10px;
   --tack-agent: var(--tack-accent);
   --tack-agent-text: var(--tack-accent-text);
   --tack-agent-edge: 0 0 transparent;

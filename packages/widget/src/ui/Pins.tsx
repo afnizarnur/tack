@@ -2,13 +2,14 @@ import type { ThreadSummary } from '@tack/shared'
 import { useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
 import { isSheet } from '../layout'
-import { Avatar } from '../people'
+import { Avatar, personIndex } from '../people'
 import type { State } from '../state'
 import { stateKey } from '../state-key'
 import { type Cluster, createAnchorCache } from '../track'
 import { isUnread } from '../unread'
 import type { PinDrag } from './drag'
 import { PIN_SIZE } from './metrics'
+import { PinShape } from './PinShape'
 
 export type Layout = { tick: number; structure: number }
 
@@ -101,8 +102,11 @@ export function Pins({
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${single && first.createdBy.isAgent ? ' agent' : ''}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
             data-ids={cluster.ids.join(' ')}
+            data-color={
+              single && !first.createdBy.isAgent ? personIndex(first.createdBy.id) : undefined
+            }
             aria-expanded={active}
             aria-label={pinLabel(first, cluster.ids.length, unread, lost)}
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
@@ -117,6 +121,7 @@ export function Pins({
             }}
           >
             <span class="bubble">
+              <PinShape pin={state.theme.pin} />
               {single ? (
                 <Avatar person={first.createdBy} size={28} muted={resolved} />
               ) : (

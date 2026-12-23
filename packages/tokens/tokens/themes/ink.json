@@ -865,21 +865,12 @@
         }
       }
     },
-    "pin-edge": {
-      "$type": "string",
-      "$value": "inset 0 0 0 1px rgba(0, 0, 0, 0.12)",
-      "$extensions": {
-        "com.afnizarnur.tack": {
-          "css": "inset 0 0 0 1px rgba(0, 0, 0, 0.12)"
-        }
-      }
-    },
     "pin-shadow": {
       "$type": "string",
-      "$value": "0 2px 6px rgba(0, 0, 0, 0.18)",
+      "$value": "0 2px 3px rgba(0, 0, 0, 0.18)",
       "$extensions": {
         "com.afnizarnur.tack": {
-          "css": "0 2px 6px rgba(0, 0, 0, 0.18)"
+          "css": "0 2px 3px rgba(0, 0, 0, 0.18)"
         }
       }
     },
@@ -890,15 +881,6 @@
         "components": [1, 1, 1],
         "alpha": 1,
         "hex": "#ffffff"
-      }
-    },
-    "pin-halo": {
-      "$type": "string",
-      "$value": "0 0 0 1px rgba(255, 255, 255, 0.9)",
-      "$extensions": {
-        "com.afnizarnur.tack": {
-          "css": "0 0 0 1px rgba(255, 255, 255, 0.9)"
-        }
       }
     },
     "agent": {
@@ -962,6 +944,61 @@
         "components": [1, 1, 1],
         "alpha": 1,
         "hex": "#ffffff"
+      }
+    },
+    "pin-outline": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 1, 1],
+        "alpha": 0.9,
+        "hex": "#ffffff"
+      }
+    },
+    "pin-rim": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0, 0, 0],
+        "alpha": 0.12,
+        "hex": "#000000"
+      }
+    },
+    "agent-rim": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 1, 1],
+        "alpha": 0.14,
+        "hex": "#ffffff"
+      }
+    },
+    "pin-stroke": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "pin-stroke-gap": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "pin-stroke-ring": {
+      "$type": "dimension",
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "pin-stroke-line": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
       }
     }
   }

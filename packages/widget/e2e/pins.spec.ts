@@ -63,7 +63,7 @@ function rgb(hex: string) {
 }
 
 const faceColor = (pin: Locator) =>
-  pin.locator('.avatar').evaluate((el) => getComputedStyle(el).backgroundColor)
+  pin.locator('.pin-fill').evaluate((el) => getComputedStyle(el).fill)
 
 function createThread(
   request: APIRequestContext,

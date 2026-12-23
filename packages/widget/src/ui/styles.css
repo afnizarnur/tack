@@ -407,6 +407,8 @@ kbd + kbd {
 }
 
 .pin {
+  --tack-pin-fill: var(--tack-cluster);
+  --tack-pin-ink: var(--tack-cluster-text);
   position: absolute;
   left: 0;
   top: 0;
@@ -422,12 +424,59 @@ kbd + kbd {
   transition: none;
 }
 
+.pin.agent {
+  --tack-pin-fill: var(--tack-agent);
+  --tack-pin-ink: var(--tack-agent-text);
+}
+
+.pin[data-color="0"] {
+  --tack-pin-fill: var(--tack-pin-0);
+  --tack-pin-ink: var(--tack-pin-text-0);
+}
+.pin[data-color="1"] {
+  --tack-pin-fill: var(--tack-pin-1);
+  --tack-pin-ink: var(--tack-pin-text-1);
+}
+.pin[data-color="2"] {
+  --tack-pin-fill: var(--tack-pin-2);
+  --tack-pin-ink: var(--tack-pin-text-2);
+}
+.pin[data-color="3"] {
+  --tack-pin-fill: var(--tack-pin-3);
+  --tack-pin-ink: var(--tack-pin-text-3);
+}
+.pin[data-color="4"] {
+  --tack-pin-fill: var(--tack-pin-4);
+  --tack-pin-ink: var(--tack-pin-text-4);
+}
+.pin[data-color="5"] {
+  --tack-pin-fill: var(--tack-pin-5);
+  --tack-pin-ink: var(--tack-pin-text-5);
+}
+.pin[data-color="6"] {
+  --tack-pin-fill: var(--tack-pin-6);
+  --tack-pin-ink: var(--tack-pin-text-6);
+}
+.pin[data-color="7"] {
+  --tack-pin-fill: var(--tack-pin-7);
+  --tack-pin-ink: var(--tack-pin-text-7);
+}
+
 .pin:active {
   transform: none;
 }
 
 .pin:focus-visible {
   box-shadow: none;
+}
+
+:host(:not([data-tack-pin="teardrop"])) .pin {
+  border-radius: var(--tack-radius-sm);
+}
+
+:host([data-tack-pin="speech"]) .pin,
+:host([data-tack-pin="tag"]) .pin {
+  top: calc(0px - var(--tack-pin-tail));
 }
 
 .pins.passive .pin,
@@ -512,28 +561,64 @@ kbd + kbd {
 }
 
 .bubble {
+  position: relative;
   display: block;
   width: var(--tack-pin-size);
   height: var(--tack-pin-size);
-  border-radius: inherit;
-  box-shadow: var(--tack-pin-halo), var(--tack-pin-shadow);
   transform-origin: 0 100%;
-  transition:
-    transform var(--tack-move) var(--tack-ease),
-    box-shadow var(--tack-dur-1) var(--tack-ease);
+  transition: transform var(--tack-move) var(--tack-ease);
   animation: tack-pop var(--tack-dur-2) var(--tack-ease);
+}
+
+.pin-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: none;
+  filter: drop-shadow(var(--tack-pin-shadow));
+}
+
+.pin-gap {
+  stroke: var(--tack-pin-outline);
+  stroke-width: var(--tack-pin-stroke);
+}
+
+.pin-fill {
+  fill: var(--tack-pin-fill);
+}
+
+.pin-rim {
+  stroke: var(--tack-pin-rim);
+  stroke-width: var(--tack-pin-rim-stroke);
+}
+
+.pin-face,
+.pin-shine,
+.pin-rim-inner {
+  display: none;
+}
+
+.pin-shine-top {
+  stop-color: var(--tack-pin-shine);
+}
+
+.pin-shine-end {
+  stop-color: transparent;
 }
 
 .pin .avatar {
   width: var(--tack-pin-size);
   height: var(--tack-pin-size);
-  border-radius: inherit;
+  background: transparent;
   font-size: var(--tack-text-initials-lg);
-  box-shadow: var(--tack-pin-edge);
+  box-shadow: none;
+  color: var(--tack-pin-ink);
 }
 
-.pin .avatar.agent {
-  box-shadow: var(--tack-agent-edge);
+.pin.agent .pin-rim {
+  stroke: var(--tack-agent-rim);
 }
 
 .pin .avatar .photo {
@@ -553,11 +638,29 @@ kbd + kbd {
   height: var(--tack-icon-md);
 }
 
-.pin.unread .bubble {
-  box-shadow:
-    0 0 0 var(--tack-pin-line-gap) var(--tack-pin-gap),
-    0 0 0 var(--tack-pin-line) var(--tack-unread),
-    var(--tack-pin-shadow);
+.pin.unread .pin-ring {
+  stroke: var(--tack-unread);
+}
+
+.pin.active .pin-ring {
+  stroke: var(--tack-ring-open);
+}
+
+.pin.unread .pin-ring,
+.pin.active .pin-ring {
+  stroke-width: var(--tack-pin-stroke-ring);
+}
+
+.pin.unread .pin-gap,
+.pin.active .pin-gap {
+  stroke: var(--tack-pin-gap);
+  stroke-width: var(--tack-pin-stroke-gap);
+}
+
+.pin.unread .pin-line,
+.pin.active .pin-line {
+  stroke: var(--tack-pin-gap);
+  stroke-width: var(--tack-pin-stroke-line);
 }
 
 .pin.faded .bubble {
@@ -580,18 +683,20 @@ kbd + kbd {
 .pin.active .bubble {
   opacity: 1;
   transform: scale(var(--tack-hover-scale));
-  box-shadow:
-    0 0 0 var(--tack-pin-line-gap) var(--tack-pin-gap),
-    0 0 0 var(--tack-pin-line) var(--tack-text-1),
-    var(--tack-pin-shadow);
 }
 
 .pin:focus-visible .bubble {
   transform: scale(var(--tack-hover-scale));
-  box-shadow:
-    0 0 0 var(--tack-ring-gap) var(--tack-pin-gap),
-    0 0 0 var(--tack-ring-width) var(--tack-focus),
-    var(--tack-pin-shadow);
+}
+
+.pin:focus-visible .pin-gap {
+  stroke: var(--tack-pin-gap);
+  stroke-width: var(--tack-pin-stroke-focus-gap);
+}
+
+.pin:focus-visible .pin-ring {
+  stroke: var(--tack-focus);
+  stroke-width: var(--tack-pin-stroke-focus);
 }
 
 .badge {

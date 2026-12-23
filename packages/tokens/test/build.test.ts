@@ -9,6 +9,13 @@ import before from './ink-before.json'
 const generated = readFileSync(join(import.meta.dir, '../generated/tokens.css'), 'utf8')
 const derived = readFileSync(join(import.meta.dir, '../../widget/src/ui/derived.css'), 'utf8')
 
+// Pins became SVG, so their box-shadow parts are gone and the shadow is a filter, which counts blur twice.
+const REPLACED = new Set(
+  ['pin-halo', 'pin-shadow', 'pin-edge', 'pin-line', 'pin-line-gap', 'ring-gap', 'ring-width'].map(
+    (name) => `--tack-${name}`,
+  ),
+)
+
 const now = (name: string) => name.replace('--tack-inverse', '--tack-accent')
 
 function normal(value: string): string {
@@ -24,6 +31,7 @@ for (const mode of ['light', 'dark'] as const) {
     const values = valuesFor(`${derived}\n${generated}`, 'ink', mode)
     const old: Values = before[mode]
     const changed = Object.keys(old).flatMap((name) => {
+      if (REPLACED.has(name)) return []
       const was = normal(resolve(old, old[name]))
       const is = values[now(name)] && normal(resolve(values, values[now(name)]))
       return was === is ? [] : [`${name}: ${was} is now ${is}`]

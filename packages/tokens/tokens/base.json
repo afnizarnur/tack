@@ -327,20 +327,6 @@
         "unit": "px"
       }
     },
-    "ring-gap": {
-      "$type": "dimension",
-      "$value": {
-        "value": 2,
-        "unit": "px"
-      }
-    },
-    "ring-width": {
-      "$type": "dimension",
-      "$value": {
-        "value": 3.5,
-        "unit": "px"
-      }
-    },
     "badge-gap": {
       "$type": "dimension",
       "$value": {
@@ -494,20 +480,6 @@
       "$type": "dimension",
       "$value": {
         "value": 12,
-        "unit": "px"
-      }
-    },
-    "pin-line-gap": {
-      "$type": "dimension",
-      "$value": {
-        "value": 1,
-        "unit": "px"
-      }
-    },
-    "pin-line": {
-      "$type": "dimension",
-      "$value": {
-        "value": 3,
         "unit": "px"
       }
     },
@@ -679,6 +651,27 @@
     "lost": {
       "$type": "number",
       "$value": 0.55
+    },
+    "pin-tail": {
+      "$type": "dimension",
+      "$value": {
+        "value": 5,
+        "unit": "px"
+      }
+    },
+    "pin-stroke-focus-gap": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "pin-stroke-focus": {
+      "$type": "dimension",
+      "$value": {
+        "value": 7,
+        "unit": "px"
+      }
     }
   }
 }
