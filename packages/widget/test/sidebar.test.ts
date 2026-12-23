@@ -286,6 +286,17 @@ describe('ThreadRow', () => {
   })
 })
 
+describe('the open row', () => {
+  it('is marked as current, and other rows are not', () => {
+    const row = (open: boolean) =>
+      mount(h(ThreadRow, { thread: thread(), now, unread: false, place: 'pinned', open }))
+        .querySelector('.list-row')
+        ?.getAttribute('aria-current')
+    expect(row(true)).toBe('true')
+    expect(row(false)).toBeNull()
+  })
+})
+
 describe('list state', () => {
   function created(): ThreadDetail {
     return {

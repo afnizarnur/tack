@@ -15,7 +15,7 @@ const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments', 
 const background = (page: Page) => list(page).evaluate((el) => getComputedStyle(el).backgroundColor)
 
 async function open(page: Page, attrs: OpenOptions['attrs'] = {}) {
-  await openWithReview(page, 'basic.html', { attrs })
+  await openWithReview(page, 'basic.html', { attrs, as: null })
   await expect(commentButton(page)).toBeVisible()
 }
 
@@ -129,4 +129,52 @@ test('a photo stays round in a square pin, and initials show when it fails', asy
   await page.reload()
   await expect(photo).toHaveCount(0)
   await expect(pin).toContainText('N')
+})
+
+const toolbar = (page: Page) => tack(page).getByRole('toolbar', { name: 'Tack' })
+
+async function settledBox(locator: Locator) {
+  await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  return boxOf(locator)
+}
+
+test('a docked sidebar gives way on narrow windows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openList(page, { sidebar: 'docked' })
+  expect(await settledBox(list(page))).toMatchObject({ top: 0, right: 1280, height: 800 })
+
+  await page.setViewportSize({ width: 990, height: 800 })
+  const floating = await settledBox(list(page))
+  expect(floating.right).toBeLessThan(990)
+  expect(floating.bottom).toBeLessThanOrEqual((await settledBox(toolbar(page))).top)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  expect((await settledBox(list(page))).height).toBe(800)
+})
+
+test('a docked sidebar never covers the toolbar', async ({ page }) => {
+  await openList(page, { sidebar: 'docked' })
+  await commentButton(page).evaluate((el: HTMLElement) => el.click())
+  await expect(tack(page).getByText('Click anything to comment')).toBeVisible()
+  if (!(await list(page).isVisible()))
+    await tack(page)
+      .locator('[data-launcher="comments"]')
+      .evaluate((el: HTMLElement) => el.click())
+  await expect(list(page)).toBeVisible()
+  const covered: number[] = []
+  for (let width = 980; width <= 1200; width += 10) {
+    await page.setViewportSize({ width, height: 500 })
+    const bar = await settledBox(toolbar(page))
+    const side = await settledBox(list(page))
+    if (side.left < bar.right && side.bottom > bar.top) covered.push(width)
+  }
+  expect(covered).toEqual([])
+})
+
+test('a docked sidebar is a normal sheet on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await openList(page)
+  const ink = await settledBox(list(page))
+  await openList(page, { sidebar: 'docked', rows: 'plain' })
+  expect(await settledBox(list(page))).toEqual(ink)
 })

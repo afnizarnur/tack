@@ -1,0 +1,37 @@
+:host([data-tack-avatar="square"]) .avatar,
+:host([data-tack-avatar="square"]) .avatar .photo {
+  border-radius: min(6px, var(--tack-radius-sm));
+}
+
+:host([data-tack-avatar="square"]) .pin .avatar,
+:host([data-tack-avatar="square"]) .pin .avatar .photo {
+  border-radius: var(--tack-radius-full);
+}
+
+@media (min-width: 1000px) {
+  :host([data-tack-sidebar="docked"]) .list:not(.sheet) {
+    top: 0;
+    right: 0;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    border-width: 0;
+  }
+}
+
+:host([data-tack-rows="ruled"]) .list-rows > li + li {
+  border-top: var(--tack-hairline) solid var(--tack-line);
+}
+
+:host([data-tack-rows="ruled"]) .list-row {
+  border-radius: 0;
+}
+
+:host([data-tack-rows="cards"]) .list-rows {
+  display: grid;
+  gap: var(--tack-space-3);
+}
+
+:host([data-tack-rows="cards"]) .list-row:not(:hover) {
+  background: var(--tack-surface-2);
+}
