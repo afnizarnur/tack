@@ -360,6 +360,21 @@ test('a click outside the composer keeps it open with its text', async ({ page }
   await expect(bodyField(page)).toHaveValue('Keep me')
 })
 
+test('a click outside closes an empty new comment, but not one with a name typed', async ({
+  page,
+}) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, 'h1')
+  await page.locator('#counter-button').click()
+  await expect(composer(page)).toHaveCount(0)
+  await expect(page.locator('#counter-button')).toBeFocused()
+  await pick(page, 'h1')
+  await nameField(page).fill('Ann')
+  await page.locator('#counter-button').click()
+  await expect(composer(page)).toBeVisible()
+})
+
 test('a save refused for the address names the origin', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)

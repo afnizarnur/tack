@@ -710,6 +710,15 @@ export function createState() {
       closeList(true)
       return true
     },
+    pageClicked() {
+      if (mode.value === 'comment') return
+      const { body, name: typedName } = composerText.value
+      if (draft.value && !saving.value && body.trim() === '' && typedName.trim() === '') {
+        draft.value = null
+        saveError.value = null
+      }
+      if (!docked.value && (openThreadId.value || openCluster.value)) reset(null)
+    },
     pruneSeen() {
       keepSeen(new Set(threads.value.map((t) => t.id)))
     },

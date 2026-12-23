@@ -192,7 +192,7 @@ test('a deleted thread with a typed reply leaves focus in the page input', async
   const thread = await seedThread(page.request, project, ben)
   await openAs(page, project, person('Ann'))
   await openCardWithDraft(page, 'Ben', 'Typed but not sent')
-  await page.locator('#name-input').click()
+  await page.locator('#name-input').focus()
   await page.keyboard.type('ab')
   const res = await apiClient(page.request, project, ben.device).delete(`/threads/${thread.id}`)
   expect(res.ok()).toBe(true)
@@ -470,7 +470,7 @@ for (const change of ['resolved', 'deleted'] as const) {
     await openAs(page, project, person('Ann'))
     await pinBy(page, 'Ben').click()
     await expect(comments(page)).toHaveCount(1)
-    await page.locator('#name-input').click()
+    await page.locator('#name-input').focus()
     await page.keyboard.type('ab')
     const res =
       change === 'resolved'

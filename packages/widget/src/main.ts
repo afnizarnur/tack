@@ -3,6 +3,7 @@ import { ApiError, createApi } from './api'
 import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
+import { installOutside } from './outside'
 import { state } from './state'
 import { clearReviewCode, deviceId, name } from './storage'
 import {
@@ -101,6 +102,7 @@ async function boot() {
   teardown.add(() => render(null, container))
   if (!state.booted.value) return
   teardown.add(installShortcut(state, config.shortcut))
+  teardown.add(installOutside(state))
   const refresh = createRefresher(() => state.refresh(), {
     end() {
       clearReviewCode(config.projectKey)

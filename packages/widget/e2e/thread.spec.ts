@@ -417,18 +417,6 @@ test('the same pin toggles the card, another pin switches, comment mode closes i
   await expect(card(page)).toHaveCount(0)
 })
 
-test('a click on the page keeps the card and the typed reply', async ({ page }) => {
-  const project = await newProject(page.request)
-  const ann = person('Ann')
-  await seedThread(page.request, project, ann)
-  await openAs(page, project, ann)
-  await pinBy(page, 'Ann').click()
-  await replyField(page).fill('Half a thought')
-  await page.locator('h1').click()
-  await expect(card(page)).toBeVisible()
-  await expect(replyField(page)).toHaveValue('Half a thought')
-})
-
 test('a cluster pin lists its threads and Back returns to the list', async ({ page }) => {
   const project = await newProject(page.request)
   const ann = person('Ann')
@@ -1261,7 +1249,7 @@ test('typing in the page while a reply is sending keeps focus in the page', asyn
     (r) => r.url().endsWith('/comments') && r.request().method() === 'POST',
   )
   await sendButton(page).click()
-  await page.locator('#name-input').click()
+  await page.locator('#name-input').focus()
   await page.keyboard.type('hello')
   release()
   expect((await response).status()).toBe(201)
@@ -1290,4 +1278,92 @@ test('a failed send never pulls focus back from the page later', async ({ page }
   await page.keyboard.type('y')
   await expect(page.locator('#name-input')).toHaveValue('xy')
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('name-input')
+})
+
+test('clicking the page closes the thread, and the click still works', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await replyField(page).fill('Half typed')
+  await page.locator('#counter-button').click()
+  await expect(card(page)).toHaveCount(0)
+  await expect(page.locator('#counter')).toHaveText('1')
+  await expect(page.locator('#counter-button')).toBeFocused()
+  await pinBy(page, 'Ann').click()
+  await expect(replyField(page)).toHaveValue('Half typed')
+
+  await comments(page).first().hover()
+  await comments(page).first().getByRole('button', { name: 'Edit' }).click()
+  await card(page).getByRole('textbox', { name: 'Edit comment' }).fill('Better words')
+  await page.locator('h1').click()
+  await expect(card(page)).toHaveCount(0)
+  await pinBy(page, 'Ann').click()
+  await expect(card(page).getByRole('textbox', { name: 'Edit comment' })).toHaveValue(
+    'Better words',
+  )
+})
+
+test('a page that keeps its clicks to itself still closes the thread', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await page.addInitScript(() => {
+    document.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as Element).localName !== 'tack-root') e.stopImmediatePropagation()
+      },
+      true,
+    )
+  })
+  await openAs(page, project, person('Ben'))
+  await pinBy(page, 'Ann').click()
+  await expect(card(page)).toBeVisible()
+  await page.locator('h1').click()
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('selecting text, scrolling, keys and clicks made by the page keep the thread open', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'))
+  await openAs(page, project, person('Ben'))
+  await pinBy(page, 'Ann').click()
+  const title = await boxOf(page.locator('h1'))
+  await page.mouse.move(title.x + 4, title.y + title.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(title.x + 120, title.y + title.height / 2)
+  await page.mouse.up()
+  await page.mouse.wheel(0, 40)
+  await page.evaluate(() => document.getElementById('counter-button')?.click())
+  await page.locator('#counter-button').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#counter')).toHaveText('2')
+  await expect(card(page)).toBeVisible()
+})
+
+test('clicking another pin switches threads, and the page closes a cluster list', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ann'), { body: 'From Ann' })
+  await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="card-books"]',
+    body: 'From Ben',
+  })
+  await seedThread(page.request, project, person('Cat'), {
+    selector: '[data-testid="card-books"]',
+    body: 'From Cat',
+  })
+  await openAs(page, project, person('Dee'))
+  await pinBy(page, 'Ann').click()
+  await expect(comments(page)).toContainText('From Ann')
+  await tack(page)
+    .getByRole('button', { name: /^2 comments/ })
+    .click()
+  await expect(card(page)).toContainText('From Cat')
+  await page.locator('h1').click()
+  await expect(card(page)).toHaveCount(0)
 })

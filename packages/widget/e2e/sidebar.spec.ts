@@ -586,7 +586,7 @@ test('Escape closes the card before the list when focus is on a pin or on the pa
   await openList(page)
   await rowBy(page, 'Ben').click()
   await expect(card(page)).toBeVisible()
-  await page.locator('h1').click()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await expect(card(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(card(page)).toHaveCount(0)
@@ -727,4 +727,18 @@ test('your name can be changed from the list, and your comments follow', async (
   await page.reload()
   await openList(page)
   await expect(rowBy(page, 'Anna')).toBeVisible()
+})
+
+test('clicking the page leaves a thread open in the list', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'), {
+    selector: '[data-testid="never-there"]',
+    body: 'Lost',
+  })
+  await openAs(page, project, person('Ann'))
+  await openList(page)
+  await rowBy(page, 'Ben').click()
+  await expect(list(page).locator('article.comment')).toHaveText(/Lost/)
+  await page.locator('h1').click()
+  await expect(list(page).locator('article.comment')).toHaveText(/Lost/)
 })

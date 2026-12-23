@@ -610,6 +610,19 @@ describe('createAnchorCache', () => {
       expect(cache.waitMs()).toBeNull()
     })
 
+    it('looks for the element once more before it fades the pin', () => {
+      vi.useFakeTimers()
+      const el = document.createElement('div')
+      document.body.append(el)
+      box(el, 10, 10, 100, 40)
+      let found: Element | null = null
+      const cache = createAnchorCache(() => found)
+      cache.points(lost('#late'), false)
+      found = el
+      vi.advanceTimersByTime(SPOT_GRACE_MS)
+      expect(cache.points(lost('#late'), false)).toEqual([{ id: 't', x: 60, y: 30 }])
+    })
+
     it('goes back to the element as soon as it is there, and waits again next time', () => {
       vi.useFakeTimers()
       const el = document.createElement('div')

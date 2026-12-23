@@ -288,13 +288,19 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
   const clipped = new Set<string>()
   const spotted = new Set<string>()
   const missingSince = new Map<string, number>()
+  const givenUp = new Set<string>()
+
+  function graceOver(id: string): boolean {
+    const since = missingSince.get(id)
+    return since !== undefined && Date.now() - since >= SPOT_GRACE_MS
+  }
 
   function lostPoint({ id, anchor }: Tracked): PagePoint | null {
     if (!anchor.spot) return null
     if (anchor.selector === '') return { id, ...spotPoint(anchor.spot) }
     const since = missingSince.get(id) ?? Date.now()
     missingSince.set(id, since)
-    if (Date.now() - since < SPOT_GRACE_MS) return null
+    if (!graceOver(id)) return null
     return { id, ...spotPoint(anchor.spot), faded: true }
   }
 
@@ -332,10 +338,13 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
           targets.set(thread.id, target)
           cache.delete(thread.id)
           missingSince.delete(thread.id)
+          givenUp.delete(thread.id)
         }
         try {
           let el = cache.get(thread.id)
-          if (el === undefined || (el !== null && !el.isConnected)) {
+          const lastLook = el === null && graceOver(thread.id) && !givenUp.has(thread.id)
+          if (lastLook) givenUp.add(thread.id)
+          if (el === undefined || lastLook || (el !== null && !el.isConnected)) {
             el = resolve(thread.anchor)
             cache.set(thread.id, el)
           }
@@ -347,6 +356,7 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
             continue
           }
           missingSince.delete(thread.id)
+          givenUp.delete(thread.id)
           const point = pinPoint(thread.anchor, el)
           if (point.clipped) clipped.add(thread.id)
           if (!point.visible) continue
@@ -359,6 +369,7 @@ export function createAnchorCache(resolve: (anchor: Anchor) => Element | null) {
         if (live.has(id)) continue
         targets.delete(id)
         missingSince.delete(id)
+        givenUp.delete(id)
       }
       return points
     },
