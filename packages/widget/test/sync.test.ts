@@ -1,7 +1,14 @@
 import type { Comment, ThreadDetail, ThreadSummary } from '@tack/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, DELETED_NOTICE, NOTICE_MS, summaryKey, type ThreadApi } from '../src/state'
+import {
+  createState,
+  DELETED_NOTICE,
+  NOTICE_MS,
+  summaryKey,
+  type ThreadApi,
+  toSummary,
+} from '../src/state'
 import { markSeen, seen, name as storedName } from '../src/storage'
 import {
   checkRoute,
@@ -435,6 +442,8 @@ function summary(id: string, overrides: Partial<ThreadSummary> = {}): ThreadSumm
     resolvedChanges: null,
     commentCount: 1,
     lastActivityAt: 10,
+    firstComment: { author: ann, body: 'First', createdAt: 10 },
+    latestComment: { author: ann, body: 'First', createdAt: 10 },
     ...overrides,
   }
 }
@@ -488,7 +497,7 @@ function comment(overrides: Partial<Comment> = {}): Comment {
 }
 
 function detail(id: string, overrides: Partial<ThreadDetail> = {}): ThreadDetail {
-  const { element: _e, ...rest } = summary(id)
+  const { element: _e, firstComment: _f, latestComment: _l, ...rest } = summary(id)
   return {
     ...rest,
     element: { text: '', values: {}, markup: '' },
@@ -496,11 +505,6 @@ function detail(id: string, overrides: Partial<ThreadDetail> = {}): ThreadDetail
     events: [{ id: `e-${id}`, type: 'created', actor: ann, createdAt: 10 }],
     ...overrides,
   }
-}
-
-function toSummary(thread: ThreadDetail): ThreadSummary {
-  const { comments: _c, events: _e, element, ...rest } = thread
-  return { ...rest, element: { text: element.text, values: element.values } }
 }
 
 function serverWith(initial: ThreadDetail[]) {
@@ -653,6 +657,8 @@ describe('state.refresh', () => {
       resolvedChanges: null,
       commentCount: 1,
       lastActivityAt: 10,
+      firstComment: { author: ann, body: 'First', createdAt: 10 },
+      latestComment: { author: ann, body: 'First', createdAt: 10 },
     }
     expect(Object.keys(row).indexOf('element')).toBe(4)
     expect(JSON.stringify(row)).not.toBe(JSON.stringify(rebuilt))
@@ -671,16 +677,8 @@ describe('state.refresh', () => {
     const details = state.listDetails.value
     expect(Object.keys(details).sort()).toEqual(['t1', 't2'])
     const rows = [...server.values()].map((t) => {
-      const { comments: _c, events: _e, element, ...rest } = t
-      const { id, pagePath, pageUrl, anchor, ...tail } = rest
-      return {
-        id,
-        pagePath,
-        pageUrl,
-        anchor,
-        element: { text: element.text, values: element.values },
-        ...tail,
-      }
+      const { id, pagePath, pageUrl, anchor, element, ...tail } = toSummary(t)
+      return { id, pagePath, pageUrl, anchor, element, ...tail }
     })
     setList(async () => rows)
     api.getThread.mockClear()

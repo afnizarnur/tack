@@ -10,7 +10,7 @@ const bodyField = (page: Page) => tack(page).getByRole('textbox', { name: 'Comme
 const pinBy = (page: Page, name: string) =>
   tack(page).getByRole('button', { name: `Comment by ${name}` })
 const commentsButton = (page: Page) =>
-  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?(, \d+ unread)?$/ })
 
 type TrapOptions = {
   phase?: 'bubble' | 'capture'

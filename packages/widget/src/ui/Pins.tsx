@@ -5,6 +5,7 @@ import { isSheet } from '../layout'
 import { Avatar } from '../people'
 import type { State } from '../state'
 import { type Cluster, createAnchorCache } from '../track'
+import { isUnread } from '../unread'
 import { PIN_SIZE } from './metrics'
 
 export type Layout = { tick: number; structure: number }
@@ -44,6 +45,11 @@ function ResolvedBadge() {
   )
 }
 
+function pinLabel(first: ThreadSummary, count: number, unread: number): string {
+  if (count === 1) return `Comment by ${first.createdBy.name}${unread > 0 ? ', unread' : ''}`
+  return `${count} comments${unread > 0 ? `, ${unread} unread` : ''}`
+}
+
 function isActive(state: State, ids: string[]): boolean {
   const openId = state.openThreadId.value
   const cluster = state.openCluster.value
@@ -60,6 +66,9 @@ export function Pins({
   clusters: Cluster[]
 }) {
   const byId = new Map(threads.map((t) => [t.id, t]))
+  const seen = state.seenMap.value
+  const myId = state.me.value?.id ?? null
+  const openId = state.openThreadId.value
   const passive = state.mode.value === 'comment'
   return (
     <div class={passive ? 'pins passive' : 'pins'}>
@@ -69,6 +78,10 @@ export function Pins({
         const single = cluster.ids.length === 1
         const active = isActive(state, cluster.ids)
         const resolved = first.status === 'resolved'
+        const unread = cluster.ids.filter((id) => {
+          const thread = byId.get(id)
+          return !!thread && isUnread(thread, seen, myId, openId)
+        }).length
         return (
           <button
             key={cluster.ids.join(' ')}
@@ -76,9 +89,7 @@ export function Pins({
             class={`pin${single ? '' : ' cluster'}${active ? ' active' : ''}${resolved ? ' resolved' : ''}`}
             data-ids={cluster.ids.join(' ')}
             aria-expanded={active}
-            aria-label={
-              single ? `Comment by ${first.createdBy.name}` : `${cluster.ids.length} comments`
-            }
+            aria-label={pinLabel(first, cluster.ids.length, unread)}
             style={{ transform: pinTransform(cluster.x, cluster.y) }}
             onClick={() => {
               if (resolved && state.listOpen.value && isSheet(innerWidth)) {
@@ -97,6 +108,7 @@ export function Pins({
               </span>
             )}
             {resolved && <ResolvedBadge />}
+            {unread > 0 && <span class="dot" aria-hidden="true" />}
           </button>
         )
       })}

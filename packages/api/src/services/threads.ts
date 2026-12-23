@@ -1,14 +1,18 @@
 import {
   type Change,
+  type CommentPreview,
+  type ElementRecord,
   type Kind,
+  type MoveThreadInput,
   type NewThreadInput,
   pagePath,
+  type RefreshSpotInput,
   sizeLabel,
   type Thread,
   type ThreadDetail,
   type ThreadSummary,
 } from '@tack/shared'
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { db } from '../db/client'
 import { authors, comments, events, threads } from '../db/schema'
@@ -18,6 +22,7 @@ import {
   changesAlreadySaved,
   invalidInput,
   keepCannotResolve,
+  moved,
   notFound,
   notResolved,
   notYours,
@@ -31,6 +36,8 @@ import { groupReactions, loadThreadReactions } from './reactions'
 const TEXT_CAP = 500
 const MARKUP_CAP = 4096
 const DEFAULT_LIST_LIMIT = 200
+// D1 allows 100 bound parameters per query.
+const IDS_PER_QUERY = 90
 
 export type ThreadFilter = {
   status?: 'open' | 'resolved' | 'all'
@@ -93,6 +100,14 @@ function baseQuery(env: Env) {
     .leftJoin(resolver, eq(resolver.id, threads.resolvedBy))
 }
 
+function cappedElement(element: ElementRecord): ElementRecord {
+  return {
+    text: element.text.slice(0, TEXT_CAP),
+    values: element.values,
+    markup: element.markup.slice(0, MARKUP_CAP),
+  }
+}
+
 export async function createThread(
   env: Env,
   project: ProjectRow,
@@ -102,11 +117,7 @@ export async function createThread(
   const author = await ensureAuthor(env, project.id, actor)
   const now = Date.now()
   const threadId = newId()
-  const element = {
-    text: input.element.text.slice(0, TEXT_CAP),
-    values: input.element.values,
-    markup: input.element.markup.slice(0, MARKUP_CAP),
-  }
+  const element = cappedElement(input.element)
 
   const d = db(env)
   await d.batch([
@@ -149,6 +160,40 @@ export async function createThread(
   return detail
 }
 
+type Previews = Pick<ThreadSummary, 'firstComment' | 'latestComment'>
+
+async function loadPreviews(env: Env, ids: string[]): Promise<Map<string, Previews>> {
+  const d = db(env)
+  const pages = Array.from({ length: Math.ceil(ids.length / IDS_PER_QUERY) }, (_, i) =>
+    ids.slice(i * IDS_PER_QUERY, (i + 1) * IDS_PER_QUERY),
+  )
+  const edge = (direction: 'asc' | 'desc') => {
+    const order = sql.raw(direction)
+    return sql`${comments.id} = (select c.id from comments c where c.thread_id = ${comments.threadId} and c.deleted_at is null order by c.created_at ${order}, c.rowid ${order} limit 1)`
+  }
+  const rows = await Promise.all(
+    pages.map((page) =>
+      d
+        .select({ c: comments, name: authors.name, tokenId: authors.tokenId })
+        .from(comments)
+        .leftJoin(authors, eq(authors.id, comments.authorId))
+        .where(and(inArray(comments.threadId, page), or(edge('asc'), edge('desc'))))
+        .orderBy(asc(comments.createdAt), sql`comments.rowid asc`),
+    ),
+  )
+  const previews = new Map<string, Previews>()
+  for (const { c, name, tokenId } of rows.flat()) {
+    const preview: CommentPreview = {
+      author: toPerson(c.authorId, name, tokenId),
+      body: c.body,
+      createdAt: c.createdAt,
+    }
+    const first = previews.get(c.threadId)?.firstComment ?? preview
+    previews.set(c.threadId, { firstComment: first, latestComment: preview })
+  }
+  return previews
+}
+
 export async function listThreads(
   env: Env,
   projectId: string,
@@ -167,10 +212,15 @@ export async function listThreads(
     )
     .orderBy(desc(threads.lastActivityAt), sql`threads.rowid desc`)
     .limit(filter.limit ?? DEFAULT_LIST_LIMIT)
+  const previews = await loadPreviews(
+    env,
+    rows.map((row) => row.t.id),
+  )
   return rows.map((row) => {
     const thread = toThread(row)
     const { markup: _markup, ...element } = thread.element
-    return { ...thread, element }
+    const { firstComment = null, latestComment = null } = previews.get(thread.id) ?? {}
+    return { ...thread, element, firstComment, latestComment }
   })
 }
 
@@ -263,6 +313,7 @@ async function liveThread(env: Env, projectId: string, threadId: string) {
       status: threads.status,
       kind: threads.kind,
       resolvedChanges: threads.resolvedChanges,
+      anchor: threads.anchor,
     })
     .from(threads)
     .where(
@@ -288,6 +339,50 @@ async function detailOrThrow(env: Env, projectId: string, threadId: string, auth
   const detail = await getThread(env, projectId, threadId, { authorId: author.id })
   if (!detail) throw notFound()
   return detail
+}
+
+export async function moveThread(
+  env: Env,
+  project: ProjectRow,
+  threadId: string,
+  input: MoveThreadInput,
+  viewer?: { authorId: string },
+): Promise<ThreadDetail> {
+  await liveThread(env, project.id, threadId)
+  await db(env)
+    .update(threads)
+    .set({
+      pagePath: pagePath(input.pageUrl),
+      pageUrl: input.pageUrl,
+      anchor: input.anchor,
+      element: cappedElement(input.element),
+      viewportWidth: input.viewport.width,
+      viewportHeight: input.viewport.height,
+    })
+    .where(and(eq(threads.id, threadId), isNull(threads.deletedAt)))
+  const detail = await getThread(env, project.id, threadId, viewer)
+  if (!detail) throw notFound()
+  return detail
+}
+
+export async function refreshSpot(
+  env: Env,
+  project: ProjectRow,
+  threadId: string,
+  { spot, was }: RefreshSpotInput,
+): Promise<void> {
+  const { anchor } = await liveThread(env, project.id, threadId)
+  const same =
+    anchor.selector === was.selector &&
+    anchor.offsetX === was.offsetX &&
+    anchor.offsetY === was.offsetY
+  if (!same) throw moved()
+  const updated = await db(env)
+    .update(threads)
+    .set({ anchor: { ...anchor, spot } })
+    .where(and(eq(threads.id, threadId), eq(threads.anchor, anchor), isNull(threads.deletedAt)))
+    .returning({ id: threads.id })
+  if (!updated[0]) throw moved()
 }
 
 export async function resolveThread(

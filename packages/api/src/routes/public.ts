@@ -1,10 +1,12 @@
 import {
   EditCommentInput,
   Kind,
+  MoveThreadInput,
   NewCommentInput,
   NewThreadInput,
   originAllowed,
   ReactionInput,
+  RefreshSpotInput,
   RemoveReactionInput,
   RenameInput,
   ReopenThreadInput,
@@ -24,6 +26,8 @@ import {
   deleteThread,
   getThread,
   listThreads,
+  moveThread,
+  refreshSpot,
   reopenThread,
   resolveThread,
   saveResolvedChanges,
@@ -176,6 +180,33 @@ publicRoutes.delete('/threads/:id', (c) =>
   guarded(c, async () => {
     await deleteThread(c.env, c.get('project'), deviceActor(c), c.req.param('id'))
     return c.body(null, 204)
+  }),
+)
+
+publicRoutes.patch('/threads/:id/position', (c) =>
+  guarded(c, async () => {
+    const body = await c.req.json().catch(() => undefined)
+    const project = c.get('project')
+    const id = c.req.param('id')
+    const refresh = RefreshSpotInput.safeParse(body)
+    if (refresh.success) {
+      await refreshSpot(c.env, project, id, refresh.data)
+      return c.body(null, 204)
+    }
+    const move = MoveThreadInput.safeParse(body)
+    if (!move.success) return c.json({ error: 'invalid_input', issues: move.error.issues }, 400)
+    if (!originAllowed(new URL(move.data.pageUrl).origin, project.allowedOrigins)) {
+      return c.json({ error: 'invalid_input' }, 400)
+    }
+    const viewer = await findDeviceAuthor(c.env, project.id, c.get('deviceId'))
+    const thread = await moveThread(
+      c.env,
+      project,
+      id,
+      move.data,
+      viewer ? { authorId: viewer.id } : undefined,
+    )
+    return c.json(thread)
   }),
 )
 

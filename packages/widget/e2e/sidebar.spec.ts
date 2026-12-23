@@ -24,7 +24,7 @@ const person = (name: string): Person => ({ device: randomUUID(), name })
 const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
 const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
 const commentsButton = (page: Page) =>
-  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?(, \d+ unread)?$/ })
 const search = (page: Page) => list(page).getByRole('textbox', { name: 'Search comments' })
 const status = (page: Page, name: 'Open' | 'Resolved') =>
   list(page).getByRole('radiogroup', { name: 'Status' }).getByRole('radio', { name })
@@ -420,6 +420,38 @@ test('an unread dot shows after someone replies and clears when the thread is op
   await expect(row).not.toHaveAccessibleName(/unread/)
   await a.context.close()
   await b.context.close()
+})
+
+test('a reply marks the pin, the toolbar and the row, and opening clears all three', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  const mine = await seedThread(page.request, project, ann, { selector: COFFEE })
+  await openAs(page, project, ann)
+  await expect(tack(page).locator('.dot')).toHaveCount(0)
+  await expect(tack(page).getByRole('button', { name: 'Comments, 1 open' })).toBeVisible()
+
+  const reply = await apiClient(page.request, project).post(`/threads/${mine.id}/comments`, {
+    body: 'Agreed',
+    authorName: 'Ben',
+  })
+  expect(reply.status()).toBe(201)
+  await page.reload()
+  const pin = tack(page).getByRole('button', { name: 'Comment by Ann, unread', exact: true })
+  await expect(pin.locator('.dot')).toBeVisible()
+  await expect(
+    tack(page).getByRole('button', { name: 'Comments, 1 open, 1 unread' }).locator('.dot'),
+  ).toBeVisible()
+  await openList(page)
+  await expect(rowBy(page, 'Ann').locator('.dot')).toBeVisible()
+
+  await pin.click()
+  await expect(card(page).locator('article.comment')).toHaveCount(2)
+  await expect(tack(page).locator('.dot')).toHaveCount(0)
+  await page.reload()
+  await expect(pins(page)).toHaveCount(1)
+  await expect(tack(page).locator('.dot')).toHaveCount(0)
 })
 
 test('Escape closes the thread card first and the list second', async ({ page }) => {

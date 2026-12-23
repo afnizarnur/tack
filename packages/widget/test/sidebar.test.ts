@@ -8,7 +8,6 @@ import { elementTag, quoteFor } from '../src/thread'
 import {
   filterThreads,
   groupThreads,
-  isUnread,
   MAX_ROWS,
   newestRows,
   pageLabel,
@@ -55,6 +54,8 @@ function thread(overrides: Partial<ThreadSummary> = {}): ThreadSummary {
     resolvedChanges: null,
     commentCount: 1,
     lastActivityAt: now - 60_000,
+    firstComment: { author: ann, body: 'Make this calmer', createdAt: now - 60_000 },
+    latestComment: { author: ann, body: 'Make this calmer', createdAt: now - 60_000 },
     ...overrides,
   }
 }
@@ -140,23 +141,6 @@ describe('filterThreads', () => {
       'loose',
     ])
     expect(filterThreads([tight, loose], { ...base, onlyMine: true, myId: null })).toEqual([])
-  })
-})
-
-describe('isUnread', () => {
-  it('is unread with no seen entry, read after markSeen, unread again when activity rises', () => {
-    const t = thread({ createdBy: ben, lastActivityAt: 100 })
-    expect(isUnread(t, seen('pk'), 'a1')).toBe(true)
-    markSeen('pk', t.id, 100)
-    expect(isUnread(t, seen('pk'), 'a1')).toBe(false)
-    expect(isUnread({ ...t, lastActivityAt: 150 }, seen('pk'), 'a1')).toBe(true)
-  })
-
-  it('is read for the viewer’s own fresh thread, and unread once someone replies', () => {
-    const mine = thread({ createdBy: ann, commentCount: 1 })
-    expect(isUnread(mine, {}, 'a1')).toBe(false)
-    expect(isUnread({ ...mine, commentCount: 2 }, {}, 'a1')).toBe(true)
-    expect(isUnread(mine, {}, null)).toBe(true)
   })
 })
 

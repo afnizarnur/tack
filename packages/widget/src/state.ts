@@ -2,6 +2,7 @@ import { batch, signal } from '@preact/signals'
 import type {
   Anchor,
   Comment,
+  CommentPreview,
   ElementRecord,
   NewThreadInput,
   ReactionEmoji,
@@ -127,8 +128,24 @@ export function pageUrlFor(href: string): string {
   }
 }
 
-function toSummary({ comments: _c, events: _e, element, ...thread }: ThreadDetail): ThreadSummary {
-  return { ...thread, element: { text: element.text, values: element.values } }
+function previewOf(comment: Comment | undefined): CommentPreview | null {
+  return comment
+    ? { author: comment.author, body: comment.body, createdAt: comment.createdAt }
+    : null
+}
+
+export function toSummary({
+  comments,
+  events: _events,
+  element,
+  ...thread
+}: ThreadDetail): ThreadSummary {
+  return {
+    ...thread,
+    element: { text: element.text, values: element.values },
+    firstComment: previewOf(comments[0]),
+    latestComment: previewOf(comments[comments.length - 1]),
+  }
 }
 
 function withPersonName<T>(value: T, id: string, name: string): T {
@@ -769,6 +786,7 @@ export function createState() {
           patchSummary(id, (t) => ({
             commentCount: t.commentCount + 1,
             lastActivityAt: comment.createdAt,
+            latestComment: previewOf(comment),
           }))
           seen(id, comment.createdAt)
           if (!current) return

@@ -623,11 +623,11 @@ test('pins are buttons in the order their threads were created', async ({ page }
           .querySelector('tack-root')
           ?.shadowRoot?.activeElement?.getAttribute('aria-label') ?? null,
     )
-  expect(await focused()).toBe('Comment by Ann')
+  expect(await focused()).toMatch(/^Comment by Ann/)
   await page.keyboard.press('Tab')
-  expect(await focused()).toBe('Comment by Ben')
+  expect(await focused()).toMatch(/^Comment by Ben/)
   await page.keyboard.press('Tab')
-  expect(await focused()).toBe('Comment by Cat')
+  expect(await focused()).toMatch(/^Comment by Cat/)
 })
 
 test('in comment mode a pin does not block picking the element beneath it', async ({ page }) => {
@@ -734,7 +734,7 @@ test('a page that changes every frame costs a bounded amount of anchor work', as
       const mover = document.querySelector('[data-testid="mover"]') as Element
       const pin = document
         .querySelector('tack-root')
-        ?.shadowRoot?.querySelector('[aria-label="Comment by Ana"]') as Element
+        ?.shadowRoot?.querySelector('[aria-label^="Comment by Ana"]') as Element
       return Math.abs(pin.getBoundingClientRect().left - mover.getBoundingClientRect().left)
     })
     expect(gap).toBeLessThanOrEqual(2.5)

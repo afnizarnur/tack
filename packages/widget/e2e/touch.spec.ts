@@ -20,7 +20,7 @@ const composer = (page: Page) => tack(page).getByRole('dialog', { name: 'New com
 const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thread' })
 const list = (page: Page) => tack(page).getByRole('dialog', { name: 'Comments' })
 const commentsButton = (page: Page) =>
-  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?$/ })
+  tack(page).getByRole('button', { name: /^Comments(, \d+ open)?(, \d+ unread)?$/ })
 const pinBy = (page: Page, name: string) =>
   tack(page).getByRole('button', { name: `Comment by ${name}` })
 const close = (scope: Locator) => scope.getByRole('button', { name: 'Close' })

@@ -10,6 +10,7 @@ import { quoteFor, safeHref } from '../thread'
 
 import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
+import { isUnread } from '../unread'
 import { CloseButton } from './CloseButton'
 import { NameRow } from './NameRow'
 import { useSheetViewport } from './sheet'
@@ -56,16 +57,6 @@ export function filterThreads(
       field.toLowerCase().includes(query),
     )
   })
-}
-
-export function isUnread(
-  t: ThreadSummary,
-  seen: Record<string, number>,
-  myId: string | null,
-): boolean {
-  if (myId !== null && t.createdBy.id === myId && t.commentCount === 1) return false
-  const at = seen[t.id]
-  return typeof at !== 'number' || at < t.lastActivityAt
 }
 
 export function newestRows(
@@ -339,6 +330,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
   const docKey = detailId ?? dockedIds?.join(' ') ?? null
   const myId = state.me.value?.id ?? null
   const seen = state.seenMap.value
+  const openId = state.openThreadId.value
   const sheet = isSheet(innerWidth)
   useSheetViewport(listRef, sheet)
 
@@ -457,7 +449,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
         <ThreadRow
           thread={thread}
           now={now}
-          unread={isUnread(thread, seen, myId)}
+          unread={isUnread(thread, seen, myId, openId)}
           place={place}
           reviewCode={state.reviewCode.value}
           onChoose={place === 'other' ? undefined : () => choose(thread, place)}
@@ -489,7 +481,7 @@ export function Sidebar({ state, cache }: { state: State; cache: ListCache }) {
           {more && <p class="meta cap">{`Showing the newest ${MAX_ROWS}`}</p>}
         </>
       ),
-    [view, seen, now, here],
+    [view, seen, openId, now, here],
   )
 
   return (

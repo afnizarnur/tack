@@ -1,7 +1,7 @@
 import type { Comment, ThreadDetail } from '@tack/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
-import { createState, type ThreadApi } from '../src/state'
+import { createState, type ThreadApi, toSummary } from '../src/state'
 import { seen, name as storedName } from '../src/storage'
 
 afterEach(() => {
@@ -53,11 +53,6 @@ function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
   }
 }
 
-function summary(thread: ThreadDetail) {
-  const { comments: _c, events: _e, element, ...rest } = thread
-  return { ...rest, element: { text: element.text, values: element.values } }
-}
-
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
   let reject: (error: unknown) => void = () => {}
@@ -92,7 +87,7 @@ function setup(overrides: Partial<Record<keyof ThreadApi, ReturnType<typeof vi.f
   }
   const state = createState()
   state.attach(api as unknown as ThreadApi, null, 'pk_test')
-  state.threads.value = [summary(threads.t1), summary(threads.t2)]
+  state.threads.value = [toSummary(threads.t1), toSummary(threads.t2)]
   return { state, api, threads }
 }
 
@@ -207,6 +202,7 @@ describe('actions', () => {
     expect(state.openDetail.value?.comments.map((c) => c.body)).toEqual(['First', 'Agree'])
     expect(state.openDetail.value?.events.map((e) => e.type)).toEqual(['created', 'replied'])
     expect(state.threads.value[0]).toMatchObject({ commentCount: 2, lastActivityAt: 50 })
+    expect(state.threads.value[0].latestComment).toMatchObject({ author: ben, createdAt: 50 })
     expect(storedName()).toBe('Ben')
     expect(state.name.value).toBe('Ben')
     expect(state.me.value).toEqual({ id: 'b1', name: 'Ben' })

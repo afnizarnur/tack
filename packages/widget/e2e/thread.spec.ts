@@ -374,7 +374,7 @@ test('escape closes the card and focus returns to the pin', async ({ page }) => 
   await expect(pinBy(page, 'Ann').locator('.avatar')).toHaveCSS('transform', /matrix\(1\.08/)
   await page.keyboard.press('Escape')
   await expect(card(page)).toHaveCount(0)
-  expect(await focusedLabel(page)).toBe('Comment by Ann')
+  expect(await focusedLabel(page)).toMatch(/^Comment by Ann/)
   await expect(pinBy(page, 'Ann')).toHaveAttribute('aria-expanded', 'false')
 })
 

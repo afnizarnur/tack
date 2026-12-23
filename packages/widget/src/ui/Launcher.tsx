@@ -1,5 +1,6 @@
 import type { State } from '../state'
 import { touchActive } from '../touch'
+import { isUnread } from '../unread'
 import { COMMENT_KEY, ESCAPE_KEY, Keys } from './Keys'
 import { Tip } from './Tooltip'
 
@@ -28,9 +29,20 @@ function ListIcon() {
   )
 }
 
+function commentsLabel(open: number, unread: number): string {
+  const parts = ['Comments']
+  if (open > 0) parts.push(`${open} open`)
+  if (unread > 0) parts.push(`${unread} unread`)
+  return parts.join(', ')
+}
+
 export function Launcher({ state, shortcut }: { state: State; shortcut: boolean }) {
   const commenting = state.mode.value === 'comment'
-  const open = state.threads.value.filter((t) => t.status === 'open').length
+  const openThreads = state.threads.value.filter((t) => t.status === 'open')
+  const open = openThreads.length
+  const seen = state.seenMap.value
+  const myId = state.me.value?.id ?? null
+  const unread = openThreads.filter((t) => isUnread(t, seen, myId, state.openThreadId.value)).length
   return (
     <div class="bar" role="toolbar" aria-label="Tack">
       <span class="brand" aria-hidden="true">
@@ -52,7 +64,7 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
         <button
           type="button"
           class={open > 0 ? 'with-count' : undefined}
-          aria-label={open > 0 ? `Comments, ${open} open` : 'Comments'}
+          aria-label={commentsLabel(open, unread)}
           aria-expanded={state.listOpen.value}
           data-launcher="comments"
           onClick={() => state.toggleList()}
@@ -63,6 +75,7 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
               {open}
             </span>
           )}
+          {unread > 0 && <span class="dot" aria-hidden="true" />}
         </button>
       </Tip>
       {commenting &&
