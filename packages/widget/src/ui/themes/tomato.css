@@ -1,0 +1,42 @@
+:host([data-tack-theme="tomato"]) .list-head {
+  border-bottom: 0;
+  background: var(--tack-accent);
+}
+
+:host([data-tack-theme="tomato"]) .list-title,
+:host([data-tack-theme="tomato"]) .list-close button.icon,
+:host([data-tack-theme="tomato"]) .list-head .switch {
+  color: #ffffff;
+}
+
+:host([data-tack-theme="tomato"]) .list-close button.icon:hover {
+  background: rgba(0, 0, 0, 0.18);
+  color: #ffffff;
+}
+
+:host([data-tack-theme="tomato"]) .list-head .segmented {
+  background: rgba(0, 0, 0, 0.18);
+}
+
+:host([data-tack-theme="tomato"]) .list-head .segment,
+:host([data-tack-theme="tomato"]) .list-head .segment .n {
+  color: #ffffff;
+}
+
+:host([data-tack-theme="tomato"]) .list-head .segment:has(input:checked),
+:host([data-tack-theme="tomato"]) .list-head .segment:has(input:checked) .n {
+  color: #9e1614;
+}
+
+:host([data-tack-theme="tomato"]) .field.search {
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+:host([data-tack-theme="tomato"]) .list-head .track {
+  background: rgba(0, 0, 0, 0.32);
+}
+
+:host([data-tack-theme="tomato"]) .list-row[aria-current="true"] {
+  background: #ffefed;
+}

@@ -1,0 +1,8 @@
+:host([data-tack-theme="office"]) .bar button {
+  border-radius: 4px;
+}
+
+:host([data-tack-theme="office"]) .list-row[aria-current="true"] {
+  background: #e5efff;
+  box-shadow: inset 3px 0 0 var(--tack-accent);
+}

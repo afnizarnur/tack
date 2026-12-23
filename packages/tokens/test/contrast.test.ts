@@ -103,4 +103,26 @@ describe('themes', () => {
     expect(themes.flatMap((id) => failuresIn(id, valuesFor(css, id)))).toEqual([])
     expect(failuresIn('ink, dark', valuesFor(css, 'ink', 'dark'))).toEqual([])
   })
+
+  test("Aubergine's sidebar can be read in its own colours", () => {
+    const own = readFileSync(
+      join(import.meta.dir, '../../widget/src/ui/themes/aubergine.css'),
+      'utf8',
+    )
+    const host = ':host([data-tack-theme="aubergine"])'
+    const plain = valuesFor(css, 'aubergine')
+    const block = (selector: string) =>
+      valuesFor(own.replaceAll(`${host} ${selector} {`, ':host {'), 'none')
+    const list = { ...plain, ...block('.list') }
+    expect(failuresIn('sidebar', list).filter((line) => !/tool|tip|google/.test(line))).toEqual([])
+    const row = {
+      ...list,
+      ...block('.list-row[aria-current="true"]'),
+      '--tack-card-fill': '#ffffff',
+      '--tack-surface-2': '#ffffff',
+    }
+    expect(failuresIn('open row', row).filter((line) => /text-\d on the card/.test(line))).toEqual(
+      [],
+    )
+  })
 })

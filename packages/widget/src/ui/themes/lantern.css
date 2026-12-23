@@ -1,0 +1,20 @@
+:host([data-tack-theme="lantern"]) .list-title {
+  font-size: 15px;
+}
+
+:host([data-tack-theme="lantern"]) .group-title {
+  color: var(--tack-accent);
+}
+
+:host([data-tack-theme="lantern"]) .list-row[aria-current="true"] {
+  box-shadow: inset 0 0 0 1px #f6e87c8c;
+}
+
+:host([data-tack-theme="lantern"]) .field.search {
+  border-radius: 999px;
+}
+
+:host([data-tack-theme="lantern"]) .comment > .avatar[data-color],
+:host([data-tack-theme="lantern"]) .list .avatar[data-color] {
+  box-shadow: inset 0 0 0 1.5px var(--tack-avatar-ink);
+}

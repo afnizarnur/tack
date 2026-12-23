@@ -1,0 +1,34 @@
+:host([data-tack-theme="bubblegum"]) {
+  --tack-bar-height: 48px;
+  --tack-bar-pad: 8px;
+}
+
+:host([data-tack-theme="bubblegum"]) .bar {
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 8px 20px #8741974d;
+}
+
+:host([data-tack-theme="bubblegum"]) .pin:not(.active, .unread) .pin-gap {
+  stroke-width: 5px;
+}
+
+:host([data-tack-theme="bubblegum"]) .list-scroll {
+  border-top-color: transparent;
+}
+
+:host([data-tack-theme="bubblegum"]) .list-row {
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 18px;
+}
+
+:host([data-tack-theme="bubblegum"]) .list-row[aria-current="true"] {
+  background: #ffffff;
+  box-shadow: 0 0 0 2px #f59ecf;
+}
+
+:host([data-tack-theme="bubblegum"]) .field.search,
+:host([data-tack-theme="bubblegum"]) .segmented,
+:host([data-tack-theme="bubblegum"]) .segment {
+  border-radius: 999px;
+}

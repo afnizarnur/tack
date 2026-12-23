@@ -1,0 +1,17 @@
+:host([data-tack-theme="iris"]) .list-title {
+  font-size: 20px;
+}
+
+:host([data-tack-theme="iris"]) .list-scroll {
+  border-top-color: transparent;
+}
+
+:host([data-tack-theme="iris"]) .list-row[aria-current="true"] {
+  background: #eae3ff;
+}
+
+:host([data-tack-theme="iris"]) .field.search,
+:host([data-tack-theme="iris"]) .segmented,
+:host([data-tack-theme="iris"]) .segment {
+  border-radius: 999px;
+}

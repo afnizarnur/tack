@@ -1,0 +1,72 @@
+:host([data-tack-theme="arcade"]) {
+  --tack-bar-height: 48px;
+  --tack-bar-pad: 0px;
+}
+
+:host([data-tack-theme="arcade"]) .bar {
+  gap: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+:host([data-tack-theme="arcade"]) .bar .brand {
+  display: none;
+}
+
+:host([data-tack-theme="arcade"]) .bar button,
+:host([data-tack-theme="arcade"]) .bar .bar-hint {
+  min-width: 48px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--tack-tool);
+  box-shadow:
+    0 0 0 2px var(--tack-edge),
+    0 4px 0 2px #ccd2d7;
+}
+
+:host([data-tack-theme="arcade"]) .bar .bar-hint {
+  padding: 0 14px;
+}
+
+:host([data-tack-theme="arcade"]) .bar button[aria-pressed="true"] {
+  background: var(--tack-tool-on);
+  box-shadow:
+    0 0 0 2px #3fb1ea,
+    0 4px 0 2px #3fb1ea;
+}
+
+:host([data-tack-theme="arcade"]) .pin-face {
+  display: block;
+  fill: var(--tack-pin-fill);
+  translate: 0 -4px;
+}
+
+:host([data-tack-theme="arcade"]) .pin-fill {
+  filter: brightness(0.78);
+}
+
+:host([data-tack-theme="arcade"]) .chip {
+  border: 2px solid var(--tack-edge);
+  border-bottom-width: 4px;
+  background: #ffffff;
+}
+
+:host([data-tack-theme="arcade"]) .chip.mine {
+  border-color: var(--tack-accent);
+}
+
+:host([data-tack-theme="arcade"]) .list-scroll {
+  border-top-color: transparent;
+}
+
+:host([data-tack-theme="arcade"]) .list-row {
+  border: 2px solid var(--tack-edge);
+  border-bottom-width: 5px;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+:host([data-tack-theme="arcade"]) .list-row[aria-current="true"] {
+  border-color: #6bc3f4;
+  background: #dbf3ff;
+}

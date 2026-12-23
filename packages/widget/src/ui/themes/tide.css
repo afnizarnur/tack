@@ -1,0 +1,23 @@
+:host([data-tack-theme="tide"]) .bar {
+  background: linear-gradient(90deg, #642c9a, #1d438c);
+}
+
+:host([data-tack-theme="tide"]) .list-scroll {
+  border-top-color: transparent;
+}
+
+:host([data-tack-theme="tide"]) .list-row,
+:host([data-tack-theme="tide"]) .thread-row {
+  background: rgba(8, 10, 50, 0.26);
+  border-radius: 14px;
+}
+
+:host([data-tack-theme="tide"]) .list-row[aria-current="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--tack-accent);
+}
+
+:host([data-tack-theme="tide"]) .field.search,
+:host([data-tack-theme="tide"]) .segmented,
+:host([data-tack-theme="tide"]) .segment {
+  border-radius: 999px;
+}

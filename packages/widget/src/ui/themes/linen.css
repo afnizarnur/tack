@@ -1,0 +1,32 @@
+:host([data-tack-theme="linen"]) {
+  --tack-bar-height: 48px;
+  --tack-bar-pad: 8px;
+}
+
+:host([data-tack-theme="linen"]) .list {
+  background: var(--tack-surface-2);
+}
+
+:host([data-tack-theme="linen"]) .list-scroll {
+  border-top-color: transparent;
+}
+
+:host([data-tack-theme="linen"]) .list-row {
+  background: var(--tack-surface);
+  border-radius: 14px;
+}
+
+:host([data-tack-theme="linen"]) .field.search {
+  background: var(--tack-surface);
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+:host([data-tack-theme="linen"]) .segmented,
+:host([data-tack-theme="linen"]) .segment {
+  border-radius: 999px;
+}
+
+:host([data-tack-theme="linen"]) .reply-box {
+  border-radius: 16px;
+}

@@ -1,0 +1,24 @@
+:host([data-tack-theme="frost"]) .pin-shine {
+  display: block;
+}
+
+:host([data-tack-theme="frost"]) {
+  --tack-tip: #ffffff;
+}
+
+:host([data-tack-theme="frost"]) .list-row[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+:host([data-tack-theme="frost"]) .field.search,
+:host([data-tack-theme="frost"]) .segmented,
+:host([data-tack-theme="frost"]) .segment {
+  border-radius: 999px;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  :host([data-tack-theme="frost"]) {
+    --tack-card-fill: rgba(255, 255, 255, 0.94);
+    --tack-tool: rgba(255, 255, 255, 0.94);
+  }
+}
