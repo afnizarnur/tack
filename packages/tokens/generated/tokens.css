@@ -35,8 +35,6 @@
   --tack-edge: var(--tack-line);
   --tack-edge-width: 1px;
   --tack-edit-min: 48px;
-  --tack-enter-scale: 0.98;
-  --tack-enter-shift: 4px;
   --tack-faded: 0.4;
   --tack-field-max: 240px;
   --tack-focus: #1616188c;
@@ -59,7 +57,6 @@
   --tack-hit: 44px;
   --tack-hover-mix: 5%;
   --tack-hover-scale: 1.08;
-  --tack-icon-badge: 12px;
   --tack-icon-md: 16px;
   --tack-icon-sm: 14px;
   --tack-label-height: 20px;
@@ -70,7 +67,6 @@
   --tack-line-sm: 16px;
   --tack-line-xs: 16px;
   --tack-list-inset: 16px;
-  --tack-list-shift: 8px;
   --tack-list-width: 340px;
   --tack-lost: 0.55;
   --tack-menu-width: 168px;
@@ -145,7 +141,6 @@
   --tack-spark: 10px;
   --tack-spark-lg: 12px;
   --tack-stroke: 1.5;
-  --tack-stroke-badge: 1.75;
   --tack-surface: #fff;
   --tack-surface-2: #f7f7f8;
   --tack-switch-height: 16px;
@@ -192,8 +187,6 @@
   --tack-agent-text: #fff;
   --tack-avatar-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
   --tack-avatar-text: #fff;
-  --tack-badge: #4b4c52;
-  --tack-badge-text: #fff;
   --tack-card-clip: padding-box;
   --tack-cluster: #161618;
   --tack-cluster-text: #fff;
@@ -245,8 +238,6 @@
   --tack-avatar-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
   --tack-avatar-text: #fff;
   --tack-backdrop: none;
-  --tack-badge: #b4b5ba;
-  --tack-badge-text: #161618;
   --tack-body-size: var(--tack-text-md);
   --tack-card-clip: padding-box;
   --tack-card-fill: var(--tack-surface);
@@ -376,8 +367,6 @@
   --tack-avatar-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
   --tack-avatar-text: #fff;
   --tack-backdrop: none;
-  --tack-badge: #b4b5ba;
-  --tack-badge-text: #161618;
   --tack-body-size: var(--tack-text-md);
   --tack-card-clip: padding-box;
   --tack-card-fill: var(--tack-surface);

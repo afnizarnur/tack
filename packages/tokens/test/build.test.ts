@@ -9,11 +9,24 @@ import before from './ink-before.json'
 const generated = readFileSync(join(import.meta.dir, '../generated/tokens.css'), 'utf8')
 const derived = readFileSync(join(import.meta.dir, '../../widget/src/ui/derived.css'), 'utf8')
 
-// Pins became SVG, so their box-shadow parts are gone and the shadow is a filter, which counts blur twice.
+// The resolved badge is gone and entrances moved to motion.css. Pins became SVG, so their box-shadow parts are gone and the shadow is a filter, which counts blur twice.
 const REPLACED = new Set(
-  ['pin-halo', 'pin-shadow', 'pin-edge', 'pin-line', 'pin-line-gap', 'ring-gap', 'ring-width'].map(
-    (name) => `--tack-${name}`,
-  ),
+  [
+    'badge',
+    'badge-text',
+    'icon-badge',
+    'stroke-badge',
+    'enter-scale',
+    'enter-shift',
+    'list-shift',
+    'pin-halo',
+    'pin-shadow',
+    'pin-edge',
+    'pin-line',
+    'pin-line-gap',
+    'ring-gap',
+    'ring-width',
+  ].map((name) => `--tack-${name}`),
 )
 
 const now = (name: string) => name.replace('--tack-inverse', '--tack-accent')

@@ -117,7 +117,6 @@ const pairs: [fg: string, layers: string[], min: number][] = [
   ['--tack-tip-text', ['--tack-tip', '--tack-tip-key'], TEXT],
   ['--tack-agent-text', ['--tack-agent'], TEXT],
   ['--tack-cluster-text', ['--tack-cluster'], TEXT],
-  ['--tack-badge-text', ['--tack-badge'], GRAPHIC],
   ['--tack-unread', ['--tack-surface'], GRAPHIC],
   ['--tack-me-neutral', ['--tack-surface'], GRAPHIC],
   ['--tack-focus', ['--tack-surface'], GRAPHIC],

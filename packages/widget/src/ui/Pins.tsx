@@ -1,5 +1,5 @@
 import type { ThreadSummary } from '@tack/shared'
-import { useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 import { resolveAnchor } from '../anchor/resolve'
 import { isSheet } from '../layout'
 import { Avatar, personIndex } from '../people'
@@ -7,8 +7,10 @@ import type { State } from '../state'
 import { stateKey } from '../state-key'
 import { type Cluster, createAnchorCache } from '../track'
 import { isUnread } from '../unread'
+import { createArrivals } from './arrivals'
 import type { PinDrag } from './drag'
 import { PIN_SIZE } from './metrics'
+import { leave } from './motion'
 import { PinShape } from './PinShape'
 
 export type Layout = { tick: number; structure: number }
@@ -39,14 +41,19 @@ export function usePinPoints(threads: ThreadSummary[], structure: number) {
   return { points: cache.current.points(threads, full), cache: cache.current }
 }
 
-function ResolvedBadge() {
-  return (
-    <span class="badge" aria-hidden="true">
-      <svg viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M3.5 6.1 5.1 7.7 8.5 4.1" />
-      </svg>
-    </span>
+function PinExit({ state, id }: { state: State; id: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(
+    () => () => {
+      const thread = state.threads.value.find((t) => t.id === id)
+      if (state.pinsHidden.value || thread?.status === 'open') return
+      const pin = ref.current?.closest<HTMLElement>('.pin') ?? null
+      if (!pin || pin.classList.contains('resolved')) return
+      leave(pin, pin.closest('.app')?.querySelector(':scope > .leaving-layer') ?? null, true)
+    },
+    [],
   )
+  return <span ref={ref} hidden />
 }
 
 function pinLabel(first: ThreadSummary, count: number, unread: number, lost: boolean): string {
@@ -85,6 +92,14 @@ export function Pins({
   const openId = state.openThreadId.value
   const movable = state.canWrite.value
   const passive = state.mode.value === 'comment'
+  const arrivals = useRef<ReturnType<typeof createArrivals> | null>(null)
+  arrivals.current ??= createArrivals()
+  arrivals.current.update(state.threads.value, myId, (t) => isUnread(t, seen, myId, openId))
+  const lookFor = (ids: string[]) =>
+    ids.map((id) => arrivals.current?.look(id)).find((look) => look) ?? null
+  const settle = (ids: string[]) => {
+    for (const id of ids) arrivals.current?.done(id)
+  }
   return (
     <div class={passive ? 'pins passive' : 'pins'}>
       {clusters.map((cluster) => {
@@ -94,6 +109,7 @@ export function Pins({
         const active = isActive(state, cluster.ids)
         const lost = lostIds.has(cluster.ids[0])
         const resolved = first.status === 'resolved'
+        const look = lookFor(cluster.ids)
         const unread = cluster.ids.filter((id) => {
           const thread = byId.get(id)
           return !!thread && isUnread(thread, seen, myId, openId)
@@ -102,7 +118,7 @@ export function Pins({
           <button
             key={cluster.ids.join(' ')}
             type="button"
-            class={`pin${single ? '' : ' cluster'}${single && first.createdBy.isAgent ? ' agent' : ''}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
+            class={`pin${single ? '' : ' cluster'}${single && first.createdBy.isAgent ? ' agent' : ''}${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${resolved ? ' resolved' : ''}${look ? ` ${look}` : ''}${lost ? ' faded' : ''}${drag.dragging?.id === cluster.ids[0] ? ' dragging' : ''}`}
             data-ids={cluster.ids.join(' ')}
             data-color={
               single && !first.createdBy.isAgent ? personIndex(first.createdBy.id) : undefined
@@ -120,7 +136,10 @@ export function Pins({
               state.pinClick(cluster.ids)
             }}
           >
-            <span class="bubble">
+            <span
+              class="bubble"
+              onAnimationEnd={look === 'landed' ? () => settle(cluster.ids) : undefined}
+            >
               <PinShape pin={state.theme.pin} />
               {single ? (
                 <Avatar person={first.createdBy} size={28} muted={resolved} />
@@ -130,7 +149,8 @@ export function Pins({
                 </span>
               )}
             </span>
-            {resolved && <ResolvedBadge />}
+            {look === 'pinged' && <span class="ping" onAnimationEnd={() => settle(cluster.ids)} />}
+            {single && <PinExit state={state} id={first.id} />}
           </button>
         )
       })}

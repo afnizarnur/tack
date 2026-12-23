@@ -15,6 +15,7 @@ import type { AnchorStatus } from '../track'
 import { isUnread } from '../unread'
 import { AccountRow } from './AccountRow'
 import { CloseButton } from './CloseButton'
+import { useLeave } from './motion'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
 import { useSheetViewport } from './sheet'
@@ -352,6 +353,7 @@ export function Sidebar({
   const openId = state.openThreadId.value
   const sheet = isSheet(innerWidth)
   useSheetViewport(listRef, sheet)
+  useLeave(listRef, () => !state.listOpen.value)
 
   useEffect(() => {
     const timer = setInterval(

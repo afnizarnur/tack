@@ -20,6 +20,7 @@ import { CloseButton } from './CloseButton'
 import { canFocus, inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
+import { useLeave } from './motion'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
 import { SignInFoot } from './SignIn'
@@ -164,6 +165,7 @@ export function ThreadCard({
   const sheet = isSheet(innerWidth)
   useResized(cardRef)
   useSheetViewport(cardRef, sheet)
+  useLeave(cardRef, () => !state.openThreadId.value && !state.openCluster.value)
 
   useEffect(() => {
     const timer = setInterval(
@@ -347,6 +349,18 @@ function selectAll(field: HTMLInputElement | null) {
 
 type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
 
+function useArrived(comments: Comment[] | undefined): Set<string> {
+  const known = useRef<Set<string> | null>(null)
+  const arrived = useRef(new Set<string>()).current
+  if (comments) {
+    for (const { id } of known.current ? comments : []) {
+      if (!known.current?.has(id)) arrived.add(id)
+    }
+    known.current = new Set(comments.map(({ id }) => id))
+  }
+  return arrived
+}
+
 export const ThreadView = memo(function ThreadView({
   state,
   threadId,
@@ -516,6 +530,8 @@ export const ThreadView = memo(function ThreadView({
   const menuId = `more-${threadId}`
   const statusLabel = resolved ? 'Reopen' : 'Resolve'
 
+  const arrived = useArrived(detail?.comments)
+
   return (
     <div class="thread-view" ref={viewRef}>
       <div class="card-head">
@@ -644,6 +660,7 @@ export const ThreadView = memo(function ThreadView({
           <CommentRow
             key={comment.id}
             comment={comment}
+            arrived={arrived.has(comment.id)}
             now={now}
             busy={busy}
             editing={editing?.commentId === comment.id ? editing.text : null}
@@ -790,6 +807,7 @@ function Body({ text }: { text: string }) {
 
 type CommentRowProps = {
   comment: Comment
+  arrived?: boolean
   now: number
   busy?: boolean
   editing?: string | null
@@ -814,6 +832,7 @@ const noop = () => {}
 
 export function CommentRow({
   comment,
+  arrived = false,
   now,
   busy = false,
   editing = null,
@@ -843,7 +862,7 @@ export function CommentRow({
 
   return (
     <article
-      class={`comment${comment.mine ? ' own' : ''}${pickerOpen ? ' picking' : ''}`}
+      class={`comment${comment.mine ? ' own' : ''}${pickerOpen ? ' picking' : ''}${arrived ? ' arrived' : ''}`}
       data-comment={comment.id}
     >
       <Avatar person={comment.author} />
@@ -948,6 +967,16 @@ function revealPicker(picker: HTMLElement) {
   if (box.bottom > area.bottom) scroller.scrollTop += box.bottom - area.bottom
 }
 
+function useBumps(reactions: ReactionSummary[]): Map<string, number> {
+  const counts = useRef<Map<string, number> | null>(null)
+  const bumps = useRef(new Map<string, number>()).current
+  for (const { emoji, count } of counts.current ? reactions : []) {
+    if (count > (counts.current?.get(emoji) ?? 0)) bumps.set(emoji, (bumps.get(emoji) ?? 0) + 1)
+  }
+  counts.current = new Map(reactions.map(({ emoji, count }) => [emoji, count]))
+  return bumps
+}
+
 function Reactions({
   comment,
   readOnly,
@@ -957,6 +986,7 @@ function Reactions({
   readOnly: boolean
   onReact: (emoji: ReactionEmoji) => void
 }) {
+  const bumps = useBumps(comment.reactions)
   if (comment.reactions.length === 0) return null
   return (
     <div class="reactions">
@@ -966,6 +996,7 @@ function Reactions({
           id={`tip-${comment.id}-${REACTIONS.indexOf(reaction.emoji)}`}
           reaction={reaction}
           readOnly={readOnly}
+          bump={bumps.get(reaction.emoji) ?? 0}
           onClick={() => onReact(reaction.emoji)}
         />
       ))}
@@ -1023,11 +1054,13 @@ function Chip({
   id,
   reaction,
   readOnly,
+  bump,
   onClick,
 }: {
   id: string
   reaction: ReactionSummary
   readOnly: boolean
+  bump: number
   onClick: () => void
 }) {
   const label = `${reaction.emoji} ${reaction.count}${reaction.mine ? ', you reacted' : ''}`
@@ -1041,10 +1074,12 @@ function Chip({
         aria-disabled={readOnly || undefined}
         onClick={readOnly ? undefined : onClick}
       >
-        <span class="glyph" aria-hidden="true">
+        <span key={`glyph ${bump}`} class={bump ? 'glyph popped' : 'glyph'} aria-hidden="true">
           {reaction.emoji}
         </span>
-        <span aria-hidden="true">{reaction.count}</span>
+        <span key={`count ${bump}`} class={bump ? 'rolled' : undefined} aria-hidden="true">
+          {reaction.count}
+        </span>
       </button>
     </Tip>
   )

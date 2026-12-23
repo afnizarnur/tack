@@ -713,26 +713,6 @@ kbd + kbd {
   stroke-width: var(--tack-pin-stroke-focus);
 }
 
-.badge {
-  position: absolute;
-  right: calc(0px - var(--tack-space-1));
-  bottom: calc(0px - var(--tack-space-1));
-  display: grid;
-  place-items: center;
-  width: var(--tack-icon-badge);
-  height: var(--tack-icon-badge);
-  border-radius: var(--tack-radius-full);
-  background: var(--tack-badge);
-  box-shadow: 0 0 0 var(--tack-badge-gap) var(--tack-pin-gap);
-  color: var(--tack-badge-text);
-}
-
-.badge svg {
-  width: var(--tack-icon-badge);
-  height: var(--tack-icon-badge);
-  stroke-width: var(--tack-stroke-badge);
-}
-
 .card,
 .list {
   position: absolute;
@@ -748,7 +728,7 @@ kbd + kbd {
   outline: none;
   pointer-events: auto;
   transform-origin: 0 0;
-  animation: tack-in var(--tack-dur-2) var(--tack-ease);
+  animation: tack-in var(--tack-enter-time) var(--tack-enter-ease);
 }
 
 .card::after,
@@ -976,8 +956,77 @@ button.icon:disabled,
   background: none;
 }
 
-.pin.draft .bubble {
+.pin.draft .bubble,
+.pin.landed .bubble {
+  animation:
+    tack-fade 90ms ease backwards,
+    tack-land var(--tack-land-time) var(--tack-land-ease) backwards;
+}
+
+.pin.placed .bubble {
   animation: none;
+}
+
+.ping {
+  position: absolute;
+  inset: calc(0px - var(--tack-space-2));
+  border: 2px solid var(--tack-unread);
+  border-radius: var(--tack-radius-full);
+  opacity: 0;
+  pointer-events: none;
+  animation: tack-ping 700ms var(--tack-ease);
+}
+
+.comment.arrived {
+  animation: tack-reply var(--tack-enter-time) var(--tack-ease);
+}
+
+.popped {
+  animation: tack-react var(--tack-react-time) var(--tack-ease);
+}
+
+.rolled {
+  display: inline-block;
+  animation: tack-roll 200ms var(--tack-ease);
+}
+
+.leaving-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.card[data-still],
+.list[data-still] {
+  animation: none;
+}
+
+.leaving,
+.leaving * {
+  pointer-events: none;
+}
+
+.card.leaving {
+  animation: tack-out var(--tack-leave-time) var(--tack-ease) forwards;
+}
+
+.list.leaving {
+  animation: tack-out-list 150ms var(--tack-ease) forwards;
+}
+
+.card.sheet.leaving,
+.list.sheet.leaving {
+  animation: tack-out-sheet 150ms var(--tack-ease) forwards;
+}
+
+.pin.leaving .bubble {
+  animation: tack-gone var(--tack-gone-time) cubic-bezier(0.4, 0, 0.2, 1) var(--tack-leave-time)
+    both;
+}
+
+.pin.leaving .pin-line,
+.pin.leaving .pin-ring {
+  stroke: none;
 }
 
 .card.thread {
@@ -1421,7 +1470,7 @@ textarea.reply-field:focus {
   max-height: var(--tack-card-max-height);
   overflow: hidden;
   transform-origin: 100% 0;
-  animation-name: tack-in-list;
+  animation: tack-in-list var(--tack-list-time) var(--tack-slide);
 }
 
 .list-head {
@@ -2025,8 +2074,78 @@ a.list-row:focus-visible {
   }
 }
 
+@keyframes tack-land {
+  from {
+    transform: translateY(var(--tack-land-shift)) scale(var(--tack-land-scale));
+  }
+}
+
+@keyframes tack-ping {
+  from {
+    opacity: 0.7;
+    transform: scale(var(--tack-enter-scale));
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--tack-ping-scale));
+  }
+}
+
+@keyframes tack-reply {
+  from {
+    opacity: 0;
+    transform: translateY(var(--tack-reply-shift));
+  }
+}
+
+@keyframes tack-react {
+  35% {
+    transform: scale(var(--tack-react-scale));
+  }
+}
+
+@keyframes tack-roll {
+  from {
+    opacity: 0;
+    transform: translateY(var(--tack-react-shift));
+  }
+}
+
+@keyframes tack-out {
+  to {
+    opacity: 0;
+    transform: scale(var(--tack-enter-scale));
+  }
+}
+
+@keyframes tack-out-list {
+  to {
+    opacity: 0;
+    transform: translateX(var(--tack-list-shift));
+  }
+}
+
+@keyframes tack-out-sheet {
+  to {
+    opacity: 0;
+    transform: translateY(var(--tack-sheet-shift));
+  }
+}
+
+@keyframes tack-gone {
+  35% {
+    opacity: 1;
+    transform: scale(var(--tack-gone-puff));
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--tack-gone-scale));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :host {
+  :host,
+  :host([data-tack-motion]) {
     --tack-move: 0ms;
     --tack-press-scale: 1;
     --tack-enter-scale: 1;
@@ -2034,6 +2153,14 @@ a.list-row:focus-visible {
     --tack-list-shift: 0px;
     --tack-sheet-shift: 0px;
     --tack-pop-scale: 1;
+    --tack-land-shift: 0px;
+    --tack-land-scale: 1;
+    --tack-react-scale: 1;
+    --tack-react-shift: 0px;
+    --tack-reply-shift: 0px;
+    --tack-ping-scale: 1;
+    --tack-gone-scale: 1;
+    --tack-gone-puff: 1;
   }
 }
 

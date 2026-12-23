@@ -1,6 +1,7 @@
 import tokens from '@tack/tokens/tokens.css?inline'
 import choices from './choices.css?inline'
 import derived from './derived.css?inline'
+import motion from './motion.css?inline'
 import components from './styles.css?inline'
 import arcade from './themes/arcade.css?inline'
 import aubergine from './themes/aubergine.css?inline'
@@ -44,4 +45,4 @@ const details = [
   tomato,
 ]
 
-export const css = [derived, tokens, components, choices, ...details].join('\n')
+export const css = [derived, tokens, motion, components, choices, ...details].join('\n')

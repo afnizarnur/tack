@@ -49,8 +49,6 @@
   --tack-agent-edge: 0 0 transparent;
   --tack-cluster: var(--tack-accent);
   --tack-cluster-text: var(--tack-accent-text);
-  --tack-badge: var(--tack-text-2);
-  --tack-badge-text: var(--tack-raised);
 }
 
 @supports (color: color-mix(in srgb, red, transparent)) {

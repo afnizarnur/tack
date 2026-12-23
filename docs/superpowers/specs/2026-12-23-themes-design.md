@@ -185,6 +185,21 @@ A theme other than Ink keeps its one mode whatever the computer's setting.
 
 Colours, fonts and corners come from the mockup's `themes.mjs`, `parts.mjs` and `pins.mjs`, converted to DTCG values. The mockup is a visual reference, not code to reuse.
 
+### Motion
+
+Approved by Afnizar on 2026-12-23 in a playable demo, for Ink too.
+
+- **Drop a pin:** a pin you place, or one that arrives from someone else, falls a few pixels onto its spot. Your pin does not move again when you post.
+- **Open and close:** the card grows out of its pin and goes back into it. Closing takes about half as long.
+- **React:** the emoji pops and the number rolls up when a count goes up.
+- **New reply:** it slides in under the others. A pin that becomes unread sends out one soft ring, once.
+- **Resolve:** as in Figma, there is no tick. The card goes back into its pin, then the pin shrinks away. Pins in the Resolved list are faded and have no badge.
+- **Sidebar:** slides in from its edge and leaves the same way, faster.
+
+Each theme has a fifth choice, `motion`: `calm` (no bounce, most themes), `crisp` (short and almost flat: Oracle, Office, Console, Darkroom) or `springy` (a little bounce: Tomato, Bubblegum, Taxi, Arcade). `data-tack-motion` overrides it.
+
+Things opened with the keyboard, stepping between comments and hover do not get this motion. With reduced motion, parts only fade. It uses CSS only, with no animation library.
+
 ### Parts the mockup does not show
 
 The composer, menu, emoji picker, tooltips, element outline and label, errors, sign-in row, empty states and phone sheets use the same tokens, with no special design. On phones, a docked sidebar becomes today's sheet. The Google button keeps Google's colours, using its dark version in dark themes. Afnizar reviews screenshots of these.

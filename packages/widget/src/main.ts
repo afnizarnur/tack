@@ -19,6 +19,7 @@ import { applyTheme, readTheme } from './theme'
 import { App } from './ui/App'
 import { css as styles } from './ui/css'
 import { guardHandlers } from './ui/handlers'
+import { installInput } from './ui/motion'
 
 declare const __TACK_VERSION__: string
 
@@ -97,6 +98,7 @@ async function boot() {
   state.theme = readTheme(script.dataset)
   applyTheme(host, state.theme)
   teardown.add(unmountHost)
+  teardown.add(installInput())
   adoptStyles(root)
   const container = document.createElement('div')
   root.append(container)

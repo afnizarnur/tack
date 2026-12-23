@@ -369,7 +369,7 @@ test('Resolved shows faded pins that open with Reopen, and reopening moves the t
   const faded = tack(page).locator('.pin.resolved')
   await expect(faded).toHaveCount(1)
   await expect(faded.locator('.bubble')).toHaveCSS('opacity', '0.4')
-  await expect(faded.locator('.badge')).toBeVisible()
+  await expect(faded.locator('.badge')).toHaveCount(0)
 
   await status(page, 'Open').click()
   await expect(pins(page)).toHaveCount(1)

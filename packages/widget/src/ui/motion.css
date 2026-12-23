@@ -1,0 +1,77 @@
+:host {
+  --tack-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --tack-slide: cubic-bezier(0.32, 0.72, 0, 1);
+  --tack-enter-scale: 0.95;
+  --tack-enter-shift: 0px;
+  --tack-enter-time: 260ms;
+  --tack-enter-ease: var(--tack-ease);
+  --tack-leave-time: 130ms;
+  --tack-list-shift: 28px;
+  --tack-list-time: 320ms;
+  --tack-land-shift: -10px;
+  --tack-land-scale: 0.94;
+  --tack-land-time: 260ms;
+  --tack-land-ease: var(--tack-ease);
+  --tack-react-scale: 1.28;
+  --tack-react-time: 320ms;
+  --tack-react-shift: 60%;
+  --tack-reply-shift: 8px;
+  --tack-ping-scale: 1.7;
+  --tack-gone-scale: 0.6;
+  --tack-gone-puff: 1.08;
+  --tack-gone-time: 200ms;
+}
+
+:host([data-tack-motion="crisp"]) {
+  --tack-enter-scale: 0.985;
+  --tack-enter-time: 150ms;
+  --tack-leave-time: 90ms;
+  --tack-list-shift: 16px;
+  --tack-list-time: 180ms;
+  --tack-land-shift: -5px;
+  --tack-land-scale: 0.98;
+  --tack-land-time: 150ms;
+  --tack-react-scale: 1.12;
+  --tack-react-time: 180ms;
+  --tack-reply-shift: 4px;
+  --tack-gone-scale: 0.85;
+  --tack-gone-time: 110ms;
+}
+
+:host([data-tack-motion="springy"]) {
+  --tack-enter-time: 450ms;
+  --tack-enter-ease: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --tack-land-shift: -18px;
+  --tack-land-scale: 0.84;
+  --tack-land-time: 550ms;
+  --tack-land-ease: var(--tack-spring);
+  --tack-react-scale: 1.5;
+  --tack-gone-scale: 0.5;
+  --tack-gone-puff: 1.16;
+  --tack-gone-time: 260ms;
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :host {
+    --tack-spring: linear(
+      0,
+      0.0942,
+      0.2989,
+      0.5275,
+      0.73,
+      0.8839,
+      0.9858,
+      1.0425,
+      1.0655,
+      1.0666,
+      1.0558,
+      1.0405,
+      1.0255,
+      1.0131,
+      1.0043,
+      0.9989,
+      0.9962,
+      1
+    );
+  }
+}

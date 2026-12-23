@@ -9,6 +9,7 @@ import { pinPoint } from '../track'
 import { canFocus } from './focus'
 import { KeyHint, sendKeys } from './Keys'
 import { LABEL_ROOM } from './metrics'
+import { useLeave } from './motion'
 import { labelText, targetAt, useTapPicking } from './Picker'
 import { PinShape } from './PinShape'
 import { pinTransform } from './Pins'
@@ -55,6 +56,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   const touch = touchActive.value
   const empty = body.trim() === ''
   const layerRef = useRef<HTMLDivElement>(null)
+  useLeave(cardRef, () => !state.draft.value)
   const [, setScrolled] = useState(0)
 
   useLayoutEffect(() => {

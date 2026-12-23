@@ -939,24 +939,6 @@
         "hex": "#161618"
       }
     },
-    "badge": {
-      "$type": "color",
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.7059, 0.7098, 0.7294],
-        "alpha": 1,
-        "hex": "#b4b5ba"
-      }
-    },
-    "badge-text": {
-      "$type": "color",
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [0.0863, 0.0863, 0.0941],
-        "alpha": 1,
-        "hex": "#161618"
-      }
-    },
     "pin-outline": {
       "$type": "color",
       "$value": {

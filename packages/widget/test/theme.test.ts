@@ -13,6 +13,7 @@ describe('readTheme', () => {
       avatar: 'round',
       sidebar: 'floating',
       rows: 'plain',
+      motion: 'calm',
     })
     expect(warn).not.toHaveBeenCalled()
   })
@@ -72,6 +73,7 @@ describe('applyTheme', () => {
       tackAvatar: 'round',
       tackSidebar: 'docked',
       tackRows: 'ruled',
+      tackMotion: 'crisp',
     })
     applyTheme(host, readTheme({ tackMode: 'dark' }, warn))
     expect(host.dataset.tackMode).toBe('dark')

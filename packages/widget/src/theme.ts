@@ -3,6 +3,7 @@ const OPTIONS = {
   avatar: ['round', 'square'],
   sidebar: ['floating', 'docked'],
   rows: ['plain', 'ruled', 'cards'],
+  motion: ['calm', 'crisp', 'springy'],
 } as const
 
 type Choice = keyof typeof OPTIONS
@@ -14,29 +15,30 @@ const choices = (
   avatar: Choices['avatar'],
   sidebar: Choices['sidebar'],
   rows: Choices['rows'],
-): Choices => ({ pin, avatar, sidebar, rows })
+  motion: Choices['motion'] = 'calm',
+): Choices => ({ pin, avatar, sidebar, rows, motion })
 
 export const THEMES = {
   ink: choices('teardrop', 'round', 'floating', 'plain'),
   paper: choices('teardrop', 'round', 'floating', 'ruled'),
   linen: choices('speech', 'round', 'floating', 'cards'),
-  oracle: choices('tag', 'round', 'docked', 'ruled'),
-  office: choices('speech', 'round', 'docked', 'ruled'),
+  oracle: choices('tag', 'round', 'docked', 'ruled', 'crisp'),
+  office: choices('speech', 'round', 'docked', 'ruled', 'crisp'),
   iris: choices('teardrop', 'round', 'floating', 'plain'),
-  console: choices('tag', 'square', 'docked', 'plain'),
+  console: choices('tag', 'square', 'docked', 'plain', 'crisp'),
   midnight: choices('tile', 'square', 'floating', 'plain'),
-  darkroom: choices('teardrop', 'round', 'floating', 'plain'),
+  darkroom: choices('teardrop', 'round', 'floating', 'plain', 'crisp'),
   nebula: choices('teardrop', 'round', 'floating', 'plain'),
   lantern: choices('teardrop', 'round', 'floating', 'plain'),
   ember: choices('teardrop', 'round', 'floating', 'plain'),
   aubergine: choices('tile', 'square', 'docked', 'plain'),
-  tomato: choices('speech', 'round', 'floating', 'plain'),
+  tomato: choices('speech', 'round', 'floating', 'plain', 'springy'),
   frost: choices('teardrop', 'round', 'floating', 'plain'),
   tide: choices('tile', 'round', 'floating', 'cards'),
   sunset: choices('teardrop', 'round', 'floating', 'cards'),
-  bubblegum: choices('teardrop', 'round', 'floating', 'cards'),
-  taxi: choices('tag', 'round', 'floating', 'plain'),
-  arcade: choices('tile', 'square', 'floating', 'cards'),
+  bubblegum: choices('teardrop', 'round', 'floating', 'cards', 'springy'),
+  taxi: choices('tag', 'round', 'floating', 'plain', 'springy'),
+  arcade: choices('tile', 'square', 'floating', 'cards', 'springy'),
 }
 
 export type ThemeId = keyof typeof THEMES
@@ -68,6 +70,7 @@ export function readTheme(
     avatar: pick('avatar', data.tackAvatar, OPTIONS.avatar) ?? own.avatar,
     sidebar: pick('sidebar', data.tackSidebar, OPTIONS.sidebar) ?? own.sidebar,
     rows: pick('rows', data.tackRows, OPTIONS.rows) ?? own.rows,
+    motion: pick('motion', data.tackMotion, OPTIONS.motion) ?? own.motion,
   }
   if (unknown.length > 0) warn(`Tack: unknown ${unknown.join(', ')}. Using the defaults.`)
   return setup
@@ -80,4 +83,5 @@ export function applyTheme(host: HTMLElement, setup: ThemeSetup): void {
   host.dataset.tackAvatar = setup.avatar
   host.dataset.tackSidebar = setup.sidebar
   host.dataset.tackRows = setup.rows
+  host.dataset.tackMotion = setup.motion
 }
