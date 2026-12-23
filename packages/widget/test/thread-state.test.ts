@@ -700,3 +700,23 @@ describe('what a slow answer may not undo', () => {
     expect(state.drafts.value.t1?.reply).toBe('Do not lose me')
   })
 })
+
+describe('blocked people', () => {
+  const nico = { userId: 'u1', name: 'Nico', picture: null, email: 'nico@example.com' }
+
+  it('loads them for an owner only, and forgets them after signing out', async () => {
+    const { state, api } = setup({
+      blocked: vi.fn(async () => [nico]),
+      endSession: vi.fn(async () => undefined),
+      listThreads: vi.fn(async () => []),
+    })
+    await state.loadBlocked()
+    expect(api).toHaveProperty('blocked')
+    expect(state.blockedPeople.value).toEqual([])
+    state.me.value = { ...me, isOwner: true }
+    await state.loadBlocked()
+    expect(state.blockedPeople.value).toEqual([nico])
+    await state.signOut()
+    expect(state.blockedPeople.value).toEqual([])
+  })
+})

@@ -71,6 +71,7 @@
   --tack-label-height: 20px;
   --tack-card-max-height: 70vh;
   --tack-reply-max: 120px;
+  --tack-blocked-max: 144px;
   --tack-field-max: 240px;
   --tack-body-min: 56px;
   --tack-edit-min: 48px;
@@ -1686,6 +1687,57 @@ textarea.reply-field:focus {
   transform: translateX(
     calc(var(--tack-switch-width) - var(--tack-switch-thumb) - 2 * var(--tack-space-1))
   );
+}
+
+.blocked {
+  flex: none;
+  padding: var(--tack-space-4) var(--tack-space-4) var(--tack-space-3)
+    calc(var(--tack-space-3) + var(--tack-space-4));
+  border-top: var(--tack-hairline) solid var(--tack-line);
+}
+
+.blocked-title {
+  font-size: var(--tack-text-sm);
+  font-weight: var(--tack-weight-medium);
+  line-height: var(--tack-line-sm);
+  letter-spacing: var(--tack-tracking-small);
+  color: var(--tack-text-3);
+}
+
+.blocked-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: var(--tack-blocked-max);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tack-scrollbar) transparent;
+}
+
+.blocked-row {
+  display: flex;
+  align-items: center;
+  gap: var(--tack-space-5);
+  padding: var(--tack-space-3) 0;
+}
+
+.blocked .avatar {
+  background: var(--tack-cluster);
+  color: var(--tack-cluster-text);
+}
+
+.blocked-who {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.blocked-who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-row {

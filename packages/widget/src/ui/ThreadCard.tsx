@@ -71,6 +71,12 @@ const ICONS = {
     </>
   ),
   pencil: <path d="m10.25 2.75 3 3-7.5 7.5h-3v-3l7.5-7.5ZM8.75 4.25l3 3" />,
+  block: (
+    <>
+      <circle cx="8" cy="8" r="5.75" />
+      <path d="m3.95 3.95 8.1 8.1" />
+    </>
+  ),
   trash: (
     <path d="M2.75 4.5h10.5M6.25 4.5V3h3.5v1.5M4 4.5l.55 8.1a1 1 0 0 0 1 .9h4.9a1 1 0 0 0 1-.9L12 4.5" />
   ),
@@ -375,7 +381,12 @@ function selectAll(field: HTMLInputElement | null) {
   field.select()
 }
 
-type Confirm = { kind: 'comment'; id: string } | { kind: 'thread' } | null
+type Confirm =
+  | { kind: 'comment'; id: string }
+  | { kind: 'block'; id: string; email: string | null }
+  | { kind: 'thread' }
+  | null
+
 export const ThreadView = memo(function ThreadView({
   state,
   threadId,
@@ -422,9 +433,11 @@ export const ThreadView = memo(function ThreadView({
   const moreButton = (view: HTMLElement) => view.querySelector<HTMLElement>('[aria-label="More"]')
   const scrollRef = useRef<HTMLDivElement>(null)
   const shown = useRef<string[] | null>(null)
-  const confirm = rawConfirm?.kind === 'comment' && !ids.includes(rawConfirm.id) ? null : rawConfirm
+  const confirm =
+    rawConfirm && rawConfirm.kind !== 'thread' && !ids.includes(rawConfirm.id) ? null : rawConfirm
   const pickerFor = rawPicker && ids.includes(rawPicker) ? rawPicker : null
-  const creator = !!head && !blocked && head.createdBy.id === me?.id
+  const owner = !!me?.isOwner
+  const creator = !!head && !blocked && (owner || head.createdBy.id === me?.id)
   const resolved = head?.status === 'resolved'
   const resolvedText = head ? resolvedLine(head, now) : null
   const onlyComment = ids.length === 1
@@ -505,6 +518,15 @@ export const ThreadView = memo(function ThreadView({
   function place() {
     setMenuOpen(false)
     if (!mustSignIn('Sign in to move this pin.')) state.startPlacing(threadId)
+  }
+
+  async function askToBlock(comment: Comment) {
+    setConfirm({ kind: 'block', id: comment.id, email: null })
+    focusSoon((view) => inComment(view, comment.id, '.confirm .text'))
+    const email = await state.emailOf(comment.author.id)
+    setConfirm((now) =>
+      now?.kind !== 'block' || now.id !== comment.id ? now : email ? { ...now, email } : null,
+    )
   }
 
   function send() {
@@ -675,6 +697,11 @@ export const ThreadView = memo(function ThreadView({
             busy={busy}
             editing={editing?.commentId === comment.id ? editing.text : null}
             confirming={confirm?.kind === 'comment' && confirm.id === comment.id}
+            blockEmail={
+              confirm?.kind === 'block' && confirm.id === comment.id ? confirm.email : undefined
+            }
+            canDelete={owner || comment.mine}
+            canBlock={owner && comment.author.signedIn && comment.author.id !== me?.id}
             confirmText={onlyComment ? 'Delete this thread?' : 'Delete this comment?'}
             locked={confirm !== null}
             pickerOpen={pickerFor === comment.id}
@@ -708,6 +735,12 @@ export const ThreadView = memo(function ThreadView({
             onConfirmDelete={async () => {
               focusSoon(replyField, true)
               if (await state.deleteComment(comment.id)) setConfirm(null)
+              else dropFocus()
+            }}
+            onBlock={() => void askToBlock(comment)}
+            onConfirmBlock={async () => {
+              focusSoon(replyField, true)
+              if (await state.block(comment.author.id, comment.author.name)) setConfirm(null)
               else dropFocus()
             }}
             onTogglePicker={() => setPickerFor(pickerFor === comment.id ? null : comment.id)}
@@ -773,11 +806,13 @@ export const ThreadView = memo(function ThreadView({
 
 function ConfirmRow({
   text,
+  action = 'Delete',
   busy,
   onCancel,
   onConfirm,
 }: {
   text: string
+  action?: string
   busy: boolean
   onCancel: () => void
   onConfirm: () => void
@@ -790,7 +825,7 @@ function ConfirmRow({
           Cancel
         </button>
         <button type="button" class="primary" disabled={busy} onClick={onConfirm}>
-          Delete
+          {action}
         </button>
       </span>
     </div>
@@ -824,6 +859,11 @@ type CommentRowProps = {
   locked?: boolean
   pickerOpen?: boolean
   readOnly?: boolean
+  canDelete?: boolean
+  canBlock?: boolean
+  blockEmail?: string | null
+  onBlock?: () => void
+  onConfirmBlock?: () => void
   onEdit?: () => void
   onEditText?: (text: string) => void
   onSave?: () => void
@@ -847,6 +887,11 @@ export function CommentRow({
   locked = false,
   pickerOpen = false,
   readOnly = false,
+  canDelete = comment.mine,
+  canBlock = false,
+  blockEmail,
+  onBlock = noop,
+  onConfirmBlock = noop,
   onEdit = noop,
   onEditText = noop,
   onSave = noop,
@@ -860,7 +905,7 @@ export function CommentRow({
   const editRef = useRef<HTMLTextAreaElement>(null)
   const pickedByKeyboard = useRef(false)
   const isEditing = editing !== null
-  const canChange = comment.mine && !readOnly && !isEditing && !confirming && !locked
+  const free = !readOnly && !isEditing && !confirming && !locked
   useLayoutEffect(() => {
     if (isEditing && canFocus(editRef.current)) editRef.current?.focus({ preventScroll: true })
   }, [isEditing])
@@ -925,6 +970,19 @@ export function CommentRow({
             onConfirm={onConfirmDelete}
           />
         )}
+        {blockEmail !== undefined && (
+          <ConfirmRow
+            text={
+              blockEmail
+                ? `Block ${comment.author.name} (${blockEmail})? They can still read.`
+                : `Block ${comment.author.name}?`
+            }
+            action="Block"
+            busy={busy || !blockEmail}
+            onCancel={onCancelDelete}
+            onConfirm={onConfirmBlock}
+          />
+        )}
         <Reactions comment={comment} onReact={onReact} />
       </div>
       <div class="comment-tools">
@@ -944,19 +1002,31 @@ export function CommentRow({
             </button>
           </Tip>
         )}
-        {canChange && (
-          <>
-            <Tip label="Edit">
-              <button type="button" class="tool-btn" aria-label="Edit" onClick={onEdit}>
-                <Icon>{ICONS.pencil}</Icon>
-              </button>
-            </Tip>
-            <Tip label="Delete">
-              <button type="button" class="tool-btn" aria-label="Delete" onClick={onDelete}>
-                <Icon>{ICONS.trash}</Icon>
-              </button>
-            </Tip>
-          </>
+        {free && comment.mine && (
+          <Tip label="Edit">
+            <button type="button" class="tool-btn" aria-label="Edit" onClick={onEdit}>
+              <Icon>{ICONS.pencil}</Icon>
+            </button>
+          </Tip>
+        )}
+        {free && canBlock && (
+          <Tip label="Block">
+            <button
+              type="button"
+              class="tool-btn"
+              aria-label={`Block ${comment.author.name}`}
+              onClick={onBlock}
+            >
+              <Icon>{ICONS.block}</Icon>
+            </button>
+          </Tip>
+        )}
+        {free && canDelete && (
+          <Tip label="Delete">
+            <button type="button" class="tool-btn" aria-label="Delete" onClick={onDelete}>
+              <Icon>{ICONS.trash}</Icon>
+            </button>
+          </Tip>
         )}
       </div>
       {pickerOpen && <EmojiPicker focusFirst={pickedByKeyboard.current} onReact={onReact} />}

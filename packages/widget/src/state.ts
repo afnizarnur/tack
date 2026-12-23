@@ -13,7 +13,14 @@ import type {
   ThreadSummary,
 } from '@tack/shared'
 import { anchorTarget, buildAnchor } from './anchor/build'
-import { ApiError, type BootResponse, type createApi, LIST_LIMIT, type SignInSetup } from './api'
+import {
+  ApiError,
+  type BlockedPerson,
+  type BootResponse,
+  type createApi,
+  LIST_LIMIT,
+  type SignInSetup,
+} from './api'
 import {
   afterEditSaved,
   afterReplySent,
@@ -75,6 +82,10 @@ export type ThreadApi = Pick<
   | 'boot'
   | 'startSession'
   | 'endSession'
+  | 'person'
+  | 'blocked'
+  | 'block'
+  | 'unblock'
   | 'move'
   | 'refreshSpot'
 >
@@ -233,6 +244,7 @@ export function createState() {
   const signIn = signal<SignInSetup>('ready')
   const signingIn = signal(false)
   const signInError = signal<string | null>(null)
+  const blockedPeople = signal<BlockedPerson[]>([])
   const saving = signal(false)
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
@@ -373,7 +385,21 @@ export function createState() {
     else if (error.code === 'blocked' && me.value) me.value = { ...me.value, isBlocked: true }
   }
 
+  async function loadBlocked(): Promise<void> {
+    if (!api || !me.value?.isOwner) {
+      blockedPeople.value = []
+      return
+    }
+    try {
+      const people = await api.blocked()
+      if (!stopped) blockedPeople.value = me.value?.isOwner ? people : []
+    } catch (e) {
+      if (!(e instanceof ApiError)) report(e)
+    }
+  }
+
   async function showAsMe(): Promise<void> {
+    if (!me.value?.isOwner) blockedPeople.value = []
     listDetails.value = {}
     try {
       await refresh()
@@ -809,6 +835,34 @@ export function createState() {
     signOut,
     reloadMe,
     applyBoot,
+    blockedPeople,
+    loadBlocked,
+    async emailOf(authorId: string): Promise<string | null> {
+      try {
+        return (await api?.person(authorId))?.email ?? null
+      } catch (e) {
+        if (!stopped) threadError.value = saveErrorText(e)
+        return null
+      }
+    },
+    block(authorId: string, personName: string) {
+      return act(
+        (client) => client.block(authorId),
+        () => {
+          notice(`${personName} is blocked.`)
+          loadBlocked().catch(report)
+        },
+      )
+    },
+    async unblock(userId: string): Promise<void> {
+      try {
+        await api?.unblock(userId)
+      } catch (e) {
+        noteAccess(e)
+        if (!stopped) notice(saveErrorText(e))
+      }
+      if (!stopped) await loadBlocked()
+    },
     saving,
     saveError,
     focusRequest,

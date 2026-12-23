@@ -14,6 +14,7 @@ import { relativeTime } from '../time'
 import type { AnchorStatus } from '../track'
 import { isUnread } from '../unread'
 import { AccountRow } from './AccountRow'
+import { BlockedPeople } from './BlockedPeople'
 import { CloseButton } from './CloseButton'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
@@ -569,6 +570,7 @@ export function Sidebar({
           <div class="list-scroll" ref={scrollRef} data-tack-scroll>
             {body}
           </div>
+          <BlockedPeople state={state} />
           <AccountRow state={state} />
         </>
       )}

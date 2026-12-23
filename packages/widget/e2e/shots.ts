@@ -5,6 +5,7 @@ import {
   apiClient,
   commentButton,
   newProject,
+  OWNER,
   openWithReview,
   type Project,
   type Reviewer,
@@ -423,6 +424,31 @@ for (const scheme of SCHEMES) {
       await expect(list.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
       await settle(list)
       await shot(page, '19-list-signed-out', scheme)
+    })
+
+    test(`owner tools, ${scheme}`, async ({ page }) => {
+      const setup = await listProject(page.request)
+      const owner = apiClient(page.request, setup.project, OWNER)
+      const { threads } = await (await owner.get('/threads')).json()
+      const maya = threads.find(
+        (t: { createdBy: { name: string } }) => t.createdBy.name === 'Maya Lee',
+      )
+      expect((await owner.post('/blocks', { authorId: maya.createdBy.id })).status()).toBe(204)
+      await viewAs(page, scheme, OWNER, setup.project)
+      await tack(page)
+        .getByRole('button', { name: /^Comments, \d+ open/ })
+        .click()
+      const list = tack(page).getByRole('dialog', { name: 'Comments' })
+      await expect(list.locator('.blocked-row').first()).toBeVisible()
+      await list.getByRole('button', { name: /^Nico, .*card padding/ }).click()
+      const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
+      await expect(card.locator('article.comment')).toHaveCount(3)
+      await card.locator('article.comment').first().hover()
+      await card.getByRole('button', { name: 'Block Nico' }).first().click()
+      await expect(card.locator('.confirm')).toContainText('They can still read.')
+      await card.locator('article.comment').nth(1).hover()
+      await settle(card)
+      await shot(page, '20-owner-tools', scheme)
     })
 
     test(`thread, ${scheme}`, async ({ page }) => {

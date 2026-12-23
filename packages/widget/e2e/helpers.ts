@@ -9,7 +9,7 @@ export type Project = { key: string; reviewCode: string }
 export type Reviewer = { email: string; name: string; picture?: string }
 
 export const reviewer = (name = 'Rodrigo'): Reviewer => ({
-  email: `${randomUUID()}@example.com`,
+  email: `${name.split(' ')[0].toLowerCase().replace(/\W/g, '')}.${randomUUID().slice(0, 8)}@example.com`,
   name,
 })
 
