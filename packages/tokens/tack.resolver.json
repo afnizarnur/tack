@@ -146,6 +146,11 @@
           {
             "$ref": "./tokens/themes/arcade.json"
           }
+        ],
+        "clover": [
+          {
+            "$ref": "./tokens/themes/clover.json"
+          }
         ]
       },
       "default": "ink"

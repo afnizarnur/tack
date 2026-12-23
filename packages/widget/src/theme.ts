@@ -25,6 +25,7 @@ export const THEMES = {
   oracle: choices('tag', 'round', 'docked', 'ruled', 'crisp'),
   office: choices('speech', 'round', 'docked', 'ruled', 'crisp'),
   iris: choices('teardrop', 'round', 'floating', 'plain'),
+  clover: choices('teardrop', 'round', 'floating', 'plain'),
   console: choices('tag', 'square', 'docked', 'plain', 'crisp'),
   midnight: choices('tile', 'square', 'floating', 'plain'),
   darkroom: choices('teardrop', 'round', 'floating', 'plain', 'crisp'),

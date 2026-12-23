@@ -43,7 +43,7 @@ Add a theme to the script tag. Everyone who opens the prototype sees it.
 <script src="https://<your-tack-address>/loader.js" data-tack-key="…" data-tack-theme="paper" defer></script>
 ```
 
-- Light: `ink` (the default, also dark), `paper`, `linen`, `oracle`, `office`, `iris`, `aubergine`, `tomato`, `frost`, `bubblegum`, `taxi`, `arcade`
+- Light: `ink` (the default, also dark), `paper`, `linen`, `oracle`, `office`, `iris`, `clover`, `aubergine`, `tomato`, `frost`, `bubblegum`, `taxi`, `arcade`
 - Dark: `console`, `midnight`, `darkroom`, `nebula`, `lantern`, `ember`, `tide`, `sunset`
 
 `ink` follows the system's light or dark setting. `data-tack-mode="light"` or `"dark"` locks it. Every other theme always looks the same.

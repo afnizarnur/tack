@@ -7,6 +7,7 @@ import components from './styles.css?inline'
 import arcade from './themes/arcade.css?inline'
 import aubergine from './themes/aubergine.css?inline'
 import bubblegum from './themes/bubblegum.css?inline'
+import clover from './themes/clover.css?inline'
 import consoleTheme from './themes/console.css?inline'
 import darkroom from './themes/darkroom.css?inline'
 import ember from './themes/ember.css?inline'
@@ -28,6 +29,7 @@ const details = [
   arcade,
   aubergine,
   bubblegum,
+  clover,
   consoleTheme,
   darkroom,
   ember,

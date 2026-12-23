@@ -58,8 +58,8 @@ describe('readTheme', () => {
     expect(readTheme({ tackTheme: 'console', tackMode: 'light' }, warn).mode).toBeNull()
   })
 
-  it('knows twenty themes', () => {
-    expect(Object.keys(THEMES)).toHaveLength(20)
+  it('knows every theme', () => {
+    expect(Object.keys(THEMES)).toHaveLength(21)
   })
 })
 
