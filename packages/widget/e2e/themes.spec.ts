@@ -203,3 +203,14 @@ for (const [theme, card, bar] of [
     await expect(toolbar(page)).toHaveCSS('background-color', bar)
   })
 }
+
+test("a theme's own row colour wins over the shared card rows", async ({ page }) => {
+  await pinAt(page, { theme: 'sunset' })
+  await tack(page)
+    .locator('[data-launcher="comments"]')
+    .evaluate((el: HTMLElement) => el.click())
+  await expect(list(page).locator('.list-row').first()).toHaveCSS(
+    'background-color',
+    'rgba(34, 8, 18, 0.7)',
+  )
+})

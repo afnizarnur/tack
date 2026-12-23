@@ -12,7 +12,8 @@
     0 0 28px #8843db80;
 }
 
-:host([data-tack-theme="nebula"]) .bar button[aria-pressed="true"] {
+:host([data-tack-theme="nebula"]) .bar button[aria-pressed="true"],
+:host([data-tack-theme="nebula"]) .bar button[aria-expanded="true"] {
   box-shadow: 0 0 14px #9754edcc;
 }
 

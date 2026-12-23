@@ -28,7 +28,8 @@
   padding: 0 14px;
 }
 
-:host([data-tack-theme="arcade"]) .bar button[aria-pressed="true"] {
+:host([data-tack-theme="arcade"]) .bar button[aria-pressed="true"],
+:host([data-tack-theme="arcade"]) .bar button[aria-expanded="true"] {
   background: var(--tack-tool-on);
   box-shadow:
     0 0 0 2px #3fb1ea,

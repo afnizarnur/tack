@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
     "test:e2e": "playwright test",
-    "shots": "playwright test --config playwright.shots.config.ts"
+    "shots": "playwright test --config playwright.shots.config.ts",
+    "shots:themes": "playwright test --config playwright.theme-shots.config.ts"
   },
   "dependencies": {
     "@tack/shared": "workspace:*",

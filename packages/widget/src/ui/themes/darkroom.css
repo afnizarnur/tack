@@ -1,4 +1,5 @@
-:host([data-tack-theme="darkroom"]) .bar button[aria-pressed="true"] {
+:host([data-tack-theme="darkroom"]) .bar button[aria-pressed="true"],
+:host([data-tack-theme="darkroom"]) .bar button[aria-expanded="true"] {
   background: transparent;
   box-shadow: inset 0 0 0 1px #42b352;
   color: #6bda78;

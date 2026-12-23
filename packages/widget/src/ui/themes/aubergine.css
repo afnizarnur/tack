@@ -50,3 +50,17 @@
   background: #ffffff;
   color: var(--tack-text-1);
 }
+
+:host([data-tack-theme="aubergine"]) .card.sheet {
+  background:
+    linear-gradient(#3c113f, #3c113f) 0 0 / 100% 48px no-repeat,
+    var(--tack-card-fill);
+}
+
+:host([data-tack-theme="aubergine"]) .card.sheet .card-head {
+  border-radius: 0;
+}
+
+:host([data-tack-theme="aubergine"]) .card.sheet::before {
+  background: rgba(255, 255, 255, 0.4);
+}

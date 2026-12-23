@@ -49,3 +49,13 @@
 :host([data-tack-theme="taxi"]) .chip.mine {
   border-color: var(--tack-edge);
 }
+
+:host([data-tack-theme="taxi"]) .card.sheet {
+  background:
+    linear-gradient(var(--tack-accent), var(--tack-accent)) 0 0 / 100% 48px no-repeat,
+    var(--tack-card-fill);
+}
+
+:host([data-tack-theme="taxi"]) .card.sheet .card-head {
+  border-radius: 0;
+}

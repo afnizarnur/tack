@@ -32,6 +32,12 @@
   gap: var(--tack-space-3);
 }
 
-:host([data-tack-rows="cards"]) .list-row:not(:hover) {
+:host([data-tack-rows="cards"]) .list-row {
   background: var(--tack-surface-2);
+}
+
+@media (hover: hover) {
+  :host([data-tack-rows="cards"]) .list-row:hover {
+    background-image: linear-gradient(var(--tack-hover), var(--tack-hover));
+  }
 }
