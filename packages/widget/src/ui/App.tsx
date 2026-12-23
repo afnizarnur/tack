@@ -288,7 +288,13 @@ export function App({ state, config }: { state: State; config: Config }) {
         <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
       )}
       {draft && <Composer state={state} draft={draft} />}
-      {listOpen && <Sidebar state={state} cache={cache} />}
+      {listOpen && (
+        <Sidebar
+          state={state}
+          cache={cache}
+          places={state.threads.value.map((t) => cache.status(t.id)).join(' ')}
+        />
+      )}
       {cardOpen && (
         <ThreadCard
           state={state}

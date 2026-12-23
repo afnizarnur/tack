@@ -322,7 +322,15 @@ function Group({ title, children }: { title?: string; children: ComponentChildre
   )
 }
 
-export function Sidebar({ state, cache }: { state: State; cache: AnchorCache }) {
+export function Sidebar({
+  state,
+  cache,
+  places,
+}: {
+  state: State
+  cache: AnchorCache
+  places: string
+}) {
   const [query, setQuery] = useState('')
   const [onlyMine, setOnlyMine] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -418,15 +426,13 @@ export function Sidebar({ state, cache }: { state: State; cache: AnchorCache }) 
   }
 
   const threads = state.threads.value
-  const places = threads.map((t) => cache.status(t.id))
-  const placeKey = places.join(' ')
   const path = state.path.value
   const currentState = state.stateKey.value
   const view = useMemo(() => {
     const options = { query, onlyMine, myId }
     const filtered = filterThreads(threads, { ...options, status })
     const { rows, more } = newestRows(filtered)
-    const placeOf = new Map(threads.map((t, i) => [t.id, places[i]]))
+    const placeOf = new Map(threads.map((t) => [t.id, cache.status(t.id)]))
     const groups = groupThreads(rows, {
       path,
       stateKey: currentState,
@@ -443,7 +449,7 @@ export function Sidebar({ state, cache }: { state: State; cache: AnchorCache }) 
           : filterThreads(threads, { ...options, status: 'resolved' }).length,
     }
     return { rows, more, groups, counts, placeOf }
-  }, [threads, query, status, onlyMine, myId, placeKey, path, currentState])
+  }, [threads, query, status, onlyMine, myId, places, path, currentState])
   const { rows, more, groups, counts, placeOf } = view
   const empty = rows.length === 0
 
