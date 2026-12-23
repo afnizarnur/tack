@@ -40,8 +40,9 @@ People sign in with Google to post, react, resolve and move pins. Reading only n
 
 1. In [Google Cloud](https://console.cloud.google.com), create a project, then open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and press Get started. Choose the External audience.
 2. Under Clients, create a Web application. Leave the JavaScript origins empty and add this redirect address: `https://<your-tack-address>/auth/google/callback`. For local work, also add `http://localhost:8787/auth/google/callback`.
-3. Under Audience, publish the app. While it is in testing, only the test users you list can sign in. Tack asks only for name, email and photo.
-4. In `packages/api`, save the three settings as Worker secrets. Each command asks for the value:
+3. Under Branding, add your home page `https://<your-tack-address>` and privacy page `https://<your-tack-address>/privacy`. Both live in `packages/widget/public`. The privacy page names the person running this Tack and a contact email, so put in your own before you deploy.
+4. Under Audience, publish the app. While it is in testing, only the test users you list can sign in. Tack asks only for name, email and photo.
+5. In `packages/api`, save the three settings as Worker secrets. Each command asks for the value:
 
 ```sh
 bunx wrangler secret put GOOGLE_CLIENT_ID
