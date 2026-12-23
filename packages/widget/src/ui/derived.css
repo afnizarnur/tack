@@ -8,7 +8,9 @@
   --tack-switch-off: var(--tack-text-3);
   --tack-switch-on: var(--tack-accent);
   --tack-switch-on-thumb: var(--tack-accent-text);
-  --tack-me-neutral: var(--tack-accent);
+  --tack-me-neutral: #6f6f78;
+  --tack-text-field: var(--tack-body-size);
+  --tack-card-clip: border-box;
   --tack-segment-on: var(--tack-raised);
   --tack-segment-on-shadow: var(--tack-shadow-1);
 

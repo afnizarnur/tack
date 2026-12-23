@@ -178,3 +178,28 @@ test('a docked sidebar is a normal sheet on phones', async ({ page }) => {
   await openList(page, { sidebar: 'docked', rows: 'plain' })
   expect(await settledBox(list(page))).toEqual(ink)
 })
+
+for (const [theme, card, bar] of [
+  ['paper', 'rgb(247, 239, 227)', 'rgb(58, 42, 32)'],
+  ['console', 'rgb(16, 16, 16)', 'rgb(9, 9, 9)'],
+  ['frost', /^rgba\(255, 255, 255, 0\.74/, /^rgba\(255, 255, 255, 0\.74/],
+] as const) {
+  test(`${theme} reaches the card, toolbar and pins`, async ({ page }) => {
+    const pin = await pinAt(page, { theme })
+    const ink = await pin.locator('.pin-fill').evaluate((el) => getComputedStyle(el).fill)
+    const own = await tack(page).evaluate(
+      (host, index) => {
+        const probe = document.createElement('i')
+        probe.style.color = getComputedStyle(host).getPropertyValue(`--tack-pin-${index}`)
+        document.body.append(probe)
+        return getComputedStyle(probe).color
+      },
+      await pin.getAttribute('data-color'),
+    )
+    expect(ink).toBe(own)
+    await pin.evaluate((el: HTMLElement) => el.click())
+    const open = tack(page).getByRole('dialog', { name: 'Comment thread' })
+    await expect(open).toHaveCSS('background-color', card)
+    await expect(toolbar(page)).toHaveCSS('background-color', bar)
+  })
+}

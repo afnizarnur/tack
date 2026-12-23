@@ -7,6 +7,7 @@
 
 .app {
   --tack-me: var(--tack-me-neutral);
+  --tack-mine: var(--tack-accent);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -31,29 +32,33 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+:host([data-tack-theme="ink"]) .app {
+  --tack-mine: var(--tack-me);
+}
+
 .app[data-me="0"] {
-  --tack-me: var(--tack-person-0);
+  --tack-me: var(--tack-pin-0);
 }
 .app[data-me="1"] {
-  --tack-me: var(--tack-person-1);
+  --tack-me: var(--tack-pin-1);
 }
 .app[data-me="2"] {
-  --tack-me: var(--tack-person-2);
+  --tack-me: var(--tack-pin-2);
 }
 .app[data-me="3"] {
-  --tack-me: var(--tack-person-3);
+  --tack-me: var(--tack-pin-3);
 }
 .app[data-me="4"] {
-  --tack-me: var(--tack-person-4);
+  --tack-me: var(--tack-pin-4);
 }
 .app[data-me="5"] {
-  --tack-me: var(--tack-person-5);
+  --tack-me: var(--tack-pin-5);
 }
 .app[data-me="6"] {
-  --tack-me: var(--tack-person-6);
+  --tack-me: var(--tack-pin-6);
 }
 .app[data-me="7"] {
-  --tack-me: var(--tack-person-7);
+  --tack-me: var(--tack-pin-7);
 }
 
 svg {
@@ -285,7 +290,7 @@ kbd + kbd {
   max-width: calc(100% - 2 * var(--tack-bar-inset));
   height: var(--tack-bar-height);
   margin: 0 auto;
-  border-radius: var(--tack-radius-full);
+  border-radius: var(--tack-radius-round);
   background: var(--tack-tool);
   box-shadow: var(--tack-tool-shadow);
   color: var(--tack-tool-text);
@@ -293,6 +298,7 @@ kbd + kbd {
 }
 
 .bar {
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--tack-space-1);
@@ -340,7 +346,7 @@ kbd + kbd {
   min-width: var(--tack-control-lg);
   height: var(--tack-control-lg);
   padding: 0 var(--tack-space-4);
-  border-radius: var(--tack-radius-full);
+  border-radius: var(--tack-radius-round);
   color: var(--tack-tool-text);
 }
 
@@ -495,7 +501,7 @@ kbd + kbd {
   border-radius: var(--tack-radius-full);
   background: var(--tack-avatar-color, var(--tack-cluster));
   box-shadow: var(--tack-avatar-edge);
-  color: var(--tack-avatar-text);
+  color: var(--tack-avatar-ink, var(--tack-avatar-text));
   font-size: var(--tack-text-initials-sm);
   font-weight: var(--tack-weight-medium);
   line-height: 1;
@@ -507,27 +513,35 @@ kbd + kbd {
 
 .avatar[data-color="0"] {
   --tack-avatar-color: var(--tack-person-0);
+  --tack-avatar-ink: var(--tack-person-text-0);
 }
 .avatar[data-color="1"] {
   --tack-avatar-color: var(--tack-person-1);
+  --tack-avatar-ink: var(--tack-person-text-1);
 }
 .avatar[data-color="2"] {
   --tack-avatar-color: var(--tack-person-2);
+  --tack-avatar-ink: var(--tack-person-text-2);
 }
 .avatar[data-color="3"] {
   --tack-avatar-color: var(--tack-person-3);
+  --tack-avatar-ink: var(--tack-person-text-3);
 }
 .avatar[data-color="4"] {
   --tack-avatar-color: var(--tack-person-4);
+  --tack-avatar-ink: var(--tack-person-text-4);
 }
 .avatar[data-color="5"] {
   --tack-avatar-color: var(--tack-person-5);
+  --tack-avatar-ink: var(--tack-person-text-5);
 }
 .avatar[data-color="6"] {
   --tack-avatar-color: var(--tack-person-6);
+  --tack-avatar-ink: var(--tack-person-text-6);
 }
 .avatar[data-color="7"] {
   --tack-avatar-color: var(--tack-person-7);
+  --tack-avatar-ink: var(--tack-person-text-7);
 }
 
 .avatar:not([data-color]) {
@@ -726,13 +740,27 @@ kbd + kbd {
   top: 0;
   border: var(--tack-hairline) solid transparent;
   border-radius: var(--tack-radius-lg);
-  background: var(--tack-surface);
-  background-clip: padding-box;
+  background: var(--tack-card-fill);
+  background-clip: var(--tack-card-clip);
+  color: var(--tack-text-1);
+  isolation: isolate;
   box-shadow: var(--tack-shadow-3);
   outline: none;
   pointer-events: auto;
   transform-origin: 0 0;
   animation: tack-in var(--tack-dur-2) var(--tack-ease);
+}
+
+.card::after,
+.list::after,
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  backdrop-filter: var(--tack-backdrop);
+  pointer-events: none;
 }
 
 .card {
@@ -797,6 +825,7 @@ textarea.field {
   max-height: var(--tack-field-max);
   resize: none;
   field-sizing: content;
+  font-family: var(--tack-font-body);
 }
 
 .composer textarea.body {
@@ -981,6 +1010,7 @@ button.icon:disabled,
 .card-head .title,
 .list-title {
   overflow: hidden;
+  font-family: var(--tack-font-title);
   font-weight: var(--tack-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1013,6 +1043,7 @@ button.icon:disabled,
 
 .meta {
   flex: none;
+  font-family: var(--tack-font-meta);
   font-size: var(--tack-text-sm);
   line-height: var(--tack-line-sm);
   letter-spacing: var(--tack-tracking-small);
@@ -1136,6 +1167,8 @@ button.icon:disabled,
   white-space: pre-wrap;
   text-wrap: pretty;
   color: var(--tack-text-1);
+  font-family: var(--tack-font-body);
+  font-size: var(--tack-body-size);
 }
 
 .comment-body a {
@@ -1191,7 +1224,7 @@ button.icon:disabled,
   gap: var(--tack-space-2);
   padding: 0 var(--tack-space-4) 0 var(--tack-space-3);
   border: var(--tack-hairline) solid transparent;
-  border-radius: var(--tack-radius-full);
+  border-radius: var(--tack-radius-round);
   background: var(--tack-hover);
   font-size: var(--tack-text-sm);
   line-height: var(--tack-line-sm);
@@ -1211,9 +1244,9 @@ button.icon:disabled,
 .chip.mine {
   border-color: var(--tack-text-3);
   /* biome-ignore lint/suspicious/noDuplicateProperties: fallback for browsers without color-mix() */
-  border-color: color-mix(in srgb, var(--tack-me) var(--tack-chip-mine-edge), transparent);
+  border-color: color-mix(in srgb, var(--tack-mine) var(--tack-chip-mine-edge), transparent);
   background: var(--tack-press);
-  background: color-mix(in srgb, var(--tack-me) var(--tack-chip-mine-tint), transparent);
+  background: color-mix(in srgb, var(--tack-mine) var(--tack-chip-mine-tint), transparent);
   color: var(--tack-text-1);
 }
 
@@ -1298,7 +1331,7 @@ textarea.reply-field:focus {
   width: var(--tack-control-sm);
   height: var(--tack-control-sm);
   padding: 0;
-  border-radius: var(--tack-radius-full);
+  border-radius: var(--tack-radius-round);
   background: var(--tack-accent);
   box-shadow: var(--tack-accent-edge);
   color: var(--tack-accent-text);
@@ -1670,6 +1703,7 @@ a.list-row:focus-visible {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  font-family: var(--tack-font-body);
 }
 
 .row-reply {
@@ -1833,7 +1867,7 @@ a.list-row:focus-visible {
   .chip.mine:not([aria-disabled]):hover {
     background: var(--tack-press);
     /* biome-ignore lint/suspicious/noDuplicateProperties: fallback for browsers without color-mix() */
-    background: color-mix(in srgb, var(--tack-me) var(--tack-chip-mine-tint-hover), transparent);
+    background: color-mix(in srgb, var(--tack-mine) var(--tack-chip-mine-tint-hover), transparent);
   }
 
   .thread-row:hover,

@@ -230,13 +230,6 @@
         }
       }
     },
-    "blur": {
-      "$type": "dimension",
-      "$value": {
-        "value": 0,
-        "unit": "px"
-      }
-    },
     "edge": {
       "$type": "string",
       "$value": "var(--tack-line)",
@@ -609,6 +602,24 @@
         "components": [1, 1, 1],
         "alpha": 1,
         "hex": "#ffffff"
+      }
+    },
+    "backdrop": {
+      "$type": "string",
+      "$value": "none",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "none"
+        }
+      }
+    },
+    "panel": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0, 0, 0],
+        "alpha": 0,
+        "hex": "#000000"
       }
     }
   },

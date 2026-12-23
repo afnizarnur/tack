@@ -504,15 +504,6 @@
         "unit": "px"
       }
     },
-    "text-field": {
-      "$type": "string",
-      "$value": "var(--tack-text-md)",
-      "$extensions": {
-        "com.afnizarnur.tack": {
-          "css": "var(--tack-text-md)"
-        }
-      }
-    },
     "text-field-touch": {
       "$type": "dimension",
       "$value": {
