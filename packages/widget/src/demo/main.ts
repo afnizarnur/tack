@@ -1,8 +1,8 @@
 import { takeReviewCode, takeThreadId } from '../loader-lib'
+import { askToPeek, DEMO_KEY as KEY } from './peek'
 import { buildSamples, readConfig } from './samples'
 import { createStore } from './store'
 
-const KEY = 'demo'
 const LOOK = ['theme', 'mode', 'pin', 'avatar', 'sidebar', 'rows', 'motion'] as const
 const LEAVE_RETRY_MS = 20
 
@@ -10,7 +10,10 @@ export type Look = Partial<Record<(typeof LOOK)[number], string>>
 
 declare global {
   interface Window {
-    tackDemo?: { setTheme(look: Look): Promise<void> }
+    tackDemo?: {
+      setTheme(look: Look): Promise<void>
+      openThread(name: string): Promise<boolean>
+    }
   }
 }
 
@@ -73,13 +76,17 @@ function start(script: HTMLScriptElement) {
   let widget: HTMLScriptElement | null = null
   let leaving = false
   let switching: Promise<void> | null = null
+  let signedOut = false
 
   function respond(target: string, init: RequestInit): Response {
     const method = init.method ?? 'GET'
     const { status, body } = leaving
       ? { status: 401, body: { error: 'demo_left' } }
       : answer(method, target, init.body)
-    if (!leaving && method === 'DELETE' && target === '/session') setTimeout(remount)
+    if (!leaving && method === 'DELETE' && target === '/session') {
+      signedOut = true
+      setTimeout(remount)
+    }
     return new Response(body === undefined ? null : JSON.stringify(body), { status })
   }
 
@@ -144,6 +151,11 @@ function start(script: HTMLScriptElement) {
       }
       wanted = next
       return remount()
+    },
+    async openThread(name) {
+      await (switching ?? hostShown())
+      const shownHost = host()
+      return !!shownHost && !signedOut && askToPeek(shownHost, name)
     },
   }
   mount()

@@ -249,6 +249,10 @@ export function createState() {
   const placedAt = new Map<string, number>()
   const dragCancel: { current: (() => boolean) | null } = { current: null }
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
+  // For the demo: the thread its page opened by itself, until the visitor uses or closes it.
+  let peeked: string | null = null
+  let mayPeek = true
+  const peeks = signal(0)
   let stopped = false
   let api: ThreadApi | null = null
   let deployVersion: string | null = null
@@ -347,7 +351,7 @@ export function createState() {
       thread.comments.map((c) => c.id),
     )
     upsertSummary(thread)
-    seen(thread.id, thread.lastActivityAt)
+    if (peeked !== thread.id) seen(thread.id, thread.lastActivityAt)
   }
 
   function applyBoot(res: BootResponse, askedWith: string | null) {
@@ -441,7 +445,13 @@ export function createState() {
     if (!stopped) await showAsMe()
   }
 
+  function endPeek() {
+    peeked = null
+    mayPeek = false
+  }
+
   function reset(focusId: string | null) {
+    endPeek()
     generation++
     openThreadId.value = null
     openCluster.value = null
@@ -505,7 +515,7 @@ export function createState() {
   function close() {
     const focusId = openThreadId.value ?? openCluster.value?.[0] ?? null
     if (!focusId) return
-    reset(focusId)
+    reset(peeked && !focusInCard() ? null : focusId)
   }
 
   async function load(id: string, gen: number) {
@@ -530,8 +540,13 @@ export function createState() {
   }
 
   function open(id: string, preloaded?: ThreadDetail, dock: Docked = null) {
-    generation++
+    endPeek()
     cardFocus.value++
+    showThread(id, preloaded, dock)
+  }
+
+  function showThread(id: string, preloaded?: ThreadDetail, dock: Docked = null) {
+    generation++
     if (openCluster.value && !openCluster.value.includes(id)) openCluster.value = null
     openThreadId.value = id
     docked.value = dock
@@ -546,6 +561,7 @@ export function createState() {
   }
 
   function openList(ids: string[]) {
+    endPeek()
     generation++
     cardFocus.value++
     openCluster.value = ids
@@ -955,7 +971,10 @@ export function createState() {
         draft.value = null
         saveError.value = null
       }
-      if (!docked.value && (openThreadId.value || openCluster.value)) reset(null)
+      if (docked.value || !(openThreadId.value || openCluster.value)) return
+      const wasPeeked = peeked !== null
+      reset(null)
+      mayPeek = wasPeeked
     },
     pruneSeen() {
       keepSeen(new Set(threads.value.map((t) => t.id)))
@@ -1015,6 +1034,24 @@ export function createState() {
       open(id)
     },
     close,
+    peeks,
+    isPeeking: () => peeked !== null,
+    peek(id: string): boolean {
+      const found = threads.value.some((t) => t.id === id && t.status === 'open')
+      if (!found || !mayPeek || listOpen.value) return false
+      if (openThreadId.value === id) return true
+      peeked = id
+      peeks.value++
+      showThread(id)
+      return true
+    },
+    usePeeked() {
+      const id = peeked
+      if (!id) return
+      endPeek()
+      const thread = openDetail.value
+      if (thread?.id === id) seen(id, thread.lastActivityAt)
+    },
     back() {
       if (!openCluster.value || !openThreadId.value) return
       const thread = openDetail.value

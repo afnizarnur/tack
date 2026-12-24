@@ -13,6 +13,8 @@ type SampleComment = {
 }
 
 export type Sample = SampleComment & {
+  /** Lets the page open this thread with `openThread(name)`. */
+  name?: string
   /** CSS selector of the element the pin sits on. */
   on: string
   /** Where on that element, in percent from its left and top edges. */
@@ -50,7 +52,7 @@ function toThread(
 ): ThreadDetail | null {
   const el = document.querySelector(sample.on)
   if (!el) return null
-  const id = `sample-${index + 1}`
+  const id = sample.name || `sample-${index + 1}`
   const [offsetX, offsetY] = sample.at ?? CENTRE
   const box = el.getBoundingClientRect()
   const anchor = buildAnchor(

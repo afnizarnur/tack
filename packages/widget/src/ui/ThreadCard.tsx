@@ -183,6 +183,7 @@ export function ThreadCard({
   }, [view])
 
   useLayoutEffect(() => {
+    if (state.isPeeking()) return
     if (canFocus(cardRef.current)) cardRef.current?.focus({ preventScroll: true })
   }, [focusKey])
 

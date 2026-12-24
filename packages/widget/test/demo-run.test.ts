@@ -66,6 +66,24 @@ test("answers the demo's own requests and hands over every other one as it came"
   expect(pageFetch).toHaveBeenCalledTimes(others.length)
 })
 
+test('opens a thread by its name, and says when the widget would not', async () => {
+  await run()
+  const asked: string[] = []
+  const host = document.createElement('tack-root')
+  host.addEventListener('tack:peek', (event) => {
+    const name = (event as CustomEvent<string>).detail
+    asked.push(name)
+    if (name === 'hello') event.preventDefault()
+  })
+  const waiting = window.tackDemo?.openThread('hello')
+  expect(asked).toEqual([])
+  document.documentElement.append(host)
+  expect(await waiting).toBe(true)
+  expect(await window.tackDemo?.openThread('other')).toBe(false)
+  expect(asked).toEqual(['hello', 'other'])
+  host.remove()
+})
+
 test('a failing request is an error answer, not a throw', async () => {
   await run()
   const res = await fetch(`${BASE}/v1/nothing/here`, demoCall)
