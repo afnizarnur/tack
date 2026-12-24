@@ -47,12 +47,14 @@ describe('mcp server', () => {
     expect(tools.tools.map((t) => t.name).sort()).toEqual([
       'create_invite',
       'create_project',
+      'create_token_link',
       'delete_comment',
       'delete_thread',
       'get_thread',
       'list_invites',
       'list_projects',
       'list_threads',
+      'pause_space',
       'react',
       'reopen',
       'reply',
@@ -322,6 +324,6 @@ describe('/mcp over http', () => {
     })
     expect(init.result.serverInfo.name).toBe('tack')
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-    expect(list.result.tools).toHaveLength(14)
+    expect(list.result.tools).toHaveLength(16)
   })
 })

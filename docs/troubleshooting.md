@@ -12,6 +12,7 @@ Tack stays silent for people without a review code, so most causes look the same
 4. **The prototype is inside an iframe.** Tack reads the address of the page it is on. Put `?review=` on the iframe's own address.
 5. **The script tag is wrong.** Check in the page source that it is there and has `data-tack-key`. It must not be `type="module"` or part of your bundle. See [The script tag](setup.md#the-script-tag).
 6. **The page blocks it.** See [Your page's policy blocks Tack](#your-pages-policy-blocks-tack).
+7. **The host paused your space.** Your assistant then gets `space_paused` as well. Ask the host about it.
 
 If the toolbar is there and the pins are not, press `Shift+C`. They may be hidden.
 
@@ -63,8 +64,8 @@ A comment under "Other states" was left on the same page with a different query 
 ## Your assistant cannot connect
 
 - Check that the address ends in `/mcp`, and run `claude mcp list` in the folder where you added Tack. Without `--scope user`, Claude Code connects it only there.
-- `invalid_token` means the token is wrong, was revoked, or is missing the word `Bearer` before it. To replace it, run `claude mcp remove tack` and add it again.
-- `rate_limited` means more than 300 requests in a minute from one network. Wait a minute.
+- `invalid_token` means the token is wrong, was revoked, or is missing the word `Bearer` before it. To replace it, run `claude mcp remove tack` and add it again. If you were invited and lost your token, ask the host for a new link.
+- `rate_limited` means more than 300 requests in a minute from one network, or more than 120 from one invited space. Wait a minute.
 
 If it connects but a tool fails:
 
@@ -75,6 +76,7 @@ If it connects but a tool fails:
 | `multiple_projects_match` | More than one project lists that address. Say which one. On localhost, every project matches |
 | `invalid_input` | Often an address with a path or a slash at the end, or more than 20 addresses |
 | `project_limit` | An invited space already has 20 projects |
+| `space_paused` | The host has paused this space. Ask them about it |
 
 ## A person did not become the owner
 

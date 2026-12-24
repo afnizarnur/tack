@@ -111,19 +111,40 @@ const block = (id: string, label: string, text: string) =>
 const setupPrompt = (origin: string) =>
   `Set up Tack in this app. Create a Tack project for it with its preview and production addresses. Put the script tag early in <head>. Follow ${origin}/docs/setup.md. Then give me the review link.`
 
+const connect = (origin: string, token: string) =>
+  `claude mcp add --transport http tack ${origin}/mcp --header "Authorization: Bearer ${token}"`
+
+const COPY_NOW = html`<p><strong>Copy your token before you leave.</strong> This page shows it once, and reloading won't bring it back.</p>`
+
+const renewed = (c: Ctx, token: string) =>
+  page(c, {
+    title: 'Your new token is ready',
+    script: true,
+    body: html`${COPY_NOW}
+<h2>1. Save your token</h2>
+<p>It works like a password for your space. Your projects and comments are still there, and your old token no longer works.</p>
+${block('token', 'token', token)}
+<h2>2. Remove the old connection</h2>
+<p>For Claude Code, open a terminal in your project's folder and run this command. If it says there is nothing to remove, carry on.</p>
+${block('remove', 'command to remove', 'claude mcp remove tack')}
+<h2>3. Connect again</h2>
+<p>Run this command in the same folder. Your new token is already in it.</p>
+${block('command', 'command to connect', connect(originOf(c), token))}
+<p id="status" role="status"></p>`,
+  })
+
 const accepted = (c: Ctx, { email, token }: { email: string; token: string }) => {
   const origin = originOf(c)
-  const command = `claude mcp add --transport http tack ${origin}/mcp --header "Authorization: Bearer ${token}"`
   return page(c, {
     title: 'Your space is ready',
     script: true,
-    body: html`<p><strong>Copy your token before you leave.</strong> This page shows it once, and reloading won't bring it back.</p>
+    body: html`${COPY_NOW}
 <h2>1. Save your token</h2>
 <p>It works like a password for your space. Keep it private and out of your project's files.</p>
 ${block('token', 'token', token)}
 <h2>2. Connect your coding assistant</h2>
 <p>For Claude Code, open a terminal in your project's folder and run this command. Your token is already in it.</p>
-${block('command', 'command', command)}
+${block('command', 'command', connect(origin, token))}
 <h2>3. Ask it to add Tack</h2>
 <p>Start your assistant in the same folder and paste this message.</p>
 ${block('prompt', 'message', setupPrompt(origin))}
@@ -149,6 +170,16 @@ inviteRoutes.get('/:code', async (c) => {
   const code = c.req.param('code')
   const invite = CODE.test(code) ? await findInvite(c.env, code) : null
   if (!invite) return badLink(c)
+  if (invite.tokenLink) {
+    return page(c, {
+      title: 'Get a new token for Tack',
+      form: true,
+      body: html`<p>Hi ${invite.name}. This gives you a new token for the space you already have. Your projects and comments stay as they are.</p>
+<p>Your old token stops working when you press the button. You'll see the new one once, so open this on the computer you work on.</p>
+<form method="post"><button class="main">Get a new token</button></form>
+<p>The link works once, until ${day(invite.expiresAt)}.</p>`,
+    })
+  }
   return page(c, {
     title: "You're invited to Tack",
     form: true,
@@ -162,14 +193,15 @@ inviteRoutes.get('/:code', async (c) => {
 inviteRoutes.post('/:code', async (c) => {
   if (!sentFromHere(c)) {
     return page(c, {
-      title: "We couldn't accept the invite",
+      title: "We couldn't open your link",
       status: 403,
-      body: html`<p>Open your invite link again in an up-to-date browser, then press Accept invite.</p>`,
+      body: html`<p>Open your link again in an up-to-date browser, then press the button.</p>`,
     })
   }
   const code = c.req.param('code')
   const invite = CODE.test(code) ? await acceptInvite(c.env, code) : null
-  return invite ? accepted(c, invite) : badLink(c)
+  if (!invite) return badLink(c)
+  return invite.tokenLink ? renewed(c, invite.token) : accepted(c, invite)
 })
 
 inviteRoutes.all('*', badLink)
@@ -179,6 +211,6 @@ inviteRoutes.onError((_, c) =>
   page(c, {
     title: 'Something went wrong',
     status: 500,
-    body: html`<p>Your invite still works. Wait a minute, then open the link again.</p>`,
+    body: html`<p>Your link still works. Wait a minute, then open the link again.</p>`,
   }),
 )

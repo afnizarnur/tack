@@ -10,6 +10,7 @@ export type ServiceErrorCode =
   | 'changes_already_saved'
   | 'moved'
   | 'project_limit'
+  | 'not_accepted'
 
 export class ServiceError extends Error {
   constructor(
@@ -27,6 +28,7 @@ export const keepCannotResolve = () => new ServiceError('keep_cannot_resolve', 4
 export const alreadyResolved = () => new ServiceError('already_resolved', 409)
 export const notResolved = () => new ServiceError('not_resolved', 409)
 export const moved = () => new ServiceError('moved', 409)
+export const notAccepted = () => new ServiceError('not_accepted', 409)
 export const projectLimit = () => new ServiceError('project_limit', 409)
 export const changesAlreadySaved = () => new ServiceError('changes_already_saved', 409)
 

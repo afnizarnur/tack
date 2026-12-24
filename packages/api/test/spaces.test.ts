@@ -9,7 +9,13 @@ import { createToken } from '../src/services/tokens'
 import { answerOf, call, headersFor, rpc, runTool, validInput } from './helpers'
 
 const ORIGIN = 'https://proto.pages.dev'
-const INVITE_TOOLS = ['create_invite', 'list_invites', 'revoke_invite']
+const INVITE_TOOLS = [
+  'create_invite',
+  'create_token_link',
+  'list_invites',
+  'pause_space',
+  'revoke_invite',
+]
 
 type Target = { projectId: string; threadId: string; commentId: string }
 type ToolCase = { tool: string; args: (t: Target) => Record<string, unknown>; before?: string }

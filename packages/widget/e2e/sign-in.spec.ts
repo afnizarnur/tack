@@ -188,6 +188,7 @@ test('signed out, you can read, and only what you can start is offered', async (
   await card(page).locator('article.comment').hover()
   await expect(card(page).getByRole('button', { name: 'Add reaction' })).toHaveCount(0)
   await expect(google(card(page))).toHaveCount(1)
+  await expect(card(page).getByText('The project owner can see your email.')).toBeVisible()
   await card(page).getByRole('button', { name: 'More' }).click()
   await expect(card(page).getByRole('button', { name: 'Copy link' })).toBeVisible()
   await expect(card(page).getByRole('button', { name: 'Place on page' })).toHaveCount(0)

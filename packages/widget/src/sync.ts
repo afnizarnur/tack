@@ -140,19 +140,25 @@ export function startSync(
   }
 }
 
-type FailureKind = 'bug' | 'forget' | 'rate' | 'retry'
+// Unlike a refused review code, a pause can end, so the code is kept for the next visit.
+export function isPaused(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && error.code === 'space_paused'
+}
+
+type FailureKind = 'bug' | 'forget' | 'paused' | 'rate' | 'retry'
 
 function failureKind(error: unknown): FailureKind {
   if (!(error instanceof ApiError)) return 'bug'
   if (error.status === 401) return 'forget'
   if (error.status === 404 && error.code === 'unknown_project') return 'forget'
+  if (isPaused(error)) return 'paused'
   if (error.status === 429) return 'rate'
   return 'retry'
 }
 
 export function createRefresher(
   run: () => Promise<unknown>,
-  on: { end(): void; status(text: string | null): void },
+  on: { end(): void; paused(): void; status(text: string | null): void },
 ): () => Promise<void> {
   let failures = 0
   let bugs = 0
@@ -169,6 +175,10 @@ export function createRefresher(
       bugs = 0
       if (kind === 'forget') {
         on.end()
+        return
+      }
+      if (kind === 'paused') {
+        on.paused()
         return
       }
       if (kind === 'retry' && ++failures >= 2) on.status(UNREACHABLE)

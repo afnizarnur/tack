@@ -5,6 +5,7 @@ import { createStore } from './store'
 
 const LOOK = ['theme', 'mode', 'pin', 'avatar', 'sidebar', 'rows', 'motion'] as const
 const LEAVE_RETRY_MS = 20
+const LEAVE_TRIES = 250
 
 export type Look = Partial<Record<(typeof LOOK)[number], string>>
 
@@ -118,7 +119,8 @@ function start(script: HTMLScriptElement) {
   // The widget takes itself off the page when a refresh is refused, and "online" makes it refresh.
   async function leave() {
     leaving = true
-    while (host()) {
+    // A real Tack on the same page never leaves, so this stops asking after a while.
+    for (let tries = 0; host() && tries < LEAVE_TRIES; tries++) {
       window.dispatchEvent(new Event('online'))
       await pause(LEAVE_RETRY_MS)
     }

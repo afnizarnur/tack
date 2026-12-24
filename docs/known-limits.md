@@ -48,9 +48,9 @@
 
 - An invited space can hold 20 projects. The host's own space has no limit.
 - A project can be renamed but not deleted.
-- An invited space has one token, made when the invite is accepted. If it is lost, Tack has no way to make another one for that space. A new invite makes a new, empty space.
+- An invited space has one token at a time. Only the host can replace a lost one, with a link.
 - Invites are managed through the assistant. There is no page for it, and Tack does not send the emails for you.
-- Revoking an invite does not remove the space, its comments or its owner.
+- Revoking an invite or pausing a space does not remove the space, its comments or its owner.
 - A space has one owner, and there is no way to hand it over.
 
 ## Other

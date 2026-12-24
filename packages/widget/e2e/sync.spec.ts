@@ -392,6 +392,26 @@ test('an unreachable api shows one quiet line only after two failures, and clear
   )
 })
 
+test('a pause removes the widget, and it is back on the next visit', async ({ page }) => {
+  await page.clock.install()
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await page.route('**/v1/**', (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'space_paused' }),
+    }),
+  )
+  await page.clock.runFor(6_000)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(tack(page)).toHaveCount(0)
+
+  await page.unroute('**/v1/**')
+  await page.goto(`${FIXTURES}/basic.html?tack-key=${project.key}`)
+  await expect(commentButton(page)).toBeVisible()
+})
+
 test('a replaced review code removes the widget and forgets the code', async ({ page }) => {
   await page.clock.install()
   const project = await newProject(page.request)

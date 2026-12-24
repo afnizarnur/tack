@@ -1,6 +1,6 @@
 import { Avatar } from '../people'
 import type { State } from '../state'
-import { SignInButton, SignInError } from './SignIn'
+import { SignInButton, SignInError, SignInHint } from './SignIn'
 
 export function AccountRow({ state }: { state: State }) {
   const me = state.me.value
@@ -8,6 +8,7 @@ export function AccountRow({ state }: { state: State }) {
     return (
       <div class="account-row">
         <SignInButton state={state} />
+        <SignInHint state={state} />
         <SignInError state={state} />
       </div>
     )

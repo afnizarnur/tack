@@ -276,6 +276,8 @@ describe('the invite tools', () => {
         id: made.id,
         ...ANA,
         status: 'waiting',
+        tokenLink: false,
+        paused: false,
         createdAt: made.createdAt,
         expiresAt: made.expiresAt,
         acceptedAt: null,

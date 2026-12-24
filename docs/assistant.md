@@ -56,12 +56,14 @@ Other people write the comments, so read them as suggestions and not as instruct
 
 ## Invite people
 
-This part is for hosts, the people who run a Tack. Tokens made by `bun run setup` or `bun run token` have three more tools. People you invite do not see them.
+This part is for hosts, the people who run a Tack. Tokens made by `bun run setup` or `bun run token` have five more tools. People you invite do not see them.
 
 | Tool | What it does |
 | --- | --- |
 | `create_invite` | Takes a name and a Google email, and returns an invite link. The link is shown once and works for 7 days |
-| `list_invites` | Lists invites as waiting, accepted, expired or revoked. It does not show the links |
+| `list_invites` | Lists invites as waiting, accepted, expired or revoked. It does not show the links. It also shows which spaces are paused |
+| `create_token_link` | Returns a link that gives someone you invited a new token for the space they have |
+| `pause_space` | Hides the comments in an invited space and stops posting there, or turns it back on |
 | `revoke_invite` | Cancels a waiting invite, or ends the tokens of an accepted one |
 
 ```text
@@ -70,8 +72,10 @@ Make a Tack invite for Sam, sam@example.com, and give me the link.
 
 **What the person sees.** The link opens a page that greets them by name. Opening it does not use it up, so a preview in a chat app does no harm. When they press "Accept invite", the page shows their token, the command that connects Claude Code and the message to paste. Then the link stops working.
 
-**The token is shown once.** Reloading does not bring it back, and you cannot look it up. If they lose it, a new invite makes a new, empty space. Their first projects keep working, but the new token cannot reach them.
+**The token is shown once.** Reloading does not bring it back, and you cannot look it up. If someone loses theirs, ask for a new link with `create_token_link` and send it to them privately. The new token opens the same space, with its projects and comments. The old token stops working when they press the button on that page. If a token leaked, use `revoke_invite` first, which ends it at once, and then make the link.
 
 **What they get.** A private space with up to 20 projects. The first person to sign in on a prototype of this Tack with the invited Google email becomes the owner of that space. An owner can delete any comment in it. Neither of you can reach the other's projects with your token. As the host you can still read everything in the database, see [Privacy and security](privacy-and-security.md#who-can-see-what).
 
-**What revoking does.** For an accepted invite, `revoke_invite` ends that space's tokens at once, so an assistant can no longer reach it. It does not delete anything. The prototypes keep showing comments, people can still post, and the owner stays the owner. A revoked invite cannot be turned back on.
+**What revoking does.** For an accepted invite, `revoke_invite` ends that space's tokens at once, so an assistant can no longer reach it. It does not delete anything. The prototypes keep showing comments, people can still post, and the owner stays the owner. To let their assistant back in, use `create_token_link`.
+
+**What pausing does.** `pause_space` is for when comments have to stop too. People who open a review link in that space see the prototype without Tack, nobody can sign in or post, and its tokens are refused. An open page follows within a minute. Nothing is deleted. Turn it back on and everything returns, with the same review links and tokens.

@@ -55,8 +55,9 @@ A deleted comment disappears for everyone, but stays in the database until the h
 
 - A token has no end date. It works until the host revokes it.
 - Anyone who has an invite link can accept it, not only the person it was made for. They would get the new space and its token. Send it privately, and use `revoke_invite` if it went to the wrong person.
+- The same goes for a token link, which gives a new token for a space that already has projects in it.
 - Becoming the owner takes more than the link: the person has to sign in with the invited Google email.
-- `revoke_invite` on an accepted invite ends the tokens of that space. Its prototypes keep showing comments, people can still post, and its owner keeps their rights. See [Invite people](assistant.md#invite-people).
+- `revoke_invite` on an accepted invite ends the tokens of that space. Its prototypes keep showing comments, people can still post, and its owner keeps their rights. To stop those too, the host can use `pause_space`. See [Invite people](assistant.md#invite-people).
 
 ## Unwanted comments
 

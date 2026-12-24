@@ -13,7 +13,7 @@ import { useLeave } from './motion'
 import { labelText, targetAt, useTapPicking } from './Picker'
 import { PinShape } from './PinShape'
 import { pinTransform } from './Pins'
-import { SignInButton, SignInError } from './SignIn'
+import { SignInButton, SignInError, SignInHint } from './SignIn'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 
 function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null } {
@@ -187,6 +187,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             </p>
           )}
           {me?.isBlocked && !state.saveError.value && <p class="composer-error">{BLOCKED}</p>}
+          {!me && <SignInHint state={state} />}
           {!me && <SignInError state={state} />}
           <div class="actions">
             {!touch && writable && <KeyHint keys={sendKeys()} text="to post" />}

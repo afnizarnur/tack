@@ -6,7 +6,13 @@ import type { Env } from './env'
 import { invalidInput, loggable, notFound, ServiceError } from './lib/errors'
 import { type Actor, ensureAuthor } from './services/authors'
 import { addComment, deleteComment } from './services/comments'
-import { createInvite, listInvites, revokeInvite } from './services/invites'
+import {
+  createInvite,
+  createTokenLink,
+  listInvites,
+  pauseSpace,
+  revokeInvite,
+} from './services/invites'
 import {
   createProject,
   getProjectById,
@@ -64,6 +70,11 @@ const REVOKED_NOTE = {
     'The tokens of that space no longer work. Its prototypes keep working, and people can still comment on them.',
 }
 
+const PAUSED_NOTE = {
+  on: 'Comments in that space are hidden and nobody can post. Nothing was deleted.',
+  off: 'Comments in that space are back. People can use the review links they already have.',
+}
+
 function registerInviteTools(server: McpServer, { env, baseUrl }: McpContext) {
   server.registerTool(
     'create_invite',
@@ -83,17 +94,45 @@ function registerInviteTools(server: McpServer, { env, baseUrl }: McpContext) {
     'list_invites',
     {
       description:
-        'List every invite with its id, name, email, dates and status: waiting, accepted, expired or revoked. Links are not included.',
+        'List every invite with its id, name, email, dates and status: waiting, accepted, expired or revoked. tokenLink marks a link that gives an existing space a new token, and paused marks a paused space. Links are not included.',
       annotations: readOnly,
     },
     () => guard(async () => ({ invites: await listInvites(env) })),
   )
 
   server.registerTool(
+    'create_token_link',
+    {
+      description:
+        'Get a link that gives an invited person a new token for the space they already have, for when they lost theirs. Takes the id of their accepted invite. Their old token stops working when they open the link and press the button. The link is shown only this once and works for 7 days, and a new one cancels the last. If a token leaked, use revoke_invite first to end it at once.',
+      inputSchema: { inviteId: z.string() },
+    },
+    ({ inviteId }) =>
+      guard(async () => {
+        const { invite, code } = await createTokenLink(env, inviteId)
+        return { ...invite, link: `${baseUrl}/invite/${code}` }
+      }),
+  )
+
+  server.registerTool(
+    'pause_space',
+    {
+      description:
+        'Pause the space an accepted invite made, or turn it back on with paused set to false. While it is paused, its prototypes show no comments, nobody can sign in or post there, and its tokens are refused. Nothing is deleted.',
+      inputSchema: { inviteId: z.string(), paused: z.boolean() },
+    },
+    ({ inviteId, paused }) =>
+      guard(async () => {
+        await pauseSpace(env, inviteId, paused)
+        return { paused, note: PAUSED_NOTE[paused ? 'on' : 'off'] }
+      }),
+  )
+
+  server.registerTool(
     'revoke_invite',
     {
       description:
-        "Cancel a waiting invite, or end the tokens of the space an accepted invite made. That space's prototypes keep working.",
+        "Cancel a waiting invite, or end the tokens of the space an accepted invite made. That space's prototypes keep working, so use pause_space to stop comments there too.",
       inputSchema: { inviteId: z.string() },
     },
     ({ inviteId }) =>

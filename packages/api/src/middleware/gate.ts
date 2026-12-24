@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory'
 import type { Env } from '../env'
 import { getProjectByKey, type ProjectRow } from '../services/projects'
 import { findViewer, type Viewer } from '../services/sessions'
+import { isPaused } from '../services/workspaces'
 
 export type GateVariables = { project: ProjectRow; deviceId: string; viewer: Viewer | null }
 
@@ -37,6 +38,8 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
     if (!review || !(await safeEqual(review, project.reviewCode))) {
       return c.json({ error: 'review_code_required' }, 401)
     }
+
+    if (await isPaused(c.env, project.workspaceId)) return c.json({ error: 'space_paused' }, 403)
 
     const deviceId = (c.req.header('X-Tack-Device') ?? '').toLowerCase()
     if (!UUID.test(deviceId)) return c.json({ error: 'device_required' }, 400)

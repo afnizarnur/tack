@@ -87,7 +87,7 @@ async function claimSpaces(env: Env, userId: string, email: string): Promise<voi
   if (!address) return
   const hosted = address === normalEmail(env.OWNER_EMAIL ?? '') ? HOST_WORKSPACE : null
   await db(env).run(
-    sql`insert into ${members} (workspace_id, user_id, role, created_at) select w.id, ${userId}, 'owner', ${Date.now()} from ${workspaces} w where (w.owner_email = ${address} or w.id = ${hosted}) and not exists (select 1 from ${members} m where m.workspace_id = w.id and m.role = 'owner')`,
+    sql`insert into ${members} (workspace_id, user_id, role, created_at) select w.id, ${userId}, 'owner', ${Date.now()} from ${workspaces} w where (w.owner_email = ${address} or w.id = ${hosted}) and w.paused_at is null and not exists (select 1 from ${members} m where m.workspace_id = w.id and m.role = 'owner')`,
   )
 }
 

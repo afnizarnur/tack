@@ -329,6 +329,20 @@ test('a rejected review code mounts nothing and is forgotten', async ({ page }) 
   await expect(page.locator('tack-root')).toHaveCount(0)
 })
 
+test('a paused space mounts nothing and keeps the review code', async ({ page }) => {
+  await fulfillBoot(page, 403, { error: 'space_paused' })
+  const boot = page.waitForResponse(
+    (r) => r.url() === 'http://localhost:8787/v1/boot' && r.request().method() === 'GET',
+  )
+  const project = await openWithReview(page, 'basic.html')
+  await boot
+  await page.waitForTimeout(300)
+  await expect(page.locator('tack-root')).toHaveCount(0)
+  expect(
+    await page.evaluate((key) => localStorage.getItem(`tack:review:${key}`), project.key),
+  ).toBe(project.reviewCode)
+})
+
 test('any other boot failure shows an error line', async ({ page }) => {
   await fulfillBoot(page, 500, { error: 'internal_error' })
   const project = await openWithReview(page, 'basic.html')

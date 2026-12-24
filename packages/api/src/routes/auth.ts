@@ -14,6 +14,7 @@ import {
   spendAuthRequest,
 } from '../services/sessions'
 import { signInUser } from '../services/users'
+import { isPaused } from '../services/workspaces'
 
 type Message =
   | { type: 'tack:signed-in'; code: string }
@@ -81,6 +82,9 @@ authRoutes.get('/google/start', async (c) => {
   if (!CHALLENGE.test(challenge)) return page(c, TRY_AGAIN, 400)
   const project = key ? await getProjectByKey(c.env, key) : null
   if (!project) return page(c, "This prototype isn't connected to Tack.", 404)
+  if (await isPaused(c.env, project.workspaceId)) {
+    return page(c, 'Comments on this prototype are paused.', 403)
+  }
   const exact = URL.canParse(origin) && new URL(origin).origin === origin
   if (!exact || !originAllowed(origin, project.allowedOrigins)) {
     return page(

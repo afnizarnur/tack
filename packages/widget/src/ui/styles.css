@@ -905,6 +905,17 @@ button.google:focus-visible {
   color: var(--tack-text-3);
 }
 
+.signin-hint {
+  padding: 0 var(--tack-space-2) var(--tack-space-1);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+form > .signin-hint {
+  padding: var(--tack-space-4) calc(var(--tack-space-6) + var(--tack-space-2)) 0;
+  text-align: start;
+}
+
 .signin-foot {
   display: flex;
   flex-direction: column;
@@ -1642,6 +1653,7 @@ textarea.reply-field:focus {
   flex: 1 1 auto;
 }
 
+.account-row .signin-hint,
 .account-row .card-error {
   flex-basis: 100%;
 }

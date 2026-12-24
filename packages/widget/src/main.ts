@@ -10,6 +10,7 @@ import { clearReviewCode, deviceId, onSessionChange, sessionKey } from './storag
 import {
   createRefresher,
   createTeardown,
+  isPaused,
   report,
   safe,
   startSync,
@@ -82,6 +83,7 @@ async function boot() {
       clearReviewCode(config.projectKey)
       return
     }
+    if (isPaused(e)) return
     state.error.value = BOOT_ERROR
   }
   if (state.booted.value) {
@@ -134,6 +136,7 @@ async function boot() {
       clearReviewCode(config.projectKey)
       teardown.run()
     },
+    paused: () => teardown.run(),
     status(text) {
       if (text) state.error.value = text
       else if (state.error.value === UNREACHABLE || state.error.value === BOOT_ERROR)
