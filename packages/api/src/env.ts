@@ -6,4 +6,6 @@ export type Env = {
   GOOGLE_CLIENT_SECRET?: string
   GOOGLE_TEST_BASE?: string
   OWNER_EMAIL?: string
+  HOST_NAME?: string
+  CONTACT_EMAIL?: string
 }

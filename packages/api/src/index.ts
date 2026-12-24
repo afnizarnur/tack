@@ -8,6 +8,7 @@ import { ServiceError } from './lib/errors'
 import { createServer } from './mcp'
 import { requireToken, type TokenVariables } from './middleware/token'
 import { authRoutes } from './routes/auth'
+import { privacyPage } from './routes/privacy'
 import { publicRoutes } from './routes/public'
 import { createProject, listProjects, withSetup } from './services/projects'
 
@@ -19,6 +20,7 @@ const NewProjectInput = z.object({
 const app = new Hono<{ Bindings: Env; Variables: Partial<TokenVariables> }>()
 
 app.get('/health', (c) => c.json({ ok: true }))
+app.get('/privacy', privacyPage)
 
 app.use(
   '/v1/*',

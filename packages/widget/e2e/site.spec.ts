@@ -8,7 +8,8 @@ test('the home page says what Tack is and links to the privacy page', async ({ p
   await page.getByRole('link', { name: 'Privacy' }).click()
   await expect(page).toHaveURL(`${API}/privacy`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy')
-  await expect(page.getByRole('link', { name: /@/ })).toHaveAttribute('href', /^mailto:/)
+  await expect(page.getByText('has not added their details yet').first()).toBeVisible()
+  await expect(page.locator('.pin')).toHaveCSS('width', '32px')
 })
 
 test('the pages cannot be framed and run no scripts', async ({ request }) => {
