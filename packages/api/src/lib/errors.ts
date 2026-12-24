@@ -1,3 +1,5 @@
+import { DrizzleQueryError } from 'drizzle-orm'
+
 export type ServiceErrorCode =
   | 'not_found'
   | 'not_yours'
@@ -7,6 +9,7 @@ export type ServiceErrorCode =
   | 'not_resolved'
   | 'changes_already_saved'
   | 'moved'
+  | 'project_limit'
 
 export class ServiceError extends Error {
   constructor(
@@ -24,4 +27,9 @@ export const keepCannotResolve = () => new ServiceError('keep_cannot_resolve', 4
 export const alreadyResolved = () => new ServiceError('already_resolved', 409)
 export const notResolved = () => new ServiceError('not_resolved', 409)
 export const moved = () => new ServiceError('moved', 409)
+export const projectLimit = () => new ServiceError('project_limit', 409)
 export const changesAlreadySaved = () => new ServiceError('changes_already_saved', 409)
+
+// The message of a failed query lists its values, such as emails. Its cause does not.
+export const loggable = (error: unknown): unknown =>
+  error instanceof DrizzleQueryError ? error.cause : error

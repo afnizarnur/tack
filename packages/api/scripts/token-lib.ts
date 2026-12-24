@@ -76,7 +76,7 @@ export function buildRevokeSql(id: string, revokedAt: number): string {
 }
 
 export function buildListSql(): string {
-  return 'SELECT id, owner_name, created_at, revoked_at FROM tokens ORDER BY created_at'
+  return 'SELECT id, workspace_id, owner_name, created_at, revoked_at FROM tokens ORDER BY created_at'
 }
 
 export function countReturnedRows(output: string): number {
