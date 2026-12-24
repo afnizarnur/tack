@@ -1,0 +1,27 @@
+# Known limits
+
+- Pages that send `Cross-Origin-Opener-Policy: same-origin` cannot receive the sign-in from its window.
+- Sign-in needs `https`, or localhost.
+- Google refuses to sign people in inside some apps' built-in browsers. Open the review link in a normal browser.
+- A page whose Content Security Policy blocks images from `lh3.googleusercontent.com` shows initials instead of photos.
+- Pins follow elements by a CSS path unless the element has an `id`, `data-testid`, `data-id` or `data-tack-id`. After a layout change a pin can fade at its last spot or move onto a neighbouring element, for example when one of several similar items is removed. Add `data-tack-id` to things that matter.
+- State that is not in the URL cannot be told apart from a removed element, so those pins stay on screen, faded. Comments from before pins had a saved spot wait in "Not on screen" until their element is seen once.
+- A saved spot is a place on the page. In a page that scrolls inside its own container, a faded pin does not scroll with the content.
+- Clicks inside an iframe do not close an open thread, and dragging a pin to the edge does not scroll the page.
+- Tack cannot see inside iframes, canvas, video or another component's closed shadow root. A comment on a web component is pinned to the component.
+- Dialogs inside a page's shadow root are not detected.
+- Inside an open modal the widget's element is placed in the dialog, where page code can see it (`:last-child`, child counts).
+- Focus traps registered on `window` before Tack loads, and libraries that block `mousedown` outside their dialog, can block the widget.
+- A `document` listener added after Tack mounts, and window listeners, do not see `focusout` when a dialog field loses focus to Tack.
+- Clicking to comment closes a `popover="auto"`; the comment still lands.
+- Retrying after a save that timed out can post a duplicate.
+- Touch: pinch zoom is not handled, inner scrollers do not scroll by finger in comment mode, an 8 px ring around a pin takes taps, and the iOS keyboard is untested on a real device.
+- Field borders are below 3:1 contrast.
+- In Firefox, Tab from the last Tack button returns to the open card instead of moving on to the page.
+- Tack's default look follows the system light or dark setting, not the prototype's. Lock it with `data-tack-mode`, see [Themes](themes.md).
+- Two rounded themes, Arcade and Bubblegum, use a rounded font only on computers that have one.
+- Right-to-left layouts are not mirrored (comment text itself follows its own direction).
+- Hover-only states cannot be commented on.
+- With the mouse wheel over the picker in comment mode, the page scrolls as usual, but an inner scrolling panel under the pointer does not.
+- A typed letter `c` on a focused non-text control of the prototype, such as a custom select, toggles comment mode; use `data-tack-shortcut="off"` if that gets in the way.
+- Design values, feedback kinds and before and after comparison are not built yet.
