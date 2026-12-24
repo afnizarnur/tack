@@ -1,5 +1,6 @@
 import { Component, type ComponentChildren, h, render } from 'preact'
 import { ApiError, createApi } from './api'
+import { DEMO_KEY, installPeek } from './demo/peek'
 import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
@@ -109,6 +110,7 @@ async function boot() {
   if (!state.booted.value) return
   teardown.add(installShortcut(state, config.shortcut))
   teardown.add(installOutside(state))
+  if (config.projectKey === DEMO_KEY) teardown.add(installPeek(state, host, root))
   teardown.add(
     onSessionChange(
       config.projectKey,
