@@ -56,6 +56,6 @@ tack-root {
 ## Add a theme to Tack
 
 1. Add `packages/tokens/tokens/themes/<name>.json` with the same tokens as the others, and list it in `tack.resolver.json`. A dark theme also includes `dark.json`, and is named in `DARK` in `terrazzo.config.ts`.
-2. Add its five styles to `THEMES` in `packages/widget/src/theme.ts`.
+2. Add its five styles to `THEMES` in `packages/widget/src/theme.ts`, and its name to the list at the top of this page.
 3. Run `bun run --cwd packages/tokens build`, then the tests. They check contrast.
 4. Run `bun run --cwd packages/widget shots:themes -g <name>` and look at it.

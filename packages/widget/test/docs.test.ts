@@ -93,6 +93,38 @@ describe('docs links', () => {
   })
 })
 
+describe('extras', () => {
+  const withExtra = (setup: string) =>
+    buildDocs({
+      pages: PAGES,
+      read: (slug) => (slug === 'setup' ? setup : `# ${slug}\n\n\`\`\`sh\nls\n\`\`\`\n`),
+      exists: () => true,
+      extras: {
+        setup: (markdown) => ({
+          head: '<meta name="extra">\n',
+          underFirstCode: `<aside>${markdown.length}</aside>\n`,
+        }),
+      },
+    })
+
+  test('go under the first code block of their own page only', () => {
+    const source = '# T\n\n```sh\none\n```\n\n```sh\ntwo\n```\n'
+    const files = withExtra(source)
+    const page = parsed(files['docs/setup.html'])
+    expect(page.querySelectorAll('aside')).toHaveLength(1)
+    expect(page.querySelector('.code + aside')?.textContent).toBe(String(source.length))
+    expect(page.querySelector('aside + .code')?.textContent).toContain('two')
+    expect(page.head.querySelector('[name="extra"]')).not.toBeNull()
+    expect(files['docs/setup.md']).toBe(source)
+    expect(files['docs/limits.html']).not.toContain('extra')
+    expect(files['docs/limits.html']).not.toContain('<aside>')
+  })
+
+  test('a page without a code block stops the build', () => {
+    expect(() => withExtra('# T\n\nText.\n')).toThrow('needs a code block')
+  })
+})
+
 describe('docs pages', () => {
   test('headings get the ids GitHub gives them', () => {
     const id = slugger()

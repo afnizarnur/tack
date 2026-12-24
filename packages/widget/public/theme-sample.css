@@ -1,0 +1,112 @@
+/* Drawn with the tokens of the theme on the html element, from theme-tokens.css. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+/* surface-2 is see-through in some themes, so it lies on a solid colour. */
+body {
+  min-height: 100vh;
+  background: linear-gradient(var(--tack-surface-2), var(--tack-surface-2)) var(--tack-raised);
+  color: var(--tack-text-1);
+  font: 1rem / 1.45 var(--tack-font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+header {
+  display: flex;
+  gap: 20px;
+  padding: 20px 28px;
+  font-size: 0.9375rem;
+}
+
+header strong {
+  margin-right: auto;
+  font-family: var(--tack-font-title);
+  font-weight: 600;
+}
+
+main {
+  padding: 16px 28px 80px;
+}
+
+h1 {
+  width: fit-content;
+  font: 600 1.75rem / 1.2 var(--tack-font-title);
+  letter-spacing: -0.015em;
+}
+
+p,
+li span {
+  color: var(--tack-text-2);
+}
+
+p {
+  margin-top: 4px;
+}
+
+ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 1fr 4rem 5rem;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--tack-line);
+  border-radius: var(--tack-radius-md);
+  background: var(--tack-surface);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+b {
+  width: fit-content;
+  font-weight: var(--tack-weight-medium);
+}
+
+li span:last-child {
+  text-align: end;
+}
+
+button {
+  margin-top: 20px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: var(--tack-radius-md);
+  background: var(--tack-accent);
+  color: var(--tack-accent-text);
+  font: 600 0.9375rem / 1.4 var(--tack-font);
+}
+
+:focus-visible {
+  outline: 2px solid var(--tack-text-1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  header,
+  main {
+    padding-inline: 18px;
+  }
+
+  li {
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+  }
+
+  li b {
+    grid-row: span 2;
+  }
+
+  li span {
+    text-align: end;
+  }
+}
