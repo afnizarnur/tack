@@ -15,10 +15,10 @@ function d1(sql: string, remote: boolean, json = false): string {
     'wrangler',
     'd1',
     'execute',
-    'tack',
+    'DB',
     '--command',
     sql,
-    remote ? '--remote' : '--local',
+    ...(remote ? ['--remote', '-c', 'wrangler.deploy.jsonc'] : ['--local']),
   ]
   if (json) args.push('--json')
   const res = spawnSync('bunx', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })

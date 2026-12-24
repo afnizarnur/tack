@@ -1,6 +1,7 @@
 node_modules
 .wrangler
 .dev.vars
+wrangler.deploy.jsonc
 dist
 packages/tokens/build
 .superpowers
