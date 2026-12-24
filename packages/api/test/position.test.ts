@@ -141,7 +141,7 @@ describe('comment previews in the list', () => {
 
   it('works for more threads than one query can bind', async () => {
     const { project, mine } = await setup()
-    const row = await getProjectById(env, project.id)
+    const row = await getProjectById(env, 'default', project.id)
     if (!row) throw new Error('no project')
     const nico = {
       kind: 'user',

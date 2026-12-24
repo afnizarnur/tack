@@ -8,11 +8,11 @@ import { createSession } from '../src/services/sessions'
 import { signInUser } from '../src/services/users'
 
 export async function seedProject(
-  overrides: { name?: string; allowedOrigins?: string[] } = {},
+  overrides: { name?: string; allowedOrigins?: string[]; workspaceId?: string } = {},
 ): Promise<{ id: string; key: string; reviewCode: string }> {
   const row = {
     id: newId(),
-    workspaceId: 'default',
+    workspaceId: overrides.workspaceId ?? 'default',
     name: overrides.name ?? 'Test project',
     key: newKey(),
     reviewCode: newReviewCode(),
@@ -99,3 +99,31 @@ export async function signIn(
     authorId: author.id,
   }
 }
+
+export type ToolAnswer = { isError?: boolean; content: { text: string }[] }
+
+export async function rpc(token: string, method: string, params: unknown = {}) {
+  const res = await call('/mcp', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'CF-Connecting-IP': crypto.randomUUID(),
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+  const text = await res.text()
+  const data = text.split('\n').find((line) => line.startsWith('data:'))
+  return { status: res.status, result: JSON.parse(data?.slice(5) ?? text).result }
+}
+
+export async function runTool(
+  token: string,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<ToolAnswer> {
+  return (await rpc(token, 'tools/call', { name, arguments: args })).result
+}
+
+export const answerOf = (answer: ToolAnswer) => JSON.parse(answer.content[0].text)

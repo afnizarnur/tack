@@ -5,7 +5,24 @@ export const workspaces = sqliteTable('workspaces', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   createdAt: integer('created_at').notNull(),
+  ownerEmail: text('owner_email'),
 })
+
+export const invites = sqliteTable(
+  'invites',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull(),
+    codeHash: text('code_hash').notNull(),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    acceptedAt: integer('accepted_at'),
+    revokedAt: integer('revoked_at'),
+    workspaceId: text('workspace_id'),
+  },
+  (t) => [uniqueIndex('invites_code').on(t.codeHash)],
+)
 
 export const projects = sqliteTable('projects', {
   id: text('id').primaryKey(),

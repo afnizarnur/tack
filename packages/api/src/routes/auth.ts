@@ -2,7 +2,9 @@ import { originAllowed } from '@tack/shared'
 import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { Env } from '../env'
+import { loggable } from '../lib/errors'
 import { newSecret } from '../lib/ids'
+import { privatePage } from '../middleware/private-page'
 import { googleUrl, missingSettings, profileFromCode } from '../services/google'
 import { getProjectByKey } from '../services/projects'
 import {
@@ -68,14 +70,7 @@ ${handoff}
 
 export const authRoutes = new Hono<{ Bindings: Env }>()
 
-authRoutes.use('*', async (c, next) => {
-  c.header('Cache-Control', 'no-store')
-  c.header('Referrer-Policy', 'no-referrer')
-  c.header('X-Content-Type-Options', 'nosniff')
-  const { success } = await c.env.IP_LIMITER.limit({ key: c.req.header('CF-Connecting-IP') ?? '' })
-  if (!success) return c.text('Too many tries. Wait a minute and try again.', 429)
-  await next()
-})
+authRoutes.use('*', privatePage)
 
 authRoutes.get('/google/start', async (c) => {
   const missing = missingSettings(c.env)
@@ -142,7 +137,8 @@ authRoutes.get('/google/callback', async (c) => {
       code: await issueCode(c.env, request.id, user.id),
     })
   } catch (e) {
-    console.error('google sign-in failed:', e instanceof Error ? e.message : 'unknown')
+    const cause = loggable(e)
+    console.error('google sign-in failed:', cause instanceof Error ? cause.message : 'unknown')
     return send(TRY_AGAIN, { type: 'tack:sign-in-failed', reason: 'failed' })
   }
 })

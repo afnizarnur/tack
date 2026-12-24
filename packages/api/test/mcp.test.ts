@@ -14,7 +14,7 @@ const OWNER = 'Afnizar'
 async function connect(baseUrl = 'https://tack.example.workers.dev') {
   const server = createServer({
     env,
-    token: { tokenId: crypto.randomUUID(), ownerName: OWNER },
+    token: { tokenId: crypto.randomUUID(), ownerName: OWNER, workspaceId: 'default' },
     baseUrl,
   })
   const [a, b] = InMemoryTransport.createLinkedPair()
@@ -45,16 +45,19 @@ describe('mcp server', () => {
     const { client } = await connect()
     const tools = await client.listTools()
     expect(tools.tools.map((t) => t.name).sort()).toEqual([
+      'create_invite',
       'create_project',
       'delete_comment',
       'delete_thread',
       'get_thread',
+      'list_invites',
       'list_projects',
       'list_threads',
       'react',
       'reopen',
       'reply',
       'resolve',
+      'revoke_invite',
       'update_project',
     ])
     for (const t of tools.tools) expect(t.description?.length).toBeGreaterThan(20)
@@ -65,7 +68,7 @@ describe('mcp server', () => {
       .filter((t) => t.annotations?.readOnlyHint)
       .map((t) => t.name)
       .sort()
-    expect(readOnly).toEqual(['get_thread', 'list_projects', 'list_threads'])
+    expect(readOnly).toEqual(['get_thread', 'list_invites', 'list_projects', 'list_threads'])
   })
 
   it('deletes a reviewer thread and bounds list limits', async () => {
@@ -178,11 +181,11 @@ describe('mcp server', () => {
 
   it('reports unmatched, ambiguous and malformed urls as tool errors', async () => {
     const { run, json } = await connect()
-    const a = await createProject(env, {
+    const a = await createProject(env, 'default', {
       name: 'A',
       allowedOrigins: ['https://a-shared.pages.dev'],
     })
-    const b = await createProject(env, {
+    const b = await createProject(env, 'default', {
       name: 'B',
       allowedOrigins: ['https://a-shared.pages.dev'],
     })
@@ -289,7 +292,7 @@ describe('mcp server', () => {
 
 describe('/mcp over http', () => {
   it('completes initialize and tools/list through the Worker', async () => {
-    const { token } = await createToken(env, 'Http')
+    const { token } = await createToken(env, 'default', 'Http')
     const headers = {
       Authorization: `Bearer ${token}`,
       'CF-Connecting-IP': crypto.randomUUID(),
@@ -319,6 +322,6 @@ describe('/mcp over http', () => {
     })
     expect(init.result.serverInfo.name).toBe('tack')
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-    expect(list.result.tools).toHaveLength(11)
+    expect(list.result.tools).toHaveLength(14)
   })
 })
