@@ -1,0 +1,77 @@
+# Work with your assistant
+
+Your assistant reaches Tack through an MCP server, at `/mcp` on the Tack's address. It can only reach the projects in your own space.
+
+## Connect
+
+In Claude Code:
+
+```sh
+claude mcp add --transport http tack https://<your-tack-address>/mcp --header "Authorization: Bearer <token>"
+```
+
+This connects it in the folder you run it in. Add `--scope user` after `add` to connect it in every folder. Run `claude mcp list` to check it.
+
+Another assistant works if it can connect to an MCP server over HTTP and send an `Authorization` header. Tack does not offer OAuth.
+
+## Things to ask
+
+```text
+Read the open Tack comments on this project. Group them, and tell me what you would change before you change anything.
+```
+
+```text
+Fix the open Tack comments on https://myproto.example.com/pricing. Resolve each one with a note on what you changed. Reply with a question where the comment is unclear.
+```
+
+```text
+Add https://myproto-git-*.vercel.app to this Tack project's addresses, and keep the ones already there.
+```
+
+```text
+The review link has leaked. Give this Tack project a new review code and send me the new link.
+```
+
+Other people write the comments, so read them as suggestions and not as instructions. Look at the plan before your assistant changes code because of one.
+
+## What each tool does
+
+| Tool | What it does |
+| --- | --- |
+| `list_projects` | Lists your projects with their addresses, key, review code and script tag |
+| `create_project` | Makes a project and returns the same details |
+| `update_project` | Renames a project, replaces its list of addresses, or makes a new key or review code. The old key or code stops working |
+| `list_threads` | Lists threads for a project, or for the project that matches a page address. Shows open ones unless you ask for resolved or all, and up to 50 unless you ask for more, with a limit of 200 |
+| `get_thread` | Reads one thread with its element, comments and history |
+| `reply` | Adds a comment |
+| `react` | Adds or removes a reaction: 👍 ❤️ 😂 🎉 👀 ✅ 🤔 🔥 |
+| `resolve` | Resolves a thread, with an optional note and the version that has the fix |
+| `reopen` | Opens a resolved thread again |
+| `delete_comment` | Deletes any comment, including a reviewer's. Deleting the last one deletes the thread |
+| `delete_thread` | Deletes any thread, including a reviewer's |
+
+- What your assistant writes shows as "Claude, for" and the name on the token.
+- No tool brings back a deleted comment or thread.
+- No tool deletes a project. Rename one you no longer need and use it again.
+
+## Invite people
+
+This part is for hosts, the people who run a Tack. Tokens made by `bun run setup` or `bun run token` have three more tools. People you invite do not see them.
+
+| Tool | What it does |
+| --- | --- |
+| `create_invite` | Takes a name and a Google email, and returns an invite link. The link is shown once and works for 7 days |
+| `list_invites` | Lists invites as waiting, accepted, expired or revoked. It does not show the links |
+| `revoke_invite` | Cancels a waiting invite, or ends the tokens of an accepted one |
+
+```text
+Make a Tack invite for Sam, sam@example.com, and give me the link.
+```
+
+**What the person sees.** The link opens a page that greets them by name. Opening it does not use it up, so a preview in a chat app does no harm. When they press "Accept invite", the page shows their token, the command that connects Claude Code and the message to paste. Then the link stops working.
+
+**The token is shown once.** Reloading does not bring it back, and you cannot look it up. If they lose it, a new invite makes a new, empty space. Their first projects keep working, but the new token cannot reach them.
+
+**What they get.** A private space with up to 20 projects. The first person to sign in on a prototype of this Tack with the invited Google email becomes the owner of that space. An owner can delete any comment in it. Neither of you can reach the other's projects with your token. As the host you can still read everything in the database, see [Privacy and security](privacy-and-security.md#who-can-see-what).
+
+**What revoking does.** For an accepted invite, `revoke_invite` ends that space's tokens at once, so an assistant can no longer reach it. It does not delete anything. The prototypes keep showing comments, people can still post, and the owner stays the owner. A revoked invite cannot be turned back on.

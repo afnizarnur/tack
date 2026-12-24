@@ -1,6 +1,6 @@
 # Themes
 
-Add a theme to the script tag. Everyone who opens the prototype sees it.
+Add a theme to the [script tag](setup.md#the-script-tag). Everyone who opens the prototype sees it.
 
 ```html
 <script src="https://<your-tack-address>/loader.js" data-tack-key="…" data-tack-theme="paper" defer></script>
@@ -58,4 +58,4 @@ tack-root {
 1. Add `packages/tokens/tokens/themes/<name>.json` with the same tokens as the others, and list it in `tack.resolver.json`. A dark theme also includes `dark.json`, and is named in `DARK` in `terrazzo.config.ts`.
 2. Add its five styles to `THEMES` in `packages/widget/src/theme.ts`.
 3. Run `bun run --cwd packages/tokens build`, then the tests. They check contrast.
-4. Look at it with `bun run --cwd packages/widget shots:themes -g <name>`.
+4. Run `bun run --cwd packages/widget shots:themes -g <name>` and look at it.
