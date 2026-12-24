@@ -2,30 +2,48 @@
   <img src=".github/icon.svg" width="64" alt="">
   <h1>Tack</h1>
   <p>Pin comments to a live prototype, and let an AI assistant read and resolve them.</p>
-  <p><a href="https://tack.afnizarnur.com">Website</a> · <a href="docs/setup.md">Setup</a> · <a href="docs/reviewers.md">For reviewers</a> · <a href="docs/themes.md">Themes</a></p>
+  <p><a href="https://tack.afnizarnur.com">Try it</a> · <a href="docs/start.md">Docs</a> · <a href="docs/self-hosting.md">Run your own</a> · <a href="docs/reviewers.md">For reviewers</a></p>
 </div>
+
+You add one script tag to a prototype. People open a review link, click the thing they mean and write. Your coding assistant reads the comments through an MCP server, fixes what they ask for, replies and resolves them.
 
 ## Install
 
-Create a project through the MCP (`create_project`). It gives you a key, a review code and a script tag to put early in `<head>`:
+Tack runs on your own Cloudflare account. You need [Bun](https://bun.sh); a free Cloudflare account is enough to start.
 
-```html
-<script src="https://<your-tack-address>/loader.js" data-tack-key="…" defer></script>
+> [!IMPORTANT]
+> `bun run setup` creates a Worker and a database on your Cloudflare account. It lists what it will do and asks first. Add `--dry-run` to only see the steps.
+
+```bash
+git clone https://github.com/afnizarnur/tack.git
+cd tack
+bun install
+bun run setup
 ```
 
-Running your own Tack, with its database and Google sign-in, is covered in [Setup](docs/setup.md).
+It ends with the command that connects your assistant. [Run your own Tack](docs/self-hosting.md) has the details, the Google sign-in steps and the way to update.
+
+**Have an invite?** Then there is nothing to install. Open the link and accept. You get a private space on that person's Tack, a token and the command to run.
 
 ## Use
 
-1. Add `?review=<review code>` to the prototype's address and share that link.
-2. Reviewers press `C`, click an element, write, and post. Anyone with the link can read, and posting needs a Google sign-in.
-3. Connect your assistant, and it can read the threads, reply and resolve them:
+1. Run the `claude mcp add` command you were given, in your project's folder.
+2. Open Claude Code there and paste this message, with your Tack's address in it:
 
-```bash
-claude mcp add --transport http tack https://<address>/mcp --header "Authorization: Bearer <token>"
-```
+   ```text
+   Set up Tack in this app. Create a Tack project for it with its preview and production addresses. Put the script tag early in <head>. Follow https://<your-tack-address>/docs/setup.md. Then give me the review link.
+   ```
 
-Before you share it widely, read [Privacy and security](docs/privacy-and-security.md) and the [Known limits](docs/known-limits.md).
+3. Open the review link, press `C`, click something and write. Anyone with the link can read, and posting needs a Google sign-in.
+4. Ask your assistant to read the open comments and fix them.
+
+To add it by hand, or to use Next.js or Vite, see [Add Tack to your project](docs/setup.md). Before you share a link widely, read [Privacy and security](docs/privacy-and-security.md) and the [Known limits](docs/known-limits.md).
+
+| Read more | |
+| :-- | :-- |
+| [Work with your assistant](docs/assistant.md) | What to ask it, what each tool does, and how to invite people |
+| [Themes](docs/themes.md) | 21 looks, and how to make your own |
+| [If something is wrong](docs/troubleshooting.md) | Causes and fixes, sorted by what you see |
 
 ## Develop
 
@@ -37,8 +55,8 @@ bun run test
 bun run build
 ```
 
-What each package does, and what each test needs, is in [Development](docs/development.md).
+What each package does, and what each test needs, is in [Development](docs/development.md). To send a change, read [Contributing](CONTRIBUTING.md) first. To report a security problem, see [Security](SECURITY.md).
 
 ## License
 
-© [Afnizar Nur Ghifari](https://afnizarnur.com)
+[MIT](LICENSE) © [Afnizar Nur Ghifari](https://afnizarnur.com)

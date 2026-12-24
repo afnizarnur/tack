@@ -5,7 +5,7 @@ Tack runs as one Cloudflare Worker with a D1 database. You need [Bun](https://bu
 ## Set it up
 
 ```sh
-git clone <the address of this repository>
+git clone https://github.com/afnizarnur/tack.git
 cd tack
 bun install
 bun run setup
@@ -26,7 +26,7 @@ To see the steps without changing anything, run `bun run setup --dry-run`.
 
 **If it stops halfway**, run it again. It keeps your answers, the database and the sign-in settings, and asks before making another token.
 
-Next, [add Tack to a prototype](setup.md).
+Next, [add Tack to a prototype](setup.md). To let other people use your Tack for their own prototypes, [invite them](assistant.md#invite-people).
 
 ## Google sign-in
 
@@ -48,7 +48,9 @@ bun install
 bun run setup
 ```
 
-Setup updates the tables before it deploys. To deploy again without the questions, run `bun run --cwd packages/api deploy`. It builds the widget first and uses your `wrangler.deploy.jsonc`. Do not run a bare `wrangler deploy`: it reads `wrangler.jsonc`, which is only for local work, and the widget it serves could be out of date.
+The database has to be updated before the new version is deployed, because the new version expects the new tables. `bun run setup` does both in that order.
+
+To deploy again without the questions, run `bun run --cwd packages/api deploy`. It builds the site and the widget first and uses your `wrangler.deploy.jsonc`. It does not update the database, so after `git pull` do step 3 of [Do it by hand](#do-it-by-hand) before it. Do not run a bare `wrangler deploy`: it reads `wrangler.jsonc`, which is only for local work, and the widget it serves could be out of date.
 
 ## Tokens
 
@@ -59,6 +61,8 @@ bun run token create "Owner name" --remote
 bun run token list --remote
 bun run token revoke <id> --remote
 ```
+
+These tokens act in your own space, and can invite people. The list marks the tokens of people you invited with `invited`, and `revoke` works on those too.
 
 `--remote` acts on your deployed database. Without it, the script uses the local one. It prints which database it used. A new token is shown once, so copy it when it appears. Revoking an id with no active token exits with an error.
 
