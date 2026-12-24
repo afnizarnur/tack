@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tack: comments on a live prototype</title>
+    <meta name="description" content="Tack puts Figma-style comments on a live prototype through one script tag. Your AI assistant can read and resolve them." />
+    <link rel="icon" href="tack/icon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: #ffffff;
+        --text: #17181a;
+        --text-2: #55575d;
+        --line: #dfe0e3;
+        --line-strong: #878991;
+        --code: #f4f5f6;
+        --on-text: #ffffff;
+        --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #131416;
+          --text: #e9eaec;
+          --text-2: #a9abb2;
+          --line: #2c2e32;
+          --line-strong: #7b7e87;
+          --code: #1d1f22;
+          --on-text: #131416;
+        }
+      }
+      * { box-sizing: border-box; margin: 0; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        background: var(--page);
+        color: var(--text);
+        font: 1.1875rem/1.6 var(--serif);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; text-decoration-color: var(--line-strong); }
+      :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 3px; }
+      .skip { position: absolute; left: 16px; top: -60px; padding: 8px 12px; background: var(--text); color: var(--on-text); font: 0.9375rem var(--sans); }
+      .skip:focus { top: 12px; }
+
+      .col { width: min(100% - 40px, 620px); margin-inline: auto; }
+      header { display: flex; align-items: center; justify-content: space-between; padding-block: 28px; font: 0.9375rem/1.4 var(--sans); }
+      .logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; text-decoration: none; }
+      .logo svg { width: 20px; height: 20px; fill: currentColor; }
+      header nav { display: flex; margin-right: -10px; }
+      header nav a { padding: 8px 10px; color: var(--text-2); text-decoration: none; }
+
+      .intro { padding-block: clamp(48px, 8vw, 104px) clamp(40px, 5vw, 64px); }
+      h1 { font-size: clamp(2.125rem, 1.6rem + 2.2vw, 3rem); line-height: 1.12; letter-spacing: -0.018em; font-weight: 400; text-wrap: balance; }
+      .intro p { margin-top: 20px; text-wrap: pretty; }
+
+      figure { width: min(100% - 40px, 1160px); margin: 0 auto; }
+      iframe { display: block; width: 100%; height: 690px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--code); }
+      figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-top: 14px; font: 0.9375rem/1.5 var(--sans); color: var(--text-2); }
+      .link-btn { padding: 4px 0; border: 0; background: none; font: inherit; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.2em; cursor: pointer; }
+      .link-btn[hidden] { display: none; }
+
+      h2 { font-size: 1.625rem; line-height: 1.25; letter-spacing: -0.01em; font-weight: 700; text-wrap: balance; }
+      .part { margin-top: clamp(72px, 9vw, 112px); }
+      .part > p { margin-top: 12px; text-wrap: pretty; }
+
+      /* Steps are marked with the pin itself. On a wide page they hang in the margin. */
+      ol { padding: 0; list-style: none; }
+      .step { position: relative; margin-top: 44px; }
+      .step h3 { font-size: 1.1875rem; line-height: 1.4; font-weight: 700; }
+      .step p { margin-top: 4px; text-wrap: pretty; }
+      .num { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 12px; border-radius: 99px 99px 99px 4px; background: var(--text); color: var(--on-text); font: 600 0.875rem/1 var(--sans); }
+      @media (min-width: 760px) {
+        .num { position: absolute; left: -52px; top: -2px; margin: 0; }
+      }
+      .code { position: relative; margin-top: 14px; }
+      pre { padding: 16px 84px 16px 18px; border-radius: 6px; background: var(--code); font: 0.875rem/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      pre .nb { display: inline-block; max-width: 100%; }
+      .copy-btn { position: absolute; top: 9px; right: 8px; min-height: 36px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--code); color: var(--text); font: 500 0.875rem/1 var(--sans); cursor: pointer; }
+
+      footer { margin-top: clamp(72px, 9vw, 112px); padding-block: 28px 56px; border-top: 1px solid var(--line); font: 0.9375rem/1.5 var(--sans); color: var(--text-2); }
+      footer ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 12px; padding: 0; list-style: none; }
+      footer li a { display: inline-block; padding: 6px 0; }
+
+      @media (hover: hover) {
+        a:hover, .link-btn:hover { text-decoration-color: currentColor; }
+        header nav a:hover { color: var(--text); }
+        .copy-btn:hover { background: color-mix(in srgb, var(--text) 10%, var(--code)); }
+      }
+      @media (max-width: 700px) {
+        body { font-size: 1.125rem; }
+        figure { width: calc(100% - 16px); }
+        figcaption { padding-inline: 12px; }
+        iframe { height: 640px; }
+      }
+    </style>
+    <script src="page.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="col">
+      <a class="logo" href="b.html">
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 28H14A14 14 0 1 0 0 14V25A3 3 0 0 0 3 28Z" /></svg>
+        Tack
+      </a>
+      <nav aria-label="Main">
+        <a href="/docs">Docs</a>
+        <a href="https://github.com/afnizarnur/tack">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <div class="col intro">
+        <h1>Comments on a live prototype, pinned to the thing you mean</h1>
+        <p>
+          Tack puts Figma-style comments on a prototype you have already built, through one script
+          tag. Your AI assistant can read them, reply and resolve them.
+        </p>
+      </div>
+
+      <figure>
+        <iframe id="demo" src="samples/ferry.html" title="Sample prototype with comments: a ferry booking page"></iframe>
+        <figcaption>
+          <button class="link-btn" type="button" data-comment="demo" hidden>Leave a comment on this page</button>
+          <span>A sample with invented people. Nothing you write is sent or saved.</span>
+        </figcaption>
+      </figure>
+
+      <div class="col">
+        <section class="part">
+          <h2>How it works</h2>
+          <ol>
+            <li class="step">
+              <span class="num" aria-hidden="true">1</span>
+              <h3>Add one script tag</h3>
+              <p>Put it early in the head of your prototype. The key comes with the project you create.</p>
+              <div class="code">
+                <pre><code id="tag">&lt;script src="https://&lt;your-tack-address&gt;/loader.js" <span class="nb">data-tack-key="&lt;project-key&gt;"</span> defer&gt;&lt;/script&gt;</code></pre>
+                <button class="copy-btn" type="button" data-copy="tag" aria-label="Copy the script tag">Copy</button>
+              </div>
+            </li>
+            <li class="step">
+              <span class="num" aria-hidden="true">2</span>
+              <h3>Share a review link</h3>
+              <p>It is your prototype’s own address with a review code added. Anyone with the link can read. To post, they sign in with Google.</p>
+              <div class="code">
+                <pre><code id="link">https://checkout.example.com/<span class="nb">?review=&lt;review-code&gt;</span></code></pre>
+                <button class="copy-btn" type="button" data-copy="link" aria-label="Copy the example review link">Copy</button>
+              </div>
+            </li>
+            <li class="step">
+              <span class="num" aria-hidden="true">3</span>
+              <h3>Let your assistant read and resolve the comments</h3>
+              <p>Connect it once. This is the command for Claude Code.</p>
+              <div class="code">
+                <pre><code id="mcp">claude mcp add --transport http tack https://&lt;your-tack-address&gt;/mcp <span class="nb">--header "Authorization: Bearer &lt;token&gt;"</span></code></pre>
+                <button class="copy-btn" type="button" data-copy="mcp" aria-label="Copy the connect command">Copy</button>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section class="part">
+          <h2>Run your own</h2>
+          <p>
+            Tack is open source under the MIT licence. It runs on your own Cloudflare account, with
+            your own database, and one command sets it up. You also need a Google client, so
+            reviewers can sign in.
+          </p>
+          <div class="code">
+            <pre><code id="clone">git clone https://github.com/afnizarnur/tack.git
+cd tack
+bun install
+bun run setup</code></pre>
+            <button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands">Copy</button>
+          </div>
+          <p>Invites to this Tack come from the person who runs it.</p>
+        </section>
+
+        <section class="part">
+          <h2>Before you start</h2>
+          <p>
+            Tack cannot see inside iframes, canvas or video, and hover states cannot be commented
+            on. When an element is gone, its pin stays where it was, faded. The rest is in
+            <a href="/docs/known-limits">Known limits</a>.
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="col">
+      <p>Here to review something? Open the link you were sent. The comments are on that prototype, not here.</p>
+      <ul>
+        <li><a href="/docs">Docs</a></li>
+        <li><a href="https://github.com/afnizarnur/tack">GitHub</a></li>
+        <li><a href="/privacy">Privacy</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>
