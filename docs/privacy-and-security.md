@@ -31,7 +31,7 @@ A deleted comment disappears for everyone, but stays in the database until the h
 | Who | What they can reach |
 | --- | --- |
 | Anyone with the review link | Every comment in that project, with names and photos |
-| The owner of a space | The same, and they can delete any comment and look up the email of a person who comments in their projects |
+| The owner of a space | The same, and they can delete any comment and look up the email of a person who signs in or comments in their projects |
 | Someone with a token | Every project in that token's space: read, reply, resolve, delete, and change its key, review code and addresses |
 | The host | Everything in the database, for every space on their Tack |
 

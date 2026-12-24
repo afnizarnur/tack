@@ -38,18 +38,16 @@ app.use(
     maxAge: 600,
   }),
 )
-app.use(
-  '/v1/*',
-  bodyLimit({
-    maxSize: 64 * 1024,
-    onError: (c) => c.json({ error: 'payload_too_large' }, 413),
-  }),
-)
+const smallBody = bodyLimit({
+  maxSize: 64 * 1024,
+  onError: (c) => c.json({ error: 'payload_too_large' }, 413),
+})
+app.use('/v1/*', smallBody)
 app.route('/v1', publicRoutes)
 app.route('/auth', authRoutes)
 app.route('/invite', inviteRoutes)
 
-app.use('/admin/*', requireToken)
+app.use('/admin/*', requireToken, smallBody)
 app.get('/admin/whoami', (c) => c.json({ ownerName: c.var.token?.ownerName }))
 
 app.get('/admin/projects', async (c) => {
@@ -64,10 +62,16 @@ app.post('/admin/projects', async (c) => {
   return c.json(withSetup(project, new URL(c.req.url).origin), 201)
 })
 
-app.use('/mcp', requireToken)
-app.all('/mcp', (c) => {
+app.use('/mcp', requireToken, smallBody)
+app.all('/mcp', async (c) => {
   const token = c.var.token
   if (!token) return c.json({ error: 'invalid_token' }, 401)
+  // The rate limits count requests, and a batch would hide many calls in one.
+  const body = await c.req.raw
+    .clone()
+    .json()
+    .catch(() => undefined)
+  if (Array.isArray(body)) return c.json({ error: 'invalid_input' }, 400)
   const baseUrl = new URL(c.req.url).origin
   const server = createServer({ env: c.env, token, baseUrl })
   const handle = createLegacyMcpHandler(server)

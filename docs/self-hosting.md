@@ -75,7 +75,7 @@ Setup needs a terminal it can ask questions in. These are the same steps without
    - set `name` to `tack` and `database_id` to the id from step 1
    - for a domain, add `"routes": [{ "pattern": "tack.example.com", "custom_domain": true }]`; without one, set `workers_dev` to `true`
    - add `"vars": { "HOST_NAME": "Your name", "CONTACT_EMAIL": "you@example.com" }`
-   - if other Workers in your account use rate limits, give the two `namespace_id` values numbers that are not taken
+   - if other Workers in your account use rate limits, give the three `namespace_id` values numbers that are not taken
 3. Create the tables: `bunx wrangler d1 migrations apply DB --remote -c wrangler.deploy.jsonc`
 4. Deploy: `bun run deploy`
 5. Follow the Google steps above, then save the three settings. Each command asks for the value:

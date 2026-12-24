@@ -64,7 +64,7 @@ export function privacyPage(c: Context<{ Bindings: Env }>) {
       </p>
       <p>
         The person running this Tack can also reach what is stored in its database, and the owner of
-        each project can see the emails of the people who comment on it.
+        each project can see the emails of the people who sign in or comment on it.
       </p>
 
       <h2>Where it is kept</h2>

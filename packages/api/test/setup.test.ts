@@ -390,7 +390,11 @@ describe('the deploy file', () => {
       logpush: true,
       vars: { OTHER: 'x' },
     })
-    expect(again.ratelimits?.map((limit) => limit.name)).toEqual(['IP_LIMITER', 'WRITE_LIMITER'])
+    expect(again.ratelimits?.map((limit) => limit.name)).toEqual([
+      'IP_LIMITER',
+      'WRITE_LIMITER',
+      'SPACE_LIMITER',
+    ])
     expect(again.ratelimits?.[0]).toMatchObject({ simple: { limit: 5 } })
     expect(sameConfig(first, buildDeployConfig(base, first, settings))).toBe(true)
   })

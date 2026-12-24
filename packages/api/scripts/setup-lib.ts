@@ -211,7 +211,7 @@ async function newTarget(cloud: Cloud, databases: D1Row[]): Promise<Target> {
     if (!database && !hasWorker) return target
     const found = [hasWorker && 'a Worker', database && 'a database'].filter(Boolean).join(' and ')
     deps.say(`\nYour Cloudflare account already has ${found} called "${name}".`)
-    if (await confirm(deps, 'Is it an earlier copy of this Tack, to update?', !hasWorker)) {
+    if (await confirm(deps, 'Is it an earlier copy of this Tack, to update?', false)) {
       return target
     }
     name = await askFor(deps, 'Another name for this Tack', validateResourceName)

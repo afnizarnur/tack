@@ -53,7 +53,7 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
         return c.json({ error: 'origin_not_allowed' }, 403)
       }
       const { success } = await c.env.WRITE_LIMITER.limit({
-        key: viewer ? `user|${viewer.userId}` : `${deviceId}|${ip}`,
+        key: viewer ? `user|${project.workspaceId}|${viewer.userId}` : `${deviceId}|${ip}`,
       })
       if (!success) return c.json({ error: 'rate_limited' }, 429)
       if (new URL(c.req.url).pathname !== SESSION_PATH) {
