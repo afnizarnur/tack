@@ -2,8 +2,9 @@ import preact from '@preact/preset-vite'
 import { defineConfig } from 'vite'
 import pkg from './package.json' with { type: 'json' }
 
-const entry = process.env.TACK_ENTRY === 'widget' ? 'widget' : 'loader'
-const source = entry === 'widget' ? 'src/main.ts' : 'src/loader.ts'
+const SOURCES = { loader: 'src/loader.ts', widget: 'src/main.ts', demo: 'src/demo/main.ts' }
+const wanted = process.env.TACK_ENTRY
+const entry = wanted === 'widget' || wanted === 'demo' ? wanted : 'loader'
 
 export default defineConfig({
   plugins: entry === 'widget' ? [preact()] : [],
@@ -14,6 +15,11 @@ export default defineConfig({
     emptyOutDir: entry === 'loader',
     sourcemap: false,
     minify: true,
-    lib: { entry: source, name: `tack_${entry}`, formats: ['iife'], fileName: () => `${entry}.js` },
+    lib: {
+      entry: SOURCES[entry],
+      name: `tack_${entry}`,
+      formats: ['iife'],
+      fileName: () => `${entry}.js`,
+    },
   },
 })
