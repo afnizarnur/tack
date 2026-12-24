@@ -41,11 +41,6 @@ export function SignInButton({ state }: { state: State }) {
   )
 }
 
-export function SignInHint({ state }: { state: State }) {
-  if (state.signIn.value === 'unavailable') return null
-  return <p class="signin-note signin-hint">The project owner can see your email.</p>
-}
-
 export function SignInError({ state }: { state: State }) {
   const error = state.signInError.value
   if (!error) return null
@@ -65,7 +60,6 @@ export function SignInFoot({ state, why }: { state: State; why: string | null })
         </p>
       )}
       <SignInButton state={state} />
-      <SignInHint state={state} />
       <SignInError state={state} />
     </div>
   )
