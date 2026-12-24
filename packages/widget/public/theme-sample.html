@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-tack-theme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sample prototype</title>
+<link rel="stylesheet" href="/theme-tokens.css">
+<link rel="stylesheet" href="/theme-sample.css">
+<script type="application/json" data-tack-demo>
+{
+  "agents": ["Claude, for Sari"],
+  "samples": [
+    {
+      "on": "#title",
+      "at": [100, 30],
+      "by": "Tomás",
+      "text": "Which Saturday? Can we show the date here too?",
+      "ago": 52,
+      "reactions": { "👍": ["Maya"] },
+      "replies": [
+        { "by": "Claude, for Sari", "text": "Yes. I can add it after the day, on the same line.", "ago": 12 }
+      ]
+    },
+    {
+      "on": "#knife",
+      "at": [100, 30],
+      "by": "Maya",
+      "text": "Does “2 places” mean two are left, or two for each person?",
+      "ago": 34
+    }
+  ]
+}
+</script>
+<script src="/theme-sample.js" defer></script>
+<script src="/demo.js" defer></script>
+</head>
+<body>
+<header>
+<strong>Spare Room</strong>
+<span>Workshops</span>
+<span>Visit</span>
+</header>
+<main>
+<h1 id="title">This Saturday</h1>
+<p>Small workshops, all tools included</p>
+<ul>
+<li><b>Mend a jumper</b> <span>10:00</span> <span>5 places</span></li>
+<li><b id="knife">Sharpen a knife</b> <span>11:30</span> <span>2 places</span></li>
+<li><b>Bind a notebook</b> <span>14:00</span> <span>6 places</span></li>
+</ul>
+<button type="button">Save my place</button>
+</main>
+</body>
+</html>

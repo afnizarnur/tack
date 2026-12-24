@@ -104,6 +104,23 @@ describe('themes', () => {
     expect(failuresIn('ink, dark', valuesFor(css, 'ink', 'dark'))).toEqual([])
   })
 
+  // Text on surface-2 over raised, as in packages/widget/public/theme-sample.css.
+  test('the sample on the Themes page of the docs can be read in every theme', () => {
+    const low = (id: string, values: Values) => {
+      const [raised] = colours(values, 'raised').flatMap(solid)
+      const page = over(colours(values, 'surface-2')[0], raised)
+      const row = over(colours(values, 'surface')[0], page)
+      return ['text-1', 'text-2'].flatMap((name) =>
+        [page, row]
+          .map((back) => wcagContrast(over(colours(values, name)[0], back), back))
+          .filter((contrast) => contrast < 4.5)
+          .map((contrast) => `${id}: ${name} ${contrast.toFixed(2)}`),
+      )
+    }
+    expect(themes.flatMap((id) => low(id, valuesFor(css, id)))).toEqual([])
+    expect(low('ink, dark', valuesFor(css, 'ink', 'dark'))).toEqual([])
+  })
+
   test("Aubergine's sidebar can be read in its own colours", () => {
     const own = readFileSync(
       join(import.meta.dir, '../../widget/src/ui/themes/aubergine.css'),

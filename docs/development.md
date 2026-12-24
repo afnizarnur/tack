@@ -34,4 +34,6 @@ To add a page, write `docs/<name>.md` with one `# Title` at the top, and add its
 
 Link to other files with relative paths, as on GitHub. The build stops when a link points to a missing file or heading, or when a page has HTML or an image, which the pages do not support. The look is in `packages/widget/public/docs.css`, and the copy buttons in `docs.js` next to it.
 
+The Themes page also gets a theme picker, from `packages/widget/scripts/theme-picker.ts`. Its sample is `theme-sample.html` in `packages/widget/public`, a page of its own in a frame, with its own rule in `_headers`. The names come from the list in `docs/themes.md`, and the build stops when that list does not match the themes the widget knows.
+
 To see the pages, run `bun run build`, then `bunx wrangler dev` in `packages/api`, and open `http://localhost:8787/docs`.

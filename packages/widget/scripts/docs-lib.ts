@@ -40,7 +40,12 @@ export type DocsInput = {
   read: (slug: string) => string
   // Whether a path from the repository root exists.
   exists: (path: string) => boolean
+  // Parts the site adds to a page, by its slug. They get the page's markdown.
+  extras?: Record<string, (markdown: string) => Extra>
 }
+
+// HTML for the head, and HTML that goes under the first code block.
+export type Extra = { head: string; underFirstCode: string }
 
 type Heading = { id: string; text: string; depth: number }
 type Parsed = DocPage & { source: string; title: string; tokens: Token[]; headings: Heading[] }
@@ -131,7 +136,8 @@ function linkFinder(pages: Parsed[], exists: DocsInput['exists']) {
 
 type FindLink = ReturnType<typeof linkFinder>
 
-function renderBody(page: Parsed, findLink: FindLink): string {
+function renderBody(page: Parsed, findLink: FindLink, extra?: Extra): string {
+  let under = extra?.underFirstCode ?? ''
   const ids = page.headings.slice(1).map((heading) => heading.id)
   const marked = new Marked({
     renderer: {
@@ -146,7 +152,9 @@ function renderBody(page: Parsed, findLink: FindLink): string {
       code({ text, lang }) {
         const wraps = lang === 'sh' || lang === 'text'
         const attributes = wraps ? ' class="wrap"' : ' tabindex="0" role="group" aria-label="Code"'
-        return `<div class="code"><pre${attributes}><code>${escapeHtml(text)}</code></pre></div>\n`
+        const added = under
+        under = ''
+        return `<div class="code"><pre${attributes}><code>${escapeHtml(text)}</code></pre></div>\n${added}`
       },
       image({ href }): string {
         throw new Error(
@@ -160,7 +168,9 @@ function renderBody(page: Parsed, findLink: FindLink): string {
       },
     },
   })
-  return marked.parser(page.tokens.slice(1))
+  const body = marked.parser(page.tokens.slice(1))
+  if (under) throw new Error(`docs/${page.slug}.md needs a code block`)
+  return body
 }
 
 // In the copies, links between pages already work. Only links to other files need the full address.
@@ -199,7 +209,7 @@ ${link(pages[at + 1], 'next', 'Next')}
 </nav>`
 }
 
-function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink): string {
+function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink, extra?: Extra): string {
   const sections = page.headings.filter((heading) => heading.depth === 2)
   const long = sections.length >= LONG_PAGE
   const list = pageList(pages, page)
@@ -213,7 +223,7 @@ function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink): string {
 <meta name="description" content="${escapeHtml(page.summary)}">
 <link rel="alternate" type="text/markdown" href="/docs/${page.slug}.md">
 <link rel="stylesheet" href="/docs.css">
-<script src="/docs.js" defer></script>
+${extra?.head ?? ''}<script src="/docs.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -230,7 +240,7 @@ function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink): string {
 <main id="content" tabindex="-1">
 <h1>${title}</h1>
 ${long ? `<details class="contents">\n<summary>On this page</summary>\n<nav aria-label="On this page">${headingList(sections)}</nav>\n</details>` : ''}
-${renderBody(page, findLink)}
+${renderBody(page, findLink, extra)}
 ${pager(pages, page)}
 <footer>
 <a href="/docs/${page.slug}.md">This page as Markdown</a>
@@ -260,12 +270,17 @@ ${lines.join('\n')}
 }
 
 // Returns the files to write, by their path in the site.
-export function buildDocs({ pages, read, exists }: DocsInput): Record<string, string> {
+export function buildDocs({ pages, read, exists, extras }: DocsInput): Record<string, string> {
   const parsed = pages.map((page) => parse(page, read(page.slug)))
   const findLink = linkFinder(parsed, exists)
   const files: Record<string, string> = { 'llms.txt': llmsText(parsed) }
   for (const page of parsed) {
-    files[fileOf(page.slug)] = renderPage(parsed, page, findLink)
+    files[fileOf(page.slug)] = renderPage(
+      parsed,
+      page,
+      findLink,
+      extras?.[page.slug]?.(page.source),
+    )
     files[`docs/${page.slug}.md`] = markdownCopy(page, findLink)
   }
   return files
