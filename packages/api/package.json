@@ -7,7 +7,8 @@
     "test": "bun run --cwd ../widget build && vitest run",
     "generate": "drizzle-kit generate",
     "token": "bun scripts/token.ts",
-    "deploy": "bun run --cwd ../widget build && wrangler deploy",
+    "setup": "bun scripts/setup.ts",
+    "deploy": "bun scripts/deploy.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scripts.json"
   },
   "dependencies": {

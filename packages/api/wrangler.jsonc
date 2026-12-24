@@ -1,8 +1,8 @@
 {
-  "name": "tack",
+  // For local work and tests only. Your own settings go in wrangler.deploy.jsonc: run "bun run setup".
+  "name": "tack-local",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "routes": [{ "pattern": "tack.afnizarnur.com", "custom_domain": true }],
   "workers_dev": false,
   "assets": { "directory": "../widget/dist" },
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "tack",
-      "database_id": "32aba6f4-14d0-425d-8345-0e149ce2fe0b",
+      "database_id": "00000000-0000-4000-8000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
