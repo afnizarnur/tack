@@ -1,0 +1,146 @@
+import { describe, expect, test } from 'vitest'
+import { buildDocs, slugger } from '../scripts/docs-lib'
+
+const PAGES = [
+  { slug: 'start', summary: 'The first page.' },
+  { slug: 'setup', summary: 'How to "add" it.' },
+  { slug: 'limits', summary: 'What does not work.' },
+]
+const FILES = ['README.md', 'docs/development.md', 'packages/api/src/mcp.ts']
+
+function build(changes: Record<string, string> = {}) {
+  const sources: Record<string, string> = {
+    start: '# Start here\n\nHello.\n',
+    setup: '# Add Tack\n\n## Allow the addresses\n\nText.\n',
+    limits: '# Known limits\n\nText.\n',
+    ...changes,
+  }
+  return buildDocs({
+    pages: PAGES,
+    read: (slug) => sources[slug],
+    exists: (path) => FILES.includes(path),
+  })
+}
+
+const parsed = (html: string) => new DOMParser().parseFromString(html, 'text/html')
+
+describe('docs files', () => {
+  test('the first page is /docs, and every page has a page and a copy', () => {
+    expect(Object.keys(build()).sort()).toEqual([
+      'docs.html',
+      'docs/limits.html',
+      'docs/limits.md',
+      'docs/setup.html',
+      'docs/setup.md',
+      'docs/start.md',
+      'llms.txt',
+    ])
+  })
+
+  test('llms.txt lists each copy with one line', () => {
+    const lines = build()
+      ['llms.txt'].split('\n')
+      .filter((line) => line.startsWith('- '))
+    expect(lines).toEqual([
+      '- [Start here](/docs/start.md): The first page.',
+      '- [Add Tack](/docs/setup.md): How to "add" it.',
+      '- [Known limits](/docs/limits.md): What does not work.',
+    ])
+  })
+})
+
+describe('docs links', () => {
+  const links = (source: string) =>
+    [...parsed(build({ setup: source })['docs/setup.html']).querySelectorAll('main p a')].map((a) =>
+      a.getAttribute('href'),
+    )
+
+  test('links between pages become site links', () => {
+    const source =
+      '# Add Tack\n\n[a](start.md) [b](limits.md) [c](#here) [d](setup.md#here)\n\n## Here\n'
+    expect(links(source)).toEqual(['/docs', '/docs/limits', '#here', '/docs/setup#here'])
+  })
+
+  test('links to files that are not published go to GitHub, in the copy too', () => {
+    const source =
+      '# Add Tack\n\n[a](development.md#docs) [b](../packages/api/src/mcp.ts) [c](limits.md)\n'
+    const base = 'https://github.com/afnizarnur/tack/blob/main'
+    expect(links(source)).toEqual([
+      `${base}/docs/development.md#docs`,
+      `${base}/packages/api/src/mcp.ts`,
+      '/docs/limits',
+    ])
+    const copy = build({ setup: source })['docs/setup.md']
+    expect(copy).toContain(`[a](${base}/docs/development.md#docs)`)
+    expect(copy).toContain('[c](limits.md)')
+  })
+
+  test('links to other sites stay as they are', () => {
+    expect(links('# Add Tack\n\n[a](https://bun.sh/x?a=1&b=2)\n')).toEqual([
+      'https://bun.sh/x?a=1&b=2',
+    ])
+  })
+
+  test.each([
+    ['a missing file', '[a](nope.md)', 'no such file'],
+    ['a missing heading', '[a](limits.md#nope)', 'no heading'],
+    ['a missing heading on the same page', '[a](#nope)', 'no heading'],
+    ['a file outside the repository', '[a](../../x.md)', 'outside'],
+    ['a site path', '[a](/docs/setup)', 'relative'],
+    ['a script', '[a](javascript:alert(1))', 'relative'],
+  ])('%s stops the build', (_, link, why) => {
+    expect(() => build({ setup: `# Add Tack\n\n${link}\n` })).toThrow(why)
+  })
+})
+
+describe('docs pages', () => {
+  test('headings get the ids GitHub gives them', () => {
+    const id = slugger()
+    expect(id('"Comments couldn\'t load. Try reloading."')).toBe(
+      'comments-couldnt-load-try-reloading',
+    )
+    expect(id('Next.js')).toBe('nextjs')
+    expect(id('Next.js')).toBe('nextjs-1')
+    const page = parsed(
+      build({ setup: '# T\n\n## The `tag` & you\n\n### Vite\n' })['docs/setup.html'],
+    )
+    expect([...page.querySelectorAll('h2, h3')].map((h) => h.id)).toEqual(['the-tag--you', 'vite'])
+  })
+
+  test('placeholders in code stay, escaped', () => {
+    const source =
+      '# T\n\n```html\n<script src="https://<your-tack-address>/loader.js"></script>\n```\n'
+    const html = build({ setup: source })['docs/setup.html']
+    expect(html).toContain('&lt;your-tack-address&gt;')
+    expect(parsed(html).querySelector('pre code')?.textContent).toBe(
+      '<script src="https://<your-tack-address>/loader.js"></script>',
+    )
+  })
+
+  test('HTML, images and a missing title stop the build', () => {
+    expect(() => build({ setup: '# T\n\nUse <token> here.\n' })).toThrow('HTML')
+    expect(() => build({ setup: '# T\n\n![a](a.png)\n' })).toThrow('image')
+    expect(() => build({ setup: 'No title.\n' })).toThrow('must start with')
+    expect(() => build({ setup: '# T\n\n# U\n' })).toThrow('more than one')
+  })
+
+  test('a page marks itself in the menu and links to its neighbours', () => {
+    const page = parsed(build()['docs/setup.html'])
+    expect(page.title).toBe('Add Tack · Tack docs')
+    expect(page.querySelector('.side [aria-current="page"]')?.textContent).toBe('Add Tack')
+    expect(page.querySelector('[rel="prev"]')?.getAttribute('href')).toBe('/docs')
+    expect(page.querySelector('[rel="next"]')?.getAttribute('href')).toBe('/docs/limits')
+    expect(page.querySelector('.skip')?.getAttribute('href')).toBe('#content')
+    expect(page.querySelector('main')?.id).toBe('content')
+  })
+
+  test('only a long page lists what is on it', () => {
+    const long = `# T\n\n${['One', 'Two', 'Three', 'Four'].map((t) => `## ${t}\n`).join('\n')}`
+    const lists = (source: string) =>
+      [...parsed(build({ setup: source })['docs/setup.html']).querySelectorAll('.aside a')].map(
+        (a) => a.getAttribute('href'),
+      )
+    expect(lists(long)).toEqual(['#one', '#two', '#three', '#four'])
+    expect(lists('# T\n\n## One\n')).toEqual([])
+  })
+})
