@@ -20,7 +20,7 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
-      testMatch: /(sign-in|themes)\.spec\.ts/,
+      testMatch: /(demo|sign-in|themes)\.spec\.ts/,
     },
     {
       name: 'touch',

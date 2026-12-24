@@ -1,6 +1,8 @@
 import { join, normalize } from 'node:path'
 
 const root = join(import.meta.dir, 'fixtures')
+const dist = join(import.meta.dir, '../dist')
+const BUILT = /^\/(demo|widget)\.js$/
 const port = Number(process.env.PORT ?? 4173)
 const PROJECTS = 2000
 const REVIEW_CODE = 'e2e-review-code1'
@@ -50,7 +52,8 @@ Bun.serve({
     }
     const path = normalize(decodeURIComponent(url.pathname))
     if (path.includes('..')) return new Response('not found', { status: 404 })
-    const file = Bun.file(join(root, path === '/' ? 'basic.html' : path))
+    const folder = BUILT.test(path) ? dist : root
+    const file = Bun.file(join(folder, path === '/' ? 'basic.html' : path))
     if (!(await file.exists())) return new Response('not found', { status: 404 })
     const headers = { 'Cache-Control': 'no-store', 'Content-Type': file.type }
     if (!path.endsWith('.html')) return new Response(file, { headers })

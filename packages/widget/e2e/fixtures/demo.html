@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo fixture</title>
+<link rel="icon" href="/demo.svg">
+<link rel="stylesheet" href="/demo.css">
+<script type="application/json" data-tack-demo>
+{
+  "agents": ["Claude, for Mira"],
+  "samples": [
+    {
+      "on": "#swap-intro",
+      "at": [70, 60],
+      "by": "Mira",
+      "text": "\"Horticultural exchange\" sounds like a form. Can we say \"Swap plants with your neighbours\"?",
+      "ago": 50,
+      "reactions": { "👍": ["Theo"] }
+    },
+    {
+      "on": "#swap-plants",
+      "at": [96, 10],
+      "by": "Theo",
+      "text": "Should these be two columns on a phone? One plant per row is a lot of scrolling.",
+      "ago": 35,
+      "replies": [{ "by": "Mira", "text": "Two would fit. Let's try it.", "ago": 20 }]
+    },
+    {
+      "on": "#swap-join",
+      "at": [90, 50],
+      "by": "Mira",
+      "text": "This button is hard to read. More contrast, please.",
+      "ago": 180,
+      "replies": [
+        { "by": "Claude, for Mira", "text": "Done. The label is white on a darker green now.", "ago": 90 }
+      ],
+      "resolved": { "by": "Claude, for Mira", "ago": 90 }
+    },
+    { "on": "#not-on-this-page", "by": "Theo", "text": "Nobody should see this." },
+    { "on": "::not a selector", "by": "Theo", "text": "Nobody should see this either." }
+  ]
+}
+</script>
+<script src="/demo.js" data-tack-theme="paper" defer></script>
+</head>
+<body>
+<main>
+  <h1>Plant swap</h1>
+  <p id="swap-intro">Join the horticultural exchange in your area.</p>
+  <ul id="swap-plants">
+    <li id="swap-fern">Fern, small pot</li>
+    <li id="swap-mint">Mint, needs sun</li>
+    <li id="swap-cactus">Cactus, very patient</li>
+  </ul>
+  <button id="swap-join" type="button">Join the swap</button>
+</main>
+</body>
+</html>
