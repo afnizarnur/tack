@@ -47,12 +47,14 @@ summary::-webkit-details-marker{display:none}
 .invite>summary{position:absolute;top:0;right:0}
 .title{padding-right:160px}
 .people>.list{margin-top:24px}
-.fields{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:12px;padding:16px;border-radius:10px;background:var(--block)}
+.fields{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:28px;padding:16px;border-radius:10px;background:var(--block)}
 label{flex:1 1 200px;color:var(--text);font-size:14px;font-weight:500}
 input{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;font-weight:400}
 .fields .btn.main{margin:0;font-size:14px}
 .first{margin-top:24px;padding:24px;border-radius:10px;background:var(--block)}
 .first pre{margin:12px 0;background:var(--bg)}
+.first button{border-color:var(--text);background:var(--text);color:var(--bg);font-size:14px}
+h1+p{margin-top:4px}
 .once{display:grid;gap:12px;justify-items:start;margin-top:12px}
 .once pre{margin:0}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -105,7 +107,9 @@ const shown = (link: string) => {
 function prototypeRow({ name, allowedOrigins, open, lastActivityAt, link }: Prototype) {
   const last = lastComment(lastActivityAt)
   if (!link) {
-    const origins = allowedOrigins.join(', ') || 'No address yet'
+    const origins =
+      allowedOrigins.map((origin) => origin.replace(/^https?:\/\//, '')).join(', ') ||
+      'No address yet'
     return html`<div class="row proto">${pin(open)}<div class="grow"><h2 class="name">${name}</h2><p class="small">${origins}. ${last}. Ask your assistant to save its address.</p></div></div>`
   }
   return html`<div class="row proto">${pin(open)}<div class="grow"><h2 class="name">${name}</h2><p class="small">${shown(link)}. ${last}</p></div>

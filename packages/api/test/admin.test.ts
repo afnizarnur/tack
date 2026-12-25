@@ -242,7 +242,7 @@ describe('your prototypes', () => {
     await seedProject({ allowedOrigins: [PROTOTYPE] })
     const html = await page()
     expect(html).toContain('Ask your assistant to save its address')
-    expect(html).toContain(PROTOTYPE)
+    expect(html).toContain('>proto.pages.dev. No comments yet. ')
     expect(html).not.toContain('>Open</a>')
     expect(html).not.toContain('data-copy-text=')
   })
