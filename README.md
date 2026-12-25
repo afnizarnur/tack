@@ -37,6 +37,8 @@ It ends with the command that connects your assistant. [Run your own Tack](docs/
 3. Open the review link, press `C`, click something and write. Anyone with the link can read, and posting needs a Google sign-in.
 4. Ask your assistant to read the open comments and fix them.
 
+If you run your own Tack, `https://<your-tack-address>/admin` lists your prototypes with their open comments and review links, and the people you invited. See [Your admin page](docs/self-hosting.md#your-admin-page).
+
 To add it by hand, or to use Next.js or Vite, see [Add Tack to your project](docs/setup.md). Before you share a link widely, read [Privacy and security](docs/privacy-and-security.md) and the [Known limits](docs/known-limits.md).
 
 | Read more | |

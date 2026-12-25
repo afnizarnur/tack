@@ -23,3 +23,5 @@ The script stays out of the way for everyone else. It shows nothing until someon
 5. Press `C`, click something, write a comment, sign in with Google and post.
 
 Then ask your assistant to read the open comments. [Work with your assistant](assistant.md) has more to ask it.
+
+If you run your own Tack, [your admin page](self-hosting.md#your-admin-page) at `/admin` lists all your prototypes, with their open comments and review links.

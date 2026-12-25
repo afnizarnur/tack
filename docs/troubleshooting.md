@@ -74,9 +74,20 @@ If it connects but a tool fails:
 | `not_found` | The project, thread or comment does not exist, or it is in another space |
 | `no_project_matches` | No project lists that page's address. Give the assistant the project's name instead |
 | `multiple_projects_match` | More than one project lists that address. Say which one. On localhost, every project matches |
-| `invalid_input` | Often an address with a path or a slash at the end, or more than 20 addresses |
+| `invalid_input` | Often an allowed address with a path or a slash at the end, or more than 20 of them. A saved `address` has to be on an allowed address, and cannot be localhost |
 | `project_limit` | An invited space already has 20 projects |
 | `space_paused` | The host has paused this space. Ask them about it |
+
+## The admin page
+
+| What you see | Why, and what to do |
+| --- | --- |
+| "That Google account does not run this Tack." | Sign in with the owner email you gave during setup. If someone else signed in with it first, their Google account is the owner |
+| Sign-in "is not set up on this Tack yet" | The Google settings are missing. See [Google sign-in](self-hosting.md#google-sign-in) |
+| A prototype has no Open and Copy link buttons | Tack does not know its full address. Ask your assistant to [save it](setup.md#the-address-reviewers-start-on) |
+| Open goes to the wrong page | Without a saved address, it opens the page of the newest comment. Ask your assistant to save the right one |
+| You have to sign in again | The sign-in lasts 7 days |
+| `{"error":"invalid_token"}` | You opened a route for tokens, such as `/admin/projects`. The page is at `/admin` |
 
 ## A person did not become the owner
 
