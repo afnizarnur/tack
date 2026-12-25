@@ -122,9 +122,11 @@ describe('signing in', () => {
     expect((await comeBack()).headers.get('Location')).toBe('/admin?notice=not-host')
   })
 
-  it('refuses the owner email once someone else owns the space', async () => {
+  it('refuses the owner email once someone else owns the space, and saves nothing', async () => {
     await signIn(await seedProject(), { email: 'first@example.com', owner: true })
     expect((await comeBack()).headers.get('Location')).toBe('/admin?notice=not-host')
+    expect(await db(env).select().from(users)).toHaveLength(1)
+    expect(await db(env).select().from(identities)).toHaveLength(1)
   })
 
   it('knows the owner by Google account after the email changes', async () => {
@@ -418,6 +420,23 @@ describe('people', () => {
     expect(html).toContain('You were signed out, so nothing changed. Sign in and try again.')
   })
 
+  it('are named on every button', async () => {
+    const { inviteId } = await invited()
+    await createInvite(env, { name: 'Bo', email: 'bo@example.com' })
+    const cookie = await hostCookie()
+    const html = await page(cookie)
+    for (const name of [
+      'New token link for Ana',
+      'Pause space of Ana',
+      'End token of Ana',
+      'Cancel link for Bo',
+    ]) {
+      expect(html).toContain(`aria-label="${name}"`)
+    }
+    await press(cookie, `/invites/${inviteId}/pause`)
+    expect(await page(cookie)).toContain('aria-label="Resume space of Ana"')
+  })
+
   it('answer plainly when something is wrong', async () => {
     const cookie = await hostCookie()
     const bad = await press(cookie, '/invites', { name: '', email: 'nope' })
@@ -435,10 +454,13 @@ it('writes times the way people say them', () => {
   expect(ago(now - 40 * DAY, now)).toBe('15 November 2026')
 })
 
-it('answers at /admin/ too', async () => {
-  const res = await call('/admin/', { redirect: 'manual', headers: ip() })
-  expect(res.headers.get('Location')).toBe('/admin')
-})
+it.each(['/admin/', '/admin/invites', '/admin/invites/some-id/pause', '/admin/sign-out'])(
+  'goes to the page when %s is opened as an address',
+  async (path) => {
+    const res = await call(path, { redirect: 'manual', headers: ip() })
+    expect(res.headers.get('Location')).toBe('/admin')
+  },
+)
 
 it('leaves the token routes as they were', async () => {
   const { token } = await createToken(env, 'default', 'Afni')

@@ -108,6 +108,11 @@ adminRoutes.get('/', async (c) => {
   })
 })
 
+// Where a page or an answer to a press lives. Opened as an address, there is nothing to show.
+for (const path of ['/sign-out', '/invites', '/invites/:id/:action']) {
+  adminRoutes.get(path, (c) => c.redirect(adminUrl()))
+}
+
 adminRoutes.post('/sign-out', hostOnly, async (c) => {
   await endSession(c.env, hostSessionKey(c))
   dropHostSession(c)

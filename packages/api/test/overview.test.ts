@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
-import { invites, projects, threads } from '../src/db/schema'
+import { comments, invites, projects, threads } from '../src/db/schema'
 import { newId } from '../src/lib/ids'
 import { acceptInvite, createInvite, createTokenLink, revokeInvite } from '../src/services/invites'
 import { getPeople, getPrototypes } from '../src/services/overview'
@@ -21,11 +21,15 @@ async function seedThread(
   over: { pageUrl?: string; status?: string; deleted?: boolean } = {},
 ): Promise<number> {
   clock += 1
+  const id = newId()
   const pageUrl = over.pageUrl ?? `${P}/`
+  await db(env)
+    .insert(comments)
+    .values({ id: newId(), threadId: id, authorId: 'someone', body: 'hi', createdAt: clock })
   await db(env)
     .insert(threads)
     .values({
-      id: newId(),
+      id,
       projectId,
       pagePath: new URL(pageUrl).pathname,
       pageUrl,
@@ -70,7 +74,22 @@ describe('your prototypes', () => {
     await seedThread(id)
     const last = await seedThread(id, { status: 'resolved' })
     await seedThread(id, { deleted: true })
-    expect((await getPrototypes(env))[0]).toMatchObject({ open: 2, lastActivityAt: last })
+    expect((await getPrototypes(env))[0]).toMatchObject({ open: 2, lastCommentAt: last })
+  })
+
+  it('do not take resolving a thread or a deleted comment for a new comment', async () => {
+    const { id } = await seedProject()
+    const last = await seedThread(id)
+    const [thread] = await db(env).select().from(threads).where(eq(threads.projectId, id))
+    await db(env)
+      .update(threads)
+      .set({ status: 'resolved', lastActivityAt: last + 500 })
+      .where(eq(threads.id, thread.id))
+    const gone = { id: newId(), threadId: thread.id, authorId: 'someone', body: 'oops' }
+    await db(env)
+      .insert(comments)
+      .values({ ...gone, createdAt: last + 100, deletedAt: last + 200 })
+    expect((await getPrototypes(env))[0]).toMatchObject({ open: 0, lastCommentAt: last })
   })
 
   it('are only the ones in the host’s space', async () => {
@@ -124,6 +143,27 @@ describe('the link of a prototype', () => {
     expect(await linkFor(address, [...pages])).toBe(expected)
   })
 
+  // A reviewer's browser sends the page of a comment, so it can hold anything.
+  it.each([
+    ['a second address after a space', `${P}/? https://evil.example/?x=1`],
+    ['a space in the path', `${P}/a b/`],
+    ['a control character at the end', `${P}\u0001`],
+  ])('is one valid address when a page has %s', async (_, page) => {
+    const link = (await linkFor(null, [page])) ?? ''
+    expect(link).toMatch(/^https:\/\/p\.example\.com\/[\x21-\x7e]*review=CODE$/)
+    expect(new URL(link).href).toBe(link)
+  })
+
+  it('does not come from a page that only matches a wildcard', async () => {
+    const { id, reviewCode } = await seedProject({ allowedOrigins: ['https://my-*.vercel.app', P] })
+    await seedThread(id, { pageUrl: `${P}/b/` })
+    await seedThread(id, { pageUrl: 'https://my-evil.vercel.app/' })
+    const link = async () => (await getPrototypes(env))[0].link
+    expect(await link()).toBe(`${P}/b/?review=${reviewCode}`)
+    await saveAddress(id, 'https://my-preview.vercel.app/')
+    expect(await link()).toBe(`https://my-preview.vercel.app/?review=${reviewCode}`)
+  })
+
   it('is found behind many local comments', async () => {
     const local = Array.from({ length: 25 }, (_, i) => `http://localhost:3000/${i}`)
     expect(await linkFor(null, [...local, `${P}/b/`])).toBe(`${P}/b/?review=CODE`)
@@ -174,7 +214,7 @@ describe('people', () => {
           email: 'ana@example.com',
           paused: false,
           hasToken: true,
-          projects: [{ name: 'Shop', open: 1, lastActivityAt: last }],
+          projects: [{ name: 'Shop', open: 1, lastCommentAt: last }],
         },
       ],
       waiting: [],

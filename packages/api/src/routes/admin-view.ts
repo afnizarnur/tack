@@ -9,7 +9,8 @@ export const ADMIN_STYLE = `
 :root{--bg:light-dark(#fff,#131315);--text-2:light-dark(#505158,#b0b1b8);--rule:light-dark(#e2e2e5,#303136);--line:light-dark(#8a8b92,#80818a);--block:light-dark(#f4f4f5,#1f1f22)}
 body{line-height:1.5;-webkit-font-smoothing:antialiased}
 main{max-width:800px;padding-block:20px 64px}
-h1{margin:0;font-size:32px;font-weight:600;line-height:1.2;letter-spacing:-.02em}
+[hidden]{display:none!important}
+h1{margin:0;overflow-wrap:anywhere;font-size:32px;font-weight:600;line-height:1.2;letter-spacing:-.02em}
 h3,.name{margin:0;color:var(--text);font-size:16px;font-weight:600;letter-spacing:0;line-height:1.5;overflow-wrap:anywhere}
 p{margin:0}
 form{margin:0}
@@ -64,7 +65,9 @@ h1{font-size:28px}
 .btn{min-height:44px}
 .proto{flex-wrap:wrap}
 .proto .acts{flex-basis:100%;padding-left:48px}
-.act{flex-wrap:wrap}
+.act,.mini{flex-wrap:wrap}
+.mini{gap:0 16px}
+.mini span{flex-basis:100%}
 .act p{flex-basis:100%}
 }`
 
@@ -104,8 +107,8 @@ const shown = (link: string) => {
   return pathname === '/' ? host : `${host}${pathname}`
 }
 
-function prototypeRow({ name, allowedOrigins, open, lastActivityAt, link }: Prototype) {
-  const last = lastComment(lastActivityAt)
+function prototypeRow({ name, allowedOrigins, open, lastCommentAt, link }: Prototype) {
+  const last = lastComment(lastCommentAt)
   if (!link) {
     const origins =
       allowedOrigins.map((origin) => origin.replace(/^https?:\/\//, '')).join(', ') ||
@@ -132,11 +135,11 @@ function prototypeList(prototypes: Prototype[]) {
 <div class="list">${prototypes.map(prototypeRow)}</div>`
 }
 
-const press = (path: string, label: string) =>
-  html`<form method="post" action="/admin/invites/${path}"><button class="btn">${label}</button></form>`
+const press = (path: string, label: string, whose: string) =>
+  html`<form method="post" action="/admin/invites/${path}"><button class="btn" aria-label="${label} ${whose}">${label}</button></form>`
 
-const action = (text: string, path: string, label: string) =>
-  html`<div class="act"><p>${text}</p>${press(path, label)}</div>`
+const action = (text: string, path: string, label: string, whose: string) =>
+  html`<div class="act"><p>${text}</p>${press(path, label, whose)}</div>`
 
 function personRow({ inviteId, name, email, paused, hasToken, projects }: Person) {
   const open = projects.reduce((sum, project) => sum + project.open, 0)
@@ -144,20 +147,22 @@ function personRow({ inviteId, name, email, paused, hasToken, projects }: Person
   return html`<details><summary class="row"><div class="grow"><h3>${name}${tag && html` <span class="tag">${tag}</span>`}</h3><p class="small">${email}</p></div><span class="small count">${plural(projects.length, 'prototype')}, ${open} open</span><span class="chev" aria-hidden="true"></span></summary>
 <div class="inside">${projects.map(
     (project) =>
-      html`<div class="mini"><span>${project.name}</span><small>${project.open} open</small><small>${lastComment(project.lastActivityAt)}</small></div>`,
+      html`<div class="mini"><span>${project.name}</span><small>${project.open} open</small><small>${lastComment(project.lastCommentAt)}</small></div>`,
   )}
-${action('Makes a link that gives them a new token. Their old one stops working when they use the link.', `${inviteId}/token-link`, 'New token link')}
+${action('Makes a link that gives them a new token. Their old one stops working when they use the link.', `${inviteId}/token-link`, 'New token link', `for ${name}`)}
 ${
   paused
     ? action(
         'Brings their comments, posting and token back, with the same review links.',
         `${inviteId}/resume`,
         'Resume space',
+        `of ${name}`,
       )
     : action(
         'Hides comments on their prototypes, and stops posting and their token. Nothing is deleted.',
         `${inviteId}/pause`,
         'Pause space',
+        `of ${name}`,
       )
 }
 ${
@@ -166,13 +171,14 @@ ${
         'Cuts off their assistant at once. People can still comment. A new token link lets them back in.',
         `${inviteId}/end-token`,
         'End token',
+        `of ${name}`,
       )
     : ''
 }</div></details>`
 }
 
 const waitingRow = ({ id, name, email, tokenLink, expiresAt }: WaitingLink) =>
-  html`<div class="row"><div class="grow"><h3>${name} <span class="tag">${tokenLink ? 'New token link' : 'Invited'}</span></h3><p class="small">${email}, link works until ${day(expiresAt)}</p></div>${press(`${id}/cancel`, 'Cancel link')}</div>`
+  html`<div class="row"><div class="grow"><h3>${name} <span class="tag">${tokenLink ? 'New token link' : 'Invited'}</span></h3><p class="small">${email}, link works until ${day(expiresAt)}</p></div>${press(`${id}/cancel`, 'Cancel link', `for ${name}`)}</div>`
 
 const inviteForm = html`<details class="invite"><summary class="btn">Invite someone</summary>
 <form method="post" action="/admin/invites" class="fields">

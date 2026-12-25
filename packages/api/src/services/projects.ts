@@ -158,8 +158,13 @@ export function reviewLinkFor(
   project: Pick<ProjectRow, 'reviewCode' | 'allowedOrigins'>,
   address: string | null,
 ): string | null {
-  if (!address || !originAllowed(new URL(address).origin, project.allowedOrigins)) return null
-  return withReviewCode(address, project.reviewCode)
+  if (!address) return null
+  // Not the text as it came: a space in it would end the link early where people paste it.
+  const url = new URL(address)
+  if (url.username || url.password || !originAllowed(url.origin, project.allowedOrigins)) {
+    return null
+  }
+  return withReviewCode(url.href, project.reviewCode)
 }
 
 export function withSetup(project: ProjectRow, baseUrl: string) {

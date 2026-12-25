@@ -16,14 +16,21 @@ export const HOST_SESSION_SECONDS = 7 * 24 * 60 * 60
 export type Host = { name: string; email: string }
 
 async function mayBeHost(env: Env, profile: GoogleProfile): Promise<boolean> {
-  const email = normalEmail(profile.email)
-  if (email && email === normalEmail(env.OWNER_EMAIL ?? '')) return true
   const [known] = await db(env)
     .select({ userId: identities.userId })
     .from(identities)
     .where(and(eq(identities.provider, PROVIDER), eq(identities.subject, profile.subject)))
     .limit(1)
-  return known ? isOwner(env, HOST_WORKSPACE, known.userId) : false
+  if (known && (await isOwner(env, HOST_WORKSPACE, known.userId))) return true
+  // The email only counts until someone owns the space.
+  const email = normalEmail(profile.email)
+  if (!email || email !== normalEmail(env.OWNER_EMAIL ?? '')) return false
+  const owners = await db(env)
+    .select({ userId: members.userId })
+    .from(members)
+    .where(and(eq(members.workspaceId, HOST_WORKSPACE), eq(members.role, 'owner')))
+    .limit(1)
+  return owners.length === 0
 }
 
 /** Returns a session key, or null for anyone but the host. Strangers are not saved. */
@@ -34,7 +41,7 @@ export async function signInHost(
 ): Promise<string | null> {
   if (!(await mayBeHost(env, profile))) return null
   const user = await signInUser(env, profile)
-  // The owner email alone is not enough once someone else owns the space.
+  // Someone else can have become the owner in between.
   if (!(await isOwner(env, HOST_WORKSPACE, user.id))) return null
   return createSession(
     env,

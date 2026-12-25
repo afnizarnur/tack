@@ -69,13 +69,43 @@ test('makes an invite and cancels it', async ({ page, request }) => {
   expect((await request.get(link)).status()).toBe(404)
 })
 
-test('a very long name fits on a phone', async ({ page }) => {
+test('fits on a phone with long names and old dates', async ({ page }) => {
+  const name = 'x'.repeat(60)
   await page.setViewportSize({ width: 390, height: 844 })
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth)
   await signIn(page, OWNER)
   await row(page, 'Admin sample')
     .locator('h2')
     .evaluate((el) => {
       el.textContent = 'x'.repeat(80)
     })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  expect(await width()).toBe(390)
+
+  // A person's row, as the page writes it, with a date from more than 30 days ago.
+  const project = await page.evaluate(() => {
+    const mini = document.createElement('div')
+    mini.className = 'mini'
+    mini.innerHTML =
+      '<span>Shop redesign</span><small>3 open</small><small>Last comment 26 September 2026</small>'
+    document.querySelector('.people')?.append(mini)
+    return mini.querySelector('span')?.getBoundingClientRect().width ?? 0
+  })
+  expect(project).toBeGreaterThan(200)
+
+  await page.getByText('Invite someone').click()
+  await page.getByLabel('Name').fill(name)
+  await page.getByLabel('Google email').fill('long@example.com')
+  await page.getByRole('button', { name: 'Make invite link' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+  expect(await width()).toBe(390)
+})
+
+test('hides the copy buttons without scripts', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await signIn(page, OWNER)
+  const sample = row(page, 'Admin sample')
+  await expect(sample.getByRole('link', { name: 'Open Admin sample' })).toBeVisible()
+  await expect(sample.locator('button')).toBeHidden()
+  await context.close()
 })

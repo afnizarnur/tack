@@ -1,7 +1,7 @@
 import { cleanAddress, isLocalAddress } from '@tack/shared'
 import { and, count, desc, eq, gt, isNull, max, ne, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { invites, projects, threads, tokens, workspaces } from '../db/schema'
+import { comments, invites, projects, threads, tokens, workspaces } from '../db/schema'
 import type { Env } from '../env'
 import { reviewLinkFor } from './projects'
 import { HOST_WORKSPACE } from './workspaces'
@@ -11,7 +11,7 @@ export type Prototype = {
   name: string
   allowedOrigins: string[]
   open: number
-  lastActivityAt: number | null
+  lastCommentAt: number | null
   link: string | null
 }
 
@@ -22,7 +22,7 @@ export type Person = {
   email: string
   paused: boolean
   hasToken: boolean
-  projects: { name: string; open: number; lastActivityAt: number | null }[]
+  projects: { name: string; open: number; lastCommentAt: number | null }[]
 }
 
 export type WaitingLink = {
@@ -37,7 +37,16 @@ const PAGES_PER_PROJECT = 20
 
 const kept = and(eq(threads.projectId, projects.id), isNull(threads.deletedAt))
 const openCount = count(sql`case when ${threads.status} = 'open' then 1 end`)
-const lastActivity = max(threads.lastActivityAt)
+
+/** When each project got its newest comment. Resolving a thread also counts as activity on it. */
+const lastComments = (env: Env) =>
+  db(env)
+    .select({ projectId: threads.projectId, at: max(comments.createdAt).as('at') })
+    .from(comments)
+    .innerJoin(threads, eq(threads.id, comments.threadId))
+    .where(and(isNull(comments.deletedAt), isNull(threads.deletedAt)))
+    .groupBy(threads.projectId)
+    .as('last')
 
 /** The newest pages people commented on, by project. Local ones cannot be shared. */
 async function commentedPages(env: Env): Promise<Map<string, string[]>> {
@@ -75,25 +84,30 @@ async function commentedPages(env: Env): Promise<Map<string, string[]>> {
 
 /** The host's own projects. It has counts and no comment text. */
 export async function getPrototypes(env: Env): Promise<Prototype[]> {
+  const last = lastComments(env)
   const [rows, pages] = await Promise.all([
     db(env)
-      .select({ project: projects, open: openCount, lastActivityAt: lastActivity })
+      .select({ project: projects, open: openCount, lastCommentAt: last.at })
       .from(projects)
       .leftJoin(threads, kept)
+      .leftJoin(last, eq(last.projectId, projects.id))
       .where(eq(projects.workspaceId, HOST_WORKSPACE))
       .groupBy(projects.id)
-      .orderBy(desc(lastActivity), desc(projects.createdAt)),
+      .orderBy(desc(last.at), desc(projects.createdAt)),
     commentedPages(env),
   ])
-  return rows.map(({ project, open, lastActivityAt }) => {
-    const places = [project.address, ...(pages.get(project.id) ?? [])]
+  return rows.map(({ project, open, lastCommentAt }) => {
+    // Not a page that only matches a wildcard: strangers can register such names, and would get
+    // the review code, also a new one.
+    const exact = (page: string) => project.allowedOrigins.includes(new URL(page).origin)
+    const places = [project.address, ...(pages.get(project.id) ?? []).filter(exact)]
     const link = places.map((place) => reviewLinkFor(project, place)).find((found) => found)
     return {
       id: project.id,
       name: project.name,
       allowedOrigins: project.allowedOrigins,
       open,
-      lastActivityAt,
+      lastCommentAt,
       link: link ?? null,
     }
   })
@@ -102,6 +116,7 @@ export async function getPrototypes(env: Env): Promise<Prototype[]> {
 /** Everyone the host invited. Nothing here opens or shows their comments. */
 export async function getPeople(env: Env): Promise<{ people: Person[]; waiting: WaitingLink[] }> {
   const d = db(env)
+  const last = lastComments(env)
   const [spaces, theirs, waiting] = await Promise.all([
     d
       .select({
@@ -124,13 +139,14 @@ export async function getPeople(env: Env): Promise<{ people: Person[]; waiting: 
         workspaceId: projects.workspaceId,
         name: projects.name,
         open: openCount,
-        lastActivityAt: lastActivity,
+        lastCommentAt: last.at,
       })
       .from(projects)
       .leftJoin(threads, kept)
+      .leftJoin(last, eq(last.projectId, projects.id))
       .where(ne(projects.workspaceId, HOST_WORKSPACE))
       .groupBy(projects.id)
-      .orderBy(desc(lastActivity), desc(projects.createdAt)),
+      .orderBy(desc(last.at), desc(projects.createdAt)),
     d
       .select()
       .from(invites)
@@ -150,7 +166,7 @@ export async function getPeople(env: Env): Promise<{ people: Person[]; waiting: 
       hasToken: liveTokens > 0,
       projects: theirs
         .filter((project) => project.workspaceId === id)
-        .map(({ name, open, lastActivityAt }) => ({ name, open, lastActivityAt })),
+        .map(({ name, open, lastCommentAt }) => ({ name, open, lastCommentAt })),
     })),
     waiting: waiting.map(({ id, name, email, forWorkspaceId, expiresAt }) => ({
       id,

@@ -72,7 +72,7 @@ One row for each project in the `default` space, latest comment activity first, 
 **Where the link goes.** The first of these that exists:
 
 1. The project's saved address (see below).
-2. The page of its newest thread that is not deleted and not on localhost. Keep the path and query, and a hash only if it starts with `#/`.
+2. The page of its newest thread that is not deleted, not on localhost, and on an allowed address without `*`. Strangers can register names that match a wildcard, and would get the review code (added after the security review). Keep the path and query, and a hash only if it starts with `#/`.
 3. Nothing. The row shows the allowed addresses and "Ask your assistant to save its address", with no buttons. A bare domain is often the wrong page, because several prototypes can share one.
 
 The review code is only ever added to an address the project allows right now, for 1 and 2 alike. A thread's page comes from the reviewer's browser, and the allowed addresses can change later.

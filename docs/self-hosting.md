@@ -46,7 +46,7 @@ The owner email is used once: the first person to sign in with that Google email
 
 Open `https://<your-tack-address>/admin` and sign in with Google. It uses the redirect address you already gave Google, so there is nothing to add there.
 
-**Your prototypes** lists each project in your own space with its open comments and when the last one came in. Open takes you to the prototype with its review link, and Copy link copies that link. If a row has no buttons, Tack does not know a page it can link to. Ask your assistant to [save its address](setup.md#the-address-reviewers-start-on).
+**Your prototypes** lists each project in your own space with its open comments and when the last one came in. Open takes you to the prototype with its review link, and Copy link copies that link. If a row has no buttons, Tack does not know a page it can link to. That happens before the first comment, and when the allowed address has a `*` in it. Ask your assistant to [save its address](setup.md#the-address-reviewers-start-on).
 
 **People** lists the people you invited. You can invite someone, make a new token link, pause a space, end a token or cancel a link that is still waiting. These do the same as the assistant's tools, see [Invite people](assistant.md#invite-people).
 
