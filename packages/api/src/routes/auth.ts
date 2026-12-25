@@ -3,9 +3,11 @@ import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { Env } from '../env'
 import { loggable } from '../lib/errors'
+import { type AdminNotice, adminUrl, keepHostSession } from '../lib/host-cookie'
 import { newSecret } from '../lib/ids'
 import { privatePage } from '../middleware/private-page'
 import { googleUrl, missingSettings, profileFromCode } from '../services/google'
+import { ADMIN_PAGE, signInHost } from '../services/host'
 import { getProjectByKey } from '../services/projects'
 import {
   createAuthRequest,
@@ -69,6 +71,11 @@ ${handoff}
   )
 }
 
+function logFailure(error: unknown) {
+  const cause = loggable(error)
+  console.error('google sign-in failed:', cause instanceof Error ? cause.message : 'unknown')
+}
+
 export const authRoutes = new Hono<{ Bindings: Env }>()
 
 authRoutes.use('*', privatePage)
@@ -94,7 +101,17 @@ authRoutes.get('/google/start', async (c) => {
     )
   }
 
-  const request = await createAuthRequest(c.env, { projectId: project.id, origin, challenge })
+  return toGoogle(c, { projectId: project.id, origin, challenge })
+})
+
+// The host's own page. There is no window to hand a code back to, so the challenge stays empty.
+authRoutes.get('/google/admin', (c) => {
+  if (missingSettings(c.env).length > 0) return c.redirect('/admin')
+  return toGoogle(c, { projectId: ADMIN_PAGE, origin: new URL(c.req.url).origin, challenge: '' })
+})
+
+async function toGoogle(c: Ctx, input: { projectId: string; origin: string; challenge: string }) {
+  const request = await createAuthRequest(c.env, input)
   setCookie(c, cookieName(request.id), request.cookieSecret, {
     path: '/auth',
     httpOnly: true,
@@ -110,7 +127,7 @@ authRoutes.get('/google/start', async (c) => {
       verifier: request.cookieSecret,
     }),
   )
-})
+}
 
 authRoutes.get('/google/callback', async (c) => {
   const { state = '', code = '', error } = c.req.query()
@@ -118,6 +135,25 @@ authRoutes.get('/google/callback', async (c) => {
   const cookieSecret = requestId && getCookie(c, cookieName(requestId))
   const request = cookieSecret ? await spendAuthRequest(c.env, state, cookieSecret) : null
   if (!request || !cookieSecret) return page(c, TRY_AGAIN, 400)
+
+  const grant = { code, redirectUri: redirectUri(c), nonce: request.nonce, verifier: cookieSecret }
+  if (request.projectId === ADMIN_PAGE) {
+    const back = (notice?: AdminNotice) => c.redirect(adminUrl(notice))
+    if (error === 'access_denied') return back('cancelled')
+    try {
+      const key = await signInHost(
+        c.env,
+        await profileFromCode(c.env, grant),
+        new URL(c.req.url).origin,
+      )
+      if (!key) return back('not-host')
+      keepHostSession(c, key)
+      return back()
+    } catch (e) {
+      logFailure(e)
+      return back('failed')
+    }
+  }
 
   const send = (text: string, message: Message) =>
     page(c, text, 200, { origin: request.origin, message })
@@ -129,20 +165,13 @@ authRoutes.get('/google/callback', async (c) => {
     })
   }
   try {
-    const profile = await profileFromCode(c.env, {
-      code,
-      redirectUri: redirectUri(c),
-      nonce: request.nonce,
-      verifier: cookieSecret,
-    })
-    const user = await signInUser(c.env, profile)
+    const user = await signInUser(c.env, await profileFromCode(c.env, grant))
     return send("You're signed in. You can close this window.", {
       type: 'tack:signed-in',
       code: await issueCode(c.env, request.id, user.id),
     })
   } catch (e) {
-    const cause = loggable(e)
-    console.error('google sign-in failed:', cause instanceof Error ? cause.message : 'unknown')
+    logFailure(e)
     return send(TRY_AGAIN, { type: 'tack:sign-in-failed', reason: 'failed' })
   }
 })
