@@ -7,6 +7,7 @@ import { draftFor } from '../drafts'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
 import { commentLink, stateHref } from '../link'
+import { validName } from '../name'
 import { stepFrom } from '../order'
 import { Avatar, PersonName } from '../people'
 import { cardOrigin, placeCard } from '../place'
@@ -21,9 +22,10 @@ import { canFocus, inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
 import { useLeave } from './motion'
+import { GuestName } from './NameField'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
-import { SignInFoot } from './SignIn'
+import { SignInError, SignInFoot } from './SignIn'
 import { revealAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
@@ -391,6 +393,8 @@ export const ThreadView = memo(function ThreadView({
   const me = state.me.value
   const blocked = !!me?.isBlocked
   const writable = state.canWrite.value
+  const nameless = state.needsName.value
+  const named = !nameless || validName(state.guestName.value)
   const draft = draftFor(state.drafts.value, threadId)
   const reply = draft.reply
   const ids = detail?.comments.map((c) => c.id) ?? []
@@ -497,8 +501,9 @@ export const ThreadView = memo(function ThreadView({
 
   function send() {
     if (busy || !validBody(reply)) return
-    if (!me) {
-      viewRef.current?.querySelector<HTMLElement>('.google')?.focus({ preventScroll: true })
+    const missing = nameless ? !named && '.name-field' : !me && '.google'
+    if (missing) {
+      viewRef.current?.querySelector<HTMLElement>(missing)?.focus({ preventScroll: true })
       return
     }
     focusSoon(replyField, true)
@@ -678,7 +683,7 @@ export const ThreadView = memo(function ThreadView({
             onEditText={(text) => state.setEditing(threadId, { commentId: comment.id, text })}
             onSave={async () => {
               if (!editing || !validBody(editing.text)) return
-              if (mustSignIn('Sign in to save this edit.')) return
+              if (mustSignIn(nameless ? FORGOTTEN : 'Sign in to save this edit.')) return
               const editButton = (view: HTMLElement) =>
                 inComment(view, comment.id, '[aria-label="Edit"]')
               focusSoon(editButton, true)
@@ -732,7 +737,7 @@ export const ThreadView = memo(function ThreadView({
               send()
             }}
           />
-          {me && (
+          {(me || nameless) && (
             <div class="reply-row">
               {!touchActive.value && !blocked && <KeyHint keys={[ENTER_KEY]} text="to send" />}
               {blocked && <p class="signin-note">{BLOCKED}</p>}
@@ -752,7 +757,18 @@ export const ThreadView = memo(function ThreadView({
             </div>
           )}
         </div>
-        {!me && <SignInFoot state={state} why={prompt} />}
+        {nameless && (
+          <div class="signin-foot">
+            {prompt && (
+              <p class="signin-why" role="status">
+                {prompt}
+              </p>
+            )}
+            <GuestName state={state} />
+            <SignInError state={state} />
+          </div>
+        )}
+        {!me && !nameless && <SignInFoot state={state} why={prompt} />}
         {error && error !== BLOCKED && (
           <p class="card-error" role="alert">
             {error}
@@ -762,6 +778,8 @@ export const ThreadView = memo(function ThreadView({
     </div>
   )
 })
+
+const FORGOTTEN = "This browser is no longer known as the writer, so this comment can't be edited."
 
 function ConfirmRow({
   text,

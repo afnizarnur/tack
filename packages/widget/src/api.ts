@@ -37,7 +37,8 @@ function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   return Promise.race([work(controller.signal), timeout]).finally(() => clearTimeout(timer))
 }
 
-export type SignInSetup = 'ready' | 'unavailable'
+/** "guest" means people type a name, and there is no Google sign-in. */
+export type SignInSetup = 'ready' | 'unavailable' | 'guest'
 
 export type BootResponse = {
   project: { id: string; name: string }
@@ -93,6 +94,9 @@ export function createApi(
     startSession: (input: SessionInput) =>
       request<{ sessionKey: string; me: Me }>('POST', '/session', input),
     endSession: () => request<void>('DELETE', '/session'),
+    startGuest: (name: string) =>
+      request<{ sessionKey: string; me: Me }>('POST', '/guest', { name }),
+    renameGuest: (name: string) => request<Me>('PATCH', '/guest', { name }),
     listThreads: async (status: 'open' | 'resolved' | 'all') =>
       (
         await request<{ threads: ThreadSummary[] }>(

@@ -28,8 +28,9 @@ function removeScript(params: URLSearchParams) {
 
 function loaderTag(params: URLSearchParams) {
   const key = params.get('tack-key') ?? ''
+  const port = params.get('tack-api') === 'guests' ? 8788 : 8787
   const attrs = [
-    'src="http://localhost:8787/loader.js"',
+    `src="http://localhost:${port}/loader.js"`,
     `data-tack-key="${KEY.test(key) ? key : projectKey(0)}"`,
   ]
   if (params.get('tack-shortcut') === 'off') attrs.push('data-tack-shortcut="off"')

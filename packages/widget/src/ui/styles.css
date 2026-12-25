@@ -818,6 +818,12 @@ textarea.field {
   padding: var(--tack-space-4);
 }
 
+.composer .name-field {
+  width: auto;
+  margin: var(--tack-space-4) var(--tack-space-4) 0;
+  padding-inline: var(--tack-space-4);
+}
+
 .composer-error,
 .card-error {
   font-size: var(--tack-text-sm);
@@ -1640,6 +1646,20 @@ textarea.reply-field:focus {
 
 .account-row .google {
   flex: 1 1 auto;
+}
+
+.account-row.naming {
+  gap: var(--tack-space-3);
+  padding: var(--tack-space-4) var(--tack-space-5);
+}
+
+.account-row.naming button {
+  height: var(--tack-control-lg);
+}
+
+.account-row .name-field {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .account-row .card-error {
