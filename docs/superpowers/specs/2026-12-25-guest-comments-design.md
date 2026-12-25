@@ -1,6 +1,6 @@
 # Tack: comments from guests
 
-Status: draft, waiting for Afnizar's approval.
+Status: approved by Afnizar on 2026-12-25.
 
 ## Why
 
@@ -125,6 +125,8 @@ The server enforces every row, as it does now.
 - This sign-in belongs to the Tack and not to a person. It creates no owner, so the owner email still works if the Tack later turns on Google. The page shows `HOST_NAME`.
 - Links work in both modes. The sign-in page at `/admin` shows the Google button when Google is set up, and says how to get a link when it is not.
 
+The assistant reads comments that anyone with the link can write, so a comment could ask it to post an admin link in a thread. The tool tells it not to, and the `reply` tool refuses text that holds an admin or invite code.
+
 A host token can already list and invite people, so making this link gives it little it did not have. One thing is new: revoking a token does not end an admin sign-in that was started from its link. It ends on "Sign out" or after 7 days.
 
 ## Invites in guests mode
@@ -147,7 +149,7 @@ All database changes are additions.
 
 - README, and the docs `self-hosting`, `start`, `setup`, `reviewers`, `assistant`, `privacy-and-security`, `known-limits` and `troubleshooting`.
 - `/privacy` describes only the mode the Tack is in. In guests mode it covers the typed name and the key kept in the browser, and leaves out the Google parts.
-- The landing page says in three places that people sign in with Google. It is served by every copy, so it should say that whoever runs Tack chooses between a name and Google.
+- The landing page says in four places that people sign in with Google. It is served by every copy, so it should say that whoever runs Tack chooses between a name and Google.
 
 ## Limits to document
 
