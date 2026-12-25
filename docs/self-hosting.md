@@ -20,6 +20,8 @@ It asks where Tack should live, your name and a contact email. Your name and ema
 5. Helps you turn on Google sign-in.
 6. Makes a token for your assistant and prints the command that connects it. The token is shown once.
 
+It ends with the address of [your admin page](#your-admin-page).
+
 To see the steps without changing anything, run `bun run setup --dry-run`.
 
 **The address.** A domain must already be on the same Cloudflare account. Without one, press Enter and Tack gets a free `workers.dev` address. If your account has never used `workers.dev`, Cloudflare asks you to choose a name during the deploy.
@@ -40,6 +42,18 @@ People sign in with Google to post, react, resolve and move pins. Reading only n
 
 The owner email is used once: the first person to sign in with that Google email becomes the owner. After that, changing it does nothing.
 
+## Your admin page
+
+Open `https://<your-tack-address>/admin` and sign in with Google. It uses the redirect address you already gave Google, so there is nothing to add there.
+
+**Your prototypes** lists each project in your own space with its open comments and when the last one came in. Open takes you to the prototype with its review link, and Copy link copies that link. If a row has no buttons, Tack does not know a page it can link to. Ask your assistant to [save its address](setup.md#the-address-reviewers-start-on).
+
+**People** lists the people you invited. You can invite someone, make a new token link, pause a space, end a token or cancel a link that is still waiting. These do the same as the assistant's tools, see [Invite people](assistant.md#invite-people).
+
+**Who can open it.** Only the owner of your Tack: the first person to sign in with the owner email, on a prototype or on this page. After that the Google account counts, not the email. People you invite cannot open it. The sign-in lasts 7 days and is separate from the one on your prototypes.
+
+**Without Google sign-in** the page only says that it is not set up. Run `bun run setup` again to add it, or follow step 5 of [Do it by hand](#do-it-by-hand). Until then, your assistant can list your projects and invite people.
+
 ## Update
 
 ```sh
@@ -54,7 +68,7 @@ To deploy again without the questions, run `bun run --cwd packages/api deploy`. 
 
 ## Tokens
 
-The MCP endpoint and the `/admin` routes need a bearer token. In `packages/api`:
+The MCP endpoint at `/mcp` and the `/admin/...` routes, such as `/admin/projects`, need a bearer token. [Your admin page](#your-admin-page) at `/admin` does not use one, you sign in there with Google. In `packages/api`:
 
 ```sh
 bun run token create "Owner name" --remote

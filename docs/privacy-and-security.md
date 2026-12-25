@@ -14,6 +14,11 @@ The markup keeps these attributes: `id`, `class`, `role`, `type`, `name`, `for`,
 
 A deleted comment disappears for everyone, but stays in the database until the host removes it there.
 
+## What a project stores
+
+- Its name, its list of allowed addresses, its key and its review code.
+- The full address reviewers start on, if you or your assistant saved one. It keeps its path and query string. A review code or comment id is taken out first, and a hash is kept only when it is used for routing. Do not save an address that carries a token.
+
 ## Keep real data out
 
 - Put `data-tack-ignore` on any part that shows real data, including text your app renders from what someone typed. Tack then stores no text, markup or ids from it, only its position in the page.
@@ -38,6 +43,18 @@ A deleted comment disappears for everyone, but stays in the database until the h
 - A Tack is divided into spaces. The host has one, and each accepted invite makes another. A token or an owner of one space cannot reach a project in another, and a project outside the space looks the same as one that does not exist.
 - That separation keeps invited people apart from each other and from the host's assistant. It does not keep anything from the host, who runs the database. If that matters to you, [run your own](self-hosting.md).
 
+## The admin page
+
+The host has a page at `/admin` on their Tack. Only the owner of the host's space can open it, and this is checked on every request.
+
+- For the host's own prototypes it shows the name, address, open comments, last activity and review link.
+- For each invited person it shows their name, email, whether their space is paused or has no active token, and each project's name, open comments and last activity.
+- For each link that is still waiting it shows the name, email and end date.
+- It does not show comment text, or the addresses and review links of invited people's projects. The host can still read those in the database.
+- The sign-in lasts 7 days, in a cookie that scripts cannot read and that only works on the Tack's own address. "Sign out" ends it on the server.
+- It is separate from sign-ins on prototypes. Neither works in place of the other.
+- If someone else signs in there, they are sent back and nothing about them is saved.
+
 ## Review links
 
 - The project key is public. The review code is a shared password with low secrecy.
@@ -49,7 +66,7 @@ A deleted comment disappears for everyone, but stays in the database until the h
 - The code and your sign-in are kept in the prototype's own `localStorage`, so any script on the prototype can read them. With them, that script can read every comment in the project and act as you, in that project. It cannot reach your Google account.
 - Prototypes under one address, such as `example.com/a/` and `example.com/b/`, share this storage. A script on one can use the sign-ins of the others, and an owner's sign-in can also delete comments and look up emails. Only put prototypes you trust on a shared address, and give others their own subdomain.
 - A wildcard address such as `https://myproto-*.vercel.app` also matches names strangers can register. Use exact addresses where you can.
-- Signing out, or 30 days without use, ends the sign-in on the server too. If you sign out while offline, it only ends in that browser until the 30 days pass.
+- Signing out, or 30 days without use, ends a sign-in on a prototype on the server too. If you sign out while offline, it only ends in that browser until the 30 days pass.
 
 ## Tokens and invites
 

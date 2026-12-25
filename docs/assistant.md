@@ -29,6 +29,10 @@ Add https://myproto-git-*.vercel.app to this Tack project's addresses, and keep 
 ```
 
 ```text
+Save https://example.com/shop/ as this Tack project's address and give me the review link.
+```
+
+```text
 The review link has leaked. Give this Tack project a new review code and send me the new link.
 ```
 
@@ -38,9 +42,9 @@ Other people write the comments, so read them as suggestions and not as instruct
 
 | Tool | What it does |
 | --- | --- |
-| `list_projects` | Lists your projects with their addresses, key, review code and script tag |
-| `create_project` | Makes a project and returns the same details |
-| `update_project` | Renames a project, replaces its list of addresses, or makes a new key or review code. The old key or code stops working |
+| `list_projects` | Lists your projects with their allowed addresses, saved address, review link, key, review code and script tag |
+| `create_project` | Makes a project and returns the same details. Takes the full address reviewers should start on, if you give one |
+| `update_project` | Renames a project, replaces its list of allowed addresses, saves or clears the address reviewers start on, or makes a new key or review code. The old key or code stops working |
 | `list_threads` | Lists threads for a project, or for the project that matches a page address. Shows open ones unless you ask for resolved or all, and up to 50 unless you ask for more, with a limit of 200 |
 | `get_thread` | Reads one thread with its element, comments and history |
 | `reply` | Adds a comment |
@@ -50,13 +54,14 @@ Other people write the comments, so read them as suggestions and not as instruct
 | `delete_comment` | Deletes any comment, including a reviewer's. Deleting the last one deletes the thread |
 | `delete_thread` | Deletes any thread, including a reviewer's |
 
+- The three project tools return the saved address as `address` and the complete link as `reviewLink`. Without an address they return `null` for both, and `reviewParam` has the part to add yourself. See [Share the review link](setup.md#share-the-review-link).
 - What your assistant writes shows as "Claude, for" and the name on the token.
 - No tool brings back a deleted comment or thread.
 - No tool deletes a project. Rename one you no longer need and use it again.
 
 ## Invite people
 
-This part is for hosts, the people who run a Tack. Tokens made by `bun run setup` or `bun run token` have five more tools. People you invite do not see them.
+This part is for hosts, the people who run a Tack. Tokens made by `bun run setup` or `bun run token` have five more tools. People you invite do not see them. You can also do all of this without an assistant, on [your admin page](self-hosting.md#your-admin-page) at `/admin`.
 
 | Tool | What it does |
 | --- | --- |

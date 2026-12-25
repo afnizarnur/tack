@@ -48,8 +48,10 @@
 
 - An invited space can hold 20 projects. The host's own space has no limit.
 - A project can be renamed but not deleted.
+- A project's name and saved address are changed through the assistant. The admin page only shows them.
 - An invited space has one token at a time. Only the host can replace a lost one, with a link.
-- Invites are managed through the assistant. There is no page for it, and Tack does not send the emails for you.
+- Invites are managed on the [admin page](self-hosting.md#your-admin-page) or through the assistant. Tack does not send the emails for you.
+- The admin page needs Google sign-in and opens for one person, the owner of the host's space.
 - Revoking an invite or pausing a space does not remove the space, its comments or its owner.
 - A space has one owner, and there is no way to hand it over.
 

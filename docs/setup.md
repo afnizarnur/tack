@@ -85,6 +85,16 @@ The project keeps a list of addresses people can post from. Add every address th
 
 On an address that is not listed, people can read comments but not sign in or post. Pages opened from `file://` cannot save comments.
 
+### The address reviewers start on
+
+A project can also save one full address, the page reviewers should start on. Tack uses it to make the complete review link, so the link works before the first comment. Send it as `address` in `create_project`, or add it later with `update_project`.
+
+- Unlike the list above, it keeps its path, such as `https://example.com/shop/`. Several prototypes can share one host, so the bare domain is often the wrong page.
+- It must be on an address in the list. It can be `http` or `https`, up to 2,000 characters, but not localhost.
+- Give the exact address, without `*`.
+- A review code or comment id in it is taken out before it is saved.
+- To clear it, send `null` as `address` in `update_project`.
+
 ## Pages with a content security policy
 
 Add the Tack address to `script-src` and `connect-src`. To show profile photos, also add `https://lh3.googleusercontent.com` to `img-src`. Without it, people show as initials.
@@ -93,7 +103,11 @@ Pages that enforce Trusted Types are not supported.
 
 ## Share the review link
 
-The review link is the prototype's address with `?review=<review code>` added. `create_project` and `list_projects` return that part as `reviewParam`. If the prototype runs inside an iframe, use the iframe's own address.
+`create_project`, `update_project` and `list_projects` return the complete link as `reviewLink` when the project has a [saved address](#the-address-reviewers-start-on). Share it as it is.
+
+Without a saved address, or when that address is no longer in the list, `reviewLink` is `null`. Save the address, or make the link yourself: take the prototype's address and add `reviewParam`, which is `?review=<review code>`. If the address already has a `?`, add it with `&` in place of the `?`. It goes before any `#`.
+
+If the prototype runs inside an iframe, use the iframe's own address for both.
 
 Anyone with the link can read the comments. To post, react, resolve and move pins, people sign in with Google. Send them [For reviewers](reviewers.md) if they want to know more.
 

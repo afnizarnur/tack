@@ -199,6 +199,20 @@ describe('setup, first run', () => {
     expect(changes(cf.calls).join()).not.toContain('secret put')
   })
 
+  it('ends with the admin page, and says when it still needs Google sign-in', async () => {
+    const withGoogle = cloudflare()
+    await withGoogle.run(FRESH)
+    expect(withGoogle.output()).toContain('See your prototypes at https://tack.example.com/admin')
+    expect(withGoogle.output()).not.toContain('It needs Google sign-in')
+
+    const skipped = cloudflare()
+    await skipped.run(['', 'Ana', 'ana@example.com', 'y', 'n'])
+    expect(skipped.output()).toContain(
+      'Your admin page is https://tack.ana.workers.dev/admin. It needs Google sign-in, so run "bun run setup" again to add it.',
+    )
+    expect(skipped.output()).not.toContain('See your prototypes at')
+  })
+
   it('asks again after a bad answer', async () => {
     const cf = cloudflare()
     await cf.run(['http//nope', 'tack.example.com', '', 'Ana', 'nope', 'ana@example.com', 'n'])
@@ -251,6 +265,25 @@ describe('setup, run again', () => {
     expect(cf.world.tokens).toHaveLength(1)
     expect(cf.output()).toContain('already has a token')
     expect(cf.output()).toContain('Bearer <token>')
+  })
+
+  it.each([
+    ['the sign-in settings are kept', ['']],
+    ['only the owner email is kept', ['y', CLIENT_ID, CLIENT_SECRET, '']],
+  ])('knows the admin page works when %s', async (_, google) => {
+    const cf = cloudflare()
+    await cf.run(FRESH)
+    await cf.run([...KEEP, 'y', ...google, ''])
+    expect(cf.output()).toContain('See your prototypes at https://tack.example.com/admin')
+    expect(cf.output()).not.toContain('It needs Google sign-in')
+  })
+
+  it('says the admin page needs sign-in when a setting is missing and setup is skipped', async () => {
+    const cf = cloudflare()
+    await cf.run(FRESH)
+    cf.world.workers.get('tack')?.delete('OWNER_EMAIL')
+    await cf.run([...KEEP, 'y', 'n', ''])
+    expect(cf.output()).toContain('It needs Google sign-in, so run "bun run setup" again')
   })
 
   it('makes a second token only when asked', async () => {
