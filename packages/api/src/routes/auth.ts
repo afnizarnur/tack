@@ -25,7 +25,9 @@ type Message =
 type Ctx = Context<{ Bindings: Env }>
 
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/
-const STATE = /^([0-9a-f-]{36})\.[A-Za-z0-9_-]{43}$/
+const STATE = /^([0-9a-f-]{36})\.[A-Za-z0-9_-]{43}(\.admin)?$/
+// Says where to go back to when the request itself is gone.
+const ADMIN_STATE = '.admin'
 const LOST = "Sign-in couldn't reach your prototype. Close this window and try again."
 const TRY_AGAIN = "Sign-in didn't finish. Close this window and try again."
 
@@ -107,11 +109,19 @@ authRoutes.get('/google/start', async (c) => {
 // The host's own page. There is no window to hand a code back to, so the challenge stays empty.
 authRoutes.get('/google/admin', (c) => {
   if (missingSettings(c.env).length > 0) return c.redirect('/admin')
-  return toGoogle(c, { projectId: ADMIN_PAGE, origin: new URL(c.req.url).origin, challenge: '' })
+  return toGoogle(
+    c,
+    { projectId: ADMIN_PAGE, origin: new URL(c.req.url).origin, challenge: '' },
+    ADMIN_STATE,
+  )
 })
 
-async function toGoogle(c: Ctx, input: { projectId: string; origin: string; challenge: string }) {
-  const request = await createAuthRequest(c.env, input)
+async function toGoogle(
+  c: Ctx,
+  input: { projectId: string; origin: string; challenge: string },
+  stateEnd?: string,
+) {
+  const request = await createAuthRequest(c.env, input, stateEnd)
   setCookie(c, cookieName(request.id), request.cookieSecret, {
     path: '/auth',
     httpOnly: true,
@@ -134,7 +144,9 @@ authRoutes.get('/google/callback', async (c) => {
   const requestId = STATE.exec(state)?.[1]
   const cookieSecret = requestId && getCookie(c, cookieName(requestId))
   const request = cookieSecret ? await spendAuthRequest(c.env, state, cookieSecret) : null
-  if (!request || !cookieSecret) return page(c, TRY_AGAIN, 400)
+  if (!request || !cookieSecret) {
+    return state.endsWith(ADMIN_STATE) ? c.redirect(adminUrl('failed')) : page(c, TRY_AGAIN, 400)
+  }
 
   const grant = { code, redirectUri: redirectUri(c), nonce: request.nonce, verifier: cookieSecret }
   if (request.projectId === ADMIN_PAGE) {

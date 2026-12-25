@@ -26,3 +26,22 @@ test('validOriginPattern', () => {
   expect(validOriginPattern('https://a.*.dev')).toBe(false)
   expect(validOriginPattern('https://*')).toBe(false)
 })
+
+test('wildcards take at least one letter, digit or dash each, and never a dot', () => {
+  const ok = (origin: string, pattern: string) => originAllowed(origin, [pattern])
+  expect(ok('https://a-1-b-2.example.com', 'https://a-*-b-*.example.com')).toBe(true)
+  expect(ok('https://a--b-2.example.com', 'https://a-*-b-*.example.com')).toBe(false)
+  expect(ok('https://xaxa.example.com', 'https://*a.example.com')).toBe(true)
+  expect(ok('https://ab.example.com', 'https://ab*b.example.com')).toBe(false)
+  expect(ok('https://a.b.example.com', 'https://*.example.com')).toBe(false)
+  expect(ok('https://a_b.example.com', 'https://*.example.com')).toBe(false)
+  expect(ok('https://p-x.vercel.app:8443', 'https://p-*.vercel.app:8443')).toBe(true)
+  expect(ok('https://p-x.vercel.app', 'https://p-*.vercel.app:8443')).toBe(false)
+})
+
+test('many wildcards are checked quickly', () => {
+  const pattern = `https://${'a*'.repeat(10)}b.example.com`
+  const started = performance.now()
+  expect(originAllowed(`https://${'a'.repeat(50)}.example.com`, [pattern])).toBe(false)
+  expect(performance.now() - started).toBeLessThan(20)
+})
