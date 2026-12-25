@@ -1,7 +1,7 @@
 import { cleanAddress, isLocalAddress } from '@tack/shared'
-import { and, count, desc, eq, isNull, max, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gt, isNull, max, ne, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { projects, threads } from '../db/schema'
+import { invites, projects, threads, tokens, workspaces } from '../db/schema'
 import type { Env } from '../env'
 import { reviewLinkFor } from './projects'
 import { HOST_WORKSPACE } from './workspaces'
@@ -13,6 +13,24 @@ export type Prototype = {
   open: number
   lastActivityAt: number | null
   link: string | null
+}
+
+export type Person = {
+  /** The accepted invite that made their space. */
+  inviteId: string
+  name: string
+  email: string
+  paused: boolean
+  hasToken: boolean
+  projects: { name: string; open: number; lastActivityAt: number | null }[]
+}
+
+export type WaitingLink = {
+  id: string
+  name: string
+  email: string
+  tokenLink: boolean
+  expiresAt: number
 }
 
 const PAGES_PER_PROJECT = 20
@@ -79,4 +97,67 @@ export async function getPrototypes(env: Env): Promise<Prototype[]> {
       link: link ?? null,
     }
   })
+}
+
+/** Everyone the host invited. Nothing here opens or shows their comments. */
+export async function getPeople(env: Env): Promise<{ people: Person[]; waiting: WaitingLink[] }> {
+  const d = db(env)
+  const [spaces, theirs, waiting] = await Promise.all([
+    d
+      .select({
+        id: workspaces.id,
+        inviteId: invites.id,
+        name: invites.name,
+        email: invites.email,
+        pausedAt: workspaces.pausedAt,
+        liveTokens: count(tokens.id),
+      })
+      .from(invites)
+      .innerJoin(workspaces, eq(workspaces.id, invites.workspaceId))
+      .leftJoin(tokens, and(eq(tokens.workspaceId, workspaces.id), isNull(tokens.revokedAt)))
+      // A used token link points at the space too. Only the first invite made it.
+      .where(and(isNull(invites.forWorkspaceId), ne(workspaces.id, HOST_WORKSPACE)))
+      .groupBy(invites.id)
+      .orderBy(desc(invites.acceptedAt)),
+    d
+      .select({
+        workspaceId: projects.workspaceId,
+        name: projects.name,
+        open: openCount,
+        lastActivityAt: lastActivity,
+      })
+      .from(projects)
+      .leftJoin(threads, kept)
+      .where(ne(projects.workspaceId, HOST_WORKSPACE))
+      .groupBy(projects.id)
+      .orderBy(desc(lastActivity), desc(projects.createdAt)),
+    d
+      .select()
+      .from(invites)
+      .where(
+        and(
+          isNull(invites.acceptedAt),
+          isNull(invites.revokedAt),
+          gt(invites.expiresAt, Date.now()),
+        ),
+      )
+      .orderBy(desc(invites.createdAt)),
+  ])
+  return {
+    people: spaces.map(({ id, pausedAt, liveTokens, ...person }) => ({
+      ...person,
+      paused: pausedAt !== null,
+      hasToken: liveTokens > 0,
+      projects: theirs
+        .filter((project) => project.workspaceId === id)
+        .map(({ name, open, lastActivityAt }) => ({ name, open, lastActivityAt })),
+    })),
+    waiting: waiting.map(({ id, name, email, forWorkspaceId, expiresAt }) => ({
+      id,
+      name,
+      email,
+      tokenLink: forWorkspaceId !== null,
+      expiresAt,
+    })),
+  }
 }

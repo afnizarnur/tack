@@ -2,13 +2,14 @@ import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { html } from 'hono/html'
 import type { Env } from '../env'
-import { loggable } from '../lib/errors'
+import { loggable, ServiceError } from '../lib/errors'
 import { type AdminNotice, adminUrl, dropHostSession, hostSessionKey } from '../lib/host-cookie'
-import { type Ctx, originOf, page, sentFromHere } from '../lib/page'
+import { block, type Ctx, originOf, page, sentFromHere } from '../lib/page'
 import { privatePage } from '../middleware/private-page'
 import { missingSettings } from '../services/google'
 import { findHost } from '../services/host'
-import { getPrototypes } from '../services/overview'
+import { createInvite, createTokenLink, pauseSpace, revokeInvite } from '../services/invites'
+import { getPeople, getPrototypes } from '../services/overview'
 import { endSession } from '../services/sessions'
 import { ADMIN_STYLE, adminBody, bar } from './admin-view'
 
@@ -19,6 +20,11 @@ const NOTICES = new Map<string, string>(
     'not-host':
       'That Google account does not run this Tack. Sign in with the owner email you gave during setup.',
     'signed-out': "You're signed out.",
+    'signed-out-first': 'You were signed out, so nothing changed. Sign in and try again.',
+    'invite-cancelled': 'That link no longer works.',
+    'token-ended': 'Their token no longer works. A new token link lets them back in.',
+    paused: 'Their space is paused. Open prototypes follow within a minute.',
+    resumed: 'Their space is back on.',
   } satisfies Record<AdminNotice, string>),
 )
 
@@ -42,13 +48,27 @@ function signInPage(c: Ctx) {
   })
 }
 
-const problem = (c: Ctx, title: string, text: string, status: 403 | 500) =>
+const problem = (c: Ctx, title: string, text: string, status: 400 | 403 | 404 | 500) =>
   page(c, {
     title,
     status,
     style: ADMIN_STYLE,
     top: bar(),
     body: html`<p>${text}</p><p><a href="/admin">Back to your Tack</a></p>`,
+  })
+
+const linkPage = (c: Ctx, name: string, code: string, tokenLink: boolean) =>
+  page(c, {
+    title: `${tokenLink ? 'New token link' : 'Invite link'} for ${name}`,
+    script: true,
+    once: true,
+    style: ADMIN_STYLE,
+    top: bar(),
+    body: html`<div class="once"><p><strong>Copy it before you leave.</strong> This page shows the link once. Anyone who has it can use it, so send it privately.</p>
+${block('link', 'link', `${originOf(c)}/invite/${code}`)}
+<p>It works once, for 7 days.</p>
+<p><a href="/admin">Back to your Tack</a></p></div>
+<p id="status" role="status" class="unseen"></p>`,
   })
 
 const signedInHost = (c: Ctx) => findHost(c.env, hostSessionKey(c), originOf(c))
@@ -63,25 +83,28 @@ export const hostOnly = createMiddleware<{ Bindings: Env }>(async (c, next) => {
       403,
     )
   }
-  if (!(await signedInHost(c))) return c.redirect(adminUrl(), 303)
+  if (!(await signedInHost(c))) return c.redirect(adminUrl('signed-out-first'), 303)
   await next()
 })
 
 export const adminRoutes = new Hono<{ Bindings: Env }>()
 
 // Named one by one, because the token routes also live under /admin.
-for (const path of ['/', '/sign-out']) adminRoutes.use(path, privatePage)
+for (const path of ['/', '/sign-out', '/invites', '/invites/:id/:action']) {
+  adminRoutes.use(path, privatePage)
+}
 
 adminRoutes.get('/', async (c) => {
   const host = await signedInHost(c)
   if (!host) return signInPage(c)
+  const [prototypes, others] = await Promise.all([getPrototypes(c.env), getPeople(c.env)])
   return page(c, {
     title: 'Your prototypes',
     form: true,
     script: true,
     style: ADMIN_STYLE,
     top: html`${bar(host)}${notice(c)}`,
-    body: adminBody({ prototypes: await getPrototypes(c.env), origin: originOf(c) }),
+    body: adminBody({ prototypes, ...others, origin: originOf(c) }),
   })
 })
 
@@ -91,7 +114,46 @@ adminRoutes.post('/sign-out', hostOnly, async (c) => {
   return c.redirect(adminUrl('signed-out'), 303)
 })
 
+adminRoutes.post('/invites', hostOnly, async (c) => {
+  const form = await c.req.formData()
+  const field = (name: string) => String(form.get(name) ?? '')
+  const made = await createInvite(c.env, { name: field('name'), email: field('email') })
+  return linkPage(c, made.invite.name, made.code, false)
+})
+
+adminRoutes.post('/invites/:id/:action', hostOnly, async (c) => {
+  const { id, action } = c.req.param()
+  const back = (notice: AdminNotice) => c.redirect(adminUrl(notice), 303)
+  switch (action) {
+    case 'token-link': {
+      const made = await createTokenLink(c.env, id)
+      return linkPage(c, made.invite.name, made.code, true)
+    }
+    case 'pause':
+      await pauseSpace(c.env, id, true)
+      return back('paused')
+    case 'resume':
+      await pauseSpace(c.env, id, false)
+      return back('resumed')
+    case 'end-token':
+      await revokeInvite(c.env, id)
+      return back('token-ended')
+    case 'cancel': {
+      // Someone may have accepted it since this page was opened.
+      const { wasAccepted } = await revokeInvite(c.env, id)
+      return back(wasAccepted ? 'token-ended' : 'invite-cancelled')
+    }
+    default:
+      return problem(c, 'Nothing here', 'This address does not do anything.', 404)
+  }
+})
+
 adminRoutes.onError((error, c) => {
+  if (error instanceof ServiceError) {
+    return error.code === 'invalid_input'
+      ? problem(c, "That invite didn't work", 'Check the name and the email, then try again.', 400)
+      : problem(c, "That's no longer there", 'Nothing was changed.', 404)
+  }
   console.error(loggable(error))
   return problem(c, 'Something went wrong', 'Wait a minute, then try again.', 500)
 })

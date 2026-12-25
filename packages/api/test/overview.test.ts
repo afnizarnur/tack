@@ -2,9 +2,10 @@ import { env } from 'cloudflare:workers'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
-import { projects, threads } from '../src/db/schema'
+import { invites, projects, threads } from '../src/db/schema'
 import { newId } from '../src/lib/ids'
-import { getPrototypes } from '../src/services/overview'
+import { acceptInvite, createInvite, createTokenLink, revokeInvite } from '../src/services/invites'
+import { getPeople, getPrototypes } from '../src/services/overview'
 import { seedProject } from './helpers'
 
 const P = 'https://p.example.com'
@@ -144,5 +145,68 @@ describe('the link of a prototype', () => {
       a: `${P}/a/?review=${a.reviewCode}`,
       b: `${P}/b/?review=${b.reviewCode}`,
     })
+  })
+})
+
+describe('people', () => {
+  const invite = (name = 'Ana') =>
+    createInvite(env, { name, email: `${name.toLowerCase()}@example.com` })
+  const accepted = async (name?: string) => {
+    const made = await invite(name)
+    await acceptInvite(env, made.code)
+    const [row] = await db(env).select().from(invites).where(eq(invites.id, made.invite.id))
+    return { inviteId: row.id, space: row.workspaceId ?? '' }
+  }
+
+  it('come with their projects and counts, and stay one after a new token', async () => {
+    const { inviteId, space } = await accepted()
+    const project = await seedProject({ name: 'Shop', workspaceId: space })
+    const last = await seedThread(project.id)
+    await seedThread(project.id, { deleted: true })
+    await seedProject({ name: 'mine' })
+    const { code } = await createTokenLink(env, inviteId)
+    await acceptInvite(env, code)
+    expect(await getPeople(env)).toEqual({
+      people: [
+        {
+          inviteId,
+          name: 'Ana',
+          email: 'ana@example.com',
+          paused: false,
+          hasToken: true,
+          projects: [{ name: 'Shop', open: 1, lastActivityAt: last }],
+        },
+      ],
+      waiting: [],
+    })
+  })
+
+  it('can have no projects, and no token until they get a new one', async () => {
+    const { inviteId } = await accepted()
+    const person = async () => (await getPeople(env)).people[0]
+    expect(await person()).toMatchObject({ projects: [], hasToken: true })
+    await revokeInvite(env, inviteId)
+    expect((await person()).hasToken).toBe(false)
+    await acceptInvite(env, (await createTokenLink(env, inviteId)).code)
+    expect((await person()).hasToken).toBe(true)
+  })
+
+  it('wait only while their link still works', async () => {
+    const { inviteId } = await accepted('Ana')
+    await createTokenLink(env, inviteId)
+    const renewed = await createTokenLink(env, inviteId)
+    const bo = await invite('Bo')
+    const cancelled = await invite('Cy')
+    await revokeInvite(env, cancelled.invite.id)
+    const expired = await invite('Di')
+    await db(env).update(invites).set({ expiresAt: 1 }).where(eq(invites.id, expired.invite.id))
+    const { waiting } = await getPeople(env)
+    expect(waiting.map(({ id, tokenLink }) => ({ id, tokenLink }))).toEqual(
+      expect.arrayContaining([
+        { id: renewed.invite.id, tokenLink: true },
+        { id: bo.invite.id, tokenLink: false },
+      ]),
+    )
+    expect(waiting).toHaveLength(2)
   })
 })

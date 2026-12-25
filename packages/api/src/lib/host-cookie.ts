@@ -2,7 +2,16 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { HOST_SESSION_SECONDS } from '../services/host'
 import type { Ctx } from './page'
 
-export type AdminNotice = 'cancelled' | 'failed' | 'not-host' | 'signed-out'
+export type AdminNotice =
+  | 'cancelled'
+  | 'failed'
+  | 'not-host'
+  | 'signed-out'
+  | 'signed-out-first'
+  | 'invite-cancelled'
+  | 'token-ended'
+  | 'paused'
+  | 'resumed'
 
 export const adminUrl = (notice?: AdminNotice) => (notice ? `/admin?notice=${notice}` : '/admin')
 

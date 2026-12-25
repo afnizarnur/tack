@@ -4,10 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/client'
 import { identities, invites, members, sessions, users } from '../src/db/schema'
 import { ago } from '../src/routes/admin-view'
-import { acceptInvite, createInvite } from '../src/services/invites'
+import { acceptInvite, createInvite, createTokenLink } from '../src/services/invites'
 import { createToken } from '../src/services/tokens'
 import { type Claims, fakeGoogle, goodClaims, settings, signToken } from './google-fake'
-import { call, headersFor, seedProject, signIn, type TestProject, validInput } from './helpers'
+import {
+  answerOf,
+  call,
+  headersFor,
+  runTool,
+  seedProject,
+  signIn,
+  type TestProject,
+  validInput,
+} from './helpers'
 
 const BASE = 'http://tack.test'
 const PROTOTYPE = 'https://proto.pages.dev'
@@ -254,6 +263,167 @@ describe('your prototypes', () => {
     expect(html).not.toContain('hi</b>')
     expect(res.headers.get('Cache-Control')).toBe('no-store')
     expect(res.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'")
+  })
+})
+
+describe('people', () => {
+  const page = async (cookie?: string) => (await open(cookie ?? (await hostCookie()))).text()
+  const codeIn = (html: string) => /\/invite\/([0-9a-f]{48})/.exec(html)?.[1] ?? ''
+  const openInvite = (code: string) => call(`/invite/${code}`, { headers: ip() })
+  const noticeOf = (res: Response) => res.headers.get('Location')
+
+  it('are one line until someone is invited', async () => {
+    const html = await page()
+    expect(html).toContain('Nobody else is on your Tack.')
+    expect(html).toContain('Invite someone')
+  })
+
+  it('show counts, and nothing that opens their comments', async () => {
+    const { token } = await invited()
+    const shop = answerOf(
+      await runTool(token, 'create_project', {
+        name: 'Their shop',
+        allowedOrigins: [PROTOTYPE],
+        address: `${PROTOTYPE}/secret-shop/`,
+      }),
+    )
+    const { headers } = await signIn(shop)
+    const body = JSON.stringify(validInput({ body: 'a private remark' }))
+    await call('/v1/threads', { method: 'POST', headers, body })
+    await invited('Bo', 'bo@example.com')
+    const html = await page()
+    for (const text of [
+      'Ana',
+      'ana@example.com',
+      'Their shop',
+      '1 prototype, 1 open',
+      '0 prototypes',
+    ]) {
+      expect(html).toContain(text)
+    }
+    for (const secret of [
+      'a private remark',
+      'secret-shop',
+      PROTOTYPE,
+      shop.reviewCode,
+      shop.key,
+    ]) {
+      expect(html).not.toContain(secret)
+    }
+  })
+
+  it('make an invite that works, and cancel one', async () => {
+    const cookie = await hostCookie()
+    const made = await press(cookie, '/invites', { name: 'Bo', email: 'bo@example.com' })
+    const code = codeIn(await made.text())
+    expect((await openInvite(code)).status).toBe(200)
+    const [row] = await db(env).select().from(invites)
+    expect(await page(cookie)).toContain('Cancel link')
+    const res = await press(cookie, `/invites/${row.id}/cancel`)
+    expect(noticeOf(res)).toBe('/admin?notice=invite-cancelled')
+    expect((await openInvite(code)).status).toBe(404)
+    expect(await page(cookie)).not.toContain('Cancel link')
+  })
+
+  it('say so when the link was accepted a moment before', async () => {
+    const { invite, code } = await createInvite(env, { name: 'Bo', email: 'bo@example.com' })
+    const cookie = await hostCookie()
+    const token = (await acceptInvite(env, code))?.token ?? ''
+    const res = await press(cookie, `/invites/${invite.id}/cancel`)
+    expect(noticeOf(res)).toBe('/admin?notice=token-ended')
+    expect((await whoami(token)).status).toBe(401)
+  })
+
+  it('pause a space and bring it back', async () => {
+    const { inviteId, token } = await invited()
+    const cookie = await hostCookie()
+    const paused = await press(cookie, `/invites/${inviteId}/pause`)
+    expect(noticeOf(paused)).toBe('/admin?notice=paused')
+    expect((await whoami(token)).status).toBe(403)
+    const html = await page(cookie)
+    expect(html).toContain('>Paused<')
+    expect(html).toContain('Resume space')
+    const resumed = await press(cookie, `/invites/${inviteId}/resume`)
+    expect(noticeOf(resumed)).toBe('/admin?notice=resumed')
+    expect((await whoami(token)).status).toBe(200)
+  })
+
+  it('end a token and make a new one, more than once', async () => {
+    const { inviteId, token } = await invited()
+    const cookie = await hostCookie()
+    const endToken = () => press(cookie, `/invites/${inviteId}/end-token`)
+    expect(noticeOf(await endToken())).toBe('/admin?notice=token-ended')
+    expect((await whoami(token)).status).toBe(401)
+    const without = await page(cookie)
+    expect(without).toContain('>No active token<')
+    expect(without).not.toContain('/end-token"')
+
+    const made = await press(cookie, `/invites/${inviteId}/token-link`)
+    const fresh = (await acceptInvite(env, codeIn(await made.text())))?.token ?? ''
+    expect((await whoami(fresh)).status).toBe(200)
+    await endToken()
+    expect((await whoami(fresh)).status).toBe(401)
+  })
+
+  it('show only the pause when a paused space has no token either', async () => {
+    const { inviteId } = await invited()
+    const cookie = await hostCookie()
+    await press(cookie, `/invites/${inviteId}/end-token`)
+    await press(cookie, `/invites/${inviteId}/pause`)
+    const html = await page(cookie)
+    expect(html).toContain('>Paused<')
+    expect(html).not.toContain('>No active token<')
+  })
+
+  it('keep the token in use when a token link is cancelled', async () => {
+    const { inviteId, token } = await invited()
+    const { invite } = await createTokenLink(env, inviteId)
+    await press(await hostCookie(), `/invites/${invite.id}/cancel`)
+    expect((await whoami(token)).status).toBe(200)
+  })
+
+  it.each([
+    ['a sister subdomain', { Origin: 'https://sister.tack.test' }],
+    ['a site the browser hides', { Origin: 'null', 'Sec-Fetch-Site': 'same-site' }],
+    ['nowhere', {}],
+  ] as [string, Record<string, string>][])('refuse a press from %s', async (_, headers) => {
+    const { inviteId, token } = await invited()
+    const cookie = await hostCookie()
+    const paths = ['pause', 'end-token', 'token-link', 'cancel'].map(
+      (a) => `/invites/${inviteId}/${a}`,
+    )
+    for (const path of [...paths, '/invites', '/sign-out']) {
+      expect((await press(cookie, path, {}, headers)).status).toBe(403)
+    }
+    expect((await whoami(token)).status).toBe(200)
+    expect(await page(cookie)).toContain('Sign out')
+  })
+
+  it('take a press from our own page, the way browsers send it', async () => {
+    const { inviteId } = await invited()
+    const headers = { Origin: 'null', 'Sec-Fetch-Site': 'same-origin' }
+    const res = await press(await hostCookie(), `/invites/${inviteId}/pause`, {}, headers)
+    expect(res.status).toBe(303)
+  })
+
+  it('change nothing after the sign-in ran out, and say so', async () => {
+    const { inviteId, token } = await invited()
+    for (const path of [`/invites/${inviteId}/pause`, '/invites']) {
+      const res = await press('tack_admin=ts_old', path, { name: 'X', email: 'x@example.com' })
+      expect(noticeOf(res)).toBe('/admin?notice=signed-out-first')
+    }
+    expect((await whoami(token)).status).toBe(200)
+    expect(await db(env).select().from(invites)).toHaveLength(1)
+    const html = await (await open('', '/admin?notice=signed-out-first')).text()
+    expect(html).toContain('You were signed out, so nothing changed. Sign in and try again.')
+  })
+
+  it('answer plainly when something is wrong', async () => {
+    const cookie = await hostCookie()
+    const bad = await press(cookie, '/invites', { name: '', email: 'nope' })
+    expect(bad.status).toBe(400)
+    expect((await press(cookie, `/invites/${crypto.randomUUID()}/pause`)).status).toBe(404)
+    expect((await press(cookie, `/invites/${crypto.randomUUID()}/explode`)).status).toBe(404)
   })
 })
 
