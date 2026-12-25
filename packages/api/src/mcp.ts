@@ -4,6 +4,7 @@ import { Kind, originAllowed, pagePath, ReactionEmoji } from '@tack/shared'
 import { z } from 'zod'
 import type { Env } from './env'
 import { invalidInput, loggable, notFound, ServiceError } from './lib/errors'
+import { reviewerMode } from './lib/reviewers'
 import { createAdminLink } from './services/admin-links'
 import { type Actor, ensureAuthor } from './services/authors'
 import { addComment, deleteComment } from './services/comments'
@@ -80,6 +81,7 @@ const PAUSED_NOTE = {
 }
 
 function registerHostTools(server: McpServer, { env, baseUrl }: McpContext) {
+  const forGuests = reviewerMode(env) === 'guests'
   server.registerTool(
     'create_admin_link',
     {
@@ -96,8 +98,7 @@ function registerHostTools(server: McpServer, { env, baseUrl }: McpContext) {
   server.registerTool(
     'create_invite',
     {
-      description:
-        'Invite someone to this Tack with their name and Google email, and get back a link to send them. They get their own space and cannot see your projects. The link is shown only this once and works for 7 days.',
+      description: `Invite someone to this Tack with their name and ${forGuests ? 'email' : 'Google email'}, and get back a link to send them. They get their own space and cannot see your projects. The link is shown only this once and works for 7 days.`,
       inputSchema: { name: z.string(), email: z.string() },
     },
     (args) =>

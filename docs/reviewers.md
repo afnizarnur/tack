@@ -1,6 +1,6 @@
 # For reviewers
 
-Someone sent you a link to a prototype with Tack on it. You can read the comments right away. To write one, sign in with Google.
+Someone sent you a link to a prototype with Tack on it. You can read the comments right away. To write one, type your name or sign in with Google. Whoever runs that Tack chose which.
 
 ## Open the link
 
@@ -12,9 +12,19 @@ Someone sent you a link to a prototype with Tack on it. You can read the comment
 
 1. Press `C` or the toolbar button.
 2. Click an element and write.
-3. Choose "Continue with Google" if you are not signed in yet. Your text is kept while you sign in, and nothing is sent until you press Post.
+3. If there is a "Your name" field, fill it in and press Post. If there is a "Continue with Google" button, sign in first. Your text is kept while you do, and nothing is sent until you press Post.
 
-To reply, react, resolve or move a pin, you also need to be signed in.
+To reply, react, resolve or move a pin, you also need a name or a sign-in. To add your name without commenting, use the field at the bottom of the comments list.
+
+### With a name
+
+- Tack remembers you in that browser, for that project and address. On another prototype at the same address your name is filled in already.
+- Everyone with the review link can see your name. Nobody checks it, and Tack does not ask for your email.
+- "Change name" at the bottom of the comments list also changes it on your earlier comments in that project.
+- Only you can edit or delete your comments, and only in that browser. If you clear its data, use a private window or do not come back for a year, Tack no longer knows they are yours.
+- On a shared computer, the next person continues as you.
+
+### With Google
 
 - Each address and each project asks you to sign in once. A sign-in ends after 30 days without use.
 - Your name and photo come from Google and update when you sign in. Everyone with the review link can see them.
@@ -23,7 +33,7 @@ To reply, react, resolve or move a pin, you also need to be signed in.
 
 ## Pins
 
-- Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone signed in can move any pin.
+- Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone who can comment can move any pin.
 - A pin follows the element it was dropped on. If that element is gone, the pin stays at its last spot, faded.
 - `Shift+C` hides and shows the pins.
 

@@ -11,6 +11,7 @@ import {
   keepHostSession,
 } from '../lib/host-cookie'
 import { block, type Ctx, originOf, page, sentFromHere } from '../lib/page'
+import { reviewerMode } from '../lib/reviewers'
 import { privatePage } from '../middleware/private-page'
 import { isOpenAdminLink } from '../services/admin-links'
 import { missingSettings } from '../services/google'
@@ -117,7 +118,12 @@ adminRoutes.get('/', async (c) => {
     style: ADMIN_STYLE,
     // Left over in the address when someone goes back after signing in.
     top: html`${bar(host)}${c.req.query('notice') === 'failed' ? '' : notice(c)}`,
-    body: adminBody({ prototypes, ...others, origin: originOf(c) }),
+    body: adminBody({
+      prototypes,
+      ...others,
+      origin: originOf(c),
+      forGuests: reviewerMode(c.env) === 'guests',
+    }),
   })
 })
 

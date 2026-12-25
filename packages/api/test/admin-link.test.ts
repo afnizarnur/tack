@@ -286,3 +286,31 @@ describe('the script', () => {
     expect(adminLink(null, code)).toBe(`/admin/open/${code}`)
   })
 })
+
+describe('inviting someone', () => {
+  async function pages() {
+    const list = await (await get('/admin', await signedIn())).text()
+    const { result } = await rpc(token, 'tools/list')
+    const tool = result.tools.find((t: { name: string }) => t.name === 'create_invite')
+    const { code } = await createInvite(env, { name: 'Ben', email: 'ben@example.com' })
+    const accepted = await (await press(`/invite/${code}`)).text()
+    return { list, accepted, tool: tool.description as string }
+  }
+
+  it('does not mention Google on a Tack where people type a name', async () => {
+    Object.assign(env, { REVIEWERS: 'guests' })
+    const { list, accepted, tool } = await pages()
+    expect(list).toContain('<label>Email<input')
+    expect(accepted).toContain('Your space is ready')
+    expect(accepted).toContain('4. Try it')
+    expect(tool).toContain('their name and email')
+    for (const text of [list, accepted, tool]) expect(text).not.toContain('Google')
+  })
+
+  it('asks for the Google email otherwise', async () => {
+    const { list, accepted, tool } = await pages()
+    expect(list).toContain('<label>Google email<input')
+    expect(accepted).toContain('4. Become the owner')
+    expect(tool).toContain('their name and Google email')
+  })
+})

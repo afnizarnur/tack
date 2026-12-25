@@ -1,11 +1,11 @@
 import { env } from 'cloudflare:workers'
 import { Hono } from 'hono'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Env } from '../src/env'
 import { privacyPage } from '../src/routes/privacy'
 import { call } from './helpers'
 
-const page = async (settings: Pick<Env, 'HOST_NAME' | 'CONTACT_EMAIL'>) => {
+const page = async (settings: Pick<Env, 'HOST_NAME' | 'CONTACT_EMAIL' | 'REVIEWERS'>) => {
   const app = new Hono<{ Bindings: Env }>().get('/privacy', privacyPage)
   const res = await app.request('/privacy', {}, { ...env, ...settings })
   return (await res.text()).replace(/\s+/g, ' ')
@@ -47,4 +47,33 @@ it('is served by the Worker with its security headers', async () => {
   expect(res.headers.get('Content-Security-Policy')).toBe(
     "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   )
+})
+
+describe('on a Tack where people type a name', () => {
+  const guests = { HOST_NAME: 'Ana', CONTACT_EMAIL: 'ana@example.com', REVIEWERS: 'guests' }
+
+  it('covers the name and the key, and leaves Google out', async () => {
+    const text = await page(guests)
+    expect(text).toContain('Tack keeps the name you type and shows it next to your comments.')
+    expect(text).toContain('it does not check the name')
+    expect(text).toContain('stops working after a year without use')
+    expect(text).toContain('To have your comments and your name erased, write to')
+    expect(text).not.toContain('Google')
+    expect(text).not.toContain('photo')
+    expect(text).not.toContain('30 days')
+  })
+
+  it('still names who runs it and who can read the database', async () => {
+    const text = await page(guests)
+    expect(text).toContain('Tack is run by Ana.')
+    expect(text).toContain('can also reach what is stored in its database')
+    const missing = await page({ REVIEWERS: 'guests', HOST_NAME: '', CONTACT_EMAIL: '' })
+    expect(missing.match(/has not added their details yet/g)).toHaveLength(2)
+  })
+
+  it('says nothing about typed names with Google', async () => {
+    const text = await page({ ...guests, REVIEWERS: 'google' })
+    expect(text).toContain('From your Google account')
+    expect(text).not.toContain('name you type')
+  })
 })

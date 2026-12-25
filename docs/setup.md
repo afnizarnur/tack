@@ -97,7 +97,7 @@ A project can also save one full address, the page reviewers should start on. Ta
 
 ## Pages with a content security policy
 
-Add the Tack address to `script-src` and `connect-src`. To show profile photos, also add `https://lh3.googleusercontent.com` to `img-src`. Without it, people show as initials.
+Add the Tack address to `script-src` and `connect-src`. If your Tack uses Google sign-in, also add `https://lh3.googleusercontent.com` to `img-src` to show profile photos. Without it, people show as initials.
 
 Pages that enforce Trusted Types are not supported.
 
@@ -109,6 +109,6 @@ Without a saved address, or when that address is no longer in the list, `reviewL
 
 If the prototype runs inside an iframe, use the iframe's own address for both.
 
-Anyone with the link can read the comments. To post, react, resolve and move pins, people sign in with Google. Send them [For reviewers](reviewers.md) if they want to know more.
+Anyone with the link can read the comments. To post, react, resolve and move pins, people type a name or sign in with Google. [Whoever runs the Tack chooses](self-hosting.md#how-reviewers-comment). Send them [For reviewers](reviewers.md) if they want to know more.
 
 If no comment button shows up, see [If something is wrong](troubleshooting.md#nothing-appears).

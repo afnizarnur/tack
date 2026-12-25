@@ -21,7 +21,7 @@ bun install
 bun run setup
 ```
 
-It ends with the command that connects your assistant. [Run your own Tack](docs/self-hosting.md) has the details, the Google sign-in steps and the way to update.
+It asks how people comment: with just a name, or with Google sign-in. It ends with the command that connects your assistant. [Run your own Tack](docs/self-hosting.md) has the details and the way to update.
 
 **Have an invite?** Then there is nothing to install. Open the link and accept. You get a private space on that person's Tack, a token and the command to run.
 
@@ -34,7 +34,7 @@ It ends with the command that connects your assistant. [Run your own Tack](docs/
    Set up Tack in this app. Create a Tack project for it with its preview and production addresses. Put the script tag early in <head>. Follow https://<your-tack-address>/docs/setup.md. Then give me the review link.
    ```
 
-3. Open the review link, press `C`, click something and write. Anyone with the link can read, and posting needs a Google sign-in.
+3. Open the review link, press `C`, click something and write. Anyone with the link can read. To post, people type a name or sign in with Google, whichever this Tack uses.
 4. Ask your assistant to read the open comments and fix them.
 
 If you run your own Tack, `https://<your-tack-address>/admin` lists your prototypes with their open comments and review links, and the people you invited. See [Your admin page](docs/self-hosting.md#your-admin-page).
