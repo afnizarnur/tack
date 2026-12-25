@@ -37,6 +37,7 @@ function cloudflare(state: { loggedIn?: boolean; files?: Record<string, string> 
     databases: [] as { uuid: string; name: string }[],
     workers: new Map<string, Map<string, string>>(),
     tokens: [] as string[],
+    links: [] as string[],
     failOn: null as string | null,
     failWith: 'the API is down',
     answers: [] as string[],
@@ -88,6 +89,10 @@ function cloudflare(state: { loggedIn?: boolean; files?: Record<string, string> 
       world.tokens.push(/'([0-9a-f]{64})'/.exec(command)?.[1] ?? '')
       return ok(JSON.stringify([{ results: [], success: true }]))
     }
+    if (command.includes('INSERT INTO admin_links')) {
+      world.links.push(/'([0-9a-f]{64})'/.exec(command)?.[1] ?? '')
+      return ok(JSON.stringify([{ results: [], success: true }]))
+    }
     throw new Error(`unexpected command: ${command}`)
   }
 
@@ -118,10 +123,14 @@ function cloudflare(state: { loggedIn?: boolean; files?: Record<string, string> 
   return { files, calls, world, run, output: () => said.join('\n') }
 }
 
-const DETAILS = ['tack.example.com', 'Ana Díaz', 'ana@example.com']
+const WHO = ['tack.example.com', 'Ana Díaz', 'ana@example.com']
+const DETAILS = [...WHO, '2']
+const GUESTS = [...WHO, '1', 'y']
 const GOOGLE = ['y', CLIENT_ID, CLIENT_SECRET, '']
 const FRESH = [...DETAILS, 'y', ...GOOGLE]
-const KEEP = ['', '', '']
+const KEEP = ['', '', '', '']
+
+const ADMIN_LINK = /https:\/\/[\w.-]+\/admin\/open\/([0-9a-f]{48})/
 
 const commands = (calls: Call[]) => calls.map((call) => call.command)
 const changes = (calls: Call[]) =>
@@ -192,30 +201,31 @@ describe('setup, first run', () => {
 
   it('reads the workers.dev address after the deploy, and Google can wait', async () => {
     const cf = cloudflare()
-    await cf.run(['', 'Ana', 'ana@example.com', 'y', 'n'])
+    await cf.run(['', 'Ana', 'ana@example.com', '2', 'y', 'n'])
     expect(parse(cf.files[DEPLOY_FILE])).toMatchObject({ workers_dev: true })
     expect(parse(cf.files[DEPLOY_FILE]).routes).toBeUndefined()
     expect(cf.output()).toContain('https://tack.ana.workers.dev/mcp')
     expect(changes(cf.calls).join()).not.toContain('secret put')
   })
 
-  it('ends with the admin page, and says when it still needs Google sign-in', async () => {
+  it('ends with the admin page, and with a link to it when Google was skipped', async () => {
     const withGoogle = cloudflare()
     await withGoogle.run(FRESH)
     expect(withGoogle.output()).toContain('See your prototypes at https://tack.example.com/admin')
-    expect(withGoogle.output()).not.toContain('It needs Google sign-in')
+    expect(withGoogle.world.links).toEqual([])
 
     const skipped = cloudflare()
-    await skipped.run(['', 'Ana', 'ana@example.com', 'y', 'n'])
+    await skipped.run(['', 'Ana', 'ana@example.com', '2', 'y', 'n'])
     expect(skipped.output()).toContain(
-      'Your admin page is https://tack.ana.workers.dev/admin. It needs Google sign-in, so run "bun run setup" again to add it.',
+      'Nobody can comment until you add Google sign-in or choose names. Run "bun run setup" again to do either.',
     )
+    expect(skipped.output()).toMatch(ADMIN_LINK)
     expect(skipped.output()).not.toContain('See your prototypes at')
   })
 
   it('asks again after a bad answer', async () => {
     const cf = cloudflare()
-    await cf.run(['http//nope', 'tack.example.com', '', 'Ana', 'nope', 'ana@example.com', 'n'])
+    await cf.run(['http//nope', 'tack.example.com', '', 'Ana', 'nope', 'ana@example.com', '2', 'n'])
     expect(cf.output()).toContain('Type only the domain')
     expect(cf.output()).toContain('does not look like an email')
   })
@@ -275,15 +285,16 @@ describe('setup, run again', () => {
     await cf.run(FRESH)
     await cf.run([...KEEP, 'y', ...google, ''])
     expect(cf.output()).toContain('See your prototypes at https://tack.example.com/admin')
-    expect(cf.output()).not.toContain('It needs Google sign-in')
+    expect(cf.world.links).toEqual([])
   })
 
-  it('says the admin page needs sign-in when a setting is missing and setup is skipped', async () => {
+  it('gives a link when only the owner email is missing, and does not say nobody can comment', async () => {
     const cf = cloudflare()
     await cf.run(FRESH)
     cf.world.workers.get('tack')?.delete('OWNER_EMAIL')
     await cf.run([...KEEP, 'y', 'n', ''])
-    expect(cf.output()).toContain('It needs Google sign-in, so run "bun run setup" again')
+    expect(cf.output()).toMatch(ADMIN_LINK)
+    expect(cf.output()).not.toContain('Nobody can comment')
   })
 
   it('makes a second token only when asked', async () => {
@@ -306,6 +317,94 @@ describe('setup, run again', () => {
     cf.world.databases.length = 0
     await expect(cf.run(KEEP)).rejects.toThrow('not in this Cloudflare account')
     expect(changes(cf.calls)).toEqual([])
+  })
+})
+
+describe('setup, how reviewers comment', () => {
+  const reviewers = (cf: ReturnType<typeof cloudflare>) =>
+    parse(cf.files[DEPLOY_FILE]).vars?.REVIEWERS
+
+  it('uses names on a new Tack when you press Enter, and leaves Google out', async () => {
+    const cf = cloudflare()
+    await cf.run([...WHO, '', 'y'])
+    expect(reviewers(cf)).toBe('guests')
+    expect(changes(cf.calls).join()).not.toContain('secret put')
+    expect(cf.output()).not.toContain('console.cloud.google.com')
+    expect(cf.output()).toContain('Let people with a review link comment by typing a name.')
+  })
+
+  it('ends with a link to the admin page and a token', async () => {
+    const cf = cloudflare()
+    await cf.run(GUESTS)
+    const [link, code] = ADMIN_LINK.exec(cf.output()) ?? []
+    expect(link).toBe(`https://tack.example.com/admin/open/${code}`)
+    expect(cf.world.links).toEqual([await sha256Hex(code)])
+    expect(commands(cf.calls).join()).not.toContain(code)
+    expect(cf.output()).toContain('bun run admin-link --remote')
+    expect(cf.output()).not.toContain('Nobody can comment')
+    expect(cf.world.tokens).toHaveLength(1)
+  })
+
+  it('uses Google when asked', async () => {
+    const cf = cloudflare()
+    await cf.run(FRESH)
+    expect(reviewers(cf)).toBe('google')
+    expect(cf.output()).toContain('Help you turn on Google sign-in')
+  })
+
+  it('asks again after another answer', async () => {
+    const cf = cloudflare()
+    await cf.run([...WHO, '3', '1', 'y'])
+    expect(cf.output()).toContain('Type 1 or 2.')
+    expect(reviewers(cf)).toBe('guests')
+  })
+
+  it('keeps Google on a Tack from before the question', async () => {
+    const cf = cloudflare()
+    await cf.run(FRESH)
+    const { vars, ...rest } = parse(cf.files[DEPLOY_FILE])
+    const { REVIEWERS: _, ...before } = vars ?? {}
+    cf.files[DEPLOY_FILE] = JSON.stringify({ ...rest, vars: before })
+    await cf.run([...KEEP, 'y', '', ''])
+    expect(reviewers(cf)).toBe('google')
+  })
+
+  it('keeps names when run again', async () => {
+    const cf = cloudflare()
+    await cf.run(GUESTS)
+    await cf.run([...KEEP, 'y', ''])
+    expect(reviewers(cf)).toBe('guests')
+  })
+
+  it('switches both ways, and leaves saved Google settings alone', async () => {
+    const cf = cloudflare()
+    await cf.run(GUESTS)
+    await cf.run(['', '', '', '2', 'y', ...GOOGLE, ''])
+    expect(reviewers(cf)).toBe('google')
+    expect(cf.world.workers.get('tack')?.size).toBe(3)
+    await cf.run(['', '', '', '1', 'y', ''])
+    expect(reviewers(cf)).toBe('guests')
+    expect(cf.world.workers.get('tack')?.size).toBe(3)
+  })
+
+  it('shows no Google steps in a dry run', async () => {
+    const cf = cloudflare()
+    await cf.run([...WHO, '1'], true)
+    expect(cf.calls).toEqual([])
+    expect(cf.output()).not.toContain('Google sign-in you would')
+    expect(cf.output()).not.toMatch(ADMIN_LINK)
+    expect(cf.output()).toContain('Nothing was changed')
+  })
+
+  it('loses no token when the link fails, and finishes on the next run', async () => {
+    const cf = cloudflare()
+    cf.world.failOn = 'INSERT INTO admin_links'
+    await expect(cf.run(GUESTS)).rejects.toThrow(/safe to run "bun run setup" again/)
+    expect(cf.world.tokens).toEqual([])
+    cf.world.failOn = null
+    await cf.run([...KEEP, 'y'])
+    expect(cf.output()).toMatch(ADMIN_LINK)
+    expect(cf.output()).toMatch(TOKEN)
   })
 })
 
@@ -405,6 +504,7 @@ describe('the deploy file', () => {
     domain: 'tack.example.com',
     hostName: 'Say "hi" \\ {}',
     contactEmail: 'ana@example.com',
+    reviewers: 'guests' as const,
   }
 
   it('survives quotes and keeps hand edits and new limits', () => {

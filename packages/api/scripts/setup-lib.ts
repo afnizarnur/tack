@@ -1,10 +1,12 @@
-import { newId, newToken, sha256Hex } from '../src/lib/ids'
+import { newId, newInviteCode, newToken, sha256Hex } from '../src/lib/ids'
+import { adminLink, buildAdminLinkSql } from './admin-link-lib'
 import {
   buildDeployConfig,
   type Config,
   currentDomain,
   DEPLOY_FILE,
   NEUTRAL_FILE,
+  type Reviewers,
   sameConfig,
   validateClientId,
   validateClientSecret,
@@ -12,6 +14,7 @@ import {
   validateEmail,
   validateName,
   validateResourceName,
+  validateReviewers,
 } from './setup-config'
 import { buildCreateSql } from './token-lib'
 
@@ -27,7 +30,12 @@ export type Deps = {
   parseConfig(text: string): Config
 }
 
-type Answers = { domain: string | null; hostName: string; contactEmail: string }
+type Answers = {
+  domain: string | null
+  hostName: string
+  contactEmail: string
+  reviewers: Reviewers
+}
 type Target = { name: string; databaseName: string; databaseId: string | null }
 type Cloud = { deps: Deps; env: Record<string, string> }
 type D1Row = { uuid: string; name: string }
@@ -36,7 +44,8 @@ export class SetupError extends Error {}
 
 const DEFAULT_NAME = 'tack'
 export const DEPLOY_LOG = '.wrangler/setup-deploy.ndjson'
-const SECRETS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'OWNER_EMAIL'] as const
+const SIGN_IN_SECRETS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const
+const SECRETS = [...SIGN_IN_SECRETS, 'OWNER_EMAIL'] as const
 const GOOGLE_CONSOLE = 'https://console.cloud.google.com/auth/overview'
 const RERUN = 'It is safe to run "bun run setup" again. It keeps what is already done.'
 const COUNT_TOKENS =
@@ -95,7 +104,7 @@ async function askAnswers(deps: Deps, existing: Config | null): Promise<Answers>
       ? 'Where should Tack live? Press Enter to keep the domain, or type workers.dev for a free address.'
       : 'Where should Tack live? Type a domain that is on your Cloudflare account, such as\ntack.example.com, or press Enter for a free workers.dev address.',
   )
-  return {
+  const answers = {
     domain: await askFor(deps, 'Address', validateDomain, { fallback: domain ?? 'workers.dev' }),
     hostName: await askFor(deps, 'Your name, shown on the privacy page', validateName, {
       fallback: text(existing?.vars?.HOST_NAME),
@@ -104,6 +113,16 @@ async function askAnswers(deps: Deps, existing: Config | null): Promise<Answers>
       fallback: text(existing?.vars?.CONTACT_EMAIL),
     }),
   }
+  deps.say(`
+How should reviewers comment?
+  1. With just a name (nothing to set up)
+  2. With Google sign-in (a few minutes in Google Cloud)`)
+  // A Tack from before this question uses Google. Enter must not open commenting on it.
+  const usesGoogle = existing !== null && existing.vars?.REVIEWERS !== 'guests'
+  const reviewers = await askFor(deps, 'Choose', validateReviewers, {
+    fallback: usesGoogle ? '2' : '1',
+  })
+  return { ...answers, reviewers }
 }
 
 function wrangler(cloud: Cloud, args: string[], options: RunOptions = {}): Promise<RunResult> {
@@ -218,13 +237,15 @@ async function newTarget(cloud: Cloud, databases: D1Row[]): Promise<Target> {
   }
 }
 
-function steps(target: Target, domain: string | null, database: string): string {
+function steps(target: Target, { domain, reviewers }: Answers, database: string): string {
   return [
     `  1. ${database}`,
     `  2. Save your settings in packages/api/${DEPLOY_FILE}, which git ignores.`,
     '  3. Create or update the tables in that database.',
     `  4. Build Tack and deploy it as the Worker "${target.name}" at ${domain ?? 'a workers.dev address'}.`,
-    '  5. Help you turn on Google sign-in, which you can skip for now.',
+    reviewers === 'guests'
+      ? '  5. Let people with a review link comment by typing a name.'
+      : '  5. Help you turn on Google sign-in, which you can skip for now.',
     '  6. Make a token for your assistant, if there is none yet.',
   ].join('\n')
 }
@@ -305,8 +326,14 @@ async function putSecret(cloud: Cloud, name: string, value: string) {
   cloud.deps.say(`Saved ${name}.`)
 }
 
-/** Returns whether sign-in is set up when it ends, also when it was set up in an earlier run. */
-async function setUpGoogle(cloud: Cloud, address: string, contactEmail: string): Promise<boolean> {
+type GoogleState = 'ready' | 'no-owner' | 'missing'
+
+/** Returns what is set up when it ends, also when that was done in an earlier run. */
+async function setUpGoogle(
+  cloud: Cloud,
+  address: string,
+  contactEmail: string,
+): Promise<GoogleState> {
   const { deps } = cloud
   const doing = 'list the saved settings'
   const listed = await must(cloud, doing, ['secret', 'list', '-c', DEPLOY_FILE])
@@ -318,12 +345,12 @@ async function setUpGoogle(cloud: Cloud, address: string, contactEmail: string):
     deps.say(
       `It is already set up. Google needs this redirect address:\n  ${address}/auth/google/callback`,
     )
-    if (!(await confirm(deps, 'Replace its settings?', false))) return true
+    if (!(await confirm(deps, 'Replace its settings?', false))) return 'ready'
   } else if (
     !(await confirm(deps, 'Set it up now? It takes a few minutes in Google Cloud', true))
   ) {
     deps.say('Skipped. Run "bun run setup" again when you want to add it.')
-    return false
+    return SIGN_IN_SECRETS.every((name) => saved.includes(name)) ? 'no-owner' : 'missing'
   }
 
   deps.say(`\n${googleSteps(address)}\n`)
@@ -338,14 +365,14 @@ async function setUpGoogle(cloud: Cloud, address: string, contactEmail: string):
     saved.includes('OWNER_EMAIL') &&
     !(await confirm(deps, 'Change the owner email too?', false))
   ) {
-    return true
+    return 'ready'
   }
   deps.say('\nThe first person to sign in with the owner email can delete comments and see emails.')
   const owner = await askFor(deps, 'Owner email, a Google account', validateEmail, {
     fallback: contactEmail,
   })
   await putSecret(cloud, 'OWNER_EMAIL', owner)
-  return true
+  return 'ready'
 }
 
 async function runSql(cloud: Cloud, doing: string, sql: string) {
@@ -371,13 +398,29 @@ async function makeToken(cloud: Cloud, hostName: string): Promise<string | null>
   return token
 }
 
-function closing(address: string, token: string | null, hasSignIn: boolean): string {
+async function makeAdminLink(cloud: Cloud, address: string): Promise<string> {
+  const code = newInviteCode()
+  const row = { id: newId(), hash: await sha256Hex(code), createdAt: Date.now() }
+  await runSql(cloud, 'make a link to your admin page', buildAdminLinkSql(row))
+  return adminLink(address, code)
+}
+
+const NOBODY =
+  'Nobody can comment until you add Google sign-in or choose names. Run "bun run setup" again to do either.\n\n'
+
+function closing(
+  address: string,
+  token: string | null,
+  { link, canComment }: { link: string | null; canComment: boolean },
+): string {
   const shown = token
     ? 'This has your token in it. It is shown only this once, so keep it somewhere safe.'
     : 'Put the token you already have in place of <token>.'
-  const admin = hasSignIn
-    ? `See your prototypes at ${address}/admin`
-    : `Your admin page is ${address}/admin. It needs Google sign-in, so run "bun run setup" again to add it.`
+  const admin = link
+    ? `Your admin page, with a link that works once, for 15 minutes:
+${link}
+For a new link, ask your assistant or run "bun run admin-link --remote".`
+    : `See your prototypes at ${address}/admin`
   return `
 Tack is running at ${address}
 A new address can take a few minutes to open.
@@ -388,21 +431,22 @@ claude mcp add --transport http tack ${address}/mcp --header "Authorization: Bea
 
 Then add Tack to a prototype: docs/setup.md
 
-${admin}`
+${canComment ? '' : NOBODY}${admin}`
 }
 
-function dryRun(deps: Deps, existing: Config | null, { domain }: Answers) {
+function dryRun(deps: Deps, existing: Config | null, answers: Answers) {
+  const { domain } = answers
   const name = existing?.name ?? DEFAULT_NAME
   const databaseName = existing?.d1_databases?.[0]?.database_name ?? DEFAULT_NAME
   const address = domain ? `https://${domain}` : `https://${name}.<your-subdomain>.workers.dev`
   const database = `Use the Cloudflare database "${databaseName}", or create it if it is not there.`
+  const google =
+    answers.reviewers === 'guests'
+      ? ''
+      : `\nFor Google sign-in you would do this:\n\n${googleSteps(address)}\n`
   deps.say(`\nA real run would check your Cloudflare login, ask before going on, and then:
-${steps({ name, databaseName, databaseId: null }, domain, database)}
-
-For Google sign-in you would do this:
-
-${googleSteps(address)}
-
+${steps({ name, databaseName, databaseId: null }, answers, database)}
+${google}
 This was a dry run. Nothing was changed, here or on Cloudflare.`)
 }
 
@@ -419,7 +463,7 @@ export async function runSetup(deps: Deps, options: { dryRun: boolean }): Promis
   const databases = await listDatabases(cloud)
   const target = existing ? knownTarget(existing, databases) : await newTarget(cloud, databases)
   const database = `${target.databaseId ? 'Use' : 'Create'} the Cloudflare database "${target.databaseName}".`
-  deps.say(`\nThis will:\n${steps(target, answers.domain, database)}\n`)
+  deps.say(`\nThis will:\n${steps(target, answers, database)}\n`)
   if (!(await confirm(deps, 'Go ahead?', true))) return deps.say('Stopped. Nothing was changed.')
 
   const databaseId = target.databaseId ?? (await createDatabase(cloud, target.databaseName))
@@ -432,6 +476,10 @@ export async function runSetup(deps: Deps, options: { dryRun: boolean }): Promis
   await must(cloud, 'update the tables', migrate)
   deps.say('The tables are up to date.')
   const address = await deploy(cloud, answers.domain)
-  const hasSignIn = await setUpGoogle(cloud, address, answers.contactEmail)
-  deps.say(closing(address, await makeToken(cloud, answers.hostName), hasSignIn))
+  const forGuests = answers.reviewers === 'guests'
+  const google = forGuests ? null : await setUpGoogle(cloud, address, answers.contactEmail)
+  // Before the token, because a failure after it would lose the only time the token is shown.
+  const link = google === 'ready' ? null : await makeAdminLink(cloud, address)
+  const token = await makeToken(cloud, answers.hostName)
+  deps.say(closing(address, token, { link, canComment: google !== 'missing' }))
 }
