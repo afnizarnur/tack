@@ -1,4 +1,10 @@
-import { validOriginPattern } from '@tack/shared'
+import {
+  cleanAddress,
+  isLocalAddress,
+  originAllowed,
+  validOriginPattern,
+  withReviewCode,
+} from '@tack/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { projects } from '../db/schema'
@@ -15,6 +21,7 @@ export const PROJECT_LIMIT = 20
 const NAME_MAX = 80
 const ORIGINS_MAX = 20
 const ORIGIN_MAX_LENGTH = 200
+const ADDRESS_MAX_LENGTH = 2000
 const ORIGIN_PATTERN = /^https?:\/\/[A-Za-z0-9*][A-Za-z0-9.*-]*(:\d{1,5})?$/
 
 export async function getProjectByKey(env: Env, key: string): Promise<ProjectRow | null> {
@@ -55,22 +62,38 @@ function cleanOrigins(origins: string[]): string[] {
   })
 }
 
+function validAddress(address: string, allowedOrigins: string[]): string {
+  if (!URL.canParse(address)) throw invalidInput()
+  const url = new URL(cleanAddress(address))
+  const ok =
+    /^https?:$/.test(url.protocol) &&
+    !url.username &&
+    !url.password &&
+    url.href.length <= ADDRESS_MAX_LENGTH &&
+    !isLocalAddress(url.href) &&
+    originAllowed(url.origin, allowedOrigins)
+  if (!ok) throw invalidInput()
+  return url.href
+}
+
 export async function createProject(
   env: Env,
   workspaceId: string,
-  input: { name: string; allowedOrigins?: string[] },
+  input: { name: string; allowedOrigins?: string[]; address?: string },
 ): Promise<ProjectRow> {
+  const allowedOrigins = cleanOrigins(input.allowedOrigins ?? [])
   const row = {
     id: newId(),
     workspaceId,
     name: cleanName(input.name),
     key: newKey(),
     reviewCode: newReviewCode(),
-    allowedOrigins: cleanOrigins(input.allowedOrigins ?? []),
+    allowedOrigins,
     createdAt: Date.now(),
+    address: input.address === undefined ? null : validAddress(input.address, allowedOrigins),
   }
   const made = await db(env).run(
-    sql`insert into ${projects} (id, workspace_id, name, key, review_code, allowed_origins, created_at) select ${row.id}, ${workspaceId}, ${row.name}, ${row.key}, ${row.reviewCode}, ${JSON.stringify(row.allowedOrigins)}, ${row.createdAt} where ${workspaceId} = ${HOST_WORKSPACE} or (select count(*) from ${projects} where workspace_id = ${workspaceId}) < ${PROJECT_LIMIT}`,
+    sql`insert into ${projects} (id, workspace_id, name, key, review_code, allowed_origins, created_at, address) select ${row.id}, ${workspaceId}, ${row.name}, ${row.key}, ${row.reviewCode}, ${JSON.stringify(row.allowedOrigins)}, ${row.createdAt}, ${row.address} where ${workspaceId} = ${HOST_WORKSPACE} or (select count(*) from ${projects} where workspace_id = ${workspaceId}) < ${PROJECT_LIMIT}`,
   )
   if (made.meta.changes === 0) throw projectLimit()
   return row
@@ -85,6 +108,7 @@ export async function updateProject(
     allowedOrigins?: string[]
     rotateKey?: boolean
     rotateReviewCode?: boolean
+    address?: string | null
   },
 ): Promise<ProjectRow> {
   const set: Partial<ProjectRow> = {}
@@ -92,6 +116,13 @@ export async function updateProject(
   if (patch.allowedOrigins !== undefined) set.allowedOrigins = cleanOrigins(patch.allowedOrigins)
   if (patch.rotateKey) set.key = newKey()
   if (patch.rotateReviewCode) set.reviewCode = newReviewCode()
+  if (patch.address === null) set.address = null
+  else if (patch.address !== undefined) {
+    const allowed =
+      set.allowedOrigins ?? (await getProjectById(env, workspaceId, id))?.allowedOrigins
+    if (!allowed) throw notFound()
+    set.address = validAddress(patch.address, allowed)
+  }
 
   const d = db(env)
   if (Object.keys(set).length === 0) {
@@ -122,6 +153,24 @@ export function projectSetup(
   }
 }
 
+/** The full link to share. Never puts the code on an address the project does not allow now. */
+export function reviewLinkFor(
+  project: Pick<ProjectRow, 'reviewCode' | 'allowedOrigins'>,
+  address: string | null,
+): string | null {
+  if (!address) return null
+  // Not the text as it came: a space in it would end the link early where people paste it.
+  const url = new URL(address)
+  if (url.username || url.password || !originAllowed(url.origin, project.allowedOrigins)) {
+    return null
+  }
+  return withReviewCode(url.href, project.reviewCode)
+}
+
 export function withSetup(project: ProjectRow, baseUrl: string) {
-  return { ...project, ...projectSetup(project, baseUrl) }
+  return {
+    ...project,
+    ...projectSetup(project, baseUrl),
+    reviewLink: reviewLinkFor(project, project.address),
+  }
 }

@@ -1,7 +1,14 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import { createProject, listProjects, projectSetup, updateProject } from '../src/services/projects'
-import { call, headersFor, validInput } from './helpers'
+import {
+  createProject,
+  listProjects,
+  projectSetup,
+  updateProject,
+  withSetup,
+} from '../src/services/projects'
+import { createToken } from '../src/services/tokens'
+import { answerOf, call, headersFor, runTool, validInput } from './helpers'
 
 describe('project services', () => {
   it('creates a project, rotates the review code and keeps the key', async () => {
@@ -110,5 +117,101 @@ describe('project services', () => {
     await expect(
       updateProject(env, 'default', p.id, { allowedOrigins: ['https://a.com/x'] }),
     ).rejects.toMatchObject(bad)
+  })
+})
+
+describe('the saved address', () => {
+  const BAD = { code: 'invalid_input', status: 400 }
+  const SHOP = 'https://p.example.com/shop/'
+  const make = (address?: string) =>
+    createProject(env, 'default', {
+      name: 'Shop',
+      allowedOrigins: ['https://p.example.com'],
+      address,
+    })
+  const linkOf = (project: Awaited<ReturnType<typeof make>>) =>
+    withSetup(project, 'https://tack.test').reviewLink
+
+  it('keeps the path, drops an old review code and makes a complete link', async () => {
+    const p = await make(`${SHOP}?review=old`)
+    expect(p.address).toBe(SHOP)
+    expect(linkOf(p)).toBe(`${SHOP}?review=${p.reviewCode}`)
+    const [saved] = (await listProjects(env, 'default')).filter((row) => row.id === p.id)
+    expect(saved.address).toBe(SHOP)
+  })
+
+  it('is optional', async () => {
+    const p = await make()
+    expect(p.address).toBeNull()
+    expect(linkOf(p)).toBeNull()
+  })
+
+  it.each([
+    'https://other.com/',
+    'http://localhost:3000/',
+    'ftp://p.example.com/',
+    'https://me:pw@p.example.com/',
+    'nope',
+    `https://p.example.com/${'a'.repeat(1979)}`,
+  ])('refuses %s', async (address) => {
+    await expect(make(address)).rejects.toMatchObject(BAD)
+    const p = await make(SHOP)
+    await expect(updateProject(env, 'default', p.id, { address })).rejects.toMatchObject(BAD)
+  })
+
+  it('can be added, changed with the allowed addresses, and cleared', async () => {
+    const { id } = await make()
+    const update = (patch: Parameters<typeof updateProject>[3]) =>
+      updateProject(env, 'default', id, patch)
+    expect((await update({ address: SHOP })).address).toBe(SHOP)
+    const moved = {
+      address: 'https://new.example.com/x',
+      allowedOrigins: ['https://new.example.com'],
+    }
+    expect((await update(moved)).address).toBe('https://new.example.com/x')
+    await expect(update({ address: SHOP })).rejects.toMatchObject(BAD)
+    expect((await update({ name: 'Renamed' })).address).toBe('https://new.example.com/x')
+    expect((await update({ address: null })).address).toBeNull()
+  })
+
+  it('gives no link once its address is no longer allowed', async () => {
+    const { id } = await make(SHOP)
+    const p = await updateProject(env, 'default', id, { allowedOrigins: ['https://b.example.com'] })
+    expect(p.address).toBe(SHOP)
+    expect(linkOf(p)).toBeNull()
+  })
+
+  it('goes through the assistant tools, and only in its own space', async () => {
+    const { token } = await createToken(env, 'default', 'Afni')
+    const made = answerOf(
+      await runTool(token, 'create_project', {
+        name: 'Tool',
+        allowedOrigins: ['https://p.example.com'],
+        address: SHOP,
+      }),
+    )
+    expect(made.reviewLink).toBe(`${SHOP}?review=${made.reviewCode}`)
+    const changed = answerOf(
+      await runTool(token, 'update_project', {
+        projectId: made.id,
+        address: 'https://p.example.com/b/',
+      }),
+    )
+    expect(changed.reviewLink).toBe(`https://p.example.com/b/?review=${made.reviewCode}`)
+    const { projects } = answerOf(await runTool(token, 'list_projects'))
+    expect(projects.find((p: { id: string }) => p.id === made.id)).toMatchObject({
+      reviewLink: changed.reviewLink,
+    })
+    const cleared = answerOf(
+      await runTool(token, 'update_project', { projectId: made.id, address: null }),
+    )
+    expect(cleared.reviewLink).toBeNull()
+
+    const other = await createToken(env, 'elsewhere', 'Bo')
+    const refused = await runTool(other.token, 'update_project', {
+      projectId: made.id,
+      address: SHOP,
+    })
+    expect(answerOf(refused)).toEqual({ error: 'not_found' })
   })
 })

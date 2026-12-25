@@ -305,7 +305,8 @@ async function putSecret(cloud: Cloud, name: string, value: string) {
   cloud.deps.say(`Saved ${name}.`)
 }
 
-async function setUpGoogle(cloud: Cloud, address: string, contactEmail: string) {
+/** Returns whether sign-in is set up when it ends, also when it was set up in an earlier run. */
+async function setUpGoogle(cloud: Cloud, address: string, contactEmail: string): Promise<boolean> {
   const { deps } = cloud
   const doing = 'list the saved settings'
   const listed = await must(cloud, doing, ['secret', 'list', '-c', DEPLOY_FILE])
@@ -317,11 +318,12 @@ async function setUpGoogle(cloud: Cloud, address: string, contactEmail: string) 
     deps.say(
       `It is already set up. Google needs this redirect address:\n  ${address}/auth/google/callback`,
     )
-    if (!(await confirm(deps, 'Replace its settings?', false))) return
+    if (!(await confirm(deps, 'Replace its settings?', false))) return true
   } else if (
     !(await confirm(deps, 'Set it up now? It takes a few minutes in Google Cloud', true))
   ) {
-    return deps.say('Skipped. Run "bun run setup" again when you want to add it.')
+    deps.say('Skipped. Run "bun run setup" again when you want to add it.')
+    return false
   }
 
   deps.say(`\n${googleSteps(address)}\n`)
@@ -336,13 +338,14 @@ async function setUpGoogle(cloud: Cloud, address: string, contactEmail: string) 
     saved.includes('OWNER_EMAIL') &&
     !(await confirm(deps, 'Change the owner email too?', false))
   ) {
-    return
+    return true
   }
   deps.say('\nThe first person to sign in with the owner email can delete comments and see emails.')
   const owner = await askFor(deps, 'Owner email, a Google account', validateEmail, {
     fallback: contactEmail,
   })
   await putSecret(cloud, 'OWNER_EMAIL', owner)
+  return true
 }
 
 async function runSql(cloud: Cloud, doing: string, sql: string) {
@@ -368,10 +371,13 @@ async function makeToken(cloud: Cloud, hostName: string): Promise<string | null>
   return token
 }
 
-function closing(address: string, token: string | null): string {
+function closing(address: string, token: string | null, hasSignIn: boolean): string {
   const shown = token
     ? 'This has your token in it. It is shown only this once, so keep it somewhere safe.'
     : 'Put the token you already have in place of <token>.'
+  const admin = hasSignIn
+    ? `See your prototypes at ${address}/admin`
+    : `Your admin page is ${address}/admin. It needs Google sign-in, so run "bun run setup" again to add it.`
   return `
 Tack is running at ${address}
 A new address can take a few minutes to open.
@@ -380,7 +386,9 @@ Connect it to Claude Code. ${shown}
 
 claude mcp add --transport http tack ${address}/mcp --header "Authorization: Bearer ${token ?? '<token>'}"
 
-Then add Tack to a prototype: docs/setup.md`
+Then add Tack to a prototype: docs/setup.md
+
+${admin}`
 }
 
 function dryRun(deps: Deps, existing: Config | null, { domain }: Answers) {
@@ -424,6 +432,6 @@ export async function runSetup(deps: Deps, options: { dryRun: boolean }): Promis
   await must(cloud, 'update the tables', migrate)
   deps.say('The tables are up to date.')
   const address = await deploy(cloud, answers.domain)
-  await setUpGoogle(cloud, address, answers.contactEmail)
-  deps.say(closing(address, await makeToken(cloud, answers.hostName)))
+  const hasSignIn = await setUpGoogle(cloud, address, answers.contactEmail)
+  deps.say(closing(address, await makeToken(cloud, answers.hostName), hasSignIn))
 }

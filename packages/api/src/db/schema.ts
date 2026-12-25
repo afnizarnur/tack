@@ -36,6 +36,8 @@ export const projects = sqliteTable('projects', {
   reviewCode: text('review_code').notNull(),
   allowedOrigins: text('allowed_origins', { mode: 'json' }).$type<string[]>().notNull(),
   createdAt: integer('created_at').notNull(),
+  // The page the review link opens. Allowed origins have no path, so they cannot say it.
+  address: text('address'),
 })
 
 export const tokens = sqliteTable('tokens', {

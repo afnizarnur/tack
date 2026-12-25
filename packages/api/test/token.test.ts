@@ -222,5 +222,12 @@ describe('/admin/projects', () => {
       key: project.key,
       reviewParam: `?review=${project.reviewCode}`,
     })
+    const shop = await send('POST', {
+      name: 'shop',
+      allowedOrigins: ['https://p.example.com'],
+      address: 'https://p.example.com/shop/',
+    })
+    const { reviewCode, reviewLink } = (await shop.json()) as Record<string, string>
+    expect(reviewLink).toBe(`https://p.example.com/shop/?review=${reviewCode}`)
   })
 })

@@ -99,6 +99,7 @@ export async function spendCode(
 export async function createSession(
   env: Env,
   input: { userId: string; projectId: string; origin: string },
+  lifetimeMs = SESSION_MS,
 ): Promise<string> {
   const key = newSessionKey()
   const now = Date.now()
@@ -110,7 +111,7 @@ export async function createSession(
       hash: await sha256Hex(key),
       createdAt: now,
       lastUsedAt: now,
-      expiresAt: now + SESSION_MS,
+      expiresAt: now + lifetimeMs,
     })
   return key
 }

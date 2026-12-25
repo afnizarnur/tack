@@ -14,7 +14,7 @@ export type GoogleProfile = {
 
 export type SignedInUser = { id: string; name: string; picture: string | null }
 
-const PROVIDER = 'google'
+export const PROVIDER = 'google'
 const NAME_MAX = 60
 
 function cleanName(name: string): string {
@@ -80,7 +80,7 @@ export async function signInUser(env: Env, profile: GoogleProfile): Promise<Sign
   return { id, name, picture }
 }
 
-const normalEmail = (email: string): string => email.trim().toLowerCase()
+export const normalEmail = (email: string): string => email.trim().toLowerCase()
 
 async function claimSpaces(env: Env, userId: string, email: string): Promise<void> {
   const address = normalEmail(email)

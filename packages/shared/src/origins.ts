@@ -26,3 +26,8 @@ export function originAllowed(origin: string, patterns: string[]): boolean {
   if (LOCAL_HOSTS.has(parsed.hostname)) return true
   return patterns.some((pattern) => patternToRegExp(pattern).test(origin))
 }
+
+export function isLocalAddress(url: string): boolean {
+  const { hostname } = new URL(url)
+  return LOCAL_HOSTS.has(hostname) || hostname === '[::1]' || hostname.endsWith('.localhost')
+}

@@ -7,6 +7,7 @@ import type { Env } from './env'
 import { loggable, ServiceError } from './lib/errors'
 import { createServer } from './mcp'
 import { requireToken, type TokenVariables } from './middleware/token'
+import { adminRoutes } from './routes/admin'
 import { authRoutes } from './routes/auth'
 import { inviteRoutes } from './routes/invite'
 import { privacyPage } from './routes/privacy'
@@ -16,6 +17,7 @@ import { createProject, listProjects, withSetup } from './services/projects'
 const NewProjectInput = z.object({
   name: z.string(),
   allowedOrigins: z.array(z.string()).optional(),
+  address: z.string().optional(),
 })
 
 const app = new Hono<{ Bindings: Env; Variables: TokenVariables }>()
@@ -46,6 +48,10 @@ app.use('/v1/*', smallBody)
 app.route('/v1', publicRoutes)
 app.route('/auth', authRoutes)
 app.route('/invite', inviteRoutes)
+
+// The host's page. It has to come first, because everything else under /admin wants a token.
+app.route('/admin', adminRoutes)
+app.get('/admin/', (c) => c.redirect('/admin'))
 
 app.use('/admin/*', requireToken, smallBody)
 app.get('/admin/whoami', (c) => c.json({ ownerName: c.var.token?.ownerName }))
