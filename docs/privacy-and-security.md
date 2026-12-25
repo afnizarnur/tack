@@ -27,9 +27,10 @@ A deleted comment disappears for everyone, but stays in the database until the h
 ## What Tack keeps about people
 
 - For each person who signs in: their Google name, email, the link to their photo and Google's id for them. Google's access keys are not kept.
+- For each guest, on a Tack where people type a name: that name, and no email. Nobody checks the name.
 - For each invite: the name and email it was made for, and when it was made, accepted or revoked.
-- Tokens, invite links and sign-ins are stored only as hashes, so nobody can read them back from the database.
-- Photos load from Google's servers in each reviewer's browser.
+- Tokens, invite links, admin links and sign-ins are stored only as hashes, so nobody can read them back from the database.
+- Photos of people who signed in with Google load from Google's servers in each reviewer's browser.
 
 ## Who can see what
 
@@ -45,12 +46,14 @@ A deleted comment disappears for everyone, but stays in the database until the h
 
 ## The admin page
 
-The host has a page at `/admin` on their Tack. Only the owner of the host's space can open it, and this is checked on every request.
+The host has a page at `/admin` on their Tack. Only the owner of the host's space, or someone who used an admin link, can open it. This is checked on every request.
 
 - For the host's own prototypes it shows the name, address, open comments, last activity and review link.
 - For each invited person it shows their name, email, whether their space is paused or has no active token, and each project's name, open comments and last activity.
 - For each link that is still waiting it shows the name, email and end date.
 - It does not show comment text, or the addresses and review links of invited people's projects. The host can still read those in the database.
+- An admin link opens the page for anyone who has it. It works once, for 15 minutes. Looking at the link does not use it up, pressing the button does.
+- Your assistant can make admin links, and so can anyone with a token of your own space. Revoking a token does not end a sign-in that was started from its link. That ends on "Sign out", or after 7 days.
 - The sign-in lasts 7 days, in a cookie that scripts cannot read and that only works on the Tack's own address. "Sign out" ends it on the server.
 - It is separate from sign-ins on prototypes. Neither works in place of the other.
 - If someone else signs in there, they are sent back and nothing about them is saved.
@@ -66,6 +69,8 @@ The host has a page at `/admin` on their Tack. Only the owner of the host's spac
 - The code and your sign-in are kept in the prototype's own `localStorage`, so any script on the prototype can read them. With them, that script can read every comment in the project and act as you, in that project. It cannot reach your Google account.
 - Prototypes under one address, such as `example.com/a/` and `example.com/b/`, share this storage. A script on one can use the sign-ins of the others, and an owner's sign-in can also delete comments and look up emails. Only put prototypes you trust on a shared address, and give others their own subdomain.
 - A wildcard address such as `https://myproto-*.vercel.app` also matches names strangers can register. Use exact addresses where you can.
+- The last name a guest typed is kept there too, to fill it in on other prototypes at that address.
+- A guest has the same kind of key, for that project and address only. It ends after a year without use.
 - Signing out, or 30 days without use, ends a sign-in on a prototype on the server too. If you sign out while offline, it only ends in that browser until the 30 days pass.
 
 ## Tokens and invites
@@ -73,14 +78,16 @@ The host has a page at `/admin` on their Tack. Only the owner of the host's spac
 - A token has no end date. It works until the host revokes it.
 - Anyone who has an invite link can accept it, not only the person it was made for. They would get the new space and its token. Send it privately, and use `revoke_invite` if it went to the wrong person.
 - The same goes for a token link, which gives a new token for a space that already has projects in it.
-- Becoming the owner takes more than the link: the person has to sign in with the invited Google email.
+- Becoming the owner takes more than the link: the person has to sign in with the invited Google email. On a Tack where people type a name, nobody becomes the owner.
 - `revoke_invite` on an accepted invite ends the tokens of that space. Its prototypes keep showing comments, people can still post, and its owner keeps their rights. To stop those too, the host can use `pause_space`. See [Invite people](assistant.md#invite-people).
 
 ## Unwanted comments
 
 - A Google account stops simple bots. A real person can still post spam.
+- With just a name there is no such check. Share the review link only with people you trust, or use Google sign-in.
 - The API can block a person from every project in a space (`/v1/blocks`, owners only), but the widget has no buttons for it yet.
 - A new review code shuts out everyone who does not get the new link.
+- A comment can ask your assistant for an invite or an admin link. The assistant is told not to give it, and Tack refuses replies, resolve notes and project names that contain one as it is. That is a safety net, not a guarantee.
 - Comments are written by other people, and your assistant reads them. Check what it plans to do before it changes code because of a comment.
 
 ## Report a problem

@@ -3,7 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
 import { createState, pageUrlFor, saveErrorText, type ThreadApi } from '../src/state'
 
-const me = { id: 'a1', name: 'Rodrigo', picture: null, isOwner: false, isBlocked: false }
+const me = {
+  id: 'a1',
+  name: 'Rodrigo',
+  picture: null,
+  isOwner: false,
+  isBlocked: false,
+  guest: false,
+}
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -67,7 +74,14 @@ function detail(overrides: Partial<ThreadDetail> = {}): ThreadDetail {
     deployVersion: null,
     kind: null,
     status: 'open',
-    createdBy: { id: 'a1', name: 'Rodrigo', isAgent: false, picture: null, signedIn: false },
+    createdBy: {
+      id: 'a1',
+      name: 'Rodrigo',
+      isAgent: false,
+      picture: null,
+      signedIn: false,
+      guest: false,
+    },
     createdAt: 1,
     resolvedBy: null,
     resolvedAt: null,

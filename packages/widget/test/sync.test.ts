@@ -445,7 +445,14 @@ function summary(id: string, overrides: Partial<ThreadSummary> = {}): ThreadSumm
     deployVersion: null,
     kind: null,
     status: 'open',
-    createdBy: { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
+    createdBy: {
+      id: 'a1',
+      name: 'Ann',
+      isAgent: false,
+      picture: null,
+      signedIn: false,
+      guest: false,
+    },
     createdAt: 10,
     resolvedBy: null,
     resolvedAt: null,
@@ -490,8 +497,8 @@ describe('mergeThreads', () => {
   })
 })
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
-const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false, guest: false }
+const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false, guest: false }
 
 function comment(overrides: Partial<Comment> = {}): Comment {
   return {
@@ -549,7 +556,14 @@ function serverWith(initial: ThreadDetail[]) {
   }
   const state = createState()
   state.attach(api as unknown as ThreadApi, null, 'pk_test')
-  state.me.value = { id: 'a1', name: 'Ann', picture: null, isOwner: false, isBlocked: false }
+  state.me.value = {
+    id: 'a1',
+    name: 'Ann',
+    picture: null,
+    isOwner: false,
+    isBlocked: false,
+    guest: false,
+  }
   state.threads.value = initial.map(toSummary)
   return {
     state,
@@ -648,7 +662,14 @@ describe('state.refresh', () => {
     await flush()
     const rebuilt = state.threads.value[0]
     expect(Object.keys(rebuilt).indexOf('element')).not.toBe(4)
-    const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
+    const ann = {
+      id: 'a1',
+      name: 'Ann',
+      isAgent: false,
+      picture: null,
+      signedIn: false,
+      guest: false,
+    }
     const row: ThreadSummary = {
       id: 't1',
       pagePath: '/',
@@ -975,7 +996,14 @@ describe('state.refresh', () => {
       comment({
         id: 'c5',
         mine: true,
-        author: { id: 'z1', name: 'Zed', isAgent: false, picture: null, signedIn: false },
+        author: {
+          id: 'z1',
+          name: 'Zed',
+          isAgent: false,
+          picture: null,
+          signedIn: false,
+          guest: false,
+        },
       }),
     )
     await refreshing

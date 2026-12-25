@@ -161,7 +161,7 @@ describe('signing in', () => {
 
   it('says what to do when Google is not set up', async () => {
     Object.assign(env, { GOOGLE_CLIENT_ID: '' })
-    expect(await (await open()).text()).toContain('bun run setup')
+    expect(await (await open()).text()).toContain('bun run admin-link --remote')
     const res = await call('/auth/google/admin', { redirect: 'manual', headers: ip() })
     expect(res.headers.get('Location')).toBe('/admin')
   })
@@ -438,7 +438,9 @@ describe('people', () => {
     expect((await whoami(token)).status).toBe(200)
     expect(await db(env).select().from(invites)).toHaveLength(1)
     const html = await (await open('', '/admin?notice=signed-out-first')).text()
-    expect(html).toContain('You were signed out, so nothing changed. Sign in and try again.')
+    expect(html).toContain(
+      'You were signed out, so nothing changed. Open the page again and retry.',
+    )
   })
 
   it('are named on every button', async () => {

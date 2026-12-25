@@ -6,5 +6,6 @@ dist
 packages/tokens/build
 .superpowers
 packages/widget/e2e/.wrangler-state
+packages/widget/e2e/guests
 packages/widget/test-results
 packages/widget/playwright-report

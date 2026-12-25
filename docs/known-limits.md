@@ -1,9 +1,19 @@
 # Known limits
 
-## Signing in
+## Commenting with just a name
+
+For a Tack where [people type a name](self-hosting.md#how-reviewers-comment).
+
+- Names are not checked. Anyone with the review link can write under any name, and your assistant reads what they write.
+- Clearing the browser, a private window or another device makes a new guest, who cannot edit the earlier comments. Safari can clear a site's storage after 7 days without a visit.
+- On a shared computer the next person continues as the last guest. Changing the name changes it on the earlier comments too.
+- Nobody can be blocked, and there is no owner on the prototype, apart from an owner whose Google sign-in from before a switch still works. Your assistant can delete comments, and a new review code shuts people out.
+- If the Tack switches to Google sign-in, comments from guests keep the typed name and get the label "Guest". They do not move to anyone's account.
+
+## Signing in with Google
 
 - Sign-in needs `https`, or localhost.
-- Google is the only way to sign in.
+- A Tack uses Google sign-in or names, not both at once.
 - Pages that send `Cross-Origin-Opener-Policy: same-origin` cannot receive the sign-in from its window.
 - Google refuses to sign people in inside some apps' built-in browsers. Open the review link in a normal browser.
 - A page whose Content Security Policy blocks images from `lh3.googleusercontent.com` shows initials instead of photos.
@@ -51,7 +61,7 @@
 - A project's name and saved address are changed through the assistant. The admin page only shows them.
 - An invited space has one token at a time. Only the host can replace a lost one, with a link.
 - Invites are managed on the [admin page](self-hosting.md#your-admin-page) or through the assistant. Tack does not send the emails for you.
-- The admin page needs Google sign-in and opens for one person, the owner of the host's space.
+- The admin page opens for the owner of the host's space, or for whoever has an admin link.
 - Revoking an invite or pausing a space does not remove the space, its comments or its owner.
 - A space has one owner, and there is no way to hand it over.
 

@@ -100,6 +100,23 @@ export async function signIn(
   }
 }
 
+/** Goes through the route, so the Tack has to be in guests mode. */
+export async function joinAsGuest(
+  p: TestProject,
+  opts: { name?: string; origin?: string; device?: string } = {},
+): Promise<{ headers: Record<string, string>; authorId: string }> {
+  const { name = 'Maya', ...from } = opts
+  const device = from.device ?? crypto.randomUUID()
+  const res = await call('/v1/guest', {
+    method: 'POST',
+    headers: headersFor(p, { ...from, device }),
+    body: JSON.stringify({ name }),
+  })
+  if (res.status !== 200) throw new Error(`could not join: ${res.status} ${await res.text()}`)
+  const { sessionKey, me } = await res.json<{ sessionKey: string; me: { id: string } }>()
+  return { headers: headersFor(p, { ...from, device, session: sessionKey }), authorId: me.id }
+}
+
 export type ToolAnswer = { isError?: boolean; content: { text: string }[] }
 
 export async function rpc(token: string, method: string, params: unknown = {}) {

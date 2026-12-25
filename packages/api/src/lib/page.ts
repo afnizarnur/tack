@@ -11,6 +11,8 @@ type Page = {
   status?: 200 | 400 | 403 | 404 | 500
   form?: true
   script?: true
+  /** Pressing the button twice would lose what the first press gives. */
+  pressOnce?: true
   /** The page shows something once, so its links must not leave it. */
   once?: true
   /** Added after the shared style. */
@@ -59,6 +61,15 @@ for (const button of document.querySelectorAll('button[data-copy],button[data-co
   })
 }`
 
+const PRESS_ONCE = `let pressed = false
+document.addEventListener('submit', (event) => {
+  if (pressed) event.preventDefault()
+  pressed = true
+})
+addEventListener('pageshow', () => {
+  pressed = false
+})`
+
 export const originOf = (c: Ctx) => new URL(c.req.url).origin
 
 // Leaving the page that shows the token would lose it, so its links open a new tab.
@@ -69,7 +80,7 @@ const footerLink = (href: string, label: string, newTab?: boolean) =>
 
 export function page(
   c: Ctx,
-  { title, body, status = 200, form, script, once, style = '', top }: Page,
+  { title, body, status = 200, form, script, pressOnce, once, style = '', top }: Page,
 ) {
   const nonce = newSecret()
   c.header(
@@ -93,7 +104,7 @@ ${top ?? ''}
 ${body}
 <footer>${footerLink('/docs/setup', 'Setup guide', once)}${footerLink('/privacy', 'Privacy', once)}</footer>
 </main>
-${script ? html`<script nonce="${nonce}">${raw(COPY)}</script>` : ''}
+${script ? html`<script nonce="${nonce}">${raw(COPY)}</script>` : ''}${pressOnce ? html`<script nonce="${nonce}">${raw(PRESS_ONCE)}</script>` : ''}
 </body>
 </html>`,
     status,

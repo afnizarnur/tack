@@ -1,6 +1,14 @@
 import { h, render } from 'preact'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Avatar, initials, PERSON_COLORS, personColor, personIndex } from '../src/people'
+import {
+  Avatar,
+  initials,
+  MarkGuests,
+  PERSON_COLORS,
+  PersonName,
+  personColor,
+  personIndex,
+} from '../src/people'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -91,5 +99,21 @@ describe('Avatar', () => {
     expect(el.querySelector('svg')).not.toBeNull()
     expect(el.style.background).toBe('')
     expect(el.dataset.color).toBeUndefined()
+  })
+})
+
+describe('PersonName', () => {
+  const shown = (guest: boolean, marked: boolean) => {
+    const person = { id: 'a1', name: 'Maya', guest }
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(h(MarkGuests.Provider, { value: marked }, h(PersonName, { person })), container)
+    return [...container.children].map((el) => el.textContent)
+  }
+
+  it('marks a guest only where others have a checked name', () => {
+    expect(shown(true, true)).toEqual(['Maya', 'Guest'])
+    expect(shown(true, false)).toEqual(['Maya'])
+    expect(shown(false, true)).toEqual(['Maya'])
   })
 })

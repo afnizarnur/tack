@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
+import { validName } from '../name'
 import { Avatar, personIndex } from '../people'
 import { cardOrigin, placeCard } from '../place'
 import { BLOCKED, type Draft, type State, validBody } from '../state'
@@ -10,6 +11,7 @@ import { canFocus } from './focus'
 import { KeyHint, sendKeys } from './Keys'
 import { LABEL_ROOM } from './metrics'
 import { useLeave } from './motion'
+import { GuestName } from './NameField'
 import { labelText, targetAt, useTapPicking } from './Picker'
 import { PinShape } from './PinShape'
 import { pinTransform } from './Pins'
@@ -49,7 +51,9 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const writable = state.canWrite.value
   const saving = state.saving.value
-  const canPost = writable && !saving && validBody(body)
+  const nameless = state.needsName.value
+  const named = nameless ? validName(state.guestName.value) : writable
+  const canPost = named && !saving && validBody(body)
   const point = livePoint(draft)
   const me = state.me.value
   const sheet = isSheet(innerWidth)
@@ -96,7 +100,9 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   )
 
   async function submit() {
-    if (!me) cardRef.current?.querySelector<HTMLElement>('.google')?.focus({ preventScroll: true })
+    const missing = nameless ? !named && '.name-field' : !me && '.google'
+    if (missing)
+      cardRef.current?.querySelector<HTMLElement>(missing)?.focus({ preventScroll: true })
     if (!canPost) return
     const ok = await state.submitDraft(body)
     if (!ok && state.draft.value === draft) bodyRef.current?.focus({ preventScroll: true })
@@ -181,6 +187,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             value={body}
             onInput={(event) => state.setComposerText({ body: event.currentTarget.value })}
           />
+          {nameless && <GuestName state={state} />}
           {state.saveError.value && (
             <p class="composer-error" role="alert">
               {state.saveError.value}
@@ -189,7 +196,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
           {me?.isBlocked && !state.saveError.value && <p class="composer-error">{BLOCKED}</p>}
           {!me && <SignInError state={state} />}
           <div class="actions">
-            {!touch && writable && <KeyHint keys={sendKeys()} text="to post" />}
+            {!touch && (writable || nameless) && <KeyHint keys={sendKeys()} text="to post" />}
             <button
               type="button"
               class="text"
@@ -198,8 +205,8 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
             >
               Cancel
             </button>
-            {!me && <SignInButton state={state} />}
-            {writable && (
+            {!me && !nameless && <SignInButton state={state} />}
+            {(writable || nameless) && (
               <button type="submit" class="primary" disabled={!canPost} aria-busy={saving}>
                 Post
               </button>

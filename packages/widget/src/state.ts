@@ -25,11 +25,20 @@ import {
   withReply,
 } from './drafts'
 import { takeReviewCode } from './loader-lib'
+import { validName } from './name'
 import { buildRecord } from './record'
 import { cancelSignIn, openSignIn, type SignInFailure } from './sign-in'
 import { spotAt } from './spot'
 import { stateKey } from './state-key'
-import { markSeen, pruneSeen, seen as readSeen, sessionKey, setSessionKey } from './storage'
+import {
+  markSeen,
+  pruneSeen,
+  seen as readSeen,
+  savedName,
+  saveName,
+  sessionKey,
+  setSessionKey,
+} from './storage'
 import { mergeThreads, pathOf, report, safe } from './sync'
 import { readTheme } from './theme'
 import { mergeReaction, toggleReaction } from './thread'
@@ -76,6 +85,8 @@ export type ThreadApi = Pick<
   | 'boot'
   | 'startSession'
   | 'endSession'
+  | 'startGuest'
+  | 'renameGuest'
   | 'move'
   | 'refreshSpot'
 >
@@ -83,6 +94,8 @@ export type ThreadApi = Pick<
 const SAVE_ERROR = "Couldn't save. Try again."
 export const BLOCKED = "You can't comment on this project."
 const SIGN_IN_ENDED = 'Your sign-in ended. Sign in again to post.'
+const NAME_NEEDED = 'Type your name to post.'
+const NAME_ERROR = "Couldn't save your name. Try again."
 const SIGN_IN_ERROR = "Couldn't sign in. Try again."
 const SIGN_IN_FAILURES: Record<SignInFailure, string | null> = {
   blocked: 'Your browser blocked the sign-in window. Allow pop-ups for this page and try again.',
@@ -91,6 +104,7 @@ const SIGN_IN_FAILURES: Record<SignInFailure, string | null> = {
   cancelled: null,
   replaced: null,
 }
+const TOO_MANY = 'Too many changes at once. Try again in a minute.'
 const LOAD_ERROR = "Couldn't load this thread. Try again."
 const TOO_LARGE = 'This element is too large to comment on. Try a smaller one inside it.'
 export const DELETED_NOTICE = 'That comment was deleted.'
@@ -114,7 +128,7 @@ export function saveErrorText(error: unknown): string {
   if (refusedOrigin) {
     return `Comments can't be saved from this address. Ask the project owner to add ${location.origin} to the project.`
   }
-  if (error.status === 429) return 'Too many changes at once. Try again in a minute.'
+  if (error.status === 429) return TOO_MANY
   return SAVE_ERROR
 }
 
@@ -234,6 +248,8 @@ export function createState() {
   const signIn = signal<SignInSetup>('ready')
   const signingIn = signal(false)
   const signInError = signal<string | null>(null)
+  const guestName = signal(savedName())
+  const needsName = computed(() => signIn.value === 'guest' && !me.value)
   const saving = signal(false)
   const saveError = signal<string | null>(null)
   const focusRequest = signal<FocusRequest>(null)
@@ -259,6 +275,7 @@ export function createState() {
   let projectKey = ''
   let apiBase = ''
   let signInTurn = 0
+  let joining: Promise<boolean> | null = null
   let shownKey: string | null = null
   let generation = 0
   const reacting = new Set<string>()
@@ -362,6 +379,11 @@ export function createState() {
     if (!me.value && askedWith) setSessionKey(projectKey, null)
   }
 
+  function errorText(error: unknown): string {
+    const forgotten = error instanceof ApiError && error.code === 'sign_in_required'
+    return forgotten && signIn.value === 'guest' ? NAME_NEEDED : saveErrorText(error)
+  }
+
   const samePerson = () => sessionKey(projectKey) === shownKey
 
   function mayWrite(): boolean {
@@ -398,6 +420,73 @@ export function createState() {
     if (!stopped) refetchShown(true)
   }
 
+  function enter(started: { sessionKey: string; me: Me }) {
+    setSessionKey(projectKey, started.sessionKey)
+    me.value = started.me
+    shownKey = started.sessionKey
+    threadError.value = null
+    saveError.value = null
+  }
+
+  function nameFailed(error: unknown): false {
+    if (!(error instanceof ApiError)) report(error)
+    noteAccess(error)
+    const known =
+      error instanceof ApiError && (error.status === 429 || error.code === 'origin_not_allowed')
+    if (!stopped) signInError.value = known ? errorText(error) : NAME_ERROR
+    return false
+  }
+
+  async function becomeGuest(): Promise<boolean> {
+    const client = api
+    if (!client || stopped || !needsName.value) return false
+    // Another tab can have done it first, and would lose its guest to a second one.
+    if (sessionKey(projectKey)) {
+      await reloadMe()
+      if (stopped || me.value) return canWrite.value
+      if (sessionKey(projectKey)) return nameFailed(new ApiError(0, 'network'))
+    }
+    const name = guestName.value.trim()
+    if (!validName(name)) return false
+    signInError.value = null
+    try {
+      const started = await client.startGuest(name)
+      if (stopped) return false
+      saveName(name)
+      batch(() => enter(started))
+    } catch (e) {
+      return nameFailed(e)
+    }
+    // Not waited for, so the comment goes out at once.
+    showAsMe().catch(report)
+    return true
+  }
+
+  /** Saves the typed name, once however often it is asked. */
+  function join(): Promise<boolean> {
+    joining ??= becomeGuest().finally(() => {
+      joining = null
+    })
+    return joining
+  }
+
+  async function rename(input: string): Promise<boolean> {
+    const name = input.trim()
+    if (!api || stopped || !validName(name) || !me.value?.guest || !mayWrite()) return false
+    signInError.value = null
+    try {
+      const renamed = await api.renameGuest(name)
+      if (stopped) return false
+      saveName(name)
+      me.value = renamed
+      guestName.value = name
+    } catch (e) {
+      return nameFailed(e)
+    }
+    showAsMe().catch(report)
+    return true
+  }
+
   async function startSignIn(): Promise<boolean> {
     const client = api
     if (!client || stopped) return false
@@ -417,11 +506,7 @@ export function createState() {
       const started = await client.startSession({ code, secret })
       if (stopped) return false
       batch(() => {
-        setSessionKey(projectKey, started.sessionKey)
-        me.value = started.me
-        shownKey = started.sessionKey
-        threadError.value = null
-        saveError.value = null
+        enter(started)
         if (turn === signInTurn) signingIn.value = false
       })
     } catch (e) {
@@ -614,7 +699,7 @@ export function createState() {
   async function recover(error: unknown, id: string, gen: number) {
     noteAccess(error)
     if (!api || (!isMissing(error) && !isRace(error))) {
-      threadError.value = saveErrorText(error)
+      threadError.value = errorText(error)
       return
     }
     try {
@@ -628,7 +713,7 @@ export function createState() {
         removeThread(id)
         if (gen === generation) reset(null)
       } else if (gen === generation) {
-        threadError.value = saveErrorText(e)
+        threadError.value = errorText(e)
       }
     }
   }
@@ -653,7 +738,7 @@ export function createState() {
       if (gen === generation) await recover(e, id, gen).catch(report)
       else if (!isRace(e)) {
         noteAccess(e)
-        notice(isMissing(e) ? DELETED_NOTICE : saveErrorText(e))
+        notice(isMissing(e) ? DELETED_NOTICE : errorText(e))
       }
       return false
     } finally {
@@ -713,7 +798,7 @@ export function createState() {
       noteAccess(e)
       const { anchor: old, element, pageUrl, pagePath } = before
       patchSummary(id, () => ({ anchor: old, element, pageUrl, pagePath }))
-      notice(saveErrorText(e))
+      notice(errorText(e))
       return false
     } finally {
       end(id)
@@ -838,6 +923,10 @@ export function createState() {
     signInError,
     startSignIn,
     signOut,
+    guestName,
+    needsName,
+    join,
+    rename,
     reloadMe,
     applyBoot,
     saving,
@@ -1078,8 +1167,11 @@ export function createState() {
       if (openCluster.value && sameIds(openCluster.value, ids)) close()
       else openList(ids)
     },
-    reply(body: string) {
-      if (!validBody(body)) return Promise.resolve(false)
+    async reply(body: string): Promise<boolean> {
+      if (!validBody(body)) return false
+      const asked = openThreadId.value
+      if (needsName.value && !(await join())) return false
+      if (openThreadId.value !== asked) return false
       return act(
         (client, id) => client.reply(id, body.trim()),
         (comment, id, current) => {
@@ -1252,7 +1344,15 @@ export function createState() {
     },
     async submitDraft(body: string): Promise<boolean> {
       const current = draft.value
-      if (!current || !api || saving.value || !validBody(body) || !mayWrite()) return false
+      if (!current || !api || saving.value || !validBody(body)) return false
+      if (needsName.value) {
+        saving.value = true
+        const joined = await join()
+        if (stopped) return false
+        saving.value = false
+        if (!joined || draft.value !== current) return false
+      }
+      if (!mayWrite()) return false
       const input: NewThreadInput = {
         pageUrl: current.pageUrl,
         anchor: current.anchor,
@@ -1284,7 +1384,7 @@ export function createState() {
         return true
       } catch (e) {
         noteAccess(e)
-        if (!stopped && draft.value === current) saveError.value = saveErrorText(e)
+        if (!stopped && draft.value === current) saveError.value = errorText(e)
         return false
       } finally {
         if (!stopped) saving.value = false

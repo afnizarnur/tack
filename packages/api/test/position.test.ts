@@ -149,6 +149,7 @@ describe('comment previews in the list', () => {
       name: 'Nico',
       picture: null,
       isOwner: false,
+      guest: false,
     } as const
     for (let i = 0; i < 104; i++) {
       await createThread(env, row, nico, NewThreadInput.parse(validInput({ body: `n${i}` })))

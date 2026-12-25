@@ -1,5 +1,5 @@
-import { h } from 'preact'
-import { useState } from 'preact/hooks'
+import { createContext, Fragment, h } from 'preact'
+import { useContext, useState } from 'preact/hooks'
 
 export const PERSON_COLORS = [
   '#2563EB',
@@ -12,7 +12,13 @@ export const PERSON_COLORS = [
   '#4F46E5',
 ] as const
 
-type PersonLike = { id: string; name: string; isAgent?: boolean; picture?: string | null }
+type PersonLike = {
+  id: string
+  name: string
+  isAgent?: boolean
+  picture?: string | null
+  guest?: boolean
+}
 
 export function personIndex(id: string): number {
   let hash = 0x811c9dc5
@@ -99,8 +105,24 @@ export function Avatar({
 
 const AGENT_FOR = ', for '
 
+/** On when others here have a checked name, so a typed one is not mistaken for that. */
+export const MarkGuests = createContext(false)
+
+export const useGuestMark = (person?: { guest?: boolean }): boolean =>
+  useContext(MarkGuests) && !!person?.guest
+
 export function PersonName({ person }: { person: PersonLike }) {
+  const marked = useGuestMark(person)
   const at = person.isAgent ? person.name.indexOf(AGENT_FOR) : -1
+  if (marked) {
+    // Beside the name and not in it, where a long name would cut it off.
+    return h(
+      Fragment,
+      null,
+      h('span', { class: 'name', dir: 'auto' }, person.name),
+      h('span', { class: 'meta' }, 'Guest'),
+    )
+  }
   if (at <= 0) return h('span', { class: 'name', dir: 'auto' }, person.name)
   return h(
     'span',

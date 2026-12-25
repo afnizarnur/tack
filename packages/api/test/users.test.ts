@@ -24,7 +24,7 @@ const withOwner = (email: string): Env => ({ ...env, OWNER_EMAIL: email })
 describe('signInUser', () => {
   it('creates a person with a Google identity', async () => {
     const user = await signInUser(env, profile())
-    expect(user).toEqual({ id: expect.any(String), name: 'Nico', picture: PHOTO })
+    expect(user).toEqual({ id: expect.any(String), name: 'Nico', picture: PHOTO, guest: false })
     const [identity] = await db(env).select().from(identities)
     expect(identity).toMatchObject({ provider: 'google', subject: 'google-1', userId: user.id })
   })
@@ -68,7 +68,7 @@ describe('signInUser', () => {
 
     const detail = await getThread(env, p.id, thread.id)
     const person = { id: thread.createdBy.id, name: 'Nico N', isAgent: false }
-    const expected = { ...person, picture: PHOTO, signedIn: true }
+    const expected = { ...person, picture: PHOTO, signedIn: true, guest: false }
     expect(detail?.createdBy).toEqual(expected)
     expect(detail?.comments[0].author).toEqual(expected)
     expect(detail?.events[0].actor).toEqual(expected)

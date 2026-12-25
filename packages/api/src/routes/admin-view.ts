@@ -180,18 +180,20 @@ ${
 const waitingRow = ({ id, name, email, tokenLink, expiresAt }: WaitingLink) =>
   html`<div class="row"><div class="grow"><h3>${name} <span class="tag">${tokenLink ? 'New token link' : 'Invited'}</span></h3><p class="small">${email}, link works until ${day(expiresAt)}</p></div>${press(`${id}/cancel`, 'Cancel link', `for ${name}`)}</div>`
 
-const inviteForm = html`<details class="invite"><summary class="btn">Invite someone</summary>
+const inviteForm = (
+  forGuests: boolean,
+) => html`<details class="invite"><summary class="btn">Invite someone</summary>
 <form method="post" action="/admin/invites" class="fields">
 <label>Name<input name="name" required maxlength="60" autocomplete="off"></label>
-<label>Google email<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+<label>${forGuests ? 'Email' : 'Google email'}<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
 <button class="btn main">Make invite link</button>
 </form></details>`
 
-function peopleSection(people: Person[], waiting: WaitingLink[]) {
+function peopleSection(people: Person[], waiting: WaitingLink[], forGuests: boolean) {
   const nobody = people.length + waiting.length === 0
   return html`<section class="people"><h2 class="title">People</h2>
 ${nobody ? html`<p class="small">Nobody else is on your Tack.</p>` : ''}
-${inviteForm}
+${inviteForm(forGuests)}
 ${nobody ? '' : html`<div class="list">${people.map(personRow)}${waiting.map(waitingRow)}</div>`}</section>`
 }
 
@@ -200,13 +202,15 @@ export function adminBody({
   people,
   waiting,
   origin,
+  forGuests,
 }: {
   prototypes: Prototype[]
   people: Person[]
   waiting: WaitingLink[]
   origin: string
+  forGuests: boolean
 }): Html {
   return html`${prototypes.length > 0 ? prototypeList(prototypes) : firstPrototype(origin)}
-${peopleSection(people, waiting)}
+${peopleSection(people, waiting, forGuests)}
 <p id="status" role="status" class="unseen"></p>`
 }

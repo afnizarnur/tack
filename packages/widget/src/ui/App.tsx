@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Config } from '../config'
 import { startDialogWatch } from '../dialogs'
 import { isSheet } from '../layout'
-import { personIndex } from '../people'
+import { MarkGuests, personIndex } from '../people'
 import { needsRefresh, spotAt } from '../spot'
 import type { FocusRequest, State } from '../state'
 import { report, safe } from '../sync'
@@ -283,36 +283,38 @@ export function App({ state, config }: { state: State; config: Config }) {
   }
   const me = state.me.value
   return (
-    <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
-      {!state.pinsHidden.value && (
-        <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
-      )}
-      {draft && <Composer state={state} draft={draft} />}
-      {listOpen && (
-        <Sidebar
-          state={state}
-          cache={cache}
-          places={state.threads.value.map((t) => cache.status(t.id)).join(' ')}
-        />
-      )}
-      {cardOpen && (
-        <ThreadCard
-          key={state.peeks.value}
-          state={state}
-          clusters={clusters}
-          cache={cache}
-          structure={layout.structure}
-          points={[...points, ...cache.clippedPoints()].filter((p) => !resolvedIds.has(p.id))}
-        />
-      )}
-      {state.mode.value === 'comment' && <Picker state={state} />}
-      {error && (
-        <div class="error notice" role="status">
-          {error}
-        </div>
-      )}
-      <Launcher state={state} shortcut={config.shortcut} />
-      <div class="leaving-layer" />
-    </div>
+    <MarkGuests.Provider value={state.signIn.value !== 'guest'}>
+      <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
+        {!state.pinsHidden.value && (
+          <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
+        )}
+        {draft && <Composer state={state} draft={draft} />}
+        {listOpen && (
+          <Sidebar
+            state={state}
+            cache={cache}
+            places={state.threads.value.map((t) => cache.status(t.id)).join(' ')}
+          />
+        )}
+        {cardOpen && (
+          <ThreadCard
+            key={state.peeks.value}
+            state={state}
+            clusters={clusters}
+            cache={cache}
+            structure={layout.structure}
+            points={[...points, ...cache.clippedPoints()].filter((p) => !resolvedIds.has(p.id))}
+          />
+        )}
+        {state.mode.value === 'comment' && <Picker state={state} />}
+        {error && (
+          <div class="error notice" role="status">
+            {error}
+          </div>
+        )}
+        <Launcher state={state} shortcut={config.shortcut} />
+        <div class="leaving-layer" />
+      </div>
+    </MarkGuests.Provider>
   )
 }

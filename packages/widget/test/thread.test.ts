@@ -17,6 +17,7 @@ const person = (name: string, isAgent = false) => ({
   isAgent,
   picture: null,
   signedIn: false,
+  guest: false,
 })
 describe('resolvedLine', () => {
   const now = 10_000_000_000

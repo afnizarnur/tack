@@ -38,7 +38,9 @@ If the message says the page was opened as a file, serve it from localhost or a 
 | --- | --- |
 | "Your browser blocked the sign-in window" | Allow pop-ups for the prototype and try again |
 | "Sign-in needs a secure (https) address." | Use `https` or localhost. A local network address such as `http://192.168.1.5:3000` does not work |
-| "Sign-in isn't set up on this Tack yet." | The host has not added the Google settings. See [Google sign-in](self-hosting.md#google-sign-in) |
+| "Sign-in isn't set up on this Tack yet." | The host has not added the Google settings. They can add them, or let people comment with a name. See [How reviewers comment](self-hosting.md#how-reviewers-comment) |
+| "Couldn't save your name. Try again." | Tack could not be reached. Your text is still there, so press the button again |
+| "Type your name to post." | This browser is no longer known. Type your name again. Earlier comments stay, but can no longer be edited from here |
 | "This prototype isn't connected to Tack." | The key in the script tag is wrong or was replaced |
 | "Sign-in couldn't reach your prototype." | The page sends `Cross-Origin-Opener-Policy: same-origin`, which cuts it off from the window. Use `same-origin-allow-popups` on the prototype |
 | "Sign-in didn't finish." | It took more than 10 minutes, or the window blocked cookies. Close it and try again |
@@ -76,6 +78,7 @@ If it connects but a tool fails:
 | `multiple_projects_match` | More than one project lists that address. Say which one. On localhost, every project matches |
 | `invalid_input` | Often an allowed address with a path or a slash at the end, or more than 20 of them. A saved `address` has to be on an allowed address, and cannot be localhost |
 | `project_limit` | An invited space already has 20 projects |
+| `invalid_input` from `reply` or `resolve` | The text contains an invite or admin link, which anyone could use from a thread |
 | `space_paused` | The host has paused this space. Ask them about it |
 
 ## The admin page
@@ -83,7 +86,8 @@ If it connects but a tool fails:
 | What you see | Why, and what to do |
 | --- | --- |
 | "That Google account does not run this Tack." | Sign in with the owner email you gave during setup. If someone else signed in with it first, their Google account is the owner |
-| Sign-in "is not set up on this Tack yet" | The Google settings are missing. See [Google sign-in](self-hosting.md#google-sign-in) |
+| "This page opens with a link that works once." | This Tack has no Google sign-in. Ask your assistant for an admin link, or [make one yourself](self-hosting.md#your-admin-page) |
+| "This link doesn't work" | It was used already, or it is older than 15 minutes. Get a new one |
 | A prototype has no Open and Copy link buttons | Tack does not know its full address. Ask your assistant to [save it](setup.md#the-address-reviewers-start-on) |
 | Open goes to the wrong page | Without a saved address, it opens the page of the newest comment. Ask your assistant to save the right one |
 | You have to sign in again | The sign-in lasts 7 days |
@@ -91,4 +95,4 @@ If it connects but a tool fails:
 
 ## A person did not become the owner
 
-The first person to sign in with the owner email becomes the owner. It must be the exact Google email from setup or the invite. If they were already signed in before that email was set, they need to sign out and sign in again.
+This needs Google sign-in. The first person to sign in with the owner email becomes the owner. It must be the exact Google email from setup or the invite. If they were already signed in before that email was set, they need to sign out and sign in again.

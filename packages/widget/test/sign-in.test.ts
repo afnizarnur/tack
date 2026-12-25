@@ -7,7 +7,14 @@ import { sessionKey, setSessionKey } from '../src/storage'
 
 const API = 'https://tack.test'
 const input = { apiBase: API, projectKey: 'pk_1' }
-const nico: Me = { id: 'a1', name: 'Nico', picture: null, isOwner: false, isBlocked: false }
+const nico: Me = {
+  id: 'a1',
+  name: 'Nico',
+  picture: null,
+  isOwner: false,
+  isBlocked: false,
+  guest: false,
+}
 
 type FakeWindow = Window & { location: { href: string } }
 let windows: FakeWindow[] = []
@@ -108,7 +115,14 @@ describe('openSignIn', () => {
 })
 
 function detail(): ThreadDetail {
-  const person = { id: 'old', name: 'Nico', isAgent: false, picture: null, signedIn: false }
+  const person = {
+    id: 'old',
+    name: 'Nico',
+    isAgent: false,
+    picture: null,
+    signedIn: false,
+    guest: false,
+  }
   return {
     id: 't1',
     pagePath: '/',

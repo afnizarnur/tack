@@ -14,6 +14,7 @@ export default defineConfig(async () => {
             GOOGLE_CLIENT_ID: '',
             GOOGLE_CLIENT_SECRET: '',
             OWNER_EMAIL: '',
+            REVIEWERS: '',
           },
         },
       }),

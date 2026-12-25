@@ -15,6 +15,9 @@ export type Config = {
   [key: string]: unknown
 }
 
+/** How people comment, saved as REVIEWERS. */
+export type Reviewers = 'guests' | 'google'
+
 export type Settings = {
   name: string
   accountId?: string
@@ -23,6 +26,7 @@ export type Settings = {
   domain: string | null
   hostName: string
   contactEmail: string
+  reviewers: Reviewers
 }
 
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
@@ -67,6 +71,13 @@ export function validateEmail(input: string): string {
     throw new Error('That does not look like an email address.')
   }
   return value
+}
+
+export function validateReviewers(input: string): Reviewers {
+  const value = input.trim()
+  if (value === '1') return 'guests'
+  if (value === '2') return 'google'
+  throw new Error('Type 1 or 2.')
 }
 
 export function validateResourceName(input: string): string {
@@ -137,6 +148,7 @@ export function buildDeployConfig(
       ...existing?.vars,
       HOST_NAME: settings.hostName,
       CONTACT_EMAIL: settings.contactEmail,
+      REVIEWERS: settings.reviewers,
     },
   }
 }

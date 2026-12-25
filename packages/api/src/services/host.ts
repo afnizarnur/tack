@@ -3,6 +3,7 @@ import { db } from '../db/client'
 import { identities, members, sessions, users } from '../db/schema'
 import type { Env } from '../env'
 import { sha256Hex } from '../lib/ids'
+import { spendAdminLink } from './admin-links'
 import { createSession } from './sessions'
 import { type GoogleProfile, isOwner, normalEmail, PROVIDER, signInUser } from './users'
 import { HOST_WORKSPACE } from './workspaces'
@@ -13,7 +14,11 @@ export const ADMIN_PAGE = 'admin'
 
 export const HOST_SESSION_SECONDS = 7 * 24 * 60 * 60
 
-export type Host = { name: string; email: string }
+// Stands where a person's id would be, for a sign-in from a link. It belongs to the Tack and not to
+// a person, so nobody becomes the owner and the owner email still works later.
+const LINK_HOST = 'host'
+
+export type Host = { name: string; email: string | null }
 
 async function mayBeHost(env: Env, profile: GoogleProfile): Promise<boolean> {
   const [known] = await db(env)
@@ -50,13 +55,27 @@ export async function signInHost(
   )
 }
 
+/** Returns a session key, or null when the link was used, is too old or never existed. */
+export async function signInWithLink(
+  env: Env,
+  code: string,
+  origin: string,
+): Promise<string | null> {
+  if (!(await spendAdminLink(env, code))) return null
+  return createSession(
+    env,
+    { userId: LINK_HOST, projectId: ADMIN_PAGE, origin },
+    HOST_SESSION_SECONDS * 1000,
+  )
+}
+
 export async function findHost(env: Env, key: string, origin: string): Promise<Host | null> {
   if (!key) return null
   const [row] = await db(env)
-    .select({ name: users.name, email: users.email })
+    .select({ userId: sessions.userId, role: members.role, name: users.name, email: users.email })
     .from(sessions)
-    .innerJoin(users, eq(users.id, sessions.userId))
-    .innerJoin(
+    .leftJoin(users, eq(users.id, sessions.userId))
+    .leftJoin(
       members,
       and(
         eq(members.workspaceId, HOST_WORKSPACE),
@@ -73,5 +92,7 @@ export async function findHost(env: Env, key: string, origin: string): Promise<H
       ),
     )
     .limit(1)
-  return row ?? null
+  if (!row) return null
+  if (row.userId === LINK_HOST) return { name: env.HOST_NAME?.trim() || 'Your Tack', email: null }
+  return row.role && row.name !== null ? { name: row.name, email: row.email } : null
 }

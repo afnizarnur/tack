@@ -9,6 +9,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export const REQUEST_SECONDS = 600
 const CODE_MS = 60_000
 const SESSION_MS = 30 * DAY_MS
+// Longer, because a guest who is forgotten cannot get their comments back.
+export const GUEST_SESSION_MS = 365 * DAY_MS
 
 export type Viewer = {
   userId: string
@@ -16,9 +18,13 @@ export type Viewer = {
   picture: string | null
   isOwner: boolean
   isBlocked: boolean
+  guest: boolean
 }
 
 export type AuthRequest = typeof authRequests.$inferSelect
+
+export const deleteEndedSessions = (env: Env, now: number) =>
+  db(env).delete(sessions).where(lt(sessions.expiresAt, now))
 
 export async function createAuthRequest(
   env: Env,
@@ -33,7 +39,7 @@ export async function createAuthRequest(
   const nonce = newSecret()
   await d.batch([
     d.delete(authRequests).where(lt(authRequests.expiresAt, now)),
-    d.delete(sessions).where(lt(sessions.expiresAt, now)),
+    deleteEndedSessions(env, now),
     d.insert(authRequests).values({
       ...input,
       id,
@@ -140,6 +146,7 @@ export async function findViewer(
       userId: users.id,
       name: users.name,
       picture: users.picture,
+      guest: users.guest,
       isOwner: sql<number>`${members.role} is 'owner'`,
       isBlocked: sql<number>`${blocks.userId} is not null`,
     })
@@ -167,7 +174,7 @@ export async function findViewer(
   if (now - row.lastUsedAt > DAY_MS) {
     await d
       .update(sessions)
-      .set({ lastUsedAt: now, expiresAt: now + SESSION_MS })
+      .set({ lastUsedAt: now, expiresAt: now + (row.guest ? GUEST_SESSION_MS : SESSION_MS) })
       .where(eq(sessions.id, row.sessionId))
   }
   return {
@@ -176,5 +183,6 @@ export async function findViewer(
     picture: row.picture,
     isOwner: Boolean(row.isOwner),
     isBlocked: Boolean(row.isBlocked),
+    guest: row.guest,
   }
 }

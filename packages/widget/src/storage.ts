@@ -56,6 +56,13 @@ export function setSessionKey(projectKey: string, value: string | null): void {
   else write(sessionName(projectKey), value)
 }
 
+const NAME = 'tack:name'
+
+/** The last name a guest used on this address, to fill in on its other prototypes. */
+export const savedName = (): string => read(NAME) ?? ''
+
+export const saveName = (name: string): void => write(NAME, name)
+
 export function onSessionChange(projectKey: string, run: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
     if (event.key === sessionName(projectKey) || event.key === null) run()

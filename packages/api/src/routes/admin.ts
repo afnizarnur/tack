@@ -3,11 +3,19 @@ import { createMiddleware } from 'hono/factory'
 import { html } from 'hono/html'
 import type { Env } from '../env'
 import { loggable, ServiceError } from '../lib/errors'
-import { type AdminNotice, adminUrl, dropHostSession, hostSessionKey } from '../lib/host-cookie'
+import {
+  type AdminNotice,
+  adminUrl,
+  dropHostSession,
+  hostSessionKey,
+  keepHostSession,
+} from '../lib/host-cookie'
 import { block, type Ctx, originOf, page, sentFromHere } from '../lib/page'
+import { reviewerMode } from '../lib/reviewers'
 import { privatePage } from '../middleware/private-page'
+import { isOpenAdminLink } from '../services/admin-links'
 import { missingSettings } from '../services/google'
-import { findHost } from '../services/host'
+import { findHost, signInWithLink } from '../services/host'
 import { createInvite, createTokenLink, pauseSpace, revokeInvite } from '../services/invites'
 import { getPeople, getPrototypes } from '../services/overview'
 import { endSession } from '../services/sessions'
@@ -20,7 +28,7 @@ const NOTICES = new Map<string, string>(
     'not-host':
       'That Google account does not run this Tack. Sign in with the owner email you gave during setup.',
     'signed-out': "You're signed out.",
-    'signed-out-first': 'You were signed out, so nothing changed. Sign in and try again.',
+    'signed-out-first': 'You were signed out, so nothing changed. Open the page again and retry.',
     'invite-cancelled': 'That link no longer works.',
     'token-ended': 'Their token no longer works. A new token link lets them back in.',
     paused: 'Their space is paused. Open prototypes follow within a minute.',
@@ -40,11 +48,12 @@ function signInPage(c: Ctx) {
     top: bar(),
     body:
       missingSettings(c.env).length > 0
-        ? html`<p>This page opens with a Google sign-in, which is not set up on this Tack yet.</p>
-<p>If you run it, do <code>bun run setup</code> again and say yes to Google sign-in. <a href="/docs/self-hosting#google-sign-in">See the steps</a>.</p>`
+        ? html`${notice(c)}
+<p>This page opens with a link that works once. Ask your assistant for an admin link, or run <code>bun run admin-link --remote</code> in your Tack folder.</p>`
         : html`${notice(c)}
 <p>For the person who runs this Tack. Sign in to see your prototypes and the people you invited.</p>
-<a class="btn main" href="/auth/google/admin">Sign in with Google</a>`,
+<a class="btn main" href="/auth/google/admin">Sign in with Google</a>
+<p class="small">Or ask your assistant for an admin link.</p>`,
   })
 }
 
@@ -94,7 +103,7 @@ const hostOnly = createMiddleware<{ Bindings: Env }>(async (c, next) => {
 export const adminRoutes = new Hono<{ Bindings: Env }>()
 
 // Named one by one, because the token routes also live under /admin.
-for (const path of ['/', '/sign-out', '/invites', '/invites/:id/:action']) {
+for (const path of ['/', '/open/:code', '/sign-out', '/invites', '/invites/:id/:action']) {
   adminRoutes.use(path, privatePage)
 }
 
@@ -109,8 +118,45 @@ adminRoutes.get('/', async (c) => {
     style: ADMIN_STYLE,
     // Left over in the address when someone goes back after signing in.
     top: html`${bar(host)}${c.req.query('notice') === 'failed' ? '' : notice(c)}`,
-    body: adminBody({ prototypes, ...others, origin: originOf(c) }),
+    body: adminBody({
+      prototypes,
+      ...others,
+      origin: originOf(c),
+      forGuests: reviewerMode(c.env) === 'guests',
+    }),
   })
+})
+
+const badLink = (c: Ctx) =>
+  page(c, {
+    title: "This link doesn't work",
+    status: 404,
+    style: ADMIN_STYLE,
+    top: bar(),
+    body: html`<p>It may have been used already, or it is older than 15 minutes. Ask your assistant for a new admin link, or run <code>bun run admin-link --remote</code> in your Tack folder.</p>`,
+  })
+
+// Opening the link only shows a button, so a chat app that looks at links cannot use it up.
+adminRoutes.get('/open/:code', async (c) => {
+  if (!(await isOpenAdminLink(c.env, c.req.param('code')))) {
+    return (await signedInHost(c)) ? c.redirect(adminUrl(), 303) : badLink(c)
+  }
+  return page(c, {
+    title: 'Open your admin page',
+    form: true,
+    pressOnce: true,
+    style: ADMIN_STYLE,
+    top: bar(),
+    body: html`<p>This link works once. Use it on the computer you want to stay signed in on for 7 days.</p>
+<form method="post"><button class="btn main">Open your admin page</button></form>`,
+  })
+})
+
+adminRoutes.post('/open/:code', pressedHere, async (c) => {
+  const key = await signInWithLink(c.env, c.req.param('code'), originOf(c))
+  if (key) keepHostSession(c, key)
+  else if (!(await signedInHost(c))) return badLink(c)
+  return c.redirect(adminUrl(), 303)
 })
 
 // Where a page or an answer to a press lives. Opened as an address, there is nothing to show.
@@ -164,6 +210,7 @@ adminRoutes.onError((error, c) => {
       ? problem(c, "That invite didn't work", 'Check the name and the email, then try again.', 400)
       : problem(c, "That's no longer there", 'Nothing was changed.', 404)
   }
-  console.error(loggable(error))
+  // The logs of a Worker keep the address of the request, and this one holds the code.
+  if (!c.req.path.startsWith('/admin/open/')) console.error(loggable(error))
   return problem(c, 'Something went wrong', 'Wait a minute, then try again.', 500)
 })

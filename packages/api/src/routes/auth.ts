@@ -5,6 +5,7 @@ import type { Env } from '../env'
 import { loggable } from '../lib/errors'
 import { type AdminNotice, adminUrl, keepHostSession } from '../lib/host-cookie'
 import { newSecret } from '../lib/ids'
+import { reviewerMode } from '../lib/reviewers'
 import { privatePage } from '../middleware/private-page'
 import { googleUrl, missingSettings, profileFromCode } from '../services/google'
 import { ADMIN_PAGE, signInHost } from '../services/host'
@@ -83,6 +84,13 @@ export const authRoutes = new Hono<{ Bindings: Env }>()
 authRoutes.use('*', privatePage)
 
 authRoutes.get('/google/start', async (c) => {
+  if (reviewerMode(c.env) === 'guests') {
+    return page(
+      c,
+      'On this Tack, people comment with just a name. Close this window and reload the page.',
+      403,
+    )
+  }
   const missing = missingSettings(c.env)
   if (missing.length > 0) {
     return page(c, `Sign-in isn't set up on this Tack yet. Missing: ${missing.join(', ')}.`, 503)

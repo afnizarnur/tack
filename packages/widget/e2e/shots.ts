@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
-import { commentButton, newProject, openWithReview, tack } from './helpers'
+import { commentButton, FIXTURES, guestClient, newProject, openWithReview, tack } from './helpers'
 import {
   DESKTOP,
   listProject,
@@ -258,4 +258,83 @@ for (const scheme of SCHEMES) {
       await shot(page, '15-card-with-close', scheme)
     })
   })
+}
+
+const PHONE = { width: 390, height: 844 }
+
+for (const scheme of SCHEMES) {
+  for (const [size, viewport] of [
+    ['desktop', DESKTOP],
+    ['phone', PHONE],
+  ] as const) {
+    test.describe(`guests, ${scheme}, ${size}`, () => {
+      test.use({ viewport, deviceScaleFactor: 2, colorScheme: scheme })
+
+      const GARDEN = '[data-testid="card-garden"]'
+
+      async function openAsGuest(page: Page) {
+        const project = await newProject(page.request)
+        const ben = await guestClient(page.request, project, 'Ben Ode')
+        const res = await ben.post('/threads', {
+          pageUrl: `${FIXTURES}/basic.html`,
+          anchor: { selector: GARDEN, text: '', index: 0, offsetX: 20, offsetY: 50 },
+          element: { text: 'Garden kit', values: {}, markup: '' },
+          viewport,
+          theme: 'light',
+          userAgent: 'shots',
+          body: 'This card feels tighter than the others. Is the padding smaller here?',
+        })
+        expect(res.status()).toBe(201)
+        await openWithReview(page, 'basic.html', { api: 'guests', project })
+        await expect(commentButton(page)).toBeVisible()
+      }
+
+      const field = (page: Page) => tack(page).getByRole('textbox', { name: 'Your name' })
+
+      test('composer', async ({ page }) => {
+        await openAsGuest(page)
+        await page.keyboard.press('c')
+        const box = await page.locator('[data-testid="card-books"]').boundingBox()
+        if (!box) throw new Error('card has no box')
+        await page.mouse.click(box.x + 40, box.y + 30)
+        const composer = tack(page).getByRole('dialog', { name: 'New comment' })
+        await settle(composer)
+        await shot(page, `20-guest-composer-empty-${size}`, scheme)
+        await composer
+          .getByRole('textbox', { name: 'Comment', exact: true })
+          .fill('Should this say “Book swap night”?')
+        await field(page).fill('Maya Lee')
+        await shot(page, `21-guest-composer-${size}`, scheme)
+      })
+
+      test('reply', async ({ page }) => {
+        await openAsGuest(page)
+        await tack(page)
+          .getByRole('button', { name: /^Comment by Ben/ })
+          .click()
+        const card = tack(page).getByRole('dialog', { name: 'Comment thread' })
+        await card.getByRole('textbox', { name: 'Reply' }).fill('Yes, 12 here and 16 elsewhere.')
+        await field(page).fill('Maya Lee')
+        await settle(card)
+        await shot(page, `22-guest-reply-${size}`, scheme)
+      })
+
+      test('list', async ({ page }) => {
+        await openAsGuest(page)
+        await tack(page)
+          .getByRole('button', { name: /^Comments, \d+ open/ })
+          .click()
+        const list = tack(page).getByRole('dialog', { name: 'Comments' })
+        await settle(list)
+        await shot(page, `23-guest-list-nameless-${size}`, scheme)
+        await field(page).fill('Maya Lee')
+        await list.getByRole('button', { name: 'Save' }).click()
+        await expect(list.getByRole('button', { name: 'Change name' })).toBeFocused()
+        await page.mouse.move(1, 1)
+        await shot(page, `24-guest-list-named-${size}`, scheme)
+        await list.getByRole('button', { name: 'Change name' }).click()
+        await shot(page, `25-guest-list-changing-${size}`, scheme)
+      })
+    })
+  }
 }

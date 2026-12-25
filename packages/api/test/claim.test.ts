@@ -6,8 +6,8 @@ import { newId } from '../src/lib/ids'
 import { claimAuthor } from '../src/services/claim'
 import { countAuthors, seedProject } from './helpers'
 
-const nico = { id: 'user-nico', name: 'Nico', picture: null }
-const rodrigo = { id: 'user-rodrigo', name: 'Rodrigo', picture: null }
+const nico = { id: 'user-nico', name: 'Nico', picture: null, guest: false }
+const rodrigo = { id: 'user-rodrigo', name: 'Rodrigo', picture: null, guest: false }
 
 async function deviceAuthor(projectId: string, deviceId: string) {
   const id = newId()

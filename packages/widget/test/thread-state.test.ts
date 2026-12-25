@@ -9,10 +9,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
-const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false, guest: false }
+const ben = { id: 'b1', name: 'Ben', isAgent: false, picture: null, signedIn: false, guest: false }
 
-const me = { id: 'b1', name: 'Ben', picture: null, isOwner: false, isBlocked: false }
+const me = { id: 'b1', name: 'Ben', picture: null, isOwner: false, isBlocked: false, guest: false }
 
 function comment(overrides: Partial<Comment> = {}): Comment {
   return {

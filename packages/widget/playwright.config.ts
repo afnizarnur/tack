@@ -20,7 +20,7 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
-      testMatch: /(admin|demo|sign-in|site|themes)\.spec\.ts/,
+      testMatch: /(admin|demo|guest|sign-in|site|themes)\.spec\.ts/,
     },
     {
       name: 'touch',
@@ -35,6 +35,17 @@ export default defineConfig({
         'bun ../widget/e2e/port-free.ts 8787 && bun run --cwd ../widget build && bun scripts/seed-local.ts wrangler.e2e.jsonc ../widget/e2e/.wrangler-state && bunx wrangler dev --local --config wrangler.e2e.jsonc --port 8787 --var GOOGLE_CLIENT_ID:e2e-client --var GOOGLE_CLIENT_SECRET:e2e-secret --var OWNER_EMAIL:owner@example.com --persist-to ../widget/e2e/.wrangler-state --show-interactive-dev-session=false',
       cwd: '../api',
       url: 'http://localhost:8787/health',
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { WRANGLER_SEND_METRICS: 'false' },
+    },
+    // The same Worker, set to let people comment by typing a name. It uses the widget built above.
+    {
+      name: 'guests',
+      command:
+        'bun ../widget/e2e/port-free.ts 8788 && bun scripts/seed-local.ts wrangler.e2e.jsonc ../widget/e2e/guests/.wrangler-state && bunx wrangler dev --local --config wrangler.e2e.jsonc --port 8788 --inspector-port 0 --var REVIEWERS:guests --persist-to ../widget/e2e/guests/.wrangler-state --show-interactive-dev-session=false',
+      cwd: '../api',
+      url: 'http://localhost:8788/health',
       reuseExistingServer: false,
       timeout: 120_000,
       env: { WRANGLER_SEND_METRICS: 'false' },

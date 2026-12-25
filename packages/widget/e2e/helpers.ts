@@ -3,6 +3,11 @@ import type { APIRequestContext, Browser, BrowserContextOptions, Page } from '@p
 
 export const FIXTURES = 'http://localhost:4173'
 export const API = 'http://localhost:8787'
+/** Lets people comment by typing a name. */
+export const GUESTS_API = 'http://localhost:8788'
+
+/** Admin links that packages/api/scripts/seed-local.ts puts in the database. */
+export const adminCode = (index: number) => String(index).padStart(48, '0')
 
 export type Project = { key: string; reviewCode: string }
 
@@ -25,6 +30,7 @@ export type OpenOptions = {
   shortcut?: 'off'
   loaders?: 2
   attrs?: ThemeAttrs
+  api?: 'guests'
 }
 
 export async function newProject(request: APIRequestContext): Promise<Project> {
@@ -38,6 +44,7 @@ export function fixtureUrl(fixture: string, project: Project | null, options: Op
   if (project) url.searchParams.set('tack-key', project.key)
   if (options.shortcut) url.searchParams.set('tack-shortcut', options.shortcut)
   if (options.loaders) url.searchParams.set('tack-loaders', String(options.loaders))
+  if (options.api) url.searchParams.set('tack-api', options.api)
   for (const [name, value] of Object.entries(options.attrs ?? {}))
     url.searchParams.set(`tack-${name}`, value)
   if (project) url.searchParams.set('review', project.reviewCode)
@@ -50,7 +57,8 @@ export async function openWithReview(
   options: OpenOptions = {},
 ): Promise<Project> {
   const project = options.project ?? (await newProject(page.request))
-  await signInPage(page, project, options.as === undefined ? reviewer() : options.as)
+  const who = options.as === undefined && !options.api ? reviewer() : options.as
+  await signInPage(page, project, who ?? null)
   await page.goto(fixtureUrl(fixture, project, options))
   return project
 }
@@ -124,6 +132,21 @@ export async function signInPage(page: Page, project: Project, who: Reviewer | n
     },
     { name: `tack:session:${project.key}`, session },
   )
+}
+
+/** Makes a guest with this name, for comments that are there before the page opens. */
+export async function guestClient(request: APIRequestContext, project: Project, name: string) {
+  const headers = baseHeaders(project)
+  const res = await request.post(`${GUESTS_API}/v1/guest`, { headers, data: { name } })
+  if (!res.ok()) throw new Error(`no guest: ${await res.text()}`)
+  const { sessionKey } = (await res.json()) as { sessionKey: string }
+  return {
+    post: (path: string, data: unknown) =>
+      request.post(`${GUESTS_API}/v1${path}`, {
+        headers: { ...headers, 'X-Tack-Session-Key': sessionKey },
+        data,
+      }),
+  }
 }
 
 export function apiClient(

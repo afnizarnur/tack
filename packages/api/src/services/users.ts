@@ -12,7 +12,7 @@ export type GoogleProfile = {
   picture: string | null
 }
 
-export type SignedInUser = { id: string; name: string; picture: string | null }
+export type SignedInUser = { id: string; name: string; picture: string | null; guest: boolean }
 
 export const PROVIDER = 'google'
 const NAME_MAX = 60
@@ -59,6 +59,7 @@ export async function signInUser(env: Env, profile: GoogleProfile): Promise<Sign
           picture: sql<string | null>`${picture}`.as('picture'),
           createdAt: sql<number>`${now}`.as('created_at'),
           updatedAt: sql<number>`${now}`.as('updated_at'),
+          guest: sql<boolean>`0`.as('guest'),
         })
         .from(identities)
         .where(eq(identities.userId, newUserId)),
@@ -77,7 +78,7 @@ export async function signInUser(env: Env, profile: GoogleProfile): Promise<Sign
     d.update(authors).set({ name, picture }).where(eq(authors.userId, id)),
   ])
   await claimSpaces(env, id, profile.email)
-  return { id, name, picture }
+  return { id, name, picture, guest: false }
 }
 
 export const normalEmail = (email: string): string => email.trim().toLowerCase()
@@ -108,7 +109,7 @@ export async function isOwner(env: Env, workspaceId: string, userId: string): Pr
 
 export async function getUser(env: Env, id: string): Promise<SignedInUser | null> {
   const rows = await db(env)
-    .select({ id: users.id, name: users.name, picture: users.picture })
+    .select({ id: users.id, name: users.name, picture: users.picture, guest: users.guest })
     .from(users)
     .where(eq(users.id, id))
     .limit(1)

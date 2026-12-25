@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { html } from 'hono/html'
 import type { Env } from '../env'
 import { block, type Ctx, day, originOf, page, sentFromHere } from '../lib/page'
+import { reviewerMode } from '../lib/reviewers'
 import { privatePage } from '../middleware/private-page'
 import { acceptInvite, findInvite } from '../services/invites'
 
@@ -40,6 +41,12 @@ ${block('command', 'command to connect', connect(originOf(c), token))}
 <p id="status" role="status"></p>`,
   })
 
+const TRY_IT = html`<h2>4. Try it</h2>
+<p>Open the review link your assistant gives you, press C, click something and write. Your assistant can delete comments that should not be there.</p>`
+
+const becomeOwner = (email: string) => html`<h2>4. Become the owner</h2>
+<p>Open the review link your assistant gives you. On your prototype, sign in with Google as <strong>${email}</strong>. That makes you the owner of your space.</p>`
+
 const accepted = (c: Ctx, { email, token }: { email: string; token: string }) => {
   const origin = originOf(c)
   return page(c, {
@@ -56,8 +63,7 @@ ${block('command', 'command', connect(origin, token))}
 <h2>3. Ask it to add Tack</h2>
 <p>Start your assistant in the same folder and paste this message.</p>
 ${block('prompt', 'message', setupPrompt(origin))}
-<h2>4. Become the owner</h2>
-<p>Open the review link your assistant gives you. On your prototype, sign in with Google as <strong>${email}</strong>. That makes you the owner of your space.</p>
+${reviewerMode(c.env) === 'guests' ? TRY_IT : becomeOwner(email)}
 <p id="status" role="status"></p>`,
   })
 }

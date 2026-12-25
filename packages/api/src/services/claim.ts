@@ -35,7 +35,13 @@ async function takeOver(
 ): Promise<boolean> {
   const rows = await db(env)
     .update(authors)
-    .set({ userId: user.id, name: user.name, picture: user.picture, deviceId: null })
+    .set({
+      userId: user.id,
+      name: user.name,
+      picture: user.picture,
+      guest: user.guest,
+      deviceId: null,
+    })
     .where(
       and(
         eq(authors.id, authorId),
@@ -106,6 +112,7 @@ export async function claimAuthor(env: Env, input: ClaimInput): Promise<Person> 
         name: user.name,
         picture: user.picture,
         userId: user.id,
+        guest: user.guest,
         createdAt: Date.now(),
       })
       .onConflictDoNothing()

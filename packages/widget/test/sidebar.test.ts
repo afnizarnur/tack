@@ -23,9 +23,16 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false }
-const ben = { id: 'b1', name: 'Ben Ode', isAgent: false, picture: null, signedIn: false }
-const cat = { id: 'c1', name: 'Cat', isAgent: false, picture: null, signedIn: false }
+const ann = { id: 'a1', name: 'Ann', isAgent: false, picture: null, signedIn: false, guest: false }
+const ben = {
+  id: 'b1',
+  name: 'Ben Ode',
+  isAgent: false,
+  picture: null,
+  signedIn: false,
+  guest: false,
+}
+const cat = { id: 'c1', name: 'Cat', isAgent: false, picture: null, signedIn: false, guest: false }
 const now = new Date(2026, 11, 21, 12).getTime()
 
 function thread(overrides: Partial<ThreadSummary> = {}): ThreadSummary {

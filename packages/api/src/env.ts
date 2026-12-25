@@ -9,4 +9,6 @@ export type Env = {
   OWNER_EMAIL?: string
   HOST_NAME?: string
   CONTACT_EMAIL?: string
+  /** "guests" or "google", see lib/reviewers.ts */
+  REVIEWERS?: string
 }
