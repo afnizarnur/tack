@@ -14,7 +14,7 @@ const badLink = (c: Ctx) =>
     body: html`<p>It may have been used already, or it may be too old. Check that you opened the whole link, or ask the person who sent it for a new one.</p>`,
   })
 
-const setupPrompt = (origin: string) =>
+export const setupPrompt = (origin: string) =>
   `Set up Tack in this app. Create a Tack project for it with its preview and production addresses. Put the script tag early in <head>. Follow ${origin}/docs/setup.md. Then give me the review link.`
 
 const connect = (origin: string, token: string) =>
@@ -26,6 +26,7 @@ const renewed = (c: Ctx, token: string) =>
   page(c, {
     title: 'Your new token is ready',
     script: true,
+    once: true,
     body: html`${COPY_NOW}
 <h2>1. Save your token</h2>
 <p>It works like a password for your space. Your projects and comments are still there, and your old token no longer works.</p>
@@ -44,6 +45,7 @@ const accepted = (c: Ctx, { email, token }: { email: string; token: string }) =>
   return page(c, {
     title: 'Your space is ready',
     script: true,
+    once: true,
     body: html`${COPY_NOW}
 <h2>1. Save your token</h2>
 <p>It works like a password for your space. Keep it private and out of your project's files.</p>

@@ -7,19 +7,10 @@ import { type AdminNotice, adminUrl, dropHostSession, hostSessionKey } from '../
 import { type Ctx, originOf, page, sentFromHere } from '../lib/page'
 import { privatePage } from '../middleware/private-page'
 import { missingSettings } from '../services/google'
-import { findHost, type Host } from '../services/host'
+import { findHost } from '../services/host'
+import { getPrototypes } from '../services/overview'
 import { endSession } from '../services/sessions'
-
-const STYLE = `
-main{padding-top:24px}
-form{margin:0}
-.bar{display:flex;align-items:center;gap:16px;margin-bottom:40px;font-size:15px}
-.logo{display:inline-flex;align-items:center;gap:10px;min-height:36px;margin-right:auto;font-weight:600;text-decoration:none}
-.logo span{width:18px;height:18px;border-radius:999px 999px 999px 3px;background:var(--text)}
-.quiet{min-height:36px;padding:0;border:0;background:none;color:var(--text-2);font-weight:400}
-.quiet:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-.button{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;font-weight:500;text-decoration:none}
-.notice{padding:12px 14px;border-radius:8px;background:var(--block);color:var(--text)}`
+import { ADMIN_STYLE, adminBody, bar } from './admin-view'
 
 const NOTICES = new Map<string, string>(
   Object.entries({
@@ -31,13 +22,6 @@ const NOTICES = new Map<string, string>(
   } satisfies Record<AdminNotice, string>),
 )
 
-const bar = (host?: Host) =>
-  html`<div class="bar"><a class="logo" href="/"><span aria-hidden="true"></span>Tack</a>${
-    host
-      ? html`<span>${host.name}</span><form method="post" action="/admin/sign-out"><button class="quiet">Sign out</button></form>`
-      : ''
-  }</div>`
-
 function notice(c: Ctx) {
   const text = NOTICES.get(c.req.query('notice') ?? '')
   return text ? html`<p class="notice" role="status">${text}</p>` : ''
@@ -46,7 +30,7 @@ function notice(c: Ctx) {
 function signInPage(c: Ctx) {
   return page(c, {
     title: 'Your Tack',
-    style: STYLE,
+    style: ADMIN_STYLE,
     top: bar(),
     body:
       missingSettings(c.env).length > 0
@@ -54,7 +38,7 @@ function signInPage(c: Ctx) {
 <p>If you run it, do <code>bun run setup</code> again and say yes to Google sign-in. <a href="/docs/self-hosting#google-sign-in">See the steps</a>.</p>`
         : html`${notice(c)}
 <p>For the person who runs this Tack. Sign in to see your prototypes and the people you invited.</p>
-<a class="button main" href="/auth/google/admin">Sign in with Google</a>`,
+<a class="btn main" href="/auth/google/admin">Sign in with Google</a>`,
   })
 }
 
@@ -62,7 +46,7 @@ const problem = (c: Ctx, title: string, text: string, status: 403 | 500) =>
   page(c, {
     title,
     status,
-    style: STYLE,
+    style: ADMIN_STYLE,
     top: bar(),
     body: html`<p>${text}</p><p><a href="/admin">Back to your Tack</a></p>`,
   })
@@ -94,9 +78,10 @@ adminRoutes.get('/', async (c) => {
   return page(c, {
     title: 'Your prototypes',
     form: true,
-    style: STYLE,
-    top: bar(host),
-    body: html``,
+    script: true,
+    style: ADMIN_STYLE,
+    top: html`${bar(host)}${notice(c)}`,
+    body: adminBody({ prototypes: await getPrototypes(c.env), origin: originOf(c) }),
   })
 })
 

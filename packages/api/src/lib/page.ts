@@ -11,6 +11,8 @@ type Page = {
   status?: 200 | 400 | 403 | 404 | 500
   form?: true
   script?: true
+  /** The page shows something once, so its links must not leave it. */
+  once?: true
   /** Added after the shared style. */
   style?: string
   /** Goes above the title. */
@@ -36,17 +38,17 @@ footer a{margin-right:16px}
 [hidden]{display:none}`
 
 const COPY = `const status = document.getElementById('status')
-for (const button of document.querySelectorAll('button[data-copy]')) {
+for (const button of document.querySelectorAll('button[data-copy],button[data-copy-text]')) {
   const block = document.getElementById(button.dataset.copy)
   const label = button.textContent
   button.hidden = false
   button.addEventListener('click', async () => {
     let result = 'Copied'
     try {
-      await navigator.clipboard.writeText(block.textContent)
+      await navigator.clipboard.writeText(block ? block.textContent : button.dataset.copyText)
     } catch {
-      getSelection().selectAllChildren(block)
-      result = 'Selected, now copy it'
+      if (block) getSelection().selectAllChildren(block)
+      result = block ? 'Selected, now copy it' : "Couldn't copy"
     }
     button.textContent = result
     status.textContent = result
@@ -65,7 +67,10 @@ const footerLink = (href: string, label: string, newTab?: boolean) =>
     ? html`<a href="${href}" target="_blank" rel="noopener">${label} (new tab)</a>`
     : html`<a href="${href}">${label}</a>`
 
-export function page(c: Ctx, { title, body, status = 200, form, script, style = '', top }: Page) {
+export function page(
+  c: Ctx,
+  { title, body, status = 200, form, script, once, style = '', top }: Page,
+) {
   const nonce = newSecret()
   c.header(
     'Content-Security-Policy',
@@ -86,7 +91,7 @@ export function page(c: Ctx, { title, body, status = 200, form, script, style = 
 ${top ?? ''}
 <h1>${title}</h1>
 ${body}
-<footer>${footerLink('/docs/setup', 'Setup guide', script)}${footerLink('/privacy', 'Privacy', script)}</footer>
+<footer>${footerLink('/docs/setup', 'Setup guide', once)}${footerLink('/privacy', 'Privacy', once)}</footer>
 </main>
 ${script ? html`<script nonce="${nonce}">${raw(COPY)}</script>` : ''}
 </body>

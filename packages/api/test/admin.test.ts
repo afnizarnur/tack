@@ -3,10 +3,11 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/client'
 import { identities, invites, members, sessions, users } from '../src/db/schema'
+import { ago } from '../src/routes/admin-view'
 import { acceptInvite, createInvite } from '../src/services/invites'
 import { createToken } from '../src/services/tokens'
 import { type Claims, fakeGoogle, goodClaims, settings, signToken } from './google-fake'
-import { call, headersFor, seedProject, signIn } from './helpers'
+import { call, headersFor, seedProject, signIn, type TestProject, validInput } from './helpers'
 
 const BASE = 'http://tack.test'
 const PROTOTYPE = 'https://proto.pages.dev'
@@ -190,6 +191,78 @@ describe('the sign-in', () => {
       expect((await open(cookie, path)).status).toBe(401)
     }
   })
+})
+
+describe('your prototypes', () => {
+  const comment = async (project: TestProject, body = 'a private remark') => {
+    const { headers } = await signIn(project)
+    const input = JSON.stringify(validInput({ body }))
+    const res = await call('/v1/threads', { method: 'POST', headers, body: input })
+    expect(res.status).toBe(201)
+  }
+  const page = async () => (await open(await hostCookie())).text()
+
+  it('says how many comments are open', async () => {
+    const a = await seedProject({ allowedOrigins: [PROTOTYPE] })
+    expect(await page()).toContain('No open comments')
+    await comment(a)
+    expect(await page()).toContain('1 open comment on 1 of 1')
+    const b = await seedProject({ allowedOrigins: [PROTOTYPE] })
+    await seedProject()
+    await comment(a)
+    await comment(b)
+    expect(await page()).toContain('3 open comments on 2 of 3')
+  })
+
+  it('opens and copies the review link', async () => {
+    const project = await seedProject({ name: 'Shop', allowedOrigins: [PROTOTYPE] })
+    await comment(project)
+    const html = await page()
+    const link = `${PROTOTYPE}/home?review=${project.reviewCode}`
+    expect(html).toContain(
+      `<a class="btn" href="${link}" target="_blank" rel="noopener noreferrer" aria-label="Open Shop">Open</a>`,
+    )
+    expect(html).toMatch(
+      new RegExp(`<button[^>]* data-copy-text="${link.replace('?', '\\?')}"[^>]* hidden`),
+    )
+    expect(html).toContain('proto.pages.dev/home')
+    expect(html).not.toContain('a private remark')
+  })
+
+  it('has no buttons without an address, and says what to do', async () => {
+    await seedProject({ allowedOrigins: [PROTOTYPE] })
+    const html = await page()
+    expect(html).toContain('Ask your assistant to save its address')
+    expect(html).toContain(PROTOTYPE)
+    expect(html).not.toContain('>Open</a>')
+    expect(html).not.toContain('data-copy-text=')
+  })
+
+  it('starts with how to add the first one', async () => {
+    const html = await page()
+    expect(html).toContain('Add your first prototype')
+    expect(html).toContain(`Follow ${BASE}/docs/setup.md`)
+    expect(html).not.toContain('open comment')
+  })
+
+  it('escapes names, and cannot be stored or framed', async () => {
+    await seedProject({ name: '<img src=x>' })
+    const res = await open(await hostCookie(), '/admin?notice=<b>hi</b>')
+    const html = await res.text()
+    expect(html).toContain('&lt;img src=x&gt;')
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('hi</b>')
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+    expect(res.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'")
+  })
+})
+
+it('writes times the way people say them', () => {
+  const now = Date.UTC(2026, 11, 25)
+  expect(ago(now - 1000, now)).toBe('just now')
+  expect(ago(now - 5 * 60_000, now)).toBe('5 minutes ago')
+  expect(ago(now - DAY, now)).toBe('yesterday')
+  expect(ago(now - 40 * DAY, now)).toBe('15 November 2026')
 })
 
 it('answers at /admin/ too', async () => {
