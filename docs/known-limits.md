@@ -7,7 +7,7 @@ For a Tack where [people type a name](self-hosting.md#how-reviewers-comment).
 - Names are not checked. Anyone with the review link can write under any name, and your assistant reads what they write.
 - Clearing the browser, a private window or another device makes a new guest, who cannot edit the earlier comments. Safari can clear a site's storage after 7 days without a visit.
 - On a shared computer the next person continues as the last guest. Changing the name changes it on the earlier comments too.
-- Nobody can be blocked, and there is no owner on the prototype. Your assistant can delete comments, and a new review code shuts people out.
+- Nobody can be blocked, and there is no owner on the prototype, apart from an owner whose Google sign-in from before a switch still works. Your assistant can delete comments, and a new review code shuts people out.
 - If the Tack switches to Google sign-in, comments from guests keep the typed name and get the label "Guest". They do not move to anyone's account.
 
 ## Signing in with Google

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
 import { commentLink, stateHref } from '../link'
-import { Avatar, PersonName } from '../people'
+import { Avatar, PersonName, useGuestMark } from '../people'
 import type { Docked, ListStatus, State } from '../state'
 import { stateKey } from '../state-key'
 import { safe } from '../sync'
@@ -202,6 +202,7 @@ export function ThreadRow({
   const away = place === 'other' || place === 'state'
   const where = place === 'state' ? stateLabel(thread) : pageLabel(thread, origin)
   const reply = latestReply(thread)
+  const guestReply = useGuestMark(reply?.author)
   const content = (
     <>
       {unread && <span class="dot" aria-hidden="true" />}
@@ -217,7 +218,7 @@ export function ThreadRow({
         {reply && (
           <span class="row-reply" dir="auto">
             <span class="row-reply-name">{reply.author.name}</span>
-            {`: ${excerpt(reply.body, ROW_TEXT_MAX)}`}
+            {`${guestReply ? ' (Guest)' : ''}: ${excerpt(reply.body, ROW_TEXT_MAX)}`}
           </span>
         )}
         {away && <span class="row-path meta">{where}</span>}

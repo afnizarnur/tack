@@ -122,6 +122,8 @@ publicRoutes.delete('/session', async (c) => {
 })
 
 publicRoutes.post('/guest', async (c) => {
+  // The gate lets people through who signed in with Google.
+  if (reviewerMode(c.env) !== 'guests') return c.json({ error: 'sign_in_required' }, 403)
   const parsed = GuestInput.safeParse(await c.req.json().catch(() => undefined))
   if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
   return c.json(

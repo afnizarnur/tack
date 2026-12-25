@@ -6,6 +6,9 @@ export const API = 'http://localhost:8787'
 /** Lets people comment by typing a name. */
 export const GUESTS_API = 'http://localhost:8788'
 
+/** Admin links that packages/api/scripts/seed-local.ts puts in the database. */
+export const adminCode = (index: number) => String(index).padStart(48, '0')
+
 export type Project = { key: string; reviewCode: string }
 
 export type Reviewer = { email: string; name: string; picture?: string }

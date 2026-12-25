@@ -6,6 +6,7 @@ import { db } from '../src/db/client'
 import { identities, members, sessions, users } from '../src/db/schema'
 import type { Env } from '../src/env'
 import { reviewerMode } from '../src/lib/reviewers'
+import { settings } from './google-fake'
 import {
   call,
   headersFor,
@@ -33,6 +34,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers()
   mode('')
+  Object.assign(env, { GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' })
 })
 
 const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
@@ -101,6 +103,23 @@ describe('joining', () => {
     expect(res.status).toBe(403)
     expect(await res.json()).toEqual({ error: 'sign_in_required' })
     expect(await db(env).select().from(users)).toEqual([])
+  })
+
+  it('is closed there for people who signed in with Google too', async () => {
+    const { headers } = await signIn(p)
+    mode('google')
+    const res = await join({ name: 'Maya' }, headers)
+    expect(res.status).toBe(403)
+    expect(await db(env).select().from(users)).toHaveLength(1)
+  })
+
+  it('counts by address however the path is written', async () => {
+    const maya = await joinAsGuest(p)
+    const headers = { ...maya.headers, 'CF-Connecting-IP': crypto.randomUUID() }
+    const odd = () => send('POST', '/v1/%67uest', headers, { name: 'Maya' })
+    for (let i = 0; i < 30; i++) expect((await odd()).status).toBe(200)
+    expect((await odd()).status).toBe(429)
+    expect((await write(maya.headers)).status).toBe(201)
   })
 
   it('needs the review code and an allowed address', async () => {
@@ -192,6 +211,21 @@ describe('being a guest', () => {
     const res = await call(`/v1/people/${maya.authorId}`, { headers: owner.headers })
     expect(await res.json()).toEqual({ id: maya.authorId, name: 'Maya', email: null })
   })
+})
+
+it('offers no Google sign-in on a prototype, whatever is saved', async () => {
+  Object.assign(env, settings)
+  const query = new URLSearchParams({ key: p.key, origin: ORIGIN, challenge: 'x'.repeat(43) })
+  const start = () =>
+    call(`/auth/google/start?${query}`, {
+      redirect: 'manual',
+      headers: { 'CF-Connecting-IP': crypto.randomUUID() },
+    })
+  const res = await start()
+  expect(res.status).toBe(403)
+  expect(await res.text()).toContain('On this Tack, people comment with just a name.')
+  mode('google')
+  expect((await start()).status).toBe(302)
 })
 
 describe('after a switch', () => {

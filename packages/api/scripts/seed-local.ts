@@ -31,6 +31,13 @@ const INSERT_SQL = `with recursive n(i) as (select 0 union all select i + 1 from
 // Has a saved address outside localhost, which the admin page needs for its links.
 const ADMIN_SQL = `insert or ignore into projects (id, workspace_id, name, key, review_code, allowed_origins, created_at, address) values ('e2e-admin', 'default', 'Admin sample', 'pk_e2e_admin', '${E2E_REVIEW_CODE}', '["https://proto.example"]', 1, 'https://proto.example/checkout/')`
 
+// Links that open the admin page, for the browser tests. Each works once.
+const LINKS_SQL = Array.from({ length: 9 }, (_, i) => {
+  const code = String(i).padStart(48, '0')
+  const hash = new Bun.CryptoHasher('sha256').update(code).digest('hex')
+  return `insert or ignore into admin_links (id, code_hash, created_at, expires_at) values ('e2e-link-${i}', '${hash}', 0, 4102444800000)`
+}).join('; ')
+
 function main() {
   const args = process.argv.slice(2)
   if (args.some((arg) => /remote/i.test(arg)))
@@ -44,7 +51,14 @@ function main() {
   rmSync(persistTo, { recursive: true, force: true })
   const target = ['--local', '--config', config, '--persist-to', persistTo]
   wrangler(['d1', 'migrations', 'apply', 'DB', ...target])
-  wrangler(['d1', 'execute', 'DB', ...target, '--command', `${INSERT_SQL}; ${ADMIN_SQL}`])
+  wrangler([
+    'd1',
+    'execute',
+    'DB',
+    ...target,
+    '--command',
+    `${INSERT_SQL}; ${ADMIN_SQL}; ${LINKS_SQL}`,
+  ])
   console.log(`seeded ${E2E_PROJECTS} projects in ${persistTo}`)
 }
 

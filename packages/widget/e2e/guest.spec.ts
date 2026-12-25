@@ -180,6 +180,49 @@ test('changing the name changes it on earlier comments', async ({ page }) => {
   await expect(tack(page).getByRole('button', { name: /^Comment by Maya L/ })).toBeVisible()
 })
 
+test('a forgotten guest can still save the name they were changing to', async ({ page }) => {
+  await open(page)
+  await comment(page, 'Maya')
+  await openList(page)
+  await account(page).getByRole('button', { name: 'Change name' }).click()
+  await nameField(account(page)).fill('Maya L')
+  await page.route(`${GUESTS_API}/v1/guest`, (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 403,
+          headers: { 'Access-Control-Allow-Origin': FIXTURES },
+          json: { error: 'sign_in_required' },
+        })
+      : route.continue(),
+  )
+  await page.route(`${GUESTS_API}/v1/boot`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), me: null } })
+  })
+  await account(page).getByRole('button', { name: 'Save' }).click()
+  await expect(account(page).getByRole('alert')).toBeVisible()
+  await expect(async () => {
+    await account(page).getByRole('button', { name: 'Save' }).click({ timeout: 500 })
+    await expect(account(page).locator('.account-name')).toHaveText('Maya L', { timeout: 500 })
+  }).toPass({ timeout: 6000 })
+})
+
+test('saving a name does not pull focus from what you type next', async ({ page }) => {
+  await open(page)
+  await openList(page)
+  await page.route(`${GUESTS_API}/v1/guest`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await route.continue()
+  })
+  await nameField(account(page)).fill('Maya')
+  await account(page).getByRole('button', { name: 'Save' }).click()
+  const search = list(page).getByRole('textbox', { name: 'Search comments' })
+  await search.fill('gar')
+  await expect(account(page).locator('.account-name')).toHaveText('Maya')
+  await expect(search).toBeFocused()
+})
+
 test('a second tab is the same guest', async ({ page, context }) => {
   const project = await open(page)
   const second = await context.newPage()

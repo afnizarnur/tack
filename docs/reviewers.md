@@ -21,7 +21,7 @@ To reply, react, resolve or move a pin, you also need a name or a sign-in. To ad
 - Tack remembers you in that browser, for that project and address. On another prototype at the same address your name is filled in already.
 - Everyone with the review link can see your name. Nobody checks it, and Tack does not ask for your email.
 - "Change name" at the bottom of the comments list also changes it on your earlier comments in that project.
-- Only you can edit or delete your comments, and only in that browser. If you clear its data, use a private window or do not come back for a year, Tack no longer knows they are yours.
+- Only you can edit your comments, and only in that browser. You can delete them there too, and so can whoever runs the prototype. If you clear its data, use a private window or do not come back for a year, Tack no longer knows they are yours.
 - On a shared computer, the next person continues as you.
 
 ### With Google

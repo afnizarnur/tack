@@ -430,8 +430,10 @@ export function createState() {
 
   function nameFailed(error: unknown): false {
     if (!(error instanceof ApiError)) report(error)
-    const busy = error instanceof ApiError && error.status === 429
-    if (!stopped) signInError.value = busy ? TOO_MANY : NAME_ERROR
+    noteAccess(error)
+    const known =
+      error instanceof ApiError && (error.status === 429 || error.code === 'origin_not_allowed')
+    if (!stopped) signInError.value = known ? errorText(error) : NAME_ERROR
     return false
   }
 
@@ -479,10 +481,9 @@ export function createState() {
       me.value = renamed
       guestName.value = name
     } catch (e) {
-      noteAccess(e)
       return nameFailed(e)
     }
-    await showAsMe()
+    showAsMe().catch(report)
     return true
   }
 

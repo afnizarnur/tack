@@ -108,8 +108,11 @@ const AGENT_FOR = ', for '
 /** On when others here have a checked name, so a typed one is not mistaken for that. */
 export const MarkGuests = createContext(false)
 
+export const useGuestMark = (person?: { guest?: boolean }): boolean =>
+  useContext(MarkGuests) && !!person?.guest
+
 export function PersonName({ person }: { person: PersonLike }) {
-  const marked = useContext(MarkGuests) && person.guest
+  const marked = useGuestMark(person)
   const at = person.isAgent ? person.name.indexOf(AGENT_FOR) : -1
   if (marked) {
     // Beside the name and not in it, where a long name would cut it off.

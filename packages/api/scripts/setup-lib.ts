@@ -37,6 +37,7 @@ type Answers = {
   reviewers: Reviewers
 }
 type Target = { name: string; databaseName: string; databaseId: string | null }
+type NewTarget = Target & { isRunning: boolean }
 type Cloud = { deps: Deps; env: Record<string, string> }
 type D1Row = { uuid: string; name: string }
 
@@ -113,16 +114,16 @@ async function askAnswers(deps: Deps, existing: Config | null): Promise<Answers>
       fallback: text(existing?.vars?.CONTACT_EMAIL),
     }),
   }
-  deps.say(`
-How should reviewers comment?
-  1. With just a name (nothing to set up)
-  2. With Google sign-in (a few minutes in Google Cloud)`)
+  deps.say('\nHow should reviewers comment?')
   // A Tack from before this question uses Google. Enter must not open commenting on it.
   const usesGoogle = existing !== null && existing.vars?.REVIEWERS !== 'guests'
-  const reviewers = await askFor(deps, 'Choose', validateReviewers, {
-    fallback: usesGoogle ? '2' : '1',
-  })
-  return { ...answers, reviewers }
+  return { ...answers, reviewers: await askReviewers(deps, usesGoogle ? '2' : '1') }
+}
+
+function askReviewers(deps: Deps, fallback: '1' | '2'): Promise<Reviewers> {
+  deps.say(`  1. With just a name (nothing to set up)
+  2. With Google sign-in (a few minutes in Google Cloud)`)
+  return askFor(deps, 'Choose', validateReviewers, { fallback })
 }
 
 function wrangler(cloud: Cloud, args: string[], options: RunOptions = {}): Promise<RunResult> {
@@ -220,18 +221,18 @@ function knownTarget(existing: Config, databases: D1Row[]): Target {
   return { name, databaseName, databaseId: bound.database_id }
 }
 
-async function newTarget(cloud: Cloud, databases: D1Row[]): Promise<Target> {
+async function newTarget(cloud: Cloud, databases: D1Row[]): Promise<NewTarget> {
   const { deps } = cloud
   let name = DEFAULT_NAME
   for (;;) {
     const database = databases.find((d) => d.name === name)
     const hasWorker = await workerExists(cloud, name)
     const target = { name, databaseName: name, databaseId: database?.uuid ?? null }
-    if (!database && !hasWorker) return target
+    if (!database && !hasWorker) return { ...target, isRunning: false }
     const found = [hasWorker && 'a Worker', database && 'a database'].filter(Boolean).join(' and ')
     deps.say(`\nYour Cloudflare account already has ${found} called "${name}".`)
     if (await confirm(deps, 'Is it an earlier copy of this Tack, to update?', false)) {
-      return target
+      return { ...target, isRunning: hasWorker }
     }
     name = await askFor(deps, 'Another name for this Tack', validateResourceName)
   }
@@ -461,7 +462,16 @@ export async function runSetup(deps: Deps, options: { dryRun: boolean }): Promis
   const accountId = await chooseAccount(deps, existing)
   const cloud: Cloud = { deps, env: accountId ? { CLOUDFLARE_ACCOUNT_ID: accountId } : {} }
   const databases = await listDatabases(cloud)
-  const target = existing ? knownTarget(existing, databases) : await newTarget(cloud, databases)
+  const target: NewTarget = existing
+    ? { ...knownTarget(existing, databases), isRunning: false }
+    : await newTarget(cloud, databases)
+  // Without its deploy file, nobody knew until now that this Tack is running already.
+  if (target.isRunning && answers.reviewers === 'guests') {
+    deps.say(`
+That Tack may be using Google sign-in now. With just a name, anyone with a review link
+can comment on it. How should reviewers comment?`)
+    answers.reviewers = await askReviewers(deps, '2')
+  }
   const database = `${target.databaseId ? 'Use' : 'Create'} the Cloudflare database "${target.databaseName}".`
   deps.say(`\nThis will:\n${steps(target, answers, database)}\n`)
   if (!(await confirm(deps, 'Go ahead?', true))) return deps.say('Stopped. Nothing was changed.')

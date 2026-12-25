@@ -139,6 +139,27 @@ describe('the link', () => {
     }
   })
 
+  it('is used up by someone who is signed in already', async () => {
+    const cookie = await signedIn()
+    const path = await newLink()
+    expect((await get(path, cookie)).status).toBe(200)
+    const res = await press(path, cookie)
+    expect(res.headers.get('Location')).toBe('/admin')
+    expect((await press(path)).status).toBe(404)
+  })
+
+  it('stays out of the logs when something breaks', async () => {
+    const path = await newLink()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = vi.spyOn(env.DB, 'prepare').mockImplementation(() => {
+      throw new Error('D1 is down')
+    })
+    const res = await get(path)
+    broken.mockRestore()
+    expect(res.status).toBe(500)
+    expect(log).not.toHaveBeenCalled()
+  })
+
   it('has a name to show when the host has none', async () => {
     expect(await (await get('/admin', await signedIn())).text()).toContain('Your Tack')
   })
@@ -252,6 +273,29 @@ describe('a comment that asks for a link', () => {
       expect(answerOf(answer)).toEqual({ error: 'invalid_input' })
     }
     expect(await db(env).select().from(comments)).toHaveLength(1)
+  })
+
+  it('never gets one in a note, and the thread stays open', async () => {
+    const where = await thread()
+    const code = (await newLink()).split('/').pop()
+    for (const extra of [{ note: `Here: ${code}` }, { deployVersion: code }]) {
+      const answer = await runTool(token, 'resolve', { ...where, ...extra })
+      expect(answerOf(answer)).toEqual({ error: 'invalid_input' })
+    }
+    expect(await db(env).select().from(comments)).toHaveLength(1)
+    const { status } = answerOf(await runTool(token, 'get_thread', where))
+    expect(status).toBe('open')
+  })
+
+  it('never gets one in the name of a project', async () => {
+    const { projectId } = await thread()
+    const name = (await newLink()).split('/').pop()
+    for (const [tool, args] of [
+      ['create_project', { name }],
+      ['update_project', { projectId, name }],
+    ] as const) {
+      expect(answerOf(await runTool(token, tool, args))).toEqual({ error: 'invalid_input' })
+    }
   })
 
   it('still gets a commit id', async () => {

@@ -69,6 +69,7 @@ The host has a page at `/admin` on their Tack. Only the owner of the host's spac
 - The code and your sign-in are kept in the prototype's own `localStorage`, so any script on the prototype can read them. With them, that script can read every comment in the project and act as you, in that project. It cannot reach your Google account.
 - Prototypes under one address, such as `example.com/a/` and `example.com/b/`, share this storage. A script on one can use the sign-ins of the others, and an owner's sign-in can also delete comments and look up emails. Only put prototypes you trust on a shared address, and give others their own subdomain.
 - A wildcard address such as `https://myproto-*.vercel.app` also matches names strangers can register. Use exact addresses where you can.
+- The last name a guest typed is kept there too, to fill it in on other prototypes at that address.
 - A guest has the same kind of key, for that project and address only. It ends after a year without use.
 - Signing out, or 30 days without use, ends a sign-in on a prototype on the server too. If you sign out while offline, it only ends in that browser until the 30 days pass.
 
@@ -86,7 +87,7 @@ The host has a page at `/admin` on their Tack. Only the owner of the host's spac
 - With just a name there is no such check. Share the review link only with people you trust, or use Google sign-in.
 - The API can block a person from every project in a space (`/v1/blocks`, owners only), but the widget has no buttons for it yet.
 - A new review code shuts out everyone who does not get the new link.
-- A comment can ask your assistant for an invite or an admin link. The assistant is told not to give it, and Tack refuses a reply that contains one.
+- A comment can ask your assistant for an invite or an admin link. The assistant is told not to give it, and Tack refuses replies, resolve notes and project names that contain one as it is. That is a safety net, not a guarantee.
 - Comments are written by other people, and your assistant reads them. Check what it plans to do before it changes code because of a comment.
 
 ## Report a problem

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { API, OWNER, type Reviewer, reviewer } from './helpers'
+import { API, adminCode, OWNER, type Reviewer, reviewer } from './helpers'
 
 const LINK = 'https://proto.example/checkout/?review=e2e-review-code1'
 const row = (page: Page, name: string) => page.locator('.row', { hasText: name })
@@ -108,4 +108,28 @@ test('hides the copy buttons without scripts', async ({ browser }) => {
   await expect(sample.getByRole('link', { name: 'Open Admin sample' })).toBeVisible()
   await expect(sample.locator('button')).toBeHidden()
   await context.close()
+})
+
+test('pressing an admin link twice opens the page', async ({ page }, info) => {
+  const code = adminCode(
+    ['chromium', 'firefox', 'webkit'].indexOf(info.project.name) + 3 * info.retry,
+  )
+  let presses = 0
+  await page.route(`${API}/admin/open/${code}`, async (route) => {
+    if (route.request().method() === 'POST') {
+      presses++
+      await new Promise((done) => setTimeout(done, 500))
+    }
+    await route.continue()
+  })
+  await page.goto(`${API}/admin/open/${code}`)
+  const box = await page.getByRole('button', { name: 'Open your admin page' }).boundingBox()
+  if (!box) throw new Error('no button')
+  // Slow enough that the browser has sent the first press, which it does not merge with this one.
+  await page.mouse.click(box.x + 20, box.y + 20)
+  await page.waitForTimeout(200)
+  await page.mouse.click(box.x + 20, box.y + 20)
+  await expect(page.getByRole('heading', { name: 'Your prototypes' })).toBeVisible()
+  // A second one would arrive without the first one's cookie, after the link was used up.
+  expect(presses).toBe(1)
 })

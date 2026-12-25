@@ -138,11 +138,13 @@ const badLink = (c: Ctx) =>
 
 // Opening the link only shows a button, so a chat app that looks at links cannot use it up.
 adminRoutes.get('/open/:code', async (c) => {
-  if (await signedInHost(c)) return c.redirect(adminUrl(), 303)
-  if (!(await isOpenAdminLink(c.env, c.req.param('code')))) return badLink(c)
+  if (!(await isOpenAdminLink(c.env, c.req.param('code')))) {
+    return (await signedInHost(c)) ? c.redirect(adminUrl(), 303) : badLink(c)
+  }
   return page(c, {
     title: 'Open your admin page',
     form: true,
+    pressOnce: true,
     style: ADMIN_STYLE,
     top: bar(),
     body: html`<p>This link works once. Use it on the computer you want to stay signed in on for 7 days.</p>
@@ -151,11 +153,9 @@ adminRoutes.get('/open/:code', async (c) => {
 })
 
 adminRoutes.post('/open/:code', pressedHere, async (c) => {
-  // The second press of a double click.
-  if (await signedInHost(c)) return c.redirect(adminUrl(), 303)
   const key = await signInWithLink(c.env, c.req.param('code'), originOf(c))
-  if (!key) return badLink(c)
-  keepHostSession(c, key)
+  if (key) keepHostSession(c, key)
+  else if (!(await signedInHost(c))) return badLink(c)
   return c.redirect(adminUrl(), 303)
 })
 
@@ -210,6 +210,7 @@ adminRoutes.onError((error, c) => {
       ? problem(c, "That invite didn't work", 'Check the name and the email, then try again.', 400)
       : problem(c, "That's no longer there", 'Nothing was changed.', 404)
   }
-  console.error(loggable(error))
+  // The logs of a Worker keep the address of the request, and this one holds the code.
+  if (!c.req.path.startsWith('/admin/open/')) console.error(loggable(error))
   return problem(c, 'Something went wrong', 'Wait a minute, then try again.', 500)
 })

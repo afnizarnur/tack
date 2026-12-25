@@ -78,7 +78,7 @@ If it connects but a tool fails:
 | `multiple_projects_match` | More than one project lists that address. Say which one. On localhost, every project matches |
 | `invalid_input` | Often an allowed address with a path or a slash at the end, or more than 20 of them. A saved `address` has to be on an allowed address, and cannot be localhost |
 | `project_limit` | An invited space already has 20 projects |
-| `invalid_input` from `reply` | The text contains an invite or admin link, which anyone could use from a thread |
+| `invalid_input` from `reply` or `resolve` | The text contains an invite or admin link, which anyone could use from a thread |
 | `space_paused` | The host has paused this space. Ask them about it |
 
 ## The admin page

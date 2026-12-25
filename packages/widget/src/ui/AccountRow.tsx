@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { validName } from '../name'
 import { Avatar } from '../people'
 import type { State } from '../state'
+import { canFocus } from './focus'
 import { GuestName, NameField } from './NameField'
 import { SignInButton, SignInError } from './SignIn'
 
@@ -42,7 +43,9 @@ function GuestRow({ state }: { state: State }) {
 
   useLayoutEffect(() => {
     if (editing) inputRef.current?.select()
-    else if (wasOpen.current && !open) changeRef.current?.focus({ preventScroll: true })
+    else if (wasOpen.current && !open && canFocus(changeRef.current)) {
+      changeRef.current?.focus({ preventScroll: true })
+    }
     wasOpen.current = false
   }, [editing, open])
 
@@ -56,7 +59,9 @@ function GuestRow({ state }: { state: State }) {
     if (saving || !validName(name)) return
     setSaving(true)
     wasOpen.current = true
-    const saved = await (editing ? state.rename(name) : state.join())
+    // Without a guest there is nobody to rename: this browser was forgotten in the meantime.
+    if (!me) state.guestName.value = name
+    const saved = await (me ? state.rename(name) : state.join())
     setSaving(false)
     if (saved) setChanging(null)
     else wasOpen.current = false

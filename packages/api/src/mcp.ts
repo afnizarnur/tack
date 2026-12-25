@@ -64,7 +64,13 @@ async function guard(run: () => Promise<unknown>): Promise<CallToolResult> {
 }
 
 // A comment can ask for a link to the admin page or an invite. In a thread, anyone could use it.
+// It stops a link that is pasted as it is. The assistant is also told not to share one.
 const SECRET_CODE = /[0-9a-f]{48}/i
+
+/** For everything the assistant writes that people with the review link can read. */
+function refuseSecrets(...texts: (string | undefined)[]) {
+  if (texts.some((text) => text && SECRET_CODE.test(text))) throw invalidInput()
+}
 
 const readOnly = { readOnlyHint: true }
 const origins = z.array(z.string()).max(20)
@@ -205,7 +211,11 @@ export function createServer(ctx: McpContext): McpServer {
         address: z.string().optional(),
       },
     },
-    (args) => guard(async () => setUp(await createProject(env, workspaceId, args))),
+    (args) =>
+      guard(async () => {
+        refuseSecrets(args.name)
+        return setUp(await createProject(env, workspaceId, args))
+      }),
   )
 
   server.registerTool(
@@ -223,7 +233,10 @@ export function createServer(ctx: McpContext): McpServer {
       },
     },
     ({ projectId, ...patch }) =>
-      guard(async () => setUp(await updateProject(env, workspaceId, projectId, patch))),
+      guard(async () => {
+        refuseSecrets(patch.name)
+        return setUp(await updateProject(env, workspaceId, projectId, patch))
+      }),
   )
 
   server.registerTool(
@@ -307,7 +320,7 @@ export function createServer(ctx: McpContext): McpServer {
     },
     ({ projectId, threadId, body }) =>
       guard(async () => {
-        if (SECRET_CODE.test(body)) throw invalidInput()
+        refuseSecrets(body)
         return addComment(env, await projectOrThrow(projectId), actor, threadId, body)
       }),
   )
@@ -344,6 +357,7 @@ export function createServer(ctx: McpContext): McpServer {
     },
     ({ projectId, threadId, note, deployVersion }) =>
       guard(async () => {
+        refuseSecrets(note, deployVersion)
         const project = await projectOrThrow(projectId)
         await resolveThread(env, project, actor, threadId, { deployVersion })
         if (note) await addComment(env, project, actor, threadId, note)

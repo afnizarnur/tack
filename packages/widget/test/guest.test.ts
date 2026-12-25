@@ -245,7 +245,38 @@ describe('joining', () => {
   })
 })
 
+describe('when a name cannot be saved', () => {
+  const failing = (code: string) =>
+    setup({ startGuest: vi.fn().mockRejectedValue(new ApiError(403, code)) })
+
+  it('says so when the address is not on the list', async () => {
+    const { state } = failing('origin_not_allowed')
+    state.guestName.value = 'Maya'
+    expect(await state.join()).toBe(false)
+    expect(state.signInError.value).toBe(
+      `Comments can't be saved from this address. Ask the project owner to add ${location.origin} to the project.`,
+    )
+  })
+
+  it('notices that the Tack uses Google now', async () => {
+    const { state, api } = failing('sign_in_required')
+    api.boot.mockResolvedValue({ project, me: null, signIn: 'ready' })
+    state.guestName.value = 'Maya'
+    expect(await state.join()).toBe(false)
+    await vi.waitFor(() => expect(state.signIn.value).toBe('ready'))
+    expect(state.needsName.value).toBe(false)
+  })
+})
+
 describe('later', () => {
+  it('does not wait for the comments after changing the name', async () => {
+    const { state, api } = setup()
+    state.guestName.value = 'Maya'
+    await state.join()
+    api.listThreads.mockReturnValue(new Promise(() => {}))
+    expect(await state.rename('Maya L')).toBe(true)
+  })
+
   it('changes the name and loads the comments again', async () => {
     const { state, api } = setup()
     state.guestName.value = 'Maya'

@@ -54,7 +54,8 @@ export const gate = createMiddleware<{ Bindings: Env; Variables: GateVariables }
       if (!origin || !originAllowed(origin, project.allowedOrigins)) {
         return c.json({ error: 'origin_not_allowed' }, 403)
       }
-      const { pathname } = new URL(c.req.url)
+      // The path the routes go by, so another spelling of it is not a way around the limit.
+      const pathname = c.req.path
       const joining = forGuests && c.req.method === 'POST' && pathname === GUEST_PATH
       const person = viewer ? `user|${project.workspaceId}|${viewer.userId}` : `${deviceId}|${ip}`
       // Each new guest has a limit of their own, so making them is limited by address.

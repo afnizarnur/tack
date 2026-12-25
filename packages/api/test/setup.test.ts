@@ -387,6 +387,28 @@ describe('setup, how reviewers comment', () => {
     expect(cf.world.workers.get('tack')?.size).toBe(3)
   })
 
+  it('asks again before it turns a running Tack over to names', async () => {
+    const running = () => {
+      const cf = cloudflare()
+      cf.world.workers.set('tack', new Map(SAVED))
+      cf.world.databases.push({ uuid: DATABASE_ID, name: 'tack' })
+      return cf
+    }
+    const SAVED: [string, string][] = [
+      ['GOOGLE_CLIENT_ID', CLIENT_ID],
+      ['GOOGLE_CLIENT_SECRET', CLIENT_SECRET],
+      ['OWNER_EMAIL', 'ana@example.com'],
+    ]
+    const kept = running()
+    await kept.run([...WHO, '', 'y', '', 'y', ''])
+    expect(kept.output()).toContain('That Tack may be using Google sign-in now.')
+    expect(reviewers(kept)).toBe('google')
+
+    const switched = running()
+    await switched.run([...WHO, '1', 'y', '1', 'y'])
+    expect(reviewers(switched)).toBe('guests')
+  })
+
   it('shows no Google steps in a dry run', async () => {
     const cf = cloudflare()
     await cf.run([...WHO, '1'], true)
