@@ -23,11 +23,12 @@ export type AuthRequest = typeof authRequests.$inferSelect
 export async function createAuthRequest(
   env: Env,
   input: { projectId: string; origin: string; challenge: string },
+  stateEnd = '',
 ): Promise<{ id: string; state: string; cookieSecret: string; nonce: string }> {
   const d = db(env)
   const now = Date.now()
   const id = newId()
-  const state = `${id}.${newSecret()}`
+  const state = `${id}.${newSecret()}${stateEnd}`
   const cookieSecret = newSecret()
   const nonce = newSecret()
   await d.batch([

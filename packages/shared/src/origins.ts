@@ -1,11 +1,21 @@
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
 
-function patternToRegExp(pattern: string): RegExp {
-  const source = pattern
-    .split('*')
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .join('[a-z0-9-]+')
-  return new RegExp(`^${source}$`)
+const WILDCARD = /^[a-z0-9-]+$/
+
+// Not one big regular expression: with many "*" it would try every way to split the name.
+function matches(origin: string, pattern: string): boolean {
+  const [start, ...parts] = pattern.split('*')
+  const end = parts.pop()
+  if (end === undefined) return origin === pattern
+  if (!origin.startsWith(start) || !origin.endsWith(end)) return false
+  let at = start.length
+  for (const part of parts) {
+    // Each "*" stands for at least one character, so the next part starts after it.
+    const found = origin.indexOf(part, at + 1)
+    if (found < 0 || !WILDCARD.test(origin.slice(at, found))) return false
+    at = found + part.length
+  }
+  return WILDCARD.test(origin.slice(at, Math.max(at, origin.length - end.length)))
 }
 
 export function validOriginPattern(pattern: string): boolean {
@@ -24,7 +34,7 @@ export function originAllowed(origin: string, patterns: string[]): boolean {
     return false
   }
   if (LOCAL_HOSTS.has(parsed.hostname)) return true
-  return patterns.some((pattern) => patternToRegExp(pattern).test(origin))
+  return patterns.some((pattern) => matches(origin, pattern))
 }
 
 export function isLocalAddress(url: string): boolean {

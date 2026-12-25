@@ -144,6 +144,21 @@ describe('signing in', () => {
     expect(google.tokenCalls).toHaveLength(1)
   })
 
+  it('goes back to the page when the request was used or ran out', async () => {
+    const start = await call('/auth/google/admin', { redirect: 'manual', headers: ip() })
+    const state = new URL(start.headers.get('Location') ?? '').searchParams.get('state') ?? ''
+    const query = new URLSearchParams({ state, code: 'g1' })
+    const res = await call(`/auth/google/callback?${query}`, { redirect: 'manual', headers: ip() })
+    expect(res.headers.get('Location')).toBe('/admin?notice=failed')
+    expect(google.tokenCalls).toHaveLength(0)
+  })
+
+  it('does not call a sign-in failed that already worked', async () => {
+    const html = await (await open(await hostCookie(), '/admin?notice=failed')).text()
+    expect(html).toContain('Sign out')
+    expect(html).not.toContain('finish. Try again.')
+  })
+
   it('says what to do when Google is not set up', async () => {
     Object.assign(env, { GOOGLE_CLIENT_ID: '' })
     expect(await (await open()).text()).toContain('bun run setup')
@@ -170,6 +185,12 @@ describe('the sign-in', () => {
     const third = await hostCookie()
     await db(env).delete(members)
     expect(await signedIn(third)).toBe(false)
+  })
+
+  it('can be signed out of after it ended', async () => {
+    const res = await press('tack_admin=ts_old', '/sign-out')
+    expect(res.headers.get('Location')).toBe('/admin?notice=signed-out')
+    expect(res.headers.get('Set-Cookie')).toContain('Max-Age=0')
   })
 
   it('does not work at another address of the same Tack', async () => {

@@ -73,8 +73,7 @@ ${block('link', 'link', `${originOf(c)}/invite/${code}`)}
 
 const signedInHost = (c: Ctx) => findHost(c.env, hostSessionKey(c), originOf(c))
 
-/** For everything that changes something: pressed on our own page, by the host. */
-export const hostOnly = createMiddleware<{ Bindings: Env }>(async (c, next) => {
+const pressedHere = createMiddleware<{ Bindings: Env }>(async (c, next) => {
   if (!sentFromHere(c)) {
     return problem(
       c,
@@ -83,6 +82,11 @@ export const hostOnly = createMiddleware<{ Bindings: Env }>(async (c, next) => {
       403,
     )
   }
+  await next()
+})
+
+/** For everything that changes something. Goes after `pressedHere`. */
+const hostOnly = createMiddleware<{ Bindings: Env }>(async (c, next) => {
   if (!(await signedInHost(c))) return c.redirect(adminUrl('signed-out-first'), 303)
   await next()
 })
@@ -103,7 +107,8 @@ adminRoutes.get('/', async (c) => {
     form: true,
     script: true,
     style: ADMIN_STYLE,
-    top: html`${bar(host)}${notice(c)}`,
+    // Left over in the address when someone goes back after signing in.
+    top: html`${bar(host)}${c.req.query('notice') === 'failed' ? '' : notice(c)}`,
     body: adminBody({ prototypes, ...others, origin: originOf(c) }),
   })
 })
@@ -113,20 +118,20 @@ for (const path of ['/sign-out', '/invites', '/invites/:id/:action']) {
   adminRoutes.get(path, (c) => c.redirect(adminUrl()))
 }
 
-adminRoutes.post('/sign-out', hostOnly, async (c) => {
+adminRoutes.post('/sign-out', pressedHere, async (c) => {
   await endSession(c.env, hostSessionKey(c))
   dropHostSession(c)
   return c.redirect(adminUrl('signed-out'), 303)
 })
 
-adminRoutes.post('/invites', hostOnly, async (c) => {
+adminRoutes.post('/invites', pressedHere, hostOnly, async (c) => {
   const form = await c.req.formData()
   const field = (name: string) => String(form.get(name) ?? '')
   const made = await createInvite(c.env, { name: field('name'), email: field('email') })
   return linkPage(c, made.invite.name, made.code, false)
 })
 
-adminRoutes.post('/invites/:id/:action', hostOnly, async (c) => {
+adminRoutes.post('/invites/:id/:action', pressedHere, hostOnly, async (c) => {
   const { id, action } = c.req.param()
   const back = (notice: AdminNotice) => c.redirect(adminUrl(notice), 303)
   switch (action) {
