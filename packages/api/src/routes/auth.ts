@@ -2,7 +2,9 @@ import { originAllowed } from '@tack/shared'
 import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { Env } from '../env'
+import { loggable } from '../lib/errors'
 import { newSecret } from '../lib/ids'
+import { privatePage } from '../middleware/private-page'
 import { googleUrl, missingSettings, profileFromCode } from '../services/google'
 import { getProjectByKey } from '../services/projects'
 import {
@@ -12,6 +14,7 @@ import {
   spendAuthRequest,
 } from '../services/sessions'
 import { signInUser } from '../services/users'
+import { isPaused } from '../services/workspaces'
 
 type Message =
   | { type: 'tack:signed-in'; code: string }
@@ -68,14 +71,7 @@ ${handoff}
 
 export const authRoutes = new Hono<{ Bindings: Env }>()
 
-authRoutes.use('*', async (c, next) => {
-  c.header('Cache-Control', 'no-store')
-  c.header('Referrer-Policy', 'no-referrer')
-  c.header('X-Content-Type-Options', 'nosniff')
-  const { success } = await c.env.IP_LIMITER.limit({ key: c.req.header('CF-Connecting-IP') ?? '' })
-  if (!success) return c.text('Too many tries. Wait a minute and try again.', 429)
-  await next()
-})
+authRoutes.use('*', privatePage)
 
 authRoutes.get('/google/start', async (c) => {
   const missing = missingSettings(c.env)
@@ -86,6 +82,9 @@ authRoutes.get('/google/start', async (c) => {
   if (!CHALLENGE.test(challenge)) return page(c, TRY_AGAIN, 400)
   const project = key ? await getProjectByKey(c.env, key) : null
   if (!project) return page(c, "This prototype isn't connected to Tack.", 404)
+  if (await isPaused(c.env, project.workspaceId)) {
+    return page(c, 'Comments on this prototype are paused.', 403)
+  }
   const exact = URL.canParse(origin) && new URL(origin).origin === origin
   if (!exact || !originAllowed(origin, project.allowedOrigins)) {
     return page(
@@ -142,7 +141,8 @@ authRoutes.get('/google/callback', async (c) => {
       code: await issueCode(c.env, request.id, user.id),
     })
   } catch (e) {
-    console.error('google sign-in failed:', e instanceof Error ? e.message : 'unknown')
+    const cause = loggable(e)
+    console.error('google sign-in failed:', cause instanceof Error ? cause.message : 'unknown')
     return send(TRY_AGAIN, { type: 'tack:sign-in-failed', reason: 'failed' })
   }
 })

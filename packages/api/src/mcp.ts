@@ -3,9 +3,16 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { Kind, originAllowed, pagePath, ReactionEmoji } from '@tack/shared'
 import { z } from 'zod'
 import type { Env } from './env'
-import { invalidInput, notFound, ServiceError } from './lib/errors'
+import { invalidInput, loggable, notFound, ServiceError } from './lib/errors'
 import { type Actor, ensureAuthor } from './services/authors'
 import { addComment, deleteComment } from './services/comments'
+import {
+  createInvite,
+  createTokenLink,
+  listInvites,
+  pauseSpace,
+  revokeInvite,
+} from './services/invites'
 import {
   createProject,
   getProjectById,
@@ -22,10 +29,12 @@ import {
   reopenThread,
   resolveThread,
 } from './services/threads'
+import type { VerifiedToken } from './services/tokens'
+import { HOST_WORKSPACE } from './services/workspaces'
 
 export type McpContext = {
   env: Env
-  token: { tokenId: string; ownerName: string }
+  token: VerifiedToken
   baseUrl: string
 }
 
@@ -47,7 +56,7 @@ async function guard(run: () => Promise<unknown>): Promise<CallToolResult> {
   } catch (error) {
     if (error instanceof ToolFailure) return toolError(error.payload)
     if (error instanceof ServiceError) return toolError({ error: error.code })
-    console.error(error)
+    console.error(loggable(error))
     return toolError({ error: 'internal_error' })
   }
 }
@@ -55,14 +64,98 @@ async function guard(run: () => Promise<unknown>): Promise<CallToolResult> {
 const readOnly = { readOnlyHint: true }
 const origins = z.array(z.string()).max(20)
 
+const REVOKED_NOTE = {
+  waiting: 'The invite link no longer works.',
+  accepted:
+    'The tokens of that space no longer work. Its prototypes keep working, and people can still comment on them.',
+}
+
+const PAUSED_NOTE = {
+  on: 'Comments in that space are hidden and nobody can post. Nothing was deleted.',
+  off: 'Comments in that space are back. People can use the review links they already have.',
+}
+
+function registerInviteTools(server: McpServer, { env, baseUrl }: McpContext) {
+  server.registerTool(
+    'create_invite',
+    {
+      description:
+        'Invite someone to this Tack with their name and Google email, and get back a link to send them. They get their own space and cannot see your projects. The link is shown only this once and works for 7 days.',
+      inputSchema: { name: z.string(), email: z.string() },
+    },
+    (args) =>
+      guard(async () => {
+        const { invite, code } = await createInvite(env, args)
+        return { ...invite, link: `${baseUrl}/invite/${code}` }
+      }),
+  )
+
+  server.registerTool(
+    'list_invites',
+    {
+      description:
+        'List every invite with its id, name, email, dates and status: waiting, accepted, expired or revoked. tokenLink marks a link that gives an existing space a new token, and paused marks a paused space. Links are not included.',
+      annotations: readOnly,
+    },
+    () => guard(async () => ({ invites: await listInvites(env) })),
+  )
+
+  server.registerTool(
+    'create_token_link',
+    {
+      description:
+        'Get a link that gives an invited person a new token for the space they already have, for when they lost theirs. Takes the id of their accepted invite. Their old token stops working when they open the link and press the button. The link is shown only this once and works for 7 days, and a new one cancels the last. If a token leaked, use revoke_invite first to end it at once.',
+      inputSchema: { inviteId: z.string() },
+    },
+    ({ inviteId }) =>
+      guard(async () => {
+        const { invite, code } = await createTokenLink(env, inviteId)
+        return { ...invite, link: `${baseUrl}/invite/${code}` }
+      }),
+  )
+
+  server.registerTool(
+    'pause_space',
+    {
+      description:
+        'Pause the space an accepted invite made, or turn it back on with paused set to false. While it is paused, its prototypes show no comments, nobody can sign in or post there, and its tokens are refused. Nothing is deleted.',
+      inputSchema: { inviteId: z.string(), paused: z.boolean() },
+    },
+    ({ inviteId, paused }) =>
+      guard(async () => {
+        await pauseSpace(env, inviteId, paused)
+        return { paused, note: PAUSED_NOTE[paused ? 'on' : 'off'] }
+      }),
+  )
+
+  server.registerTool(
+    'revoke_invite',
+    {
+      description:
+        "Cancel a waiting invite, or end the tokens of the space an accepted invite made. That space's prototypes keep working, so use pause_space to stop comments there too.",
+      inputSchema: { inviteId: z.string() },
+    },
+    ({ inviteId }) =>
+      guard(async () => {
+        const { wasAccepted, endedTokens } = await revokeInvite(env, inviteId)
+        return {
+          revoked: true,
+          endedTokens,
+          note: REVOKED_NOTE[wasAccepted ? 'accepted' : 'waiting'],
+        }
+      }),
+  )
+}
+
 export function createServer(ctx: McpContext): McpServer {
   const { env, baseUrl } = ctx
+  const { workspaceId } = ctx.token
   const actor: Actor = { kind: 'token', tokenId: ctx.token.tokenId, ownerName: ctx.token.ownerName }
   const server = new McpServer({ name: 'tack', version: '0.1.0' })
 
   const setUp = (project: ProjectRow) => withSetup(project, baseUrl)
   const projectOrThrow = async (id: string) => {
-    const project = await getProjectById(env, id)
+    const project = await getProjectById(env, workspaceId, id)
     if (!project) throw notFound()
     return project
   }
@@ -77,10 +170,10 @@ export function createServer(ctx: McpContext): McpServer {
     'list_projects',
     {
       description:
-        'List every project with its id, name, allowed origins, widget key, review code and setup snippet.',
+        'List every project in your space with its id, name, allowed origins, widget key, review code and setup snippet.',
       annotations: readOnly,
     },
-    () => guard(async () => ({ projects: (await listProjects(env)).map(setUp) })),
+    () => guard(async () => ({ projects: (await listProjects(env, workspaceId)).map(setUp) })),
   )
 
   server.registerTool(
@@ -90,7 +183,7 @@ export function createServer(ctx: McpContext): McpServer {
         'Create a project that collects feedback, and get back its key, review code and the script snippet to install the widget.',
       inputSchema: { name: z.string(), allowedOrigins: origins.optional() },
     },
-    (args) => guard(async () => setUp(await createProject(env, args))),
+    (args) => guard(async () => setUp(await createProject(env, workspaceId, args))),
   )
 
   server.registerTool(
@@ -107,7 +200,7 @@ export function createServer(ctx: McpContext): McpServer {
       },
     },
     ({ projectId, ...patch }) =>
-      guard(async () => setUp(await updateProject(env, projectId, patch))),
+      guard(async () => setUp(await updateProject(env, workspaceId, projectId, patch))),
   )
 
   server.registerTool(
@@ -138,7 +231,7 @@ export function createServer(ctx: McpContext): McpServer {
             throw invalidInput()
           }
           if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw invalidInput()
-          const all = await listProjects(env)
+          const all = await listProjects(env, workspaceId)
           const matches = all.filter((p) => originAllowed(parsed.origin, p.allowedOrigins))
           if (matches.length !== 1) {
             const candidates = (matches.length ? matches : all).map((p) => ({
@@ -266,6 +359,8 @@ export function createServer(ctx: McpContext): McpServer {
         return { deleted: true }
       }),
   )
+
+  if (workspaceId === HOST_WORKSPACE) registerInviteTools(server, ctx)
 
   return server
 }

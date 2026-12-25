@@ -3,25 +3,27 @@ import { db } from '../db/client'
 import { tokens } from '../db/schema'
 import type { Env } from '../env'
 import { invalidInput } from '../lib/errors'
-import { newId, newToken, sha256Hex } from '../lib/ids'
+import { newId, newSpaceToken, newToken, sha256Hex } from '../lib/ids'
+import { HOST_WORKSPACE } from './workspaces'
 
-const TOKEN_PREFIX = /^(tack|stet)_/
+const TOKEN_PREFIX = /^(tack|tackspace|stet)_/
 
-export type VerifiedToken = { tokenId: string; ownerName: string }
+export type VerifiedToken = { tokenId: string; ownerName: string; workspaceId: string }
 
 export async function createToken(
   env: Env,
+  workspaceId: string,
   ownerName: string,
 ): Promise<{ id: string; token: string }> {
   const owner = ownerName.trim()
   if (owner.length < 1 || owner.length > 60) throw invalidInput()
   const id = newId()
-  const token = newToken()
+  const token = workspaceId === HOST_WORKSPACE ? newToken() : newSpaceToken()
   await db(env)
     .insert(tokens)
     .values({
       id,
-      workspaceId: 'default',
+      workspaceId,
       ownerName: owner,
       hash: await sha256Hex(token),
       createdAt: Date.now(),
@@ -46,5 +48,5 @@ export async function verifyToken(env: Env, bearer: string): Promise<VerifiedTok
     .where(and(eq(tokens.hash, await sha256Hex(presented)), isNull(tokens.revokedAt)))
     .limit(1)
   const row = rows[0]
-  return row ? { tokenId: row.id, ownerName: row.ownerName } : null
+  return row ? { tokenId: row.id, ownerName: row.ownerName, workspaceId: row.workspaceId } : null
 }

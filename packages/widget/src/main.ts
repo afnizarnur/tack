@@ -1,5 +1,6 @@
 import { Component, type ComponentChildren, h, render } from 'preact'
 import { ApiError, createApi } from './api'
+import { DEMO_KEY, installPeek } from './demo/peek'
 import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
@@ -9,6 +10,7 @@ import { clearReviewCode, deviceId, onSessionChange, sessionKey } from './storag
 import {
   createRefresher,
   createTeardown,
+  isPaused,
   report,
   safe,
   startSync,
@@ -81,6 +83,7 @@ async function boot() {
       clearReviewCode(config.projectKey)
       return
     }
+    if (isPaused(e)) return
     state.error.value = BOOT_ERROR
   }
   if (state.booted.value) {
@@ -109,6 +112,7 @@ async function boot() {
   if (!state.booted.value) return
   teardown.add(installShortcut(state, config.shortcut))
   teardown.add(installOutside(state))
+  if (config.projectKey === DEMO_KEY) teardown.add(installPeek(state, host, root))
   teardown.add(
     onSessionChange(
       config.projectKey,
@@ -132,6 +136,7 @@ async function boot() {
       clearReviewCode(config.projectKey)
       teardown.run()
     },
+    paused: () => teardown.run(),
     status(text) {
       if (text) state.error.value = text
       else if (state.error.value === UNREACHABLE || state.error.value === BOOT_ERROR)

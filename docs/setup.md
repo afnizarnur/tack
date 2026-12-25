@@ -1,68 +1,100 @@
-# Setup
+# Add Tack to your project
 
-## Set up a project
+You need the address of a Tack and a token for it. Both come from an invite, or from [running your own](self-hosting.md).
 
-Create a project through the MCP (`create_project`) with the origins the prototype is served from. The response includes the widget key, the review code and the script snippet.
+## Connect your assistant
 
-- Add one classic script tag: `<script src="https://<your-tack-address>/loader.js" data-tack-key="…" defer></script>`. Put it early in `<head>`. It must not be `type="module"`. In Next.js use `next/script` or a plain tag in the root layout.
-- Optional attributes: `data-tack-version` (shown as the deploy a comment was made on; nothing is recorded if you leave it out) and `data-tack-shortcut="off"` (keeps `C` and `Shift+C` for your prototype; Escape still leaves comment mode). Themes have their own attributes, see [Themes](themes.md).
-- Add every address the prototype is served from to the project's allowed origins, with wildcards for previews such as `https://myproto-*.vercel.app`. Localhost is always allowed. On an address that is not listed, people can read comments but cannot post, and the widget says so.
-- Pages opened from `file://` cannot save comments.
-- A page with a Content Security Policy must allow the Tack address in `script-src` and `connect-src`. Pages that enforce Trusted Types are not supported.
-- If the prototype runs inside an iframe, the review link must be the iframe's own URL.
-
-The review link is the prototype's address with `?review=<review code>` added.
-
-## Set up Google sign-in
-
-People sign in with Google to post, react, resolve and move pins. Reading only needs the review link. Each Tack needs its own Google client, because Google ties one to a fixed address.
-
-1. In [Google Cloud](https://console.cloud.google.com), create a project, then open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and press Get started. Choose the External audience.
-2. Under Clients, create a Web application. Leave the JavaScript origins empty and add this redirect address: `https://<your-tack-address>/auth/google/callback`. For local work, also add `http://localhost:8787/auth/google/callback`.
-3. Under Branding, add your home page `https://<your-tack-address>` and privacy page `https://<your-tack-address>/privacy`. Both live in `packages/widget/public`. The privacy page names the person running this Tack and a contact email, so put in your own before you deploy.
-4. Under Audience, publish the app. While it is in testing, only the test users you list can sign in. Tack asks only for name, email and photo.
-5. In `packages/api`, save the three settings as Worker secrets. Each command asks for the value:
+For Claude Code, run this in your project's folder:
 
 ```sh
-bunx wrangler secret put GOOGLE_CLIENT_ID
-bunx wrangler secret put GOOGLE_CLIENT_SECRET
-bunx wrangler secret put OWNER_EMAIL
+claude mcp add --transport http tack https://<your-tack-address>/mcp --header "Authorization: Bearer <token>"
 ```
 
-`OWNER_EMAIL` is used once: the first person to sign in with that Google email becomes the owner. After that, changing it does nothing.
+The token works like a password. Keep it out of your project's files.
 
-For local work, put the same three names in `packages/api/.dev.vars`, which git ignores. If the Google settings are missing, comments can be read but nobody can sign in, and `/auth/google/start` names what is missing.
+## Let your assistant do it
 
-## Deploy
+Start your assistant in the same folder and paste this message:
 
-1. In `packages/api`, create the database with `bunx wrangler d1 create tack`.
-2. Copy the `database_id` it prints into `packages/api/wrangler.jsonc`.
-3. In `packages/api`, apply the migrations with `bunx wrangler d1 migrations apply tack --remote`.
-4. From the repository root, deploy with `bun run --cwd packages/api deploy`. It builds the widget first. Do not run a bare `wrangler deploy`: the Worker serves the widget from `packages/widget/dist`, which would then be stale or missing.
-
-For local work, `bunx wrangler d1 migrations apply tack --local` prepares the local database and `bunx wrangler dev` serves the Worker.
-
-## Tokens
-
-The MCP endpoint and the `/admin` routes need a bearer token. Create, list and revoke tokens with the script in `packages/api`:
-
-```sh
-bun run token create "Owner name"
-bun run token list
-bun run token revoke <id>
+```text
+Set up Tack in this app. Create a Tack project for it with its preview and production addresses. Put the script tag early in <head>. Follow https://<your-tack-address>/docs/setup.md. Then give me the review link.
 ```
 
-The script uses the local database by default. Add `--remote` to act on the deployed database. It prints which database it used. A new token is shown once, so copy it when it appears. Revoking an id with no active token exits with an error.
+The rest of this page is what it follows, and what to do by hand.
 
-## Connect the MCP in Claude Code
+## The script tag
 
-```sh
-claude mcp add --transport http tack https://<address>/mcp --header "Authorization: Bearer <token>"
+Creating a project with `create_project` returns the script tag, with the project's key in it. Put it early in `<head>`, on every page people should comment on.
+
+The key is public, so you can commit it. The review code is not. Leave it out of the code.
+
+### Plain HTML
+
+```html
+<head>
+  <script src="https://<your-tack-address>/loader.js" data-tack-key="…" defer></script>
+</head>
 ```
 
-Use the address of your deployed Worker and a token from the script. The assistant can then create and update projects, list and read threads, reply, react, resolve, reopen and delete.
+### Next.js
 
-## Agent
+With the App Router, put the tag in the root layout, `app/layout.tsx`:
 
-- Deleting the last comment of a thread deletes the thread, through the widget and the MCP alike.
-- The MCP has a `react` tool.
+```tsx
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        <script src="https://<your-tack-address>/loader.js" data-tack-key="…" defer />
+      </head>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+With the Pages Router, put the same tag inside `<Head>` in `pages/_document.tsx`.
+
+`next/script` works too, with any strategy except `worker`. Its default starts later, so an app that changes the address as it loads can drop the review code before Tack reads it. The plain tag avoids that.
+
+### Vite
+
+Put the tag in the `<head>` of `index.html`, above your own `<script type="module">`. Vite leaves it as it is.
+
+### Anything else
+
+It has to be a classic script loaded from its own tag. It does nothing as `type="module"`, or when it is copied into your bundle, because it reads its settings from the tag that loaded it.
+
+## Options
+
+| Attribute | What it does |
+| --- | --- |
+| `data-tack-version` | Saves a version name with each new comment, such as a commit hash |
+| `data-tack-shortcut="off"` | Leaves `C` and `Shift+C` to your prototype. Escape still leaves comment mode |
+| `data-tack-theme` and others | Change the look, see [Themes](themes.md) |
+
+## Allow the addresses
+
+The project keeps a list of addresses people can post from. Add every address the prototype is served from.
+
+- An address is `https://` and the host, with a port if it has one. Leave out the path and the slash at the end.
+- `*` stands for part of a name, for previews such as `https://myproto-*.vercel.app`. It does not match a dot, and it cannot be in the last two parts of the host.
+- A project can hold 20 addresses.
+- `localhost` and `127.0.0.1` always work, on any port.
+- `update_project` replaces the whole list, so include the addresses you want to keep.
+
+On an address that is not listed, people can read comments but not sign in or post. Pages opened from `file://` cannot save comments.
+
+## Pages with a content security policy
+
+Add the Tack address to `script-src` and `connect-src`. To show profile photos, also add `https://lh3.googleusercontent.com` to `img-src`. Without it, people show as initials.
+
+Pages that enforce Trusted Types are not supported.
+
+## Share the review link
+
+The review link is the prototype's address with `?review=<review code>` added. `create_project` and `list_projects` return that part as `reviewParam`. If the prototype runs inside an iframe, use the iframe's own address.
+
+Anyone with the link can read the comments. To post, react, resolve and move pins, people sign in with Google. Send them [For reviewers](reviewers.md) if they want to know more.
+
+If no comment button shows up, see [If something is wrong](troubleshooting.md#nothing-appears).

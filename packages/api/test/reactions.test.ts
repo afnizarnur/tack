@@ -29,7 +29,7 @@ async function setup() {
 async function connect(projectId: string) {
   const server = createServer({
     env,
-    token: { tokenId: crypto.randomUUID(), ownerName: 'Afnizar' },
+    token: { tokenId: crypto.randomUUID(), ownerName: 'Afnizar', workspaceId: 'default' },
     baseUrl: 'https://tack.example.workers.dev',
   })
   const [a, b] = InMemoryTransport.createLinkedPair()

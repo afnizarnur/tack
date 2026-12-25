@@ -4,10 +4,12 @@ import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
 import type { Env } from './env'
-import { ServiceError } from './lib/errors'
+import { loggable, ServiceError } from './lib/errors'
 import { createServer } from './mcp'
 import { requireToken, type TokenVariables } from './middleware/token'
 import { authRoutes } from './routes/auth'
+import { inviteRoutes } from './routes/invite'
+import { privacyPage } from './routes/privacy'
 import { publicRoutes } from './routes/public'
 import { createProject, listProjects, withSetup } from './services/projects'
 
@@ -16,9 +18,10 @@ const NewProjectInput = z.object({
   allowedOrigins: z.array(z.string()).optional(),
 })
 
-const app = new Hono<{ Bindings: Env; Variables: Partial<TokenVariables> }>()
+const app = new Hono<{ Bindings: Env; Variables: TokenVariables }>()
 
 app.get('/health', (c) => c.json({ ok: true }))
+app.get('/privacy', privacyPage)
 
 app.use(
   '/v1/*',
@@ -35,35 +38,40 @@ app.use(
     maxAge: 600,
   }),
 )
-app.use(
-  '/v1/*',
-  bodyLimit({
-    maxSize: 64 * 1024,
-    onError: (c) => c.json({ error: 'payload_too_large' }, 413),
-  }),
-)
+const smallBody = bodyLimit({
+  maxSize: 64 * 1024,
+  onError: (c) => c.json({ error: 'payload_too_large' }, 413),
+})
+app.use('/v1/*', smallBody)
 app.route('/v1', publicRoutes)
 app.route('/auth', authRoutes)
+app.route('/invite', inviteRoutes)
 
-app.use('/admin/*', requireToken)
+app.use('/admin/*', requireToken, smallBody)
 app.get('/admin/whoami', (c) => c.json({ ownerName: c.var.token?.ownerName }))
 
 app.get('/admin/projects', async (c) => {
   const baseUrl = new URL(c.req.url).origin
-  const projects = await listProjects(c.env)
+  const projects = await listProjects(c.env, c.var.token.workspaceId)
   return c.json({ projects: projects.map((project) => withSetup(project, baseUrl)) })
 })
 app.post('/admin/projects', async (c) => {
   const parsed = NewProjectInput.safeParse(await c.req.json().catch(() => undefined))
   if (!parsed.success) return c.json({ error: 'invalid_input', issues: parsed.error.issues }, 400)
-  const project = await createProject(c.env, parsed.data)
+  const project = await createProject(c.env, c.var.token.workspaceId, parsed.data)
   return c.json(withSetup(project, new URL(c.req.url).origin), 201)
 })
 
-app.use('/mcp', requireToken)
-app.all('/mcp', (c) => {
+app.use('/mcp', requireToken, smallBody)
+app.all('/mcp', async (c) => {
   const token = c.var.token
   if (!token) return c.json({ error: 'invalid_token' }, 401)
+  // The rate limits count requests, and a batch would hide many calls in one.
+  const body = await c.req.raw
+    .clone()
+    .json()
+    .catch(() => undefined)
+  if (Array.isArray(body)) return c.json({ error: 'invalid_input' }, 400)
   const baseUrl = new URL(c.req.url).origin
   const server = createServer({ env: c.env, token, baseUrl })
   const handle = createLegacyMcpHandler(server)
@@ -72,7 +80,7 @@ app.all('/mcp', (c) => {
 
 app.onError((error, c) => {
   if (error instanceof ServiceError) return c.json({ error: error.code }, error.status)
-  console.error(error)
+  console.error(loggable(error))
   return c.json({ error: 'internal_error' }, 500)
 })
 

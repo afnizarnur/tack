@@ -1,0 +1,189 @@
+import { type ConsoleMessage, expect, type Page, test } from '@playwright/test'
+import { API } from './helpers'
+
+// Firefox reports its own request for an icon, and a layout that a test asks for early.
+const BROWSER_NOISE = /favicon\.ico|Layout was forced/
+
+const isProblem = (message: ConsoleMessage) =>
+  ['error', 'warning'].includes(message.type()) && !BROWSER_NOISE.test(message.text())
+
+test('the docs open at /docs and lead from page to page', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (isProblem(message)) errors.push(message.text())
+  })
+  const res = await page.goto(`${API}/docs`)
+  expect(res?.status()).toBe(200)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start here')
+  await page.getByRole('link', { name: 'Next Add Tack to your project' }).click()
+  await expect(page).toHaveURL(`${API}/docs/setup`)
+  const current = page.getByRole('navigation', { name: 'Docs' }).locator('[aria-current="page"]')
+  await expect(current).toHaveText('Add Tack to your project')
+  expect(errors).toEqual([])
+})
+
+test('the skip link is first and moves focus to the content', async ({ page }) => {
+  await page.goto(`${API}/docs/setup`)
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('link', { name: 'Skip to content' })
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+})
+
+test('a code block can be copied', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto(`${API}/docs/setup`)
+  await page.getByRole('button', { name: 'Copy code' }).first().click()
+  await expect(page.getByRole('status')).toHaveText('Copied')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    'claude mcp add --transport http tack',
+  )
+})
+
+test('every page fits a 360 px window', async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const list = await (await request.get(`${API}/llms.txt`)).text()
+  const slugs = [...list.matchAll(/\(\/docs\/([\w-]+)\.md\)/g)].map((match) => match[1])
+  expect(slugs.length).toBeGreaterThan(5)
+  for (const slug of slugs) {
+    await page.goto(`${API}/docs/${slug}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const extra = await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement
+      return scrollWidth - clientWidth
+    })
+    expect(extra, slug).toBe(0)
+  }
+})
+
+test('the docs work without scripts', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto(`${API}/docs/setup`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy code' })).toHaveCount(0)
+  await context.close()
+})
+
+test('each page has a Markdown copy, and pages allow only their own files', async ({ request }) => {
+  const copy = await request.get(`${API}/docs/setup.md`)
+  expect(copy.headers()['content-type']).toContain('text/markdown')
+  expect(await copy.text()).toContain('# Add Tack to your project')
+  for (const path of ['/docs', '/docs/setup']) {
+    const csp = (await request.get(`${API}${path}`)).headers()['content-security-policy']
+    expect(csp).toContain("default-src 'none'")
+    expect(csp).toContain("frame-ancestors 'none'")
+    expect(csp).not.toContain('frame-src')
+  }
+})
+
+test.describe('the theme picker', () => {
+  const sample = (page: Page) => page.frameLocator('.picker iframe')
+  const widget = (page: Page) => sample(page).locator('tack-root')
+  const theme = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
+  const snippet = (page: Page) => page.locator('main pre code').first()
+
+  let problems: string[] = []
+
+  test.beforeEach(async ({ page }) => {
+    problems = []
+    page.on('request', (request) => {
+      const { origin, pathname } = new URL(request.url())
+      if (origin !== API || /^\/(v1|auth)\b/.test(pathname)) problems.push(request.url())
+    })
+    page.on('pageerror', (error) => problems.push(String(error)))
+    page.on('console', (message) => {
+      if (isProblem(message)) problems.push(message.text())
+    })
+  })
+
+  test.afterEach(() => {
+    expect(problems).toEqual([])
+  })
+
+  test('a pick changes the widget, the sample and the script tag', async ({ page }) => {
+    await page.goto(`${API}/docs/themes`)
+    await expect(theme(page, 'Paper')).toBeChecked()
+    await page.locator('.picker iframe').scrollIntoViewIfNeeded()
+    await expect(widget(page)).toHaveAttribute('data-tack-theme', 'paper')
+    await expect(widget(page).getByRole('dialog', { name: 'Comment thread' })).toBeVisible()
+
+    await theme(page, 'Console').check()
+    await expect(widget(page)).toHaveAttribute('data-tack-theme', 'console')
+    await expect(sample(page).locator('html')).toHaveAttribute('data-tack-theme', 'console')
+    await expect(snippet(page)).toContainText('data-tack-theme="console" defer></script>')
+    await expect(widget(page).getByRole('dialog', { name: 'Comment thread' })).toBeVisible()
+    await expect(widget(page).locator('.pin')).toHaveCount(2)
+  })
+
+  test('the arrow keys move through the themes and focus stays there', async ({ page }) => {
+    await page.goto(`${API}/docs/themes`)
+    await page.locator('.picker iframe').scrollIntoViewIfNeeded()
+    await expect(widget(page)).toHaveAttribute('data-tack-theme', 'paper')
+    await theme(page, 'Paper').focus()
+    for (const name of ['Linen', 'Oracle', 'Office']) {
+      await page.keyboard.press('ArrowRight')
+      await expect(theme(page, name)).toBeFocused()
+      await expect(theme(page, name)).toBeChecked()
+    }
+    await expect(widget(page)).toHaveAttribute('data-tack-theme', 'office')
+    await expect(widget(page).getByRole('dialog', { name: 'Comment thread' })).toBeVisible()
+    await expect(theme(page, 'Office')).toBeFocused()
+    await expect(snippet(page)).toContainText('data-tack-theme="office"')
+  })
+
+  test('ink follows the light or dark setting', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto(`${API}/docs/themes`)
+    await theme(page, 'Ink').check()
+    await expect(page.getByText('Ink follows your light or dark setting.')).toBeVisible()
+    const button = sample(page).getByRole('button', { name: 'Save my place' })
+    const swatch = page.locator('.swatch[data-tack-theme="ink"]')
+    await expect(button).toHaveCSS('background-color', 'rgb(22, 22, 24)')
+    await expect(swatch).toHaveCSS('color', 'rgb(22, 22, 24)')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(button).toHaveCSS('background-color', 'rgb(236, 236, 238)')
+    await expect(swatch).toHaveCSS('color', 'rgb(236, 236, 238)')
+  })
+
+  test('the widget loads only when the sample is on screen or a theme is picked', async ({
+    page,
+  }) => {
+    const loaded: string[] = []
+    page.on('request', (request) => loaded.push(new URL(request.url()).pathname))
+    await page.setViewportSize({ width: 390, height: 500 })
+    await page.goto(`${API}/docs/themes`, { waitUntil: 'networkidle' })
+    expect(loaded).not.toContain('/widget.js')
+    await theme(page, 'Taxi').check()
+    await expect(widget(page)).toHaveAttribute('data-tack-theme', 'taxi')
+    expect(loaded).toContain('/widget.js')
+  })
+
+  test('without scripts there is no picker, and the page reads as before', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false })
+    const page = await context.newPage()
+    await page.goto(`${API}/docs/themes`)
+    await expect(page.getByText('ink (the default, also dark)')).toBeVisible()
+    await expect(page.locator('.picker')).toBeHidden()
+    await expect(snippet(page)).toContainText('data-tack-theme="paper"')
+    await context.close()
+  })
+
+  test('only the Themes page may hold a frame, and only this site may frame the sample', async ({
+    request,
+  }) => {
+    const policy = async (path: string) =>
+      (await request.get(`${API}${path}`)).headers()['content-security-policy']
+    const themes = await policy('/docs/themes')
+    expect(themes.match(/default-src/g)).toHaveLength(1)
+    expect(themes).toContain("frame-src 'self'")
+    expect(themes).toContain("frame-ancestors 'none'")
+    const framed = await policy('/theme-sample')
+    expect(framed.match(/default-src/g)).toHaveLength(1)
+    expect(framed).toContain("frame-ancestors 'self'")
+    expect(framed).not.toContain('connect-src')
+  })
+})

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en" data-tack-theme="ink">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tack: comments that fit your prototype</title>
+    <meta name="description" content="Tack puts Figma-style comments on a live prototype through one script tag, in a look that fits it. Your AI assistant can read and resolve them." />
+    <link rel="icon" href="tack/icon.svg" />
+    <link rel="stylesheet" href="tack/page-tokens.css" />
+    <style>
+      /* The whole page is drawn with the chosen theme's own tokens. */
+      :root {
+        color-scheme: light dark;
+        --page: var(--tack-surface);
+        --text: var(--tack-text-1);
+        --text-2: var(--tack-text-2);
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        --edge: color-mix(in srgb, var(--tack-text-1) 55%, transparent);
+        --line: color-mix(in srgb, var(--tack-text-1) 16%, transparent);
+      }
+      * { box-sizing: border-box; margin: 0; }
+      html { -webkit-text-size-adjust: 100%; background: var(--page); }
+      body {
+        background: var(--page);
+        color: var(--text);
+        font: 1.0625rem/1.55 var(--tack-font);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html, body { transition: background-color 260ms ease, color 260ms ease; }
+      }
+      a { color: inherit; text-underline-offset: 0.2em; text-decoration-color: var(--edge); }
+      :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
+      .skip { position: absolute; left: 16px; top: -60px; padding: 8px 12px; background: var(--text); color: var(--page); z-index: 1; }
+      .skip:focus { top: 12px; }
+      .wrap { width: min(100% - 40px, 1280px); margin-inline: auto; }
+
+      header { display: flex; align-items: center; justify-content: space-between; padding-block: 22px; font-size: 0.9375rem; }
+      .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+      .logo svg { width: 22px; height: 22px; fill: currentColor; }
+      nav { display: flex; margin-right: -10px; }
+      nav a { padding: 8px 10px; text-decoration: none; }
+
+      .top { display: grid; gap: 24px 64px; align-items: end; padding-block: clamp(32px, 5vw, 64px) clamp(28px, 3vw, 40px); }
+      /* The line height does not follow the font, so the page does not jump between themes. */
+      h1 { --size: clamp(2.375rem, 1.4rem + 3.6vw, 4rem); font: 600 var(--size)/calc(var(--size) * 1.06) var(--tack-font-title); letter-spacing: -0.028em; text-wrap: balance; }
+      :root:is([data-tack-theme="oracle"], [data-tack-theme="console"]) h1 { font-size: calc(var(--size) * 0.76); letter-spacing: -0.05em; }
+      :root[data-tack-theme="paper"] h1 { font-size: calc(var(--size) * 0.94); }
+      .lede { font-size: 1.125rem; line-height: 1.55; color: var(--text-2); text-wrap: pretty; max-width: 34em; }
+      @media (min-width: 960px) { .top { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
+
+      /* The picker: a pin in each theme's own shape, on its own surface. */
+      fieldset { min-width: 0; border: 0; padding: 0; }
+      legend { padding: 0; font-weight: 600; margin-bottom: 10px; }
+      .themes { display: flex; gap: 4px; margin-inline: -10px; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+      .themes label { position: relative; flex: 1 0 auto; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px 8px 10px; border-radius: var(--tack-radius-md); font-size: 0.9375rem; cursor: pointer; }
+      .themes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+      .themes svg { width: 36px; height: 36px; flex: none; border-radius: 6px; background: var(--tack-surface); box-shadow: 0 0 0 1px color-mix(in srgb, #808080 60%, transparent); }
+      .themes path { fill: var(--tack-accent); }
+      .themes text { fill: var(--tack-accent-text); font: 600 12px var(--tack-font-title); text-anchor: middle; }
+      .themes label:has(:checked) { background: var(--text); color: var(--page); }
+      .themes label:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+
+      .stage { margin-top: 12px; }
+      iframe { display: block; width: 100%; height: 660px; border: 1px solid var(--edge); border-radius: 10px; }
+      .under { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 32px; margin-top: 14px; font-size: 0.9375rem; color: var(--text-2); }
+      .link-btn { padding: 4px 0; border: 0; background: none; font: inherit; color: var(--text); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 0.2em; cursor: pointer; }
+      .link-btn[hidden] { display: none; }
+
+      h2 { font: 600 clamp(1.625rem, 1.3rem + 1.2vw, 2.25rem)/1.15 var(--tack-font-title); letter-spacing: -0.02em; text-wrap: balance; }
+      h3 { font: 600 1.125rem/1.4 var(--tack-font); }
+      .steps { margin-top: clamp(72px, 9vw, 128px); }
+      .steps ol { margin-top: 28px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+      .steps li { display: grid; gap: 16px 64px; padding-block: 28px; border-bottom: 1px solid var(--line); }
+      .steps p, .get p { margin-top: 4px; color: var(--text-2); text-wrap: pretty; }
+      .code { position: relative; min-width: 0; }
+      pre { padding: 14px 84px 14px 16px; border-radius: var(--tack-radius-md); background: var(--tack-surface-2); box-shadow: inset 0 0 0 1px var(--line); font: 0.875rem/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      pre .nb { display: inline-block; max-width: 100%; }
+      pre mark { background: var(--tack-accent); color: var(--tack-accent-text); padding: 2px 4px; border-radius: 3px; }
+      .copy-btn { position: absolute; top: 8px; right: 8px; min-height: 34px; min-width: 62px; padding: 0 10px; border: 0; border-radius: max(2px, calc(var(--tack-radius-md) - 2px)); background: none; color: var(--text); font: 500 0.875rem/1 var(--tack-font); cursor: pointer; }
+      .get { display: grid; gap: 24px 64px; margin-top: clamp(72px, 9vw, 128px); }
+      .get p { margin-top: 12px; max-width: 34em; }
+      @media (min-width: 900px) {
+        .steps li, .get { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+      }
+
+      footer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 40px; margin-top: clamp(72px, 9vw, 128px); padding-block: 26px 48px; border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--text-2); }
+      footer ul { display: flex; gap: 24px; padding: 0; list-style: none; }
+      footer li a { display: inline-block; padding: 6px 0; }
+
+      @media (hover: hover) {
+        a:hover, .link-btn:hover { text-decoration-color: currentColor; }
+        .themes label:not(:has(:checked)):hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+        .copy-btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+      }
+      @media (max-width: 700px) {
+        .themes { display: grid; grid-template-columns: repeat(4, 1fr); margin-inline: -8px; overflow: visible; }
+        .themes label { flex-direction: column; gap: 4px; padding: 10px 2px 8px; font-size: 0.8125rem; }
+        .stage { width: calc(100% - 16px); }
+        .under { padding-inline: 12px; }
+        iframe { height: 600px; }
+      }
+    </style>
+    <script src="samples/projects.js" defer></script>
+    <script src="page.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap">
+      <a class="logo" href="c.html">
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 28H14A14 14 0 1 0 0 14V25A3 3 0 0 0 3 28Z" /></svg>
+        Tack
+      </a>
+      <nav aria-label="Main">
+        <a href="/docs">Docs</a>
+        <a href="https://github.com/afnizarnur/tack">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <div class="wrap top">
+        <h1>Comments that look at home on your prototype</h1>
+        <p class="lede">
+          Tack puts Figma-style comments on a live prototype through one script tag. Pick a theme
+          that suits yours, or set your own colours. Your AI assistant can read and resolve what
+          people write.
+        </p>
+      </div>
+
+      <div class="wrap">
+        <fieldset>
+          <legend>Try a theme</legend>
+          <div class="themes" id="themes"></div>
+        </fieldset>
+      </div>
+      <div class="wrap stage">
+        <iframe id="demo" title="Sample prototype with comments"></iframe>
+        <div class="under">
+          <button class="link-btn" type="button" data-comment="demo" hidden>Leave a comment on this one</button>
+          <span>Invented projects and people. Nothing you write is sent or saved.</span>
+        </div>
+      </div>
+
+      <section class="wrap steps">
+        <h2>How it works</h2>
+        <ol>
+          <li>
+            <div>
+              <h3>Add one script tag</h3>
+              <p>Put it early in the head. The key comes with the project you create, and the theme is one attribute. There are 21 to choose from.</p>
+            </div>
+            <div class="code">
+              <pre><code id="tag">&lt;script src="https://&lt;your-tack-address&gt;/loader.js" <span class="nb">data-tack-key="&lt;project-key&gt;"</span> <span class="nb"><mark>data-tack-theme="<span id="picked">taxi</span>"</mark></span> defer&gt;&lt;/script&gt;</code></pre>
+              <button class="copy-btn" type="button" data-copy="tag" aria-label="Copy the script tag">Copy</button>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Share a review link</h3>
+              <p>It is your prototype’s own address with a review code added. Anyone with the link can read. To post, they sign in with Google.</p>
+            </div>
+            <div class="code">
+              <pre><code id="link">https://checkout.example.com/<span class="nb">?review=&lt;review-code&gt;</span></code></pre>
+              <button class="copy-btn" type="button" data-copy="link" aria-label="Copy the example review link">Copy</button>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Let your assistant read and resolve the comments</h3>
+              <p>Connect it once. This is the command for Claude Code.</p>
+            </div>
+            <div class="code">
+              <pre><code id="mcp">claude mcp add --transport http tack https://&lt;your-tack-address&gt;/mcp <span class="nb">--header "Authorization: Bearer &lt;token&gt;"</span></code></pre>
+              <button class="copy-btn" type="button" data-copy="mcp" aria-label="Copy the connect command">Copy</button>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="wrap get">
+        <div>
+          <h2>Run your own</h2>
+          <p>Tack is open source under the MIT licence. It runs on your own Cloudflare account, and one command sets it up.</p>
+          <p>Invites to this Tack come from the person who runs it.</p>
+        </div>
+        <div class="code">
+          <pre><code id="clone">git clone https://github.com/afnizarnur/tack.git
+cd tack
+bun install
+bun run setup</code></pre>
+          <button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands">Copy</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <p>Here to review something? Open the link you were sent.</p>
+      <ul>
+        <li><a href="/docs">Docs</a></li>
+        <li><a href="https://github.com/afnizarnur/tack">GitHub</a></li>
+        <li><a href="/privacy">Privacy</a></li>
+      </ul>
+    </footer>
+
+    <script>
+      addEventListener('DOMContentLoaded', () => {
+        const SHAPES = {
+          teardrop: 'M3 28H14A14 14 0 1 0 0 14V25A3 3 0 0 0 3 28Z',
+          tag: 'M2 0H26A2 2 0 0 1 28 2V26A2 2 0 0 1 26 28H8L1.6 33.3A1 1 0 0 1 0 32.5V2A2 2 0 0 1 2 0Z',
+          tile: 'M8 0H20A8 8 0 0 1 28 8V20A8 8 0 0 1 20 28H2A2 2 0 0 1 0 26V8A8 8 0 0 1 8 0Z',
+        }
+        const PIN = { taxi: 'tag', oracle: 'tag', console: 'tag', midnight: 'tile' }
+        const dark = matchMedia('(prefers-color-scheme: dark)')
+        const frame = document.getElementById('demo')
+        const box = document.getElementById('themes')
+        const picker = Object.entries(PROJECTS).map(([id, project]) => {
+          const label = document.createElement('label')
+          label.innerHTML = `<input type="radio" name="theme" value="${id}"><svg data-tack-theme="${id}" viewBox="-10 -9 48 48" aria-hidden="true"><path d="${SHAPES[PIN[id] ?? 'teardrop']}"/><text x="14" y="18">Aa</text></svg><span>${project.label}</span>`
+          return label
+        })
+        box.replaceChildren(...picker)
+        let chosen = false
+        const use = (id, first) => {
+          document.documentElement.dataset.tackTheme = id
+          document.getElementById('picked').textContent = id
+          box.querySelector(`[value="${id}"]`).checked = true
+          if (first) frame.src = `samples/project.html?theme=${id}`
+          else frame.contentWindow.postMessage({ theme: id }, '*')
+        }
+        box.addEventListener('change', (event) => {
+          chosen = true
+          use(event.target.value)
+        })
+        const byScheme = () => (dark.matches ? 'lantern' : 'taxi')
+        dark.addEventListener('change', () => chosen || use(byScheme()))
+        use(byScheme(), true)
+      })
+    </script>
+  </body>
+</html>

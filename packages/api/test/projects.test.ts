@@ -5,13 +5,13 @@ import { call, headersFor, validInput } from './helpers'
 
 describe('project services', () => {
   it('creates a project, rotates the review code and keeps the key', async () => {
-    const p = await createProject(env, {
+    const p = await createProject(env, 'default', {
       name: 'Profile',
       allowedOrigins: ['https://profile-*.vercel.app'],
     })
     expect(p.key).toMatch(/^pk_/)
     const old = { id: p.id, key: p.key, reviewCode: p.reviewCode }
-    const rotated = await updateProject(env, p.id, { rotateReviewCode: true })
+    const rotated = await updateProject(env, 'default', p.id, { rotateReviewCode: true })
     expect(rotated.reviewCode).not.toBe(old.reviewCode)
     expect(rotated.key).toBe(old.key)
     const origin = 'https://profile-abc.vercel.app'
@@ -33,8 +33,8 @@ describe('project services', () => {
   })
 
   it('rotating the key makes the old key unknown', async () => {
-    const p = await createProject(env, { name: 'Keys' })
-    const rotated = await updateProject(env, p.id, { rotateKey: true })
+    const p = await createProject(env, 'default', { name: 'Keys' })
+    const rotated = await updateProject(env, 'default', p.id, { rotateKey: true })
     expect(rotated.key).not.toBe(p.key)
     expect(rotated.reviewCode).toBe(p.reviewCode)
     const res = await call('/v1/boot', { headers: headersFor(p) })
@@ -44,10 +44,10 @@ describe('project services', () => {
   })
 
   it('updates the name and origins, and lists projects', async () => {
-    const p = await createProject(env, { name: '  Spaced  ' })
+    const p = await createProject(env, 'default', { name: '  Spaced  ' })
     expect(p.name).toBe('Spaced')
     expect(p.allowedOrigins).toEqual([])
-    const updated = await updateProject(env, p.id, {
+    const updated = await updateProject(env, 'default', p.id, {
       name: 'Renamed',
       allowedOrigins: ['http://localhost:3000'],
     })
@@ -56,13 +56,13 @@ describe('project services', () => {
       allowedOrigins: ['http://localhost:3000'],
       key: p.key,
     })
-    expect((await listProjects(env)).map((x) => x.id)).toContain(p.id)
+    expect((await listProjects(env, 'default')).map((x) => x.id)).toContain(p.id)
   })
 
   it('rejects invalid input', async () => {
     const bad = { code: 'invalid_input', status: 400 }
-    await expect(createProject(env, { name: '   ' })).rejects.toMatchObject(bad)
-    await expect(createProject(env, { name: 'x'.repeat(81) })).rejects.toMatchObject(bad)
+    await expect(createProject(env, 'default', { name: '   ' })).rejects.toMatchObject(bad)
+    await expect(createProject(env, 'default', { name: 'x'.repeat(81) })).rejects.toMatchObject(bad)
     for (const origin of [
       'https://a.com/path',
       'https://a.com/',
@@ -78,13 +78,13 @@ describe('project services', () => {
       'https://*',
     ]) {
       await expect(
-        createProject(env, { name: 'Ok', allowedOrigins: [origin] }),
+        createProject(env, 'default', { name: 'Ok', allowedOrigins: [origin] }),
       ).rejects.toMatchObject(bad)
     }
     const many = Array.from({ length: 21 }, (_, i) => `https://a${i}.com`)
-    await expect(createProject(env, { name: 'Ok', allowedOrigins: many })).rejects.toMatchObject(
-      bad,
-    )
+    await expect(
+      createProject(env, 'default', { name: 'Ok', allowedOrigins: many }),
+    ).rejects.toMatchObject(bad)
     for (const origin of [
       'https://a.com',
       'http://localhost:5173',
@@ -92,21 +92,23 @@ describe('project services', () => {
       'https://p-*.vercel.app:8443',
     ]) {
       await expect(
-        createProject(env, { name: 'Ok', allowedOrigins: [origin] }),
+        createProject(env, 'default', { name: 'Ok', allowedOrigins: [origin] }),
       ).resolves.toBeTruthy()
     }
-    const lowered = await createProject(env, {
+    const lowered = await createProject(env, 'default', {
       name: 'Case',
       allowedOrigins: ['HTTPS://Proto-*.Vercel.App'],
     })
     expect(lowered.allowedOrigins).toEqual(['https://proto-*.vercel.app'])
-    await expect(updateProject(env, crypto.randomUUID(), { name: 'Nope' })).rejects.toMatchObject({
+    await expect(
+      updateProject(env, 'default', crypto.randomUUID(), { name: 'Nope' }),
+    ).rejects.toMatchObject({
       code: 'not_found',
       status: 404,
     })
-    const p = await createProject(env, { name: 'Real' })
+    const p = await createProject(env, 'default', { name: 'Real' })
     await expect(
-      updateProject(env, p.id, { allowedOrigins: ['https://a.com/x'] }),
+      updateProject(env, 'default', p.id, { allowedOrigins: ['https://a.com/x'] }),
     ).rejects.toMatchObject(bad)
   })
 })

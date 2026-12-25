@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tack: three landing pages</title>
+    <link rel="icon" href="tack/icon.svg" />
+    <style>
+      :root { color-scheme: light dark; --bg: #fff; --text: #161618; --text-2: #505158; --line: #dcdce0; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #161618; --text: #ececee; --text-2: #b0b1b8; --line: #35363b; } }
+      * { box-sizing: border-box; margin: 0; }
+      body { background: var(--bg); color: var(--text); font: 1.0625rem/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+      main { width: min(100% - 40px, 640px); margin: 0 auto; padding-block: clamp(56px, 10vw, 112px); }
+      h1 { font-size: 1.75rem; line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; }
+      main > p { margin-top: 8px; color: var(--text-2); text-wrap: pretty; }
+      ul { margin-top: 32px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+      li { border-bottom: 1px solid var(--line); }
+      a { display: block; padding: 18px 0; color: inherit; text-decoration: none; }
+      b { display: block; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.2em; }
+      li span { color: var(--text-2); }
+      a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 3px; }
+      @media (hover: hover) { a:hover b { text-decoration-color: currentColor; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Three landing pages for Tack</h1>
+      <p>The comments are an imitation of the widget, drawn with its real styles. Links to the docs and privacy page lead nowhere yet.</p>
+      <ul>
+        <li><a href="a.html"><b>A. The page is the prototype</b><span>The landing page is covered in comments, and they explain it as you scroll.</span></a></li>
+        <li><a href="b.html"><b>B. One quiet page</b><span>A single column to read, with one large prototype to comment on.</span></a></li>
+        <li><a href="c.html"><b>C. Your prototype, your look</b><span>Pick a theme, and the prototype, its comments and the whole page change with it.</span></a></li>
+      </ul>
+    </main>
+  </body>
+</html>

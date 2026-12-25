@@ -27,6 +27,11 @@
       "name": "IP_LIMITER",
       "namespace_id": "1002",
       "simple": { "limit": 100000, "period": 60 }
+    },
+    {
+      "name": "SPACE_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 100000, "period": 60 }
     }
   ]
 }

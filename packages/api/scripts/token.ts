@@ -15,10 +15,10 @@ function d1(sql: string, remote: boolean, json = false): string {
     'wrangler',
     'd1',
     'execute',
-    'tack',
+    'DB',
     '--command',
     sql,
-    remote ? '--remote' : '--local',
+    ...(remote ? ['--remote', '-c', 'wrangler.deploy.jsonc'] : ['--local']),
   ]
   if (json) args.push('--json')
   const res = spawnSync('bunx', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -66,12 +66,21 @@ async function main() {
     console.log(`revoked ${args.id} in the ${database} database`)
   } else {
     const out = JSON.parse(d1(buildListSql(), args.remote, true)) as {
-      results: { id: string; owner_name: string; created_at: number; revoked_at: number | null }[]
+      results: {
+        id: string
+        workspace_id: string
+        owner_name: string
+        created_at: number
+        revoked_at: number | null
+      }[]
     }[]
     console.log(`database: ${database}`)
     for (const r of out[0]?.results ?? []) {
       const state = r.revoked_at === null ? 'active' : 'revoked'
-      console.log(`${r.id}  ${r.owner_name}  ${new Date(r.created_at).toISOString()}  ${state}`)
+      const space = r.workspace_id === 'default' ? '' : '  invited'
+      console.log(
+        `${r.id}  ${r.owner_name}  ${new Date(r.created_at).toISOString()}  ${state}${space}`,
+      )
     }
   }
 }

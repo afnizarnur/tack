@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --config vite.config.ts && TACK_ENTRY=widget vite build --config vite.config.ts",
+    "build": "vite build --config vite.config.ts && TACK_ENTRY=widget vite build --config vite.config.ts && TACK_ENTRY=demo vite build --config vite.config.ts && bun scripts/docs.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
     "test:e2e": "playwright test",
@@ -21,6 +21,7 @@
     "@preact/signals": "^2.12.0",
     "happy-dom": "^21.0.4",
     "jose": "^6.3.1",
+    "marked": "^18.4.4",
     "preact": "^11.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",

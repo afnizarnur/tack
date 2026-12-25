@@ -29,27 +29,33 @@ const whoami = (auth?: string, extra: Record<string, string> = {}) =>
 
 describe('tokens service', () => {
   it('creates, verifies and revokes a token', async () => {
-    const { id, token } = await createToken(env, 'Afnizar')
+    const { id, token } = await createToken(env, 'default', 'Afnizar')
     expect(token).toMatch(/^tack_[A-Za-z0-9_-]{43}$/)
     const row = await rawTokenRow(id)
     expect(row.hash).toBe(await sha256Hex(token))
     expect(row.hash).not.toBe(token)
-    expect(await verifyToken(env, `Bearer ${token}`)).toEqual({ tokenId: id, ownerName: 'Afnizar' })
+    expect(await verifyToken(env, `Bearer ${token}`)).toEqual({
+      tokenId: id,
+      ownerName: 'Afnizar',
+      workspaceId: 'default',
+    })
     await revokeToken(env, id)
     expect(await verifyToken(env, `Bearer ${token}`)).toBeNull()
   })
 
   it('rejects bad owner names', async () => {
-    await expect(createToken(env, '   ')).rejects.toMatchObject({
+    await expect(createToken(env, 'default', '   ')).rejects.toMatchObject({
       code: 'invalid_input',
       status: 400,
     })
-    await expect(createToken(env, 'x'.repeat(61))).rejects.toMatchObject({ code: 'invalid_input' })
-    expect((await createToken(env, '  Ana  ')).id).toBeTruthy()
+    await expect(createToken(env, 'default', 'x'.repeat(61))).rejects.toMatchObject({
+      code: 'invalid_input',
+    })
+    expect((await createToken(env, 'default', '  Ana  ')).id).toBeTruthy()
   })
 
   it('keeps the first revokedAt when revoked twice, and ignores unknown ids', async () => {
-    const { id } = await createToken(env, 'Twice')
+    const { id } = await createToken(env, 'default', 'Twice')
     await revokeToken(env, id)
     const first = (await rawTokenRow(id)).revokedAt
     expect(first).not.toBeNull()
@@ -67,7 +73,7 @@ describe('tokens service', () => {
 
 describe('token middleware', () => {
   it('guards /admin/whoami', async () => {
-    const { id, token } = await createToken(env, 'Afnizar')
+    const { id, token } = await createToken(env, 'default', 'Afnizar')
     const ok = await whoami(`Bearer ${token}`)
     expect(ok.status).toBe(200)
     expect(await ok.json()).toEqual({ ownerName: 'Afnizar' })
@@ -85,19 +91,19 @@ describe('token middleware', () => {
   })
 
   it('accepts a lowercase scheme', async () => {
-    const { token } = await createToken(env, 'Lower')
+    const { token } = await createToken(env, 'default', 'Lower')
     expect((await whoami(`bearer ${token}`)).status).toBe(200)
   })
 
   it('rejects other schemes and non-tack tokens', async () => {
-    const { token } = await createToken(env, 'Scheme')
+    const { token } = await createToken(env, 'default', 'Scheme')
     expect((await whoami(`Basic ${btoa('a:b')}`)).status).toBe(401)
     expect((await whoami(`Basic ${token}`)).status).toBe(401)
     expect((await whoami('Bearer abc123')).status).toBe(401)
   })
 
   it('sends no CORS headers', async () => {
-    const { token } = await createToken(env, 'Cors')
+    const { token } = await createToken(env, 'default', 'Cors')
     const res = await whoami(`Bearer ${token}`, { Origin: 'https://evil.example' })
     expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull()
     const denied = await whoami(undefined, { Origin: 'https://evil.example' })
@@ -105,7 +111,7 @@ describe('token middleware', () => {
   })
 
   it('guards /mcp with the token', async () => {
-    const { token } = await createToken(env, 'Mcp')
+    const { token } = await createToken(env, 'default', 'Mcp')
     expect((await call('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
     const headers = { Authorization: `Bearer ${token}`, 'CF-Connecting-IP': crypto.randomUUID() }
     expect((await call('/mcp', { method: 'POST', headers, body: '{}' })).status).not.toBe(501)
@@ -158,6 +164,7 @@ describe('token script helpers', () => {
     expect(buildRevokeSql(id, 5)).toContain('revoked_at IS NULL')
     expect(() => buildRevokeSql('nope', 5)).toThrow()
     expect(buildListSql()).not.toContain('hash')
+    expect(buildListSql()).toContain('workspace_id')
   })
 
   it('counts the rows a revoke changed from wrangler output', () => {
@@ -185,13 +192,17 @@ describe('tokens from before the rename', () => {
         hash: await sha256Hex(token),
         createdAt: 0,
       })
-    expect(await verifyToken(env, `Bearer ${token}`)).toEqual({ tokenId: id, ownerName: 'Early' })
+    expect(await verifyToken(env, `Bearer ${token}`)).toEqual({
+      tokenId: id,
+      ownerName: 'Early',
+      workspaceId: 'default',
+    })
   })
 })
 
 describe('/admin/projects', () => {
   it('creates and lists projects with their setup, for token holders only', async () => {
-    const { token } = await createToken(env, 'Afnizar')
+    const { token } = await createToken(env, 'default', 'Afnizar')
     const send = (method: string, body?: unknown, auth = `Bearer ${token}`) =>
       call('/admin/projects', {
         method,

@@ -1,4 +1,29 @@
-<!doctype html>
+import type { Context } from 'hono'
+import { html } from 'hono/html'
+import type { Env } from '../env'
+
+const MISSING = 'The person running this Tack has not added their details yet'
+
+function intro(name: string) {
+  return name ? html`Tack is run by ${name}.` : html`${MISSING}.`
+}
+
+function erase(email: string) {
+  return email
+    ? html`To have your account and everything
+        linked to it erased, write to
+        <a href="mailto:${email}">${email}</a>.`
+    : html`${MISSING}, so to have your account and everything
+        linked to it erased, ask whoever sent you the review link.`
+}
+
+export function privacyPage(c: Context<{ Bindings: Env }>) {
+  c.header(
+    'Content-Security-Policy',
+    "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  )
+  c.header('X-Content-Type-Options', 'nosniff')
+  return c.html(html`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -11,8 +36,8 @@
       <span class="pin" aria-hidden="true"></span>
       <h1>Privacy</h1>
       <p>
-        Tack is run by Afnizar Nur Ghifari. This page says what Tack keeps when you comment on a
-        prototype, and how to have it deleted. Last updated 23 December 2026.
+        ${intro(c.env.HOST_NAME?.trim() ?? '')} This page says what Tack keeps when you comment on a
+        prototype, and how to have it deleted. Last updated 24 December 2026.
       </p>
 
       <h2>From your Google account</h2>
@@ -37,6 +62,10 @@
         of the project can look up your email. The owner may use an AI assistant to read the
         comments and reply to them. Your information is never sold or used for ads.
       </p>
+      <p>
+        The person running this Tack can also reach what is stored in its database, and the owner of
+        each project can see the emails of the people who sign in or comment on it.
+      </p>
 
       <h2>Where it is kept</h2>
       <p>
@@ -48,13 +77,12 @@
       <h2>Deleting your information</h2>
       <p>
         You can delete your own comments at any time. They disappear for everyone, but a copy stays
-        in the database until you ask for it to be erased. To have your account and everything
-        linked to it erased, write to
-        <a href="mailto:afnizarhilmi@gmail.com">afnizarhilmi@gmail.com</a>. You can also remove
-        Tack from your
+        in the database until you ask for it to be erased. ${erase(c.env.CONTACT_EMAIL?.trim() ?? '')}
+        You can also remove Tack from your
         <a href="https://myaccount.google.com/connections">Google account's connections</a>.
       </p>
       <footer><a href="/">Tack</a></footer>
     </main>
   </body>
-</html>
+</html>`)
+}

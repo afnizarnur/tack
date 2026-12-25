@@ -296,7 +296,7 @@ describe('startSync', () => {
       throw new TypeError('sync-test bug in refresh')
     })
     const t0 = Date.now()
-    const stop = startSync(createRefresher(run, { end: vi.fn(), status }))
+    const stop = startSync(createRefresher(run, { end: vi.fn(), paused: vi.fn(), status }))
     await vi.advanceTimersByTimeAsync(60_000)
     expect(starts.map((at, i) => at - (i === 0 ? t0 : starts[i - 1]))).toEqual([30_000, 30_000])
     expect(status).not.toHaveBeenCalledWith(UNREACHABLE)
@@ -315,8 +315,9 @@ describe('startSync', () => {
 describe('createRefresher', () => {
   function setup(run: () => Promise<unknown>) {
     const end = vi.fn()
+    const paused = vi.fn()
     const status = vi.fn()
-    return { refresh: createRefresher(run, { end, status }), end, status }
+    return { refresh: createRefresher(run, { end, paused, status }), end, paused, status }
   }
 
   it('shows the status line only after two failures in a row and clears it on success', async () => {
@@ -334,6 +335,16 @@ describe('createRefresher', () => {
     fail = true
     await expect(refresh()).rejects.toBeInstanceOf(ApiError)
     expect(status).toHaveBeenLastCalledWith(null)
+  })
+
+  it('leaves quietly when the space is paused, without forgetting the code', async () => {
+    const { refresh, end, paused, status } = setup(async () => {
+      throw new ApiError(403, 'space_paused')
+    })
+    await refresh()
+    expect(paused).toHaveBeenCalledOnce()
+    expect(end).not.toHaveBeenCalled()
+    expect(status).not.toHaveBeenCalled()
   })
 
   it('a single blip between successes shows nothing', async () => {

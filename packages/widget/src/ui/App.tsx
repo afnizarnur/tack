@@ -297,6 +297,7 @@ export function App({ state, config }: { state: State; config: Config }) {
       )}
       {cardOpen && (
         <ThreadCard
+          key={state.peeks.value}
           state={state}
           clusters={clusters}
           cache={cache}

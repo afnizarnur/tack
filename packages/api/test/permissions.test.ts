@@ -187,7 +187,7 @@ it.each<Caller>(['signedOut', 'writer', 'other', 'owner', 'blocked'])(
 
 describe('what the owner can delete', () => {
   it("includes Claude's comment", async () => {
-    const project = await getProjectById(env, p.id)
+    const project = await getProjectById(env, 'default', p.id)
     if (!project) throw new Error('no project')
     const claude = { kind: 'token', tokenId: 't1', ownerName: 'Afnizar' } as const
     const comment = await addComment(env, project, claude, thread.id, 'On it')

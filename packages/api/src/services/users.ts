@@ -1,8 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { authors, identities, members, users } from '../db/schema'
+import { authors, identities, members, users, workspaces } from '../db/schema'
 import type { Env } from '../env'
 import { newId } from '../lib/ids'
+import { HOST_WORKSPACE } from './workspaces'
 
 export type GoogleProfile = {
   subject: string
@@ -15,7 +16,6 @@ export type SignedInUser = { id: string; name: string; picture: string | null }
 
 const PROVIDER = 'google'
 const NAME_MAX = 60
-const FIRST_WORKSPACE = 'default'
 
 function cleanName(name: string): string {
   let out = ''
@@ -76,15 +76,18 @@ export async function signInUser(env: Env, profile: GoogleProfile): Promise<Sign
       .where(eq(users.id, id)),
     d.update(authors).set({ name, picture }).where(eq(authors.userId, id)),
   ])
-  await makeFirstOwner(env, id, profile.email)
+  await claimSpaces(env, id, profile.email)
   return { id, name, picture }
 }
 
-async function makeFirstOwner(env: Env, userId: string, email: string): Promise<void> {
-  const ownerEmail = env.OWNER_EMAIL?.trim().toLowerCase()
-  if (!ownerEmail || ownerEmail !== email.trim().toLowerCase()) return
+const normalEmail = (email: string): string => email.trim().toLowerCase()
+
+async function claimSpaces(env: Env, userId: string, email: string): Promise<void> {
+  const address = normalEmail(email)
+  if (!address) return
+  const hosted = address === normalEmail(env.OWNER_EMAIL ?? '') ? HOST_WORKSPACE : null
   await db(env).run(
-    sql`insert into ${members} (workspace_id, user_id, role, created_at) select ${FIRST_WORKSPACE}, ${userId}, 'owner', ${Date.now()} where not exists (select 1 from ${members} where workspace_id = ${FIRST_WORKSPACE} and role = 'owner')`,
+    sql`insert into ${members} (workspace_id, user_id, role, created_at) select w.id, ${userId}, 'owner', ${Date.now()} from ${workspaces} w where (w.owner_email = ${address} or w.id = ${hosted}) and w.paused_at is null and not exists (select 1 from ${members} m where m.workspace_id = w.id and m.role = 'owner')`,
   )
 }
 
