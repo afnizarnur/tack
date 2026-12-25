@@ -9,7 +9,8 @@ import { createToken } from '../src/services/tokens'
 import { answerOf, call, headersFor, rpc, runTool, validInput } from './helpers'
 
 const ORIGIN = 'https://proto.pages.dev'
-const INVITE_TOOLS = [
+const HOST_TOOLS = [
+  'create_admin_link',
   'create_invite',
   'create_token_link',
   'list_invites',
@@ -203,19 +204,19 @@ it('finds a project of any space by its public key', async () => {
   }
 })
 
-describe('the invite tools', () => {
+describe('the tools of the host', () => {
   const names = async (token: string) =>
     (await rpc(token, 'tools/list')).result.tools.map((t: { name: string }) => t.name) as string[]
 
   it('are listed for the host only', async () => {
     const hosted = await names(host)
-    expect(hosted).toEqual(expect.arrayContaining(INVITE_TOOLS))
+    expect(hosted).toEqual(expect.arrayContaining(HOST_TOOLS))
     expect((await names(guest)).sort()).toEqual(
-      hosted.filter((name) => !INVITE_TOOLS.includes(name)).sort(),
+      hosted.filter((name) => !HOST_TOOLS.includes(name)).sort(),
     )
   })
 
-  it.each(INVITE_TOOLS)('answer a guest who calls %s as an unknown tool', async (tool) => {
+  it.each(HOST_TOOLS)('answer a guest who calls %s as an unknown tool', async (tool) => {
     const args = { name: 'Ana', email: 'ana@example.com', inviteId: 'x' }
     const answer = await runTool(guest, tool, args)
     const unknown = await runTool(guest, 'no_such_tool', args)

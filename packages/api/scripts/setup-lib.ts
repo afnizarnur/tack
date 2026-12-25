@@ -35,7 +35,7 @@ type D1Row = { uuid: string; name: string }
 export class SetupError extends Error {}
 
 const DEFAULT_NAME = 'tack'
-const DEPLOY_LOG = '.wrangler/setup-deploy.ndjson'
+export const DEPLOY_LOG = '.wrangler/setup-deploy.ndjson'
 const SECRETS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'OWNER_EMAIL'] as const
 const GOOGLE_CONSOLE = 'https://console.cloud.google.com/auth/overview'
 const RERUN = 'It is safe to run "bun run setup" again. It keeps what is already done.'

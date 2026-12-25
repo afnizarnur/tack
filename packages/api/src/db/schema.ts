@@ -153,6 +153,18 @@ export const authRequests = sqliteTable(
   ],
 )
 
+export const adminLinks = sqliteTable(
+  'admin_links',
+  {
+    id: text('id').primaryKey(),
+    codeHash: text('code_hash').notNull(),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    usedAt: integer('used_at'),
+  },
+  (t) => [uniqueIndex('admin_links_code').on(t.codeHash)],
+)
+
 export const threads = sqliteTable(
   'threads',
   {

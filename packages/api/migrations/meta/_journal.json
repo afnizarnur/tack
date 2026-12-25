@@ -50,6 +50,13 @@
       "when": 1798182332403,
       "tag": "0006_neat_callisto",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798182499869,
+      "tag": "0007_wise_nomad",
+      "breakpoints": true
     }
   ]
 }

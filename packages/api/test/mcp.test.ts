@@ -52,6 +52,7 @@ describe('mcp server', () => {
     const { client } = await connect()
     const tools = await client.listTools()
     expect(tools.tools.map((t) => t.name).sort()).toEqual([
+      'create_admin_link',
       'create_invite',
       'create_project',
       'create_token_link',
@@ -331,6 +332,6 @@ describe('/mcp over http', () => {
     })
     expect(init.result.serverInfo.name).toBe('tack')
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-    expect(list.result.tools).toHaveLength(16)
+    expect(list.result.tools).toHaveLength(17)
   })
 })
