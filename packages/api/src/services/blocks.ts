@@ -19,7 +19,8 @@ async function accountOf(env: Env, projectId: string, authorId: string) {
 export async function getPerson(env: Env, project: ProjectRow, authorId: string) {
   const account = await accountOf(env, project.id, authorId)
   if (!account) throw notFound()
-  return { id: authorId, name: account.name, email: account.email }
+  // A guest has none.
+  return { id: authorId, name: account.name, email: account.email || null }
 }
 
 export async function listBlocked(env: Env, project: ProjectRow) {

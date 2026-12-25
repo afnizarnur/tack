@@ -1,13 +1,21 @@
 import { env } from 'cloudflare:workers'
 import type { ThreadDetail } from '@tack/shared'
 import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/db/client'
 import { authors, blocks, members } from '../src/db/schema'
 import { publicRoutes } from '../src/routes/public'
 import { addComment } from '../src/services/comments'
 import { getProjectById } from '../src/services/projects'
-import { call, headersFor, seedProject, signIn, type TestProject, validInput } from './helpers'
+import {
+  call,
+  headersFor,
+  joinAsGuest,
+  seedProject,
+  signIn,
+  type TestProject,
+  validInput,
+} from './helpers'
 
 const ORIGIN = 'https://proto.pages.dev'
 
@@ -119,7 +127,14 @@ const writes: Write[] = [
   },
 ]
 
-const ELSEWHERE = ['POST /session', 'DELETE /session', 'POST /blocks', 'DELETE /blocks/:userId']
+const ELSEWHERE = [
+  'POST /session',
+  'DELETE /session',
+  'POST /guest',
+  'PATCH /guest',
+  'POST /blocks',
+  'DELETE /blocks/:userId',
+]
 
 const send = (method: string, path: string, headers: Headers, body?: unknown) =>
   call(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -173,6 +188,29 @@ describe.each(writes)('$method $route', (write) => {
     expect(res.status).toBe(403)
     const error = { signedOut: 'sign_in_required', blocked: 'blocked' }[caller as string]
     expect(await res.json()).toEqual({ error: error ?? 'not_yours' })
+  })
+})
+
+describe.each(writes)('$method $route on a Tack for guests', (write) => {
+  beforeEach(() => void Object.assign(env, { REVIEWERS: 'guests' }))
+  afterEach(() => void Object.assign(env, { REVIEWERS: '' }))
+
+  it.each(['writer', 'other', 'nameless'] as const)('as the %s guest', async (caller) => {
+    const writer = await joinAsGuest(p)
+    const guests = {
+      writer: writer.headers,
+      other: (await joinAsGuest(p, { name: 'Ben' })).headers,
+      nameless: headersFor(p, { device: writer.headers['X-Tack-Device'] }),
+    }
+    const mine: ThreadDetail = await (
+      await send('POST', '/v1/threads', guests.writer, validInput())
+    ).json()
+    if (write.before) await send('POST', `/v1/threads/${mine.id}/resolve`, guests.other, {})
+    const res = await send(write.method, write.path(mine), guests[caller], write.body)
+    const allowed = caller !== 'nameless' && (write.only ?? [caller]).includes(caller)
+    expect(res.status).toBe(allowed ? write.ok : 403)
+    if (caller === 'nameless') expect(await res.json()).toEqual({ error: 'sign_in_required' })
+    else if (!allowed) expect(await res.json()).toEqual({ error: 'not_yours' })
   })
 })
 

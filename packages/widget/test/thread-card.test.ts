@@ -21,6 +21,7 @@ const agent = {
   isAgent: true,
   picture: null,
   signedIn: false,
+  guest: false,
 }
 const now = new Date(2026, 11, 21, 12).getTime()
 
@@ -69,7 +70,7 @@ describe('comment row', () => {
       h(CommentRow, {
         comment: comment({
           body,
-          author: { ...agent, isAgent: false, picture: null, signedIn: false },
+          author: { ...agent, isAgent: false, picture: null, signedIn: false, guest: false },
         }),
         now,
       }),
@@ -90,7 +91,7 @@ describe('comment row', () => {
         comment: comment({
           mine: true,
           editedAt: now,
-          author: { ...agent, isAgent: false, picture: null, signedIn: false },
+          author: { ...agent, isAgent: false, picture: null, signedIn: false, guest: false },
         }),
         now,
         onEdit,

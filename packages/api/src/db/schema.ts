@@ -60,6 +60,7 @@ export const authors = sqliteTable(
     userId: text('user_id'),
     picture: text('picture'),
     createdAt: integer('created_at').notNull(),
+    guest: integer('guest', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [
     unique('authors_project_device').on(t.projectId, t.deviceId),
@@ -75,6 +76,8 @@ export const users = sqliteTable('users', {
   picture: text('picture'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
+  // Typed a name instead of signing in. Has no email and no row in identities.
+  guest: integer('guest', { mode: 'boolean' }).notNull().default(false),
 })
 
 export const identities = sqliteTable(

@@ -44,7 +44,7 @@ let hostProject: ProjectRow
 let guestProject: ProjectRow
 let target: Target
 
-const visitor = { kind: 'user', name: 'Nico', picture: null, isOwner: false } as const
+const visitor = { kind: 'user', name: 'Nico', picture: null, isOwner: false, guest: false } as const
 
 const startThread = (project: ProjectRow): Promise<ThreadDetail> =>
   createThread(env, project, { ...visitor, userId: 'u1' }, validInput() as NewThreadInput)

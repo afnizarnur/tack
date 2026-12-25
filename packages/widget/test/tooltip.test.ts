@@ -191,7 +191,14 @@ describe('key hints', () => {
     const comment = {
       id: 'c1',
       threadId: 't1',
-      author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
+      author: {
+        id: 'p1',
+        name: 'Ann',
+        isAgent: false,
+        picture: null,
+        signedIn: false,
+        guest: false,
+      },
       body: 'Hello',
       createdAt: Date.now(),
       editedAt: null,
@@ -212,7 +219,14 @@ describe('comment actions', () => {
     const comment = {
       id: 'c1',
       threadId: 't1',
-      author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
+      author: {
+        id: 'p1',
+        name: 'Ann',
+        isAgent: false,
+        picture: null,
+        signedIn: false,
+        guest: false,
+      },
       body: 'Hello',
       createdAt: Date.now(),
       editedAt: null,
@@ -245,11 +259,18 @@ function hintOf(el: Element): string {
 }
 
 describe('send hints match the keys that send', () => {
-  const me = { id: 'p1', name: 'Ann', picture: null, isOwner: false, isBlocked: false }
+  const me = {
+    id: 'p1',
+    name: 'Ann',
+    picture: null,
+    isOwner: false,
+    isBlocked: false,
+    guest: false,
+  }
   const comment = {
     id: 'c1',
     threadId: 't1',
-    author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false },
+    author: { id: 'p1', name: 'Ann', isAgent: false, picture: null, signedIn: false, guest: false },
     body: 'Hello',
     createdAt: Date.now(),
     editedAt: null,

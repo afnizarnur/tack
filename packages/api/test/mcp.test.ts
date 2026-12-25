@@ -35,7 +35,14 @@ async function seedThread(
   return createThread(
     env,
     project as ProjectRow,
-    { kind: 'user', userId: crypto.randomUUID(), name, picture: null, isOwner: false },
+    {
+      kind: 'user',
+      userId: crypto.randomUUID(),
+      name,
+      picture: null,
+      isOwner: false,
+      guest: false,
+    },
     validInput(overrides) as NewThreadInput,
   )
 }

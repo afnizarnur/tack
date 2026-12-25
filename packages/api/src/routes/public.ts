@@ -1,6 +1,7 @@
 import {
   BlockInput,
   EditCommentInput,
+  GuestInput,
   Kind,
   type Me,
   MoveThreadInput,
@@ -18,12 +19,14 @@ import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { Env } from '../env'
 import { notYours, ServiceError } from '../lib/errors'
+import { reviewerMode } from '../lib/reviewers'
 import { type GateVariables, gate } from '../middleware/gate'
 import { type Actor, findUserAuthor } from '../services/authors'
 import { blockAuthor, getPerson, listBlocked, unblock } from '../services/blocks'
 import { claimAuthor } from '../services/claim'
 import { addComment, deleteComment, editComment } from '../services/comments'
 import { missingSettings } from '../services/google'
+import { createGuest, renameGuest } from '../services/guests'
 import { setReaction } from '../services/reactions'
 import { createSession, endSession, findViewer, spendCode, type Viewer } from '../services/sessions'
 import {
@@ -55,8 +58,8 @@ function signedIn(c: Ctx): Viewer {
 }
 
 const userActor = (c: Ctx): Actor => {
-  const { userId, name, picture, isOwner } = signedIn(c)
-  return { kind: 'user', userId, name, picture, isOwner }
+  const { userId, name, picture, isOwner, guest } = signedIn(c)
+  return { kind: 'user', userId, name, picture, isOwner, guest }
 }
 
 async function viewerAuthor(c: Ctx): Promise<{ authorId: string } | undefined> {
@@ -71,7 +74,13 @@ const toMe = (authorId: string, viewer: Viewer): Me => ({
   picture: viewer.picture,
   isOwner: viewer.isOwner,
   isBlocked: viewer.isBlocked,
+  guest: viewer.guest,
 })
+
+function signInSetup(env: Env): 'guest' | 'ready' | 'unavailable' {
+  if (reviewerMode(env) === 'guests') return 'guest'
+  return missingSettings(env).length === 0 ? 'ready' : 'unavailable'
+}
 
 export const publicRoutes = new Hono<{ Bindings: Env; Variables: GateVariables }>()
 
@@ -84,7 +93,7 @@ publicRoutes.get('/boot', async (c) => {
   return c.json({
     project: { id, name },
     me: author ? toMe(author.id, viewer) : null,
-    signIn: missingSettings(c.env).length === 0 ? 'ready' : 'unavailable',
+    signIn: signInSetup(c.env),
   })
 })
 
@@ -111,6 +120,33 @@ publicRoutes.delete('/session', async (c) => {
   await endSession(c.env, c.req.header('X-Tack-Session-Key') ?? '')
   return c.body(null, 204)
 })
+
+publicRoutes.post('/guest', async (c) => {
+  const parsed = GuestInput.safeParse(await c.req.json().catch(() => undefined))
+  if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
+  return c.json(
+    await createGuest(c.env, {
+      projectId: c.get('project').id,
+      deviceId: c.get('deviceId'),
+      origin: c.req.header('Origin') ?? '',
+      name: parsed.data.name,
+    }),
+  )
+})
+
+publicRoutes.patch('/guest', (c) =>
+  guarded(c, async () => {
+    const viewer = signedIn(c)
+    if (!viewer.guest) throw notYours()
+    const parsed = GuestInput.safeParse(await c.req.json().catch(() => undefined))
+    if (!parsed.success) return c.json({ error: 'invalid_input' }, 400)
+    const { name } = parsed.data
+    await renameGuest(c.env, viewer.userId, name)
+    const author = await viewerAuthor(c)
+    if (!author) throw new Error('a guest has no author')
+    return c.json(toMe(author.authorId, { ...viewer, name }))
+  }),
+)
 
 publicRoutes.post('/threads', async (c) => {
   const body = await c.req.json().catch(() => undefined)

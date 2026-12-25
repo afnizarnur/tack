@@ -6,16 +6,27 @@ import type { Env } from '../env'
 import { newId } from '../lib/ids'
 
 export type Actor =
-  | { kind: 'user'; userId: string; name: string; picture: string | null; isOwner: boolean }
+  | {
+      kind: 'user'
+      userId: string
+      name: string
+      picture: string | null
+      isOwner: boolean
+      guest: boolean
+    }
   | { kind: 'token'; tokenId: string; ownerName: string }
 
-type PersonRow = Pick<typeof authors.$inferSelect, 'name' | 'tokenId' | 'picture' | 'userId'>
+type PersonRow = Pick<
+  typeof authors.$inferSelect,
+  'name' | 'tokenId' | 'picture' | 'userId' | 'guest'
+>
 
 export const personColumns = {
   name: authors.name,
   tokenId: authors.tokenId,
   picture: authors.picture,
   userId: authors.userId,
+  guest: authors.guest,
 }
 
 export const toPerson = (id: string, row: PersonRow | null | undefined): Person => ({
@@ -23,7 +34,8 @@ export const toPerson = (id: string, row: PersonRow | null | undefined): Person 
   name: row?.name ?? '',
   isAgent: Boolean(row?.tokenId),
   picture: row?.picture ?? null,
-  signedIn: Boolean(row?.userId),
+  signedIn: Boolean(row?.userId) && !row?.guest,
+  guest: Boolean(row?.guest),
 })
 
 export async function findUserAuthor(
@@ -43,7 +55,7 @@ export async function ensureAuthor(env: Env, projectId: string, actor: Actor): P
   const d = db(env)
   const values =
     actor.kind === 'user'
-      ? { name: actor.name, picture: actor.picture, userId: actor.userId }
+      ? { name: actor.name, picture: actor.picture, userId: actor.userId, guest: actor.guest }
       : { name: `Claude, for ${actor.ownerName}`, tokenId: actor.tokenId }
   const match = and(
     eq(authors.projectId, projectId),

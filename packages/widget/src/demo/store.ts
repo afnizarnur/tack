@@ -14,8 +14,22 @@ import { pagePath } from '@tack/shared/page-path'
 import { sizeLabel } from '@tack/shared/size'
 import { toggleReaction } from '../thread'
 
-const YOU: Person = { id: 'demo-you', name: 'You', isAgent: false, picture: null, signedIn: true }
-const ME: Me = { id: YOU.id, name: YOU.name, picture: null, isOwner: false, isBlocked: false }
+const YOU: Person = {
+  id: 'demo-you',
+  name: 'You',
+  isAgent: false,
+  picture: null,
+  signedIn: true,
+  guest: false,
+}
+const ME: Me = {
+  id: YOU.id,
+  name: YOU.name,
+  picture: null,
+  isOwner: false,
+  isBlocked: false,
+  guest: false,
+}
 const MAX_BODY = 5000
 
 type Body = Partial<NewThreadInput & MoveThreadInput & RefreshSpotInput> & { emoji?: ReactionEmoji }

@@ -237,6 +237,7 @@ describe('session', () => {
       picture: 'https://lh3.googleusercontent.com/a/x',
       isOwner: false,
       isBlocked: false,
+      guest: false,
     })
     expect(JSON.stringify(body)).not.toContain('nico@example.com')
     const [saved] = await db(env).select().from(sessions)

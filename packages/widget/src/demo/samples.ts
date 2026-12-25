@@ -112,7 +112,7 @@ export function buildSamples(
 ): ThreadDetail[] {
   const person = (name: string): Person => {
     const isAgent = !!agents?.includes(name)
-    return { id: `demo:${name}`, name, isAgent, picture: null, signedIn: !isAgent }
+    return { id: `demo:${name}`, name, isAgent, picture: null, signedIn: !isAgent, guest: false }
   }
   if (!Array.isArray(samples)) return []
   return samples.flatMap((sample, index) => {

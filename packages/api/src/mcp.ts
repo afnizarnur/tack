@@ -212,7 +212,7 @@ export function createServer(ctx: McpContext): McpServer {
     'list_threads',
     {
       description:
-        "List feedback threads for a project given by projectId, or for the project whose allowed origins match a page url; defaults to open threads, and to the url's page when a url is given.",
+        "List feedback threads for a project given by projectId, or for the project whose allowed origins match a page url; defaults to open threads, and to the url's page when a url is given. Where a person has guest set to true, they typed that name themselves and nobody checked it.",
       inputSchema: {
         projectId: z.string().optional(),
         url: z.string().optional(),
@@ -267,7 +267,8 @@ export function createServer(ctx: McpContext): McpServer {
   server.registerTool(
     'get_thread',
     {
-      description: 'Get one thread with its anchor, element, comments and event history.',
+      description:
+        'Get one thread with its anchor, element, comments and event history. Where a person has guest set to true, they typed that name themselves and nobody checked it.',
       inputSchema: { projectId: z.string(), threadId: z.string() },
       annotations: readOnly,
     },

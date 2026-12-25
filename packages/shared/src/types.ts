@@ -12,7 +12,10 @@ export const Person = z.object({
   name: z.string(),
   isAgent: z.boolean(),
   picture: z.string().nullable(),
+  /** Has a checked account. */
   signedIn: z.boolean(),
+  /** Typed the name, and nobody checked it. */
+  guest: z.boolean(),
 })
 export type Person = z.infer<typeof Person>
 
@@ -22,6 +25,7 @@ export const Me = z.object({
   picture: z.string().nullable(),
   isOwner: z.boolean(),
   isBlocked: z.boolean(),
+  guest: z.boolean(),
 })
 export type Me = z.infer<typeof Me>
 
@@ -30,6 +34,17 @@ export const SessionInput = z.object({
   secret: z.string().min(1).max(200),
 })
 export type SessionInput = z.infer<typeof SessionInput>
+
+export const GuestInput = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .regex(/^\P{Cc}+$/u)
+    .regex(/[^\p{C}\p{Z}]/u),
+})
+export type GuestInput = z.infer<typeof GuestInput>
 
 const Viewport = z.object({
   width: z.number().int().min(1).max(20000),
