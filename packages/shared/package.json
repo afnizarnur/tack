@@ -15,6 +15,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./page-path": "./src/page-path.ts",
+    "./review-link": "./src/review-link.ts",
     "./size": "./src/size.ts",
     "./reactions": "./src/reactions.ts",
     "./reaction-list": "./src/reaction-list.ts"

@@ -170,7 +170,7 @@ export function createServer(ctx: McpContext): McpServer {
     'list_projects',
     {
       description:
-        'List every project in your space with its id, name, allowed origins, widget key, review code and setup snippet.',
+        'List every project in your space with its id, name, allowed origins, address, review link, widget key, review code and setup snippet.',
       annotations: readOnly,
     },
     () => guard(async () => ({ projects: (await listProjects(env, workspaceId)).map(setUp) })),
@@ -180,8 +180,12 @@ export function createServer(ctx: McpContext): McpServer {
     'create_project',
     {
       description:
-        'Create a project that collects feedback, and get back its key, review code and the script snippet to install the widget.',
-      inputSchema: { name: z.string(), allowedOrigins: origins.optional() },
+        'Create a project that collects feedback, and get back its key, review code and the script snippet to install the widget. Pass address, the full URL of the page reviewers should start on, with its path, such as https://example.com/shop/. It must be on one of the allowed origins and not localhost. Then the answer has a complete reviewLink to share.',
+      inputSchema: {
+        name: z.string(),
+        allowedOrigins: origins.optional(),
+        address: z.string().optional(),
+      },
     },
     (args) => guard(async () => setUp(await createProject(env, workspaceId, args))),
   )
@@ -190,13 +194,14 @@ export function createServer(ctx: McpContext): McpServer {
     'update_project',
     {
       description:
-        'Rename a project, replace its allowed origins, or rotate its widget key or review code (rotating invalidates the old value).',
+        'Rename a project, replace its allowed origins, or rotate its widget key or review code (rotating invalidates the old value). Set address to change the page the review link opens, or to null to clear it.',
       inputSchema: {
         projectId: z.string(),
         name: z.string().optional(),
         allowedOrigins: origins.optional(),
         rotateKey: z.boolean().optional(),
         rotateReviewCode: z.boolean().optional(),
+        address: z.string().nullable().optional(),
       },
     },
     ({ projectId, ...patch }) =>

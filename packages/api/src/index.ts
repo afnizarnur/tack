@@ -16,6 +16,7 @@ import { createProject, listProjects, withSetup } from './services/projects'
 const NewProjectInput = z.object({
   name: z.string(),
   allowedOrigins: z.array(z.string()).optional(),
+  address: z.string().optional(),
 })
 
 const app = new Hono<{ Bindings: Env; Variables: TokenVariables }>()

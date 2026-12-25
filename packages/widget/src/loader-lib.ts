@@ -1,5 +1,8 @@
 import type { Config } from './config'
 
+// Not from the index of the package, which would bring zod into the loader.
+export { takeReviewCode, takeThreadId } from '@tack/shared/review-link'
+
 export function readConfig(script: HTMLScriptElement): Config | null {
   const projectKey = script.dataset.tackKey
   if (!projectKey) return null
@@ -9,51 +12,6 @@ export function readConfig(script: HTMLScriptElement): Config | null {
     deployVersion: script.dataset.tackVersion ?? null,
     shortcut: script.dataset.tackShortcut !== 'off',
   }
-}
-
-function decodeKey(segment: string): string {
-  const key = segment.split('=')[0].replace(/\+/g, ' ')
-  try {
-    return decodeURIComponent(key)
-  } catch {
-    return key
-  }
-}
-
-function decodeValue(segment: string): string {
-  const at = segment.indexOf('=')
-  if (at < 0) return ''
-  const value = segment.slice(at + 1).replace(/\+/g, ' ')
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
-}
-
-function takeParam(href: string, name: string): { value: string | null; cleanHref: string } {
-  const hashAt = href.indexOf('#')
-  const hash = hashAt < 0 ? '' : href.slice(hashAt)
-  const beforeHash = hashAt < 0 ? href : href.slice(0, hashAt)
-  const queryAt = beforeHash.indexOf('?')
-  if (queryAt < 0) return { value: null, cleanHref: href }
-  const base = beforeHash.slice(0, queryAt)
-  const segments = beforeHash.slice(queryAt + 1).split('&')
-  const found = segments.filter((segment) => decodeKey(segment) === name)
-  const value = found.map(decodeValue).find((text) => text !== '') ?? null
-  if (value === null) return { value: null, cleanHref: href }
-  const kept = segments.filter((segment) => decodeKey(segment) !== name)
-  return { value, cleanHref: `${base}${kept.length ? `?${kept.join('&')}` : ''}${hash}` }
-}
-
-export function takeReviewCode(href: string): { code: string | null; cleanHref: string } {
-  const { value, cleanHref } = takeParam(href, 'review')
-  return { code: value, cleanHref }
-}
-
-export function takeThreadId(href: string): { id: string | null; cleanHref: string } {
-  const { value, cleanHref } = takeParam(href, 'tack')
-  return { id: value, cleanHref }
 }
 
 export function shouldLoad(storedCode: string | null, urlCode: string | null): string | null {
