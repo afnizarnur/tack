@@ -105,6 +105,15 @@ test.describe('the home page', () => {
     await expect(card(page)).toHaveCount(0)
   })
 
+  test('the first thread opens when the styles arrive late', async ({ page }) => {
+    await page.route('**/landing.css', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      await route.continue()
+    })
+    await page.goto(HOME)
+    await says(page, 'a separate tool')
+  })
+
   test('a click on an empty part of the page counts as closing, a link does not', async ({
     page,
   }) => {
