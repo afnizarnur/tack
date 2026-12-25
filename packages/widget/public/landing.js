@@ -88,6 +88,8 @@
       const onControl = target instanceof Element && target.closest('a, button')
       if (!onControl && getSelection().isCollapsed) following = false
     })
-    follow()
+    // Safari can run this before the styles are there, with every part still far down the page.
+    if (document.readyState === 'complete') follow()
+    else addEventListener('load', follow, { once: true })
   }
 }
