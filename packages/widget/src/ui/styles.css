@@ -32,6 +32,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+:host([data-tack-theme="tack"]) .app,
 :host([data-tack-theme="ink"]) .app {
   --tack-mine: var(--tack-me);
 }

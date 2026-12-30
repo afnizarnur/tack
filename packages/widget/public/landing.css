@@ -230,8 +230,7 @@ h1 {
   border-bottom: 1px solid #e6e7ea;
 }
 
-.proto-bar span,
-.input span {
+:where(.proto-bar, .input) span {
   color: #5b606a;
 }
 
@@ -249,7 +248,7 @@ h1 {
   letter-spacing: -0.015em;
 }
 
-.input span {
+:where(.input) span {
   display: block;
   font-size: 0.8125rem;
 }
@@ -270,13 +269,13 @@ h1 {
   background: #f4f5f6;
 }
 
-.order p:not(.proto-title, .pay) {
+.item {
   display: flex;
   justify-content: space-between;
   padding: 7px 0;
 }
 
-.order .total {
+.total {
   margin-top: 6px;
   border-top: 1px solid #d9dbe0;
   font-weight: 600;
@@ -310,16 +309,23 @@ h1 {
   line-height: 1.02;
 }
 
-.block p {
+:where(.block, .last, .before) p {
+  color: var(--quiet, var(--text-2));
+}
+
+:where(.block) p {
   max-width: 28em;
   margin-top: 12px;
 }
 
 .more {
+  margin-top: 12px;
+  color: inherit;
   font-weight: 600;
 }
 
 .deep {
+  --quiet: var(--on-deep-2);
   display: grid;
   grid-template-columns: 1fr 1.25fr;
   gap: 48px;
@@ -328,20 +334,12 @@ h1 {
   color: var(--on-deep);
 }
 
-.deep > div:first-child p:not(.more) {
-  color: var(--on-deep-2);
-}
-
 .tinted {
+  --quiet: var(--on-field-2);
   display: flex;
   flex-direction: column;
   background: var(--field);
   color: var(--on-field);
-}
-
-.tinted > p {
-  margin-bottom: 32px;
-  color: var(--on-field-2);
 }
 
 .grey {
@@ -363,17 +361,14 @@ h1 {
   color: var(--ink);
 }
 
-.grey > p:not(.more),
-.soft p:not(.more),
-.last > p:not(.more),
-.before p {
-  color: var(--text-2);
-}
-
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
+}
+
+.gap {
+  margin-bottom: 32px;
 }
 
 /* Code */
@@ -426,12 +421,12 @@ code {
   font: inherit;
 }
 
-pre > span {
+:where(pre) > span {
   display: block;
   padding: 0 20px;
 }
 
-pre > .in {
+pre .in {
   padding-left: 36px;
 }
 
@@ -448,7 +443,7 @@ pre .dim {
 .scene {
   position: relative;
   height: 142px;
-  margin-top: auto;
+  margin-block: auto 0;
   color: #22252b;
 }
 
@@ -507,7 +502,7 @@ pre .dim {
   margin-right: 0;
 }
 
-.ask p {
+:where(.ask) p {
   max-width: none;
   margin: 0;
   padding: 2px 20px 20px;
@@ -613,7 +608,7 @@ pre .dim {
   line-height: 0.95;
 }
 
-.last > p {
+:where(.last) > p {
   max-width: 34em;
   margin: 18px auto 0;
 }

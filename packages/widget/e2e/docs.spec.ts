@@ -14,7 +14,7 @@ test('the docs open at /docs and lead from page to page', async ({ page }) => {
   })
   const res = await page.goto(`${API}/docs`)
   expect(res?.status()).toBe(200)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start here')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What brings you here?')
   await page.getByRole('link', { name: 'Next Add Tack to your project' }).click()
   await expect(page).toHaveURL(`${API}/docs/setup`)
   const current = page.getByRole('navigation', { name: 'Docs' }).locator('[aria-current="page"]')
@@ -139,7 +139,7 @@ test.describe('the theme picker', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto(`${API}/docs/themes`)
     await theme(page, 'Ink').check()
-    await expect(page.getByText('Ink follows your light or dark setting.')).toBeVisible()
+    await expect(page.getByText('Tack and Ink follow your light or dark setting.')).toBeVisible()
     const button = sample(page).getByRole('button', { name: 'Save my place' })
     const swatch = page.locator('.swatch[data-tack-theme="ink"]')
     await expect(button).toHaveCSS('background-color', 'rgb(22, 22, 24)')
@@ -147,6 +147,22 @@ test.describe('the theme picker', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await expect(button).toHaveCSS('background-color', 'rgb(236, 236, 238)')
     await expect(swatch).toHaveCSS('color', 'rgb(236, 236, 238)')
+  })
+
+  test('the tack theme has a button colour, and the script tag shows it', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto(`${API}/docs/themes`)
+    await expect(theme(page, 'Blue')).toBeHidden()
+    await theme(page, 'Tack').check()
+    await theme(page, 'Blue').check()
+    await expect(snippet(page)).toContainText(
+      'data-tack-theme="tack" data-tack-accent="blue" defer></script>',
+    )
+    const comment = widget(page).getByRole('button', { name: 'Comment', exact: true })
+    await expect(comment).toHaveCSS('background-color', 'rgb(11, 85, 224)')
+    await theme(page, 'Paper').check()
+    await expect(snippet(page)).toContainText('data-tack-theme="paper" defer></script>')
+    await expect(theme(page, 'Blue')).toBeHidden()
   })
 
   test('the widget loads only when the sample is on screen or a theme is picked', async ({
@@ -166,7 +182,7 @@ test.describe('the theme picker', () => {
     const context = await browser.newContext({ javaScriptEnabled: false })
     const page = await context.newPage()
     await page.goto(`${API}/docs/themes`)
-    await expect(page.getByText('ink (the default, also dark)')).toBeVisible()
+    await expect(page.getByText('tack (the default, also dark)')).toBeVisible()
     await expect(page.locator('.picker')).toBeHidden()
     await expect(snippet(page)).toContainText('data-tack-theme="paper"')
     await context.close()

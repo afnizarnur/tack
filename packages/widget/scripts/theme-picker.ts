@@ -67,11 +67,12 @@ export function themeGroups({ markdown, tokens, themes }: Input): Groups {
 }
 
 // The widget's tokens for a normal page: an element with data-tack-theme gets that theme's values.
+// Not the widget itself, whose own rules would lose to these.
 export function themeCss(tokens: string): string {
   const found = new Set<string>()
   const lines = withoutComments(tokens)
-    .replace(/:host\((.+)\) \{/g, '$1 {')
-    .replace(/:host \{/g, '[data-tack-theme] {')
+    .replace(/:host\((.+)\) \{/g, ':not(tack-root)$1 {')
+    .replace(/:host \{/g, ':not(tack-root)[data-tack-theme] {')
     .split('\n')
     .filter((line) => {
       const name = /^\s*--tack-([\w-]+):/.exec(line)?.[1]

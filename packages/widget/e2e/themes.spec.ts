@@ -41,15 +41,46 @@ test("the page's own data-theme rules do not reach Tack", async ({ page }) => {
   expect(await background(page)).toBe('rgb(255, 255, 255)')
 })
 
-test('Ink follows the system, and the mode lock wins', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' })
+for (const [theme, dark] of [
+  ['tack', 'rgb(31, 31, 34)'],
+  ['ink', 'rgb(22, 22, 24)'],
+] as const) {
+  test(`${theme} follows the system, and the mode lock wins`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await openList(page, { theme })
+    expect(await background(page)).toBe(dark)
+    await openList(page, { theme, mode: 'light' })
+    expect(await background(page)).toBe('rgb(255, 255, 255)')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await openList(page, { theme, mode: 'dark' })
+    expect(await background(page)).toBe(dark)
+  })
+}
+
+test('Tack is the default, with its own button colour or the one in the tag', async ({ page }) => {
+  await open(page)
+  await expect(tack(page)).toHaveAttribute('data-tack-theme', 'tack')
+  await expect(commentButton(page)).toHaveCSS('background-color', 'rgb(207, 30, 11)')
+  await open(page, { accent: '#ffe08a' })
+  await expect(commentButton(page)).toHaveCSS('background-color', 'rgb(255, 224, 138)')
+  await expect(commentButton(page)).toHaveCSS('color', 'rgb(23, 24, 26)')
+  await page.addStyleTag({ content: 'tack-root { --tack-accent: rgb(1, 2, 3) }' })
+  await expect(commentButton(page)).toHaveCSS('background-color', 'rgb(1, 2, 3)')
+})
+
+test('the panel gets Inter from the Tack server, and works when the page blocks it', async ({
+  page,
+}) => {
+  const loaded = () =>
+    page.evaluate(() =>
+      [...document.fonts].some((f) => f.family.includes('Tack Inter') && f.status === 'loaded'),
+    )
   await openList(page)
-  expect(await background(page)).toBe('rgb(22, 22, 24)')
-  await openList(page, { mode: 'light' })
-  expect(await background(page)).toBe('rgb(255, 255, 255)')
-  await page.emulateMedia({ colorScheme: 'light' })
-  await openList(page, { mode: 'dark' })
-  expect(await background(page)).toBe('rgb(22, 22, 24)')
+  await expect.poll(loaded).toBe(true)
+  await page.route('**/fonts/inter.woff2', (route) => route.abort())
+  await openList(page)
+  await expect(list(page)).toBeVisible()
+  expect(await loaded()).toBe(false)
 })
 
 async function pinAt(page: Page, attrs: OpenOptions['attrs'], as = reviewer('Nico')) {

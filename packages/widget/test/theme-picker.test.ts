@@ -83,7 +83,7 @@ describe('the tokens for the swatches and the sample', () => {
     for (const id of Object.keys(THEMES)) expect(css).toContain(`[data-tack-theme="${id}"]`)
     expect(css).toMatch(/\[data-tack-theme="paper"\] \{[^}]*--tack-surface: #f7efe3;/)
     expect(css).toMatch(
-      /prefers-color-scheme: dark\) \{\s*\[data-tack-theme="ink"\][^{]*\{[^}]*--tack-surface: #161618;/,
+      /prefers-color-scheme: dark\) \{\s*:not\(tack-root\)\[data-tack-theme="ink"\][^{]*\{[^}]*--tack-surface: #161618;/,
     )
   })
 
@@ -93,6 +93,12 @@ describe('the tokens for the swatches and the sample', () => {
     for (const [, name] of css.matchAll(/var\((--tack-[\w-]+)/g)) {
       expect(css).toContain(`${name}:`)
     }
+  })
+
+  test('leave the widget on the page alone', () => {
+    const selectors = [...css.matchAll(/^\s*(\S*\[data-tack-theme[^{]*) \{/gm)].map((m) => m[1])
+    expect(selectors.length).toBeGreaterThan(20)
+    for (const selector of selectors) expect(selector).toMatch(/^:not\(tack-root\)/)
   })
 
   test('a token that was renamed stops the build', () => {

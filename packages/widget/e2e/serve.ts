@@ -15,8 +15,8 @@ function projectKey(index: number) {
   return `pk_e2e_${String(index).padStart(21, '0')}`
 }
 
-const THEME_ATTRS = ['theme', 'mode', 'pin', 'avatar', 'sidebar', 'rows']
-const THEME_VALUE = /^[a-z]{1,20}$/i
+const THEME_ATTRS = ['theme', 'mode', 'pin', 'avatar', 'sidebar', 'rows', 'accent']
+const THEME_VALUE = /^#?[a-z0-9]+$/
 
 const TEST_ID = /^[\w-]{1,60}$/
 
