@@ -12,6 +12,15 @@ async function signIn(page: Page, who: Reviewer) {
   await page.getByRole('button', { name: 'Continue' }).click()
 }
 
+async function pressTwice(page: Page, name: string) {
+  const box = await page.getByRole('button', { name }).boundingBox()
+  if (!box) throw new Error('no button')
+  // Slow enough that the browser has sent the first press, which it does not merge with this one.
+  await page.mouse.click(box.x + 20, box.y + 20)
+  await page.waitForTimeout(200)
+  await page.mouse.click(box.x + 20, box.y + 20)
+}
+
 test('the host signs in and out', async ({ page }) => {
   await signIn(page, OWNER)
   await expect(page.getByRole('heading', { name: 'Your prototypes' })).toBeVisible()
@@ -125,13 +134,45 @@ test('pressing an admin link twice opens the page', async ({ page }, info) => {
     await route.continue()
   })
   await page.goto(`${API}/admin/open/${code}`)
-  const box = await page.getByRole('button', { name: 'Open your admin page' }).boundingBox()
-  if (!box) throw new Error('no button')
-  // Slow enough that the browser has sent the first press, which it does not merge with this one.
-  await page.mouse.click(box.x + 20, box.y + 20)
-  await page.waitForTimeout(200)
-  await page.mouse.click(box.x + 20, box.y + 20)
+  await pressTwice(page, 'Open your admin page')
   await expect(page.getByRole('heading', { name: 'Your prototypes' })).toBeVisible()
   // A second one would arrive without the first one's cookie, after the link was used up.
   expect(presses).toBe(1)
+})
+
+test('pressing an invite or a token link twice still shows the token', async ({ page }) => {
+  const name = `Ines ${crypto.randomUUID().slice(0, 8)}`
+  let presses = 0
+  await page.route(`${API}/invite/*`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    presses++
+    // The first press uses the link up before the second one, and its answer comes after it.
+    // Chromium leaves Sec-Fetch-Site out of a request made here, and Tack needs it.
+    const headers = { ...(await route.request().allHeaders()), 'sec-fetch-site': 'same-origin' }
+    const response = await route.fetch({ headers })
+    await new Promise((done) => setTimeout(done, 500))
+    // The browser has dropped this request if a second press replaced it.
+    await route.fulfill({ response }).catch(() => {})
+  })
+  const token = page.locator('#token')
+
+  await signIn(page, OWNER)
+  await page.getByText('Invite someone').click()
+  await page.getByLabel('Name').fill(name)
+  await page.getByLabel('Google email').fill('ines@example.com')
+  await page.getByRole('button', { name: 'Make invite link' }).click()
+  await page.goto((await page.locator('#link').textContent()) ?? '')
+  await pressTwice(page, 'Accept invite')
+  await expect(page.getByRole('heading', { name: 'Your space is ready' })).toBeVisible()
+  await expect(token).toHaveText(/^tackspace_/)
+  expect(presses).toBe(1)
+
+  await page.goto(`${API}/admin`)
+  await page.locator('summary', { hasText: name }).click()
+  await page.getByRole('button', { name: `New token link for ${name}` }).click()
+  await page.goto((await page.locator('#link').textContent()) ?? '')
+  await pressTwice(page, 'Get a new token')
+  await expect(page.getByRole('heading', { name: 'Your new token is ready' })).toBeVisible()
+  await expect(token).toHaveText(/^tackspace_/)
+  expect(presses).toBe(2)
 })
