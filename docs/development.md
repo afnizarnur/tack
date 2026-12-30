@@ -18,7 +18,7 @@ bun run build
 bun run test:e2e
 ```
 
-`bun run test` runs the shared tests with `bun test`, the API tests with Vitest inside the Workers runtime, and the widget unit tests with Vitest and happy-dom. `bun run build` builds `loader.js`, `widget.js` and the docs pages into `packages/widget/dist`. `bun run test:e2e` runs the widget's Playwright tests against a local Worker and a fixture server; ports 8787, 4180 and 4173 must be free.
+`bun run test` runs the shared tests with `bun test`, the API tests with Vitest inside the Workers runtime, and the widget unit tests with Vitest and happy-dom. `bun run build` builds `loader.js`, `widget.js` and the docs pages into `packages/widget/dist`. `bun run test:e2e` runs the widget's Playwright tests against two local Workers, a fake Google and a fixture server; ports 8787, 8788, 4180 and 4173 must be free. The first time, get the browsers with `bunx playwright install chromium firefox webkit` in `packages/widget`.
 
 To run Tack on your own computer, see [Local work](self-hosting.md#local-work).
 
