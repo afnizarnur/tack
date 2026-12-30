@@ -25,9 +25,37 @@
   }
 
   const demo = window.tackDemo
+  pickAPin()
   if (demo) {
     leaveAComment()
-    followTheReader(demo)
+    openTheFirstThread(demo)
+  }
+
+  function pickAPin() {
+    const picker = document.querySelector('.pins')
+    const name = document.querySelector('[data-accent-name]')
+    const show = () => {
+      name.textContent = sitePin.accent()
+    }
+    // The widget goes on the page again with its new colour, so an open thread closes.
+    const paintComments = () => demo?.setTheme({ accent: sitePin.accent() })
+
+    picker.querySelector(`[value="${sitePin.get()}"]`).checked = true
+    picker.hidden = false
+    show()
+    if (sitePin.accent() !== 'red') paintComments()
+
+    let timer
+    picker.addEventListener('change', ({ target }) => {
+      sitePin.set(target.value)
+      show()
+      document.body.classList.remove('dropped')
+      // Reading a size restarts the animation when pins are picked quickly.
+      void document.body.offsetWidth
+      document.body.classList.add('dropped')
+      clearTimeout(timer)
+      timer = setTimeout(paintComments, 300)
+    })
   }
 
   function leaveAComment() {
@@ -47,49 +75,22 @@
     })
   }
 
-  // On a wide window the thread for the part being read opens beside it. The widget refuses once
-  // the visitor has closed a thread or used one, and a click on an empty part of the page counts
-  // as closing it here.
-  function followTheReader({ openThread }) {
-    const SETTLED_MS = 150
+  // The thread on the sample prototype opens by itself, once, when it comes into view. Not on a
+  // small window, where a thread covers the page.
+  function openTheFirstThread({ openThread }) {
     const wide = matchMedia('(min-width: 1100px)')
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-    const parts = ['headline', 'connect', 'tag-file', 'link-bar', 'ask', 'setup', 'limits'].map(
-      (id) => document.getElementById(id),
-    )
-    const names = ['hello', 'connect', 'tag', 'link', 'resolve', 'run', 'limits']
-    let following = true
-    let last = -1
-    let timer
-
-    const partBeingRead = () => {
-      const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 40
-      if (atEnd) return parts.length - 1
-      return parts.findLastIndex((el) => el.getBoundingClientRect().top < innerHeight * 0.6)
-    }
-
-    const follow = () => {
-      if (!following || !wide.matches || reduced.matches) return
-      const now = partBeingRead()
-      if (now < 0 || now === last) return
-      last = now
-      openThread(names[now])
-    }
-
-    addEventListener(
-      'scroll',
-      () => {
-        clearTimeout(timer)
-        timer = setTimeout(follow, SETTLED_MS)
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        watch.disconnect()
+        if (wide.matches && !reduced.matches) openThread('total')
       },
-      { passive: true },
+      { rootMargin: '0px 0px -20px' },
     )
-    addEventListener('click', ({ target }) => {
-      const onControl = target instanceof Element && target.closest('a, button')
-      if (!onControl && getSelection().isCollapsed) following = false
-    })
-    // Safari can run this before the styles are there, with every part still far down the page.
-    if (document.readyState === 'complete') follow()
-    else addEventListener('load', follow, { once: true })
+    const start = () => watch.observe(document.getElementById('shipping'))
+    // Safari can run this before the styles are there, with everything in the wrong place.
+    if (document.readyState === 'complete') start()
+    else addEventListener('load', start, { once: true })
   }
 }

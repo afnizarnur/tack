@@ -36,17 +36,17 @@ test.describe('the home page', () => {
     expect(problems).toEqual([])
   })
 
-  test('says what Tack is, in the order it is set up, and links on', async ({ page }) => {
+  test('says what Tack is and links on', async ({ page }) => {
     await page.goto(HOME)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Comment on the prototype itself',
     )
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-      'Connect your assistant',
-      'Add one script tag',
-      'Share a review link',
-      'Let your assistant read and resolve the comments',
-      'Run your own',
+      'One script tag',
+      'Click the thing you mean',
+      'Your assistant takes it from there',
+      'Pick your pin',
+      'Run your own Tack',
       'Before you start',
     ])
     const hrefs = await page
@@ -55,6 +55,8 @@ test.describe('the home page', () => {
     for (const wanted of [
       '/docs',
       '/docs/setup',
+      '/docs/assistant',
+      '/docs/themes',
       '/docs/self-hosting',
       '/docs/known-limits',
       'https://github.com/afnizarnur/tack',
@@ -65,7 +67,7 @@ test.describe('the home page', () => {
     for (const href of hrefs.filter((h) => h.startsWith('#'))) {
       await expect(page.locator(href)).toHaveCount(1)
     }
-    await expect(pins(page)).toHaveCount(9)
+    await expect(pins(page)).toHaveCount(8)
   })
 
   test('the button starts a comment, and it posts', async ({ page }) => {
@@ -78,54 +80,75 @@ test.describe('the home page', () => {
     await page.keyboard.type('Does this work?')
     await tack(page).getByRole('button', { name: 'Post' }).click()
     await says(page, 'Does this work?')
-    await expect(pins(page)).toHaveCount(10)
+    await expect(pins(page)).toHaveCount(9)
     await showPart(page, 'tag-file')
     await page.waitForTimeout(500)
     await says(page, 'Does this work?')
   })
 
-  test('the thread for the part being read opens, without focus or a scroll', async ({ page }) => {
+  test('one thread opens on the prototype, without focus or a scroll', async ({ page }) => {
     await page.goto(HOME)
-    await says(page, 'a separate tool')
-    await showPart(page, 'tag-file')
-    const at = await page.evaluate(() => scrollY)
-    await says(page, 'Is this all of it?')
+    await says(page, 'The total jumps')
     expect(await page.evaluate(() => [scrollY, document.activeElement?.localName])).toEqual([
-      at,
+      0,
       'body',
     ])
     await expect(
-      tack(page).getByRole('button', { name: /^Comments, 9 open/ }),
-    ).toHaveAccessibleName('Comments, 9 open, 8 unread')
+      tack(page).getByRole('button', { name: /^Comments, 8 open/ }),
+    ).toHaveAccessibleName('Comments, 8 open, 7 unread')
     await page.keyboard.press('Escape')
     await expect(card(page)).toHaveCount(0)
     expect(await page.evaluate(() => document.activeElement?.localName)).toBe('body')
-    await showPart(page, 'link-bar')
-    await page.waitForTimeout(500)
+    await showPart(page, 'tag-file')
+    await page.waitForTimeout(300)
     await expect(card(page)).toHaveCount(0)
   })
 
-  test('the first thread opens when the styles arrive late', async ({ page }) => {
+  test('that thread waits until the prototype is on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 })
+    await page.goto(HOME)
+    await expect(pins(page)).toHaveCount(8)
+    await page.waitForTimeout(300)
+    await expect(card(page)).toHaveCount(0)
+    await showPart(page, 'shipping')
+    await says(page, 'The total jumps')
+  })
+
+  test('it opens when the styles arrive late', async ({ page }) => {
     await page.route('**/landing.css', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 400))
       await route.continue()
     })
     await page.goto(HOME)
-    await says(page, 'a separate tool')
+    await says(page, 'The total jumps')
   })
 
-  test('a click on an empty part of the page counts as closing, a link does not', async ({
+  test('a pin colours the page and the comments, and is still there next time', async ({
     page,
   }) => {
+    const field = () =>
+      page.locator('.hero').evaluate((el) => {
+        const parent = el.parentElement as HTMLElement
+        return getComputedStyle(parent).getPropertyValue('--field').trim()
+      })
+    const button = tack(page).getByRole('button', { name: 'Comment', exact: true })
     await page.goto(HOME)
-    await says(page, 'a separate tool')
-    await page.getByRole('link', { name: 'How it works' }).click()
-    await says(page, 'Where do I get the token?')
-    await page.mouse.click(12, 300)
-    await expect(card(page)).toHaveCount(0)
-    await showPart(page, 'link-bar')
-    await page.waitForTimeout(500)
-    await expect(card(page)).toHaveCount(0)
+    expect(await field()).toBe('#ffc4d2')
+    await expect(button).toHaveCSS('background-color', 'rgb(207, 30, 11)')
+
+    await page.getByRole('radio', { name: 'Blue' }).check()
+    expect(await field()).toBe('#c3d9ff')
+    await expect(page.getByText('data-tack-accent="blue"')).toBeVisible()
+    await expect(button).toHaveCSS('background-color', 'rgb(11, 85, 224)')
+
+    await page.reload()
+    expect(await field()).toBe('#c3d9ff')
+    await expect(page.getByRole('radio', { name: 'Blue' })).toBeChecked()
+    await expect(button).toHaveCSS('background-color', 'rgb(11, 85, 224)')
+
+    await page.getByRole('radio', { name: 'White' }).check()
+    await expect(page.getByText('data-tack-accent="red"')).toBeVisible()
+    await expect(button).toHaveCSS('background-color', 'rgb(207, 30, 11)')
   })
 
   for (const [why, setUp] of [
@@ -135,7 +158,7 @@ test.describe('the home page', () => {
     test(`no thread opens by itself with ${why}`, async ({ page }) => {
       await setUp(page)
       await page.goto(HOME)
-      await expect(pins(page)).toHaveCount(9)
+      await expect(pins(page)).toHaveCount(8)
       await showPart(page, 'tag-file')
       await page.waitForTimeout(500)
       await expect(card(page)).toHaveCount(0)
@@ -147,7 +170,7 @@ test.describe('the home page', () => {
     for (const width of [360, 390, 768, 1100, 1600]) {
       await page.setViewportSize({ width, height: 900 })
       await page.goto(HOME)
-      await expect(pins(page)).toHaveCount(9)
+      await expect(pins(page)).toHaveCount(8)
       const height = await page.evaluate(() => document.documentElement.scrollHeight)
       await page.setViewportSize({ width, height })
       await expect.poll(() => page.evaluate(covered), `${width} wide`).toEqual([])
@@ -164,7 +187,7 @@ function covered(): string[] {
   const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   while (words.nextNode()) {
     const node = words.currentNode as Text
-    if (node.parentElement?.closest('script, noscript, .unseen, .skip')) continue
+    if (node.parentElement?.closest('script, noscript, .unseen, .skip, .scene')) continue
     for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {
       const range = document.createRange()
       range.setStart(node, index)
@@ -197,7 +220,8 @@ test('without JavaScript the page still reads', async ({ browser }) => {
   const page = await context.newPage()
   await page.goto(HOME)
   await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6)
-  await expect(page.getByText('claude mcp add')).toBeVisible()
+  await expect(page.getByText('bun run setup')).toBeVisible()
+  await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByRole('button')).toHaveCount(0)
   await context.close()
 })
@@ -209,7 +233,7 @@ test('the home page runs only its own files, and no page can be framed', async (
   const policy = async (path: string) =>
     (await request.get(`${API}${path}`)).headers()['content-security-policy']
   expect(await policy('/')).toBe(
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   )
   expect(await policy('/privacy')).toContain("default-src 'none'")
   expect(await policy('/privacy')).toContain("frame-ancestors 'none'")

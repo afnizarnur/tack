@@ -1,5 +1,5 @@
 <div align="center">
-  <img src=".github/icon.svg" width="64" alt="">
+  <img src=".github/icon.png" width="80" alt="">
   <h1>Tack</h1>
   <p>Pin comments to a live prototype, and let an AI assistant read and resolve them.</p>
   <p><a href="https://tack.afnizarnur.com">Try it</a> · <a href="docs/start.md">Docs</a> · <a href="docs/self-hosting.md">Run your own</a> · <a href="docs/reviewers.md">For reviewers</a></p>
@@ -44,7 +44,7 @@ To add it by hand, or to use Next.js or Vite, see [Add Tack to your project](doc
 | Read more | |
 | :-- | :-- |
 | [Work with your assistant](docs/assistant.md) | What to ask it, what each tool does, and how to invite people |
-| [Themes](docs/themes.md) | 21 looks, and how to make your own |
+| [Themes](docs/themes.md) | 22 looks, a button colour, and how to make your own |
 | [If something is wrong](docs/troubleshooting.md) | Causes and fixes, sorted by what you see |
 
 ## Develop
