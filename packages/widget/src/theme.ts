@@ -1,3 +1,5 @@
+import { readAccent } from './accent'
+
 const OPTIONS = {
   pin: ['teardrop', 'speech', 'tag', 'tile'],
   avatar: ['round', 'square'],
@@ -19,6 +21,7 @@ const choices = (
 ): Choices => ({ pin, avatar, sidebar, rows, motion })
 
 export const THEMES = {
+  tack: choices('teardrop', 'round', 'floating', 'plain'),
   ink: choices('teardrop', 'round', 'floating', 'plain'),
   paper: choices('teardrop', 'round', 'floating', 'ruled'),
   linen: choices('speech', 'round', 'floating', 'cards'),
@@ -44,10 +47,11 @@ export const THEMES = {
 
 export type ThemeId = keyof typeof THEMES
 export type Mode = 'light' | 'dark'
-export type ThemeSetup = { id: ThemeId; mode: Mode | null } & Choices
+export type ThemeSetup = { id: ThemeId; mode: Mode | null; accent: string | null } & Choices
 
 const IDS = Object.keys(THEMES) as ThemeId[]
 const MODES: Mode[] = ['light', 'dark']
+const FOLLOW_SYSTEM: ThemeId[] = ['tack', 'ink']
 
 export function readTheme(
   data: DOMStringMap,
@@ -61,12 +65,16 @@ export function readTheme(
     if (!found) unknown.push(`${name} "${raw?.trim()}"`)
     return found ?? null
   }
-  const id = pick('theme', data.tackTheme, IDS) ?? 'ink'
+  const id = pick('theme', data.tackTheme, IDS) ?? 'tack'
   const mode = pick('mode', data.tackMode, MODES)
   const own = THEMES[id]
+  const rawAccent = data.tackAccent?.trim()
+  const accent = rawAccent ? readAccent(rawAccent) : null
+  if (rawAccent && !accent) unknown.push(`accent "${rawAccent}"`)
   const setup: ThemeSetup = {
     id,
-    mode: id === 'ink' ? mode : null,
+    mode: FOLLOW_SYSTEM.includes(id) ? mode : null,
+    accent: id === 'tack' ? accent : null,
     pin: pick('pin', data.tackPin, OPTIONS.pin) ?? own.pin,
     avatar: pick('avatar', data.tackAvatar, OPTIONS.avatar) ?? own.avatar,
     sidebar: pick('sidebar', data.tackSidebar, OPTIONS.sidebar) ?? own.sidebar,

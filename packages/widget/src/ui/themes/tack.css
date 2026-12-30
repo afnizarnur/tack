@@ -1,0 +1,20 @@
+:host([data-tack-theme="tack"]) .bar .brand {
+  display: none;
+}
+
+:host([data-tack-theme="tack"]) .bar button {
+  border-radius: 9px;
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"] {
+  background: var(--tack-accent);
+  color: var(--tack-accent-text);
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"][aria-pressed="false"] {
+  padding: 0 var(--tack-space-6) 0 var(--tack-space-5);
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"][aria-pressed="true"] {
+  background: var(--tack-accent-hover);
+}

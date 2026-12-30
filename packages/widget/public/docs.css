@@ -403,6 +403,38 @@ td:first-child {
   fill: var(--tack-accent);
 }
 
+.picker .accents {
+  margin-top: 20px;
+}
+
+.accents .options {
+  margin-top: 8px;
+}
+
+.dab {
+  width: 56px;
+  height: 28px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #cf1e0b;
+}
+
+.dab.black {
+  background: #17181a;
+}
+
+.dab.blue {
+  background: #0b55e0;
+}
+
+.dab.green {
+  background: #007a47;
+}
+
+.dab.yellow {
+  background: #ffc81f;
+}
+
 .options label:hover,
 .options label:has(:checked) {
   color: var(--text);
@@ -412,7 +444,7 @@ td:first-child {
   font-weight: 500;
 }
 
-.options :checked + .swatch {
+.options :checked + :is(.swatch, .dab) {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
@@ -438,7 +470,8 @@ td:first-child {
   font-size: 0.875rem;
 }
 
-.picker:not(:has([value="ink"]:checked)) #ink-note {
+.picker:not(:has([value="tack"]:checked, [value="ink"]:checked)) #system-note,
+.picker:not(:has([value="tack"]:checked)) .accents {
   display: none;
 }
 

@@ -1,6 +1,8 @@
 import { Component, type ComponentChildren, h, render } from 'preact'
+import { accentCss } from './accent'
 import { ApiError, createApi } from './api'
 import { DEMO_KEY, installPeek } from './demo/peek'
+import { loadFont } from './font'
 import { hostRule, mountHost, unmountHost } from './host'
 import { installShortcut } from './keys'
 import { readConfig } from './loader-lib'
@@ -35,8 +37,8 @@ const BOOT_ERROR = "Comments couldn't load. Try reloading."
 
 const script = document.currentScript as HTMLScriptElement | null
 
-function adoptStyles(root: ShadowRoot) {
-  const css = `${hostRule}\n${styles}`
+function adoptStyles(root: ShadowRoot, accent: string | null) {
+  const css = `${hostRule}\n${styles}\n${accentCss(accent)}`
   try {
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(css)
@@ -102,7 +104,8 @@ async function boot() {
   applyTheme(host, state.theme)
   teardown.add(unmountHost)
   teardown.add(installInput())
-  adoptStyles(root)
+  adoptStyles(root, state.theme.accent)
+  if (state.theme.id === 'tack') teardown.add(loadFont(config.apiBase))
   const container = document.createElement('div')
   root.append(container)
   const onCrash = () => queueMicrotask(safe(() => teardown.run()))

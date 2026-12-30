@@ -20,17 +20,20 @@ async function openFirstComment(stillShown) {
   }
 }
 
-window.showTheme = async (theme) => {
-  if (theme === shown?.theme) return
-  const turn = { theme }
+window.showTheme = async (theme, accent = 'red') => {
+  if (theme === shown?.theme && accent === shown.accent) return
+  const turn = { theme, accent }
   shown = turn
   document.documentElement.dataset.tackTheme = theme
+  document.documentElement.dataset.accent = accent
   demo.dataset.tackTheme = theme
+  demo.dataset.tackAccent = accent
   if (!window.tackDemo) return
-  await window.tackDemo.setTheme({ theme })
+  await window.tackDemo.setTheme({ theme, accent })
   if (roomy) openFirstComment(() => shown === turn)
 }
 
-window.showTheme(new URLSearchParams(location.search).get('theme') ?? 'ink')
+const asked = new URLSearchParams(location.search)
+window.showTheme(asked.get('theme') ?? 'tack', asked.get('accent') ?? 'red')
 // The demo opens the comment named in a copied link.
 if (roomy) history.replaceState(null, '', '?review=demo&tack=sample-1')

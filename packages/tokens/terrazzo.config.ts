@@ -6,7 +6,7 @@ const EXTENSION = 'com.afnizarnur.tack'
 
 const others = readdirSync(new URL('./tokens/themes', import.meta.url))
   .map((file) => file.replace('.json', ''))
-  .filter((id) => !id.startsWith('ink'))
+  .filter((id) => !/^(ink|tack)(-dark)?$/.test(id))
   .sort()
 
 const DARK = new Set([
@@ -21,6 +21,23 @@ const DARK = new Set([
 ])
 
 const block = (selector: string) => (contents: string) => `${selector} {\n  ${contents}\n}`
+
+const DARK_GROUPS = ['mode.**', 'theme.**', 'own.**']
+
+// A theme that is light or dark with the system, unless the script tag locks it.
+const followsSystem = (id: string) => [
+  {
+    input: { theme: `${id}-dark` },
+    include: DARK_GROUPS,
+    prepare: block(`:host([data-tack-theme="${id}"][data-tack-mode="dark"])`),
+  },
+  {
+    input: { theme: `${id}-dark` },
+    include: DARK_GROUPS,
+    prepare: (contents: string) =>
+      `@media (prefers-color-scheme: dark) {\n${block(`:host([data-tack-theme="${id}"]:not([data-tack-mode]))`)(contents)}\n}`,
+  },
+]
 
 export default defineConfig({
   tokens: ['./tack.resolver.json'],
@@ -65,17 +82,13 @@ export default defineConfig({
           include: ['own.**'],
           prepare: block(':host([data-tack-theme="ink"])'),
         },
+        ...followsSystem('ink'),
         {
-          input: { theme: 'ink-dark' },
-          include: ['mode.**', 'theme.**', 'own.**'],
-          prepare: block(':host([data-tack-theme="ink"][data-tack-mode="dark"])'),
+          input: { theme: 'tack' },
+          include: ['theme.**', 'own.**'],
+          prepare: block(':host([data-tack-theme="tack"])'),
         },
-        {
-          input: { theme: 'ink-dark' },
-          include: ['mode.**', 'theme.**', 'own.**'],
-          prepare: (contents) =>
-            `@media (prefers-color-scheme: dark) {\n${block(':host([data-tack-theme="ink"]:not([data-tack-mode]))')(contents)}\n}`,
-        },
+        ...followsSystem('tack'),
         ...others.map((id) => ({
           input: { theme: id },
           include: [...(DARK.has(id) ? ['mode.**'] : []), 'theme.**'],

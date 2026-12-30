@@ -70,6 +70,9 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
           onClick={() => state.toggleMode()}
         >
           <CommentIcon />
+          <span class="word" aria-hidden="true">
+            Comment
+          </span>
         </button>
       </Tip>
       <Tip label="Comments">

@@ -21,6 +21,7 @@ import office from './themes/office.css?inline'
 import oracle from './themes/oracle.css?inline'
 import paper from './themes/paper.css?inline'
 import sunset from './themes/sunset.css?inline'
+import tack from './themes/tack.css?inline'
 import taxi from './themes/taxi.css?inline'
 import tide from './themes/tide.css?inline'
 import tomato from './themes/tomato.css?inline'
@@ -43,6 +44,7 @@ const details = [
   oracle,
   paper,
   sunset,
+  tack,
   taxi,
   tide,
   tomato,

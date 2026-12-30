@@ -5,10 +5,11 @@ const warn = vi.fn()
 beforeEach(() => warn.mockClear())
 
 describe('readTheme', () => {
-  it('uses Ink when nothing is set', () => {
+  it('uses Tack when nothing is set', () => {
     expect(readTheme({}, warn)).toEqual({
-      id: 'ink',
+      id: 'tack',
       mode: null,
+      accent: null,
       pin: 'teardrop',
       avatar: 'round',
       sidebar: 'floating',
@@ -26,8 +27,8 @@ describe('readTheme', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it.each(['papre', 'constructor', '__proto__'])('falls back to Ink for %j', (name) => {
-    expect(readTheme({ tackTheme: name }, warn).id).toBe('ink')
+  it.each(['papre', 'constructor', '__proto__'])('falls back to Tack for %j', (name) => {
+    expect(readTheme({ tackTheme: name }, warn).id).toBe('tack')
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
@@ -53,13 +54,25 @@ describe('readTheme', () => {
     ).toMatchObject({ pin: 'tag', sidebar: 'docked', rows: 'cards' })
   })
 
-  it('locks the mode for Ink only', () => {
+  it('locks the mode for Tack and Ink only', () => {
     expect(readTheme({ tackMode: 'light' }, warn).mode).toBe('light')
+    expect(readTheme({ tackTheme: 'ink', tackMode: 'light' }, warn).mode).toBe('light')
     expect(readTheme({ tackTheme: 'console', tackMode: 'light' }, warn).mode).toBeNull()
   })
 
   it('knows every theme', () => {
-    expect(Object.keys(THEMES)).toHaveLength(21)
+    expect(Object.keys(THEMES)).toHaveLength(22)
+  })
+
+  it('takes a button colour for the tack theme only', () => {
+    expect(readTheme({ tackAccent: ' Blue ' }, warn).accent).toBe('#0b55e0')
+    expect(readTheme({ tackTheme: 'paper', tackAccent: 'blue' }, warn).accent).toBeNull()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('warns about a button colour it cannot read and keeps the default', () => {
+    expect(readTheme({ tackAccent: 'bleu' }, warn).accent).toBeNull()
+    expect(warn.mock.calls).toEqual([['Tack: unknown accent "bleu". Using the defaults.']])
   })
 })
 

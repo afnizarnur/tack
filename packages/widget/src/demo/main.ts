@@ -3,7 +3,7 @@ import { askToPeek, DEMO_KEY as KEY } from './peek'
 import { buildSamples, readConfig } from './samples'
 import { createStore } from './store'
 
-const LOOK = ['theme', 'mode', 'pin', 'avatar', 'sidebar', 'rows', 'motion'] as const
+const LOOK = ['theme', 'mode', 'pin', 'avatar', 'sidebar', 'rows', 'motion', 'accent'] as const
 const LEAVE_RETRY_MS = 20
 const LEAVE_TRIES = 250
 
