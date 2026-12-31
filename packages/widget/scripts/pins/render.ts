@@ -1,4 +1,4 @@
-// Draws the push pins in public/pins and the icon in the README: bun packages/widget/scripts/pins/render.ts
+// Draws the push pins in public/pins: bun packages/widget/scripts/pins/render.ts
 // Three.js is only needed here, so it goes in a temporary folder and not in package.json.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -32,7 +32,6 @@ declare global {
 }
 
 const out = join(import.meta.dir, '../../public/pins')
-const icon = join(import.meta.dir, '../../../../.github/icon.png')
 const work = mkdtempSync(join(tmpdir(), 'tack-pins-'))
 
 const PAGE = `<!doctype html><script type="importmap">{"imports":{
@@ -69,7 +68,6 @@ try {
     await draw(join(out, `${name}-logo.webp`), { color, ...LOGO })
   }
   await draw(join(out, 'shadow.webp'), { color: COLORS.red, ...STUCK, only: 'shadow' })
-  await draw(icon, { color: COLORS.red, ...LOGO, size: 256, type: 'image/png' })
   await browser.close()
   server.stop(true)
 } finally {

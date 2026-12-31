@@ -31,6 +31,13 @@ To reply, react, resolve or move a pin, you also need a name or a sign-in. To ad
 - Only you can edit your comment. You or an owner can delete it.
 - Comments you made in this browser before sign-in existed become yours when you sign in there.
 
+## Answer, change and delete
+
+- Click a pin to open its thread. Write in the Reply field and press Enter.
+- Point at a comment to see its buttons. The smiley adds a reaction. On your own comments, the pencil edits and the bin deletes. On a phone the buttons are always there.
+- Deleting asks first, right under the comment. When it is the only comment, the whole thread goes.
+- The tick at the top of a thread resolves it. Resolved threads are in the comments list, where you can open them again.
+
 ## Pins
 
 - Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone who can comment can move any pin.

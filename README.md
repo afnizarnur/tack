@@ -1,9 +1,11 @@
 <div align="center">
-  <img src=".github/icon.png" width="80" alt="">
+  <img src=".github/icon.svg" width="64" alt="">
   <h1>Tack</h1>
   <p>Pin comments to a live prototype, and let an AI assistant read and resolve them.</p>
   <p><a href="https://tack.afnizarnur.com">Try it</a> · <a href="docs/start.md">Docs</a> · <a href="docs/self-hosting.md">Run your own</a> · <a href="docs/reviewers.md">For reviewers</a></p>
 </div>
+
+<img src=".github/shot.png" width="100%" alt="Tack's own site, with comments pinned to the headline and to a sample checkout page. One thread is open, next to the shipping row.">
 
 You add one script tag to a prototype. People open a review link, click the thing they mean and write. Your coding assistant reads the comments through an MCP server, fixes what they ask for, replies and resolves them.
 
@@ -37,14 +39,14 @@ It asks how people comment: with just a name, or with Google sign-in. It ends wi
 3. Open the review link, press `C`, click something and write. Anyone with the link can read. To post, people type a name or sign in with Google, whichever this Tack uses.
 4. Ask your assistant to read the open comments and fix them.
 
-If you run your own Tack, `https://<your-tack-address>/admin` lists your prototypes with their open comments and review links, and the people you invited. See [Your admin page](docs/self-hosting.md#your-admin-page).
+If you run your own Tack, `https://<your-tack-address>/admin` shows how many comments are open, on which prototypes, and the people you invited. See [Your admin page](docs/self-hosting.md#your-admin-page).
 
 To add it by hand, or to use Next.js or Vite, see [Add Tack to your project](docs/setup.md). Before you share a link widely, read [Privacy and security](docs/privacy-and-security.md) and the [Known limits](docs/known-limits.md).
 
 | Read more | |
 | :-- | :-- |
 | [Work with your assistant](docs/assistant.md) | What to ask it, what each tool does, and how to invite people |
-| [Themes](docs/themes.md) | 22 looks, a button colour, and how to make your own |
+| [Themes](docs/themes.md) | 22 themes, a button colour, and how to make your own |
 | [If something is wrong](docs/troubleshooting.md) | Causes and fixes, sorted by what you see |
 
 ## Develop

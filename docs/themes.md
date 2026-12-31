@@ -13,6 +13,8 @@ Add a theme to the [script tag](setup.md#the-script-tag). Everyone who opens the
 
 `ink` was the default until December 2026. To keep that look, add `data-tack-theme="ink"`.
 
+`tack` also has a layout of its own: rounder cards and buttons, and a shorter comments list. The list leaves out the last reply and the screen size of each comment. The other themes show both.
+
 ## Change the button colour
 
 With the `tack` theme, `data-tack-accent` sets the colour of the main buttons:
@@ -50,7 +52,7 @@ tack-root {
 }
 ```
 
-- Start from a theme other than `tack` or `ink`, or lock those with `data-tack-mode`. Otherwise your light colours can meet their dark ones. Both also keep their own hover, switch and tooltip colours, so for a dark look start from a dark theme.
+- Start from a theme other than `tack` or `ink`, or lock those with `data-tack-mode`. Otherwise your light colours can meet their dark ones. `tack` also keeps its round buttons and fields, whatever you set for the corners. Both also keep their own hover, switch and tooltip colours, so for a dark look start from a dark theme.
 - Check the contrast yourself. Tack only checks its own themes.
 - Only the tokens below are safe to use. Others can change at any time.
 

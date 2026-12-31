@@ -88,7 +88,7 @@ If it connects but a tool fails:
 | "That Google account does not run this Tack." | Sign in with the owner email you gave during setup. If someone else signed in with it first, their Google account is the owner |
 | "This page opens with a link that works once." | This Tack has no Google sign-in. Ask your assistant for an admin link, or [make one yourself](self-hosting.md#your-admin-page) |
 | "This link doesn't work" | It was used already, or it is older than 15 minutes. Get a new one |
-| A prototype has no Open and Copy link buttons | Tack does not know its full address. Ask your assistant to [save it](setup.md#the-address-reviewers-start-on) |
+| A prototype has no Open button and no copy icon | Tack does not know its full address. Ask your assistant to [save it](setup.md#the-address-reviewers-start-on) |
 | Open goes to the wrong page | Without a saved address, it opens the page of the newest comment. Ask your assistant to save the right one |
 | You have to sign in again | The sign-in lasts 7 days |
 | `{"error":"invalid_token"}` | You opened a route for tokens, such as `/admin/projects`. The page is at `/admin` |
