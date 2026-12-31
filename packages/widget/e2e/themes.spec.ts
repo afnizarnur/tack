@@ -188,11 +188,11 @@ test('a docked sidebar never covers the toolbar', async ({ page }) => {
   await pinAt(page, { theme: 'console' })
   const comments = tack(page).locator('[data-launcher="comments"]')
   await commentButton(page).evaluate((el: HTMLElement) => el.click())
-  await expect(tack(page).getByText('Click anything to comment')).toBeVisible()
+  await expect(tack(page).getByText('Click anywhere to comment')).toBeVisible()
   await comments.evaluate((el: HTMLElement) => el.click())
   await expect(list(page)).toBeVisible()
   const covered: string[] = []
-  for (const hint of ['Click anything to comment', 'Click where this comment belongs']) {
+  for (const hint of ['Click anywhere to comment', 'Click where this comment belongs']) {
     await tack(page).evaluate((host, text) => {
       const node = host.shadowRoot?.querySelector('.bar-hint')?.firstChild
       if (node) node.nodeValue = text

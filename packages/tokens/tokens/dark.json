@@ -27,15 +27,6 @@
         }
       }
     },
-    "pick-tint": {
-      "$type": "string",
-      "$value": "12%",
-      "$extensions": {
-        "com.afnizarnur.tack": {
-          "css": "12%"
-        }
-      }
-    },
     "google": {
       "$type": "color",
       "$value": {

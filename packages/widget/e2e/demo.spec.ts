@@ -39,7 +39,7 @@ async function open(page: Page, url = DEMO) {
 
 async function post(page: Page, target: string, text: string) {
   await page.keyboard.press('c')
-  await expect(tack(page).getByText('Click anything to comment')).toBeVisible()
+  await expect(tack(page).getByText('Click anywhere to comment')).toBeVisible()
   const box = await page.locator(target).boundingBox()
   if (!box) throw new Error(`${target} has no box`)
   await page.mouse.click(box.x + 40, box.y + 20)
@@ -173,7 +173,7 @@ test('a theme switch keeps the comments and leaves one widget behind', async ({ 
   await expect(comments(page)).toContainText('Still here?')
   await page.keyboard.press('Escape')
   await page.keyboard.press('c')
-  await expect(tack(page).getByText('Click anything to comment')).toBeVisible()
+  await expect(tack(page).getByText('Click anywhere to comment')).toBeVisible()
 })
 
 test('signing out brings the visitor straight back as You', async ({ page }) => {

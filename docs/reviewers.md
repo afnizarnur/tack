@@ -11,7 +11,7 @@ Someone sent you a link to a prototype with Tack on it. You can read the comment
 ## Write a comment
 
 1. Press `C` or the toolbar button.
-2. Click an element and write.
+2. Your pin follows the mouse. Click anywhere, also on empty space, and write. On a phone, tap.
 3. If there is a "Your name" field, fill it in and press Post. If there is a "Continue with Google" button, sign in first. Your text is kept while you do, and nothing is sent until you press Post.
 
 To reply, react, resolve or move a pin, you also need a name or a sign-in. To add your name without commenting, use the field at the bottom of the comments list.

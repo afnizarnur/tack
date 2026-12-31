@@ -59,9 +59,6 @@
   --tack-hover-scale: 1.08;
   --tack-icon-md: 16px;
   --tack-icon-sm: 14px;
-  --tack-label-height: 20px;
-  --tack-label-max: 320px;
-  --tack-label-room: 28px;
   --tack-line: #16161814;
   --tack-line-md: 20px;
   --tack-line-sm: 16px;
@@ -71,7 +68,6 @@
   --tack-lost: 0.55;
   --tack-menu-width: 168px;
   --tack-move: 140ms;
-  --tack-outline-width: 1.5px;
   --tack-panel: #0000;
   --tack-person-0: #2563eb;
   --tack-person-1: #7c3aed;
@@ -89,8 +85,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-pad: 3px;
-  --tack-pick-tint: 7%;
   --tack-pin-0: #2563eb;
   --tack-pin-1: #7c3aed;
   --tack-pin-2: #db2777;
@@ -279,7 +273,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #2563eb;
   --tack-pin-1: #7c3aed;
   --tack-pin-2: #db2777;
@@ -406,7 +399,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #2563eb;
   --tack-pin-1: #7c3aed;
   --tack-pin-2: #db2777;
@@ -648,7 +640,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #2563eb;
   --tack-pin-1: #7c3aed;
   --tack-pin-2: #db2777;
@@ -775,7 +766,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #2563eb;
   --tack-pin-1: #7c3aed;
   --tack-pin-2: #db2777;
@@ -1185,7 +1175,6 @@
   --tack-person-text-5: #f3ae58;
   --tack-person-text-6: #6ec9ff;
   --tack-person-text-7: #adb8ff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #a4c5ff;
   --tack-pin-1: #c8b7ff;
   --tack-pin-2: #ffa4c9;
@@ -1270,7 +1259,6 @@
   --tack-person-text-5: #f7a224;
   --tack-person-text-6: #5bc3ff;
   --tack-person-text-7: #a5b1ff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #9abeff;
   --tack-pin-1: #c3afff;
   --tack-pin-2: #ff99c3;
@@ -1355,7 +1343,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #285cc2;
   --tack-pin-1: #6d47b8;
   --tack-pin-2: #a72a6a;
@@ -1588,7 +1575,6 @@
   --tack-person-text-5: #f9be78;
   --tack-person-text-6: #90d4ff;
   --tack-person-text-7: #bdc6ff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #a4c5ff;
   --tack-pin-1: #c8b7ff;
   --tack-pin-2: #ffa4c9;
@@ -1747,7 +1733,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #235bc8;
   --tack-pin-1: #6e44bc;
   --tack-pin-2: #aa236a;
@@ -1832,7 +1817,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #2063e6;
   --tack-pin-1: #7c47d9;
   --tack-pin-2: #c21977;
@@ -2139,7 +2123,6 @@
   --tack-person-text-5: #fff;
   --tack-person-text-6: #fff;
   --tack-person-text-7: #fff;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #1a51bd;
   --tack-pin-1: #663bb3;
   --tack-pin-2: #a01662;
@@ -2298,7 +2281,6 @@
   --tack-person-text-5: #533200;
   --tack-person-text-6: #003f5d;
   --tack-person-text-7: #303566;
-  --tack-pick-tint: 12%;
   --tack-pin-0: #afcbff;
   --tack-pin-1: #cec0ff;
   --tack-pin-2: #ffafcf;

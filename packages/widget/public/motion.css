@@ -64,10 +64,6 @@
 }
 
 /* Click the thing you mean */
-.plays.v-click .target {
-  animation: outline 0.25s 0.2s both;
-}
-
 .plays.v-click .tack-pin {
   transform-origin: 0 100%;
   animation: pop 0.35s var(--pop) 0.4s both;
@@ -82,12 +78,6 @@
   from {
     opacity: 0;
     transform: translateY(-0.6em) scale(0.96);
-  }
-}
-
-@keyframes outline {
-  from {
-    outline-color: transparent;
   }
 }
 

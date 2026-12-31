@@ -9,7 +9,7 @@ import before from './ink-before.json'
 const generated = readFileSync(join(import.meta.dir, '../generated/tokens.css'), 'utf8')
 const derived = readFileSync(join(import.meta.dir, '../../widget/src/ui/derived.css'), 'utf8')
 
-// The resolved badge is gone and entrances moved to motion.css. Pins became SVG, so their box-shadow parts are gone and the shadow is a filter, which counts blur twice.
+// The resolved badge is gone and entrances moved to motion.css. Pins became SVG, so their box-shadow parts are gone and the shadow is a filter, which counts blur twice. Comment mode shows only a pin, so the box around an element and its label are gone.
 const REPLACED = new Set(
   [
     'badge',
@@ -26,6 +26,12 @@ const REPLACED = new Set(
     'pin-line-gap',
     'ring-gap',
     'ring-width',
+    'outline-width',
+    'pick-pad',
+    'pick-tint',
+    'label-max',
+    'label-height',
+    'label-room',
   ].map((name) => `--tack-${name}`),
 )
 

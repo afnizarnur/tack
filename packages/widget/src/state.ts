@@ -47,7 +47,8 @@ import { mergeReaction, toggleReaction } from './thread'
 export type Mode = 'idle' | 'comment'
 
 export type Draft = {
-  el: Element
+  /** Null for a comment on empty space, which keeps its spot on the page. */
+  el: Element | null
   x: number
   y: number
   anchor: Anchor
@@ -60,6 +61,15 @@ export type Draft = {
 type ComposerText = { body: string }
 
 const EMPTY_COMPOSER: ComposerText = { body: '' }
+
+function anchorAt(target: Element | null, x: number, y: number): Anchor {
+  if (target) return buildAnchor(target, x, y)
+  return { selector: '', text: '', offsetX: 0, offsetY: 0, spot: spotAt(x, y) }
+}
+
+function recordOf(target: Element | null): ElementRecord {
+  return target ? buildRecord(target) : { text: '', values: {}, markup: '' }
+}
 
 export type FocusRequest =
   | { kind: 'launcher' }
@@ -757,12 +767,10 @@ export function createState() {
     const before = threads.value.find((t) => t.id === id)
     if (!before || !api || stopped || !mayWrite()) return false
     const target = el && anchorTarget(el)
-    const anchor = target
-      ? buildAnchor(target, x, y)
-      : { selector: '', text: '', offsetX: 0, offsetY: 0, spot: spotAt(x, y) }
+    const anchor = anchorAt(target, x, y)
     const input: MoveThreadInput = {
       anchor: { ...anchor, spot: anchor.spot ?? spotAt(x, y) },
-      element: target ? buildRecord(target) : { text: '', values: {}, markup: '' },
+      element: recordOf(target),
       pageUrl: pageUrlFor(location.href),
       viewport: { width: innerWidth, height: innerHeight },
     }
@@ -1102,17 +1110,17 @@ export function createState() {
         open(moving)
         return
       }
-      if (saving.value || !el) return
+      if (saving.value) return
       mode.value = 'idle'
-      const target = anchorTarget(el)
+      const target = el && anchorTarget(el)
       saveError.value = null
       if (!draft.value) composerText.value = EMPTY_COMPOSER
       draft.value = {
         el: target,
         x,
         y,
-        anchor: buildAnchor(target, x, y),
-        record: buildRecord(target),
+        anchor: anchorAt(target, x, y),
+        record: recordOf(target),
         pageUrl: pageUrlFor(location.href),
         viewport: { width: innerWidth, height: innerHeight },
         theme: prefersDark() ? 'dark' : 'light',

@@ -52,6 +52,16 @@ describe('state', () => {
     expect(state.draft.value?.y).toBe(20)
   })
 
+  it('pick on empty space opens a draft that keeps its spot and has no element', () => {
+    const state = createState()
+    state.toggleMode()
+    state.pick(null, 10, 20)
+    expect(state.mode.value).toBe('idle')
+    expect(state.draft.value?.el).toBeNull()
+    expect(state.draft.value?.anchor).toMatchObject({ selector: '', text: '', spot: { y: 20 } })
+    expect(state.draft.value?.record).toEqual({ text: '', values: {}, markup: '' })
+  })
+
   it('toggles the list placeholder', () => {
     const state = createState()
     state.toggleList()

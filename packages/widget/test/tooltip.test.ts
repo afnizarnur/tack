@@ -179,7 +179,7 @@ describe('key hints', () => {
       state.mode.value = 'comment'
     })
     expect(kbds(root)).toEqual(['C', 'Esc'])
-    expect(root.textContent).toContain('Click anything to comment')
+    expect(root.textContent).toContain('Click anywhere to comment')
     act(() => render(h(Launcher, { state, shortcut: false }), root))
     expect(kbds(root)).toEqual(['Esc'])
     expect(root.querySelector('[aria-keyshortcuts]')).toBeNull()

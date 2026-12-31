@@ -116,11 +116,11 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
       {commenting &&
         (touchActive.value ? (
           <span class="bar-hint">
-            {placing ? 'Tap where this comment belongs' : 'Tap anything to comment'}
+            {placing ? 'Tap where this comment belongs' : 'Tap anywhere to comment'}
           </span>
         ) : (
           <span class="bar-hint">
-            {placing ? 'Click where this comment belongs' : 'Click anything to comment'}
+            {placing ? 'Click where this comment belongs' : 'Click anywhere to comment'}
             <Keys keys={[ESCAPE_KEY]} />
           </span>
         ))}

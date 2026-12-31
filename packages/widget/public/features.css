@@ -1046,7 +1046,7 @@
   --far: color-mix(in srgb, var(--surface) 68%, var(--field));
 }
 
-/* Someone picked the Pay button and is typing. */
+/* Someone put a pin on the Pay button and is typing. */
 .v-click .vg-scene {
   height: 28.6em;
 }
@@ -1070,8 +1070,6 @@
   margin-top: 1em;
   padding: 0.7em;
   border-radius: 0.6em;
-  outline: 0.16em solid var(--accent);
-  outline-offset: 0.25em;
   background: var(--dark-button);
   color: #ffffff;
   text-align: center;

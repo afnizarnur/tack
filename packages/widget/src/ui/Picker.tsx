@@ -1,17 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 import { anchorTarget } from '../anchor/build'
 import { isInsideTackRoot, selectorFor } from '../anchor/selector'
 import { raiseHost } from '../host'
-import { clipCodePoints, safeText } from '../sanitize'
 import type { State } from '../state'
 import { safe } from '../sync'
 import { isTap, isTouchPointer, type PointerMark } from '../touch'
-import { LABEL_ROOM } from './metrics'
+import { LooseBubble, pinColor } from './LoosePin'
+import { pinTransform } from './Pins'
 
-const LABEL_TEXT = 24
 const SWALLOWED = ['mousedown', 'mouseup', 'dblclick', 'auxclick', 'contextmenu'] as const
-
-type Hover = { el: Element; rect: DOMRect; tag: string; text: string }
 
 export function targetAt(x: number, y: number): Element | null {
   for (const el of document.elementsFromPoint(x, y)) {
@@ -21,12 +18,6 @@ export function targetAt(x: number, y: number): Element | null {
     return selectorFor(target) ? target : null
   }
   return null
-}
-
-export function labelText(el: Element): string {
-  const text = safeText(el)
-  const clipped = clipCodePoints(text, LABEL_TEXT)
-  return clipped.length < text.length ? `${clipped.trimEnd()}…` : clipped
 }
 
 function swallow(event: Event) {
@@ -103,95 +94,61 @@ export function useTapPicking(
 }
 
 export function Picker({ state }: { state: State }) {
-  const [hover, setHover] = useState<Hover | null>(null)
-  const pointer = useRef<{ x: number; y: number } | null>(null)
-  const frame = useRef(0)
   const layerRef = useRef<HTMLDivElement>(null)
+  const pinRef = useRef<HTMLSpanElement>(null)
+  const placing = state.placing.value
+  const moving = placing ? state.threads.value.find((t) => t.id === placing) : null
+  const person = moving ? moving.createdBy : state.me.value
+  const agent = !!moving?.createdBy.isAgent
 
-  function measure() {
-    frame.current = 0
-    try {
-      const at = pointer.current
-      const el = at && targetAt(at.x, at.y)
-      if (!el) return setHover(null)
-      setHover((prev) =>
-        prev && prev.el === el
-          ? { ...prev, rect: el.getBoundingClientRect() }
-          : { el, rect: el.getBoundingClientRect(), tag: el.localName, text: labelText(el) },
-      )
-    } catch {
-      setHover(null)
-    }
-  }
-
-  const safeMeasure = safe(measure)
-
-  function schedule() {
-    if (!frame.current) frame.current = requestAnimationFrame(safeMeasure)
-  }
-
-  useTapPicking(layerRef, (x, y) => {
-    const el = targetAt(x, y)
-    if (el || state.placing.value) state.pick(el, x, y)
-  })
+  useTapPicking(layerRef, (x, y) => state.pick(targetAt(x, y), x, y))
 
   useLayoutEffect(() => {
     raiseHost()
     const layer = layerRef.current
-    if (!layer) return
+    const pin = pinRef.current
+    if (!layer || !pin) return
+    // The mouse cursor only goes away while the pin is there to take its place.
+    const show = (on: boolean) => {
+      pin.hidden = !on
+      layer.classList.toggle('following', on)
+    }
     const onMove = safe((event: PointerEvent) => {
-      if (isTouchPointer(event)) return
-      pointer.current = { x: event.clientX, y: event.clientY }
-      schedule()
+      if (isTouchPointer(event)) return show(false)
+      pin.style.transform = pinTransform(event.clientX, event.clientY)
+      show(true)
     })
-    const onLeave = safe(() => {
-      pointer.current = null
-      schedule()
-    })
+    const onLeave = safe(() => show(false))
     const onClick = safe((event: MouseEvent) => {
       swallow(event)
-      const el = targetAt(event.clientX, event.clientY)
-      if (el || state.placing.value) state.pick(el, event.clientX, event.clientY)
+      state.pick(targetAt(event.clientX, event.clientY), event.clientX, event.clientY)
     })
-    const onChange = safe(() => schedule())
+    layer.addEventListener('pointerover', onMove)
     layer.addEventListener('pointermove', onMove)
     layer.addEventListener('pointerleave', onLeave)
     layer.addEventListener('click', onClick)
     for (const type of SWALLOWED) layer.addEventListener(type, swallow)
-    window.addEventListener('scroll', onChange, { capture: true, passive: true })
-    window.addEventListener('resize', onChange, { passive: true })
     return () => {
+      layer.removeEventListener('pointerover', onMove)
       layer.removeEventListener('pointermove', onMove)
       layer.removeEventListener('pointerleave', onLeave)
       layer.removeEventListener('click', onClick)
       for (const type of SWALLOWED) layer.removeEventListener(type, swallow)
-      window.removeEventListener('scroll', onChange, { capture: true })
-      window.removeEventListener('resize', onChange)
-      cancelAnimationFrame(frame.current)
     }
   }, [state])
 
-  const rect = hover?.rect
   return (
     <>
       <div class="layer" ref={layerRef} />
-      {hover && rect && (
-        <div
-          class="outline"
-          style={{
-            left: `${rect.left}px`,
-            top: `${rect.top}px`,
-            width: `${rect.width}px`,
-            height: `${rect.height}px`,
-          }}
-        >
-          <div class={rect.top < LABEL_ROOM ? 'label inside' : 'label'}>
-            <span class="tag">{hover.tag}</span>
-            {hover.text && '  '}
-            {hover.text && <span class="text">{hover.text}</span>}
-          </div>
-        </div>
-      )}
+      <span
+        ref={pinRef}
+        class={agent ? 'pin follow agent' : 'pin follow'}
+        data-color={pinColor(person)}
+        aria-hidden="true"
+        hidden
+      >
+        <LooseBubble person={person} pin={state.theme.pin} />
+      </span>
     </>
   )
 }

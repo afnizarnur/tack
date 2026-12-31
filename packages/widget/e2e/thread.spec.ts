@@ -1292,7 +1292,7 @@ test('Shift+C and the toolbar hide pins; the dot stays, and pins return when nee
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ann'))
   await openAs(page, project, person('Ben'))
-  const pins = tack(page).locator('.pin')
+  const pins = tack(page).locator('.pin:not(.follow)')
   await expect(pins).toHaveCount(1)
   await page.keyboard.press('Shift+C')
   await expect(pins).toHaveCount(0)

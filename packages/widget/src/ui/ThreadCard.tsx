@@ -26,7 +26,7 @@ import { GuestName } from './NameField'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
 import { SignInError, SignInFoot } from './SignIn'
-import { revealAboveSheet, useSheetViewport } from './sheet'
+import { revealAboveSheet, revealPinAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
 type Point = { x: number; y: number }
@@ -193,7 +193,9 @@ export function ThreadCard({
 
   useLayoutEffect(() => {
     raiseHost()
-    if (sheet) revealAboveSheet(openId ? own : null, cardRef.current)
+    if (!sheet || !openId) return
+    if (own) revealAboveSheet(own, cardRef.current)
+    else if (target) revealPinAboveSheet(target.y, null, cardRef.current)
   }, [view])
 
   useLayoutEffect(() => {
