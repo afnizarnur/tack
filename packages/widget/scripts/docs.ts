@@ -14,7 +14,7 @@ const HOME_TAGS = '<!-- page tags -->'
 const HOME = {
   title: 'Comment on the prototype itself',
   summary:
-    'Tack puts Figma-style comments on a live prototype through one script tag. Your AI assistant can read and resolve them.',
+    'Tack puts Figma-style comments on your live prototype. Your team says what they mean, right where they mean it.',
 }
 
 const PICTURES = Object.fromEntries(
