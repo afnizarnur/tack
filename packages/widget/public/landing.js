@@ -3,14 +3,11 @@
 
   for (const button of document.querySelectorAll('[data-copy]')) {
     const source = document.getElementById(button.dataset.copy)
-    const label = button.textContent
     let timer
     const say = (word) => {
       button.dataset.said = word
-      button.replaceChildren(
-        Object.assign(document.createElement('span'), { className: 'said', textContent: word }),
-      )
     }
+    button.append(...copyIcons())
     button.hidden = false
     button.addEventListener('click', async () => {
       let said = 'Copied'
@@ -24,7 +21,7 @@
       status.textContent = said
       clearTimeout(timer)
       timer = setTimeout(() => {
-        say(label)
+        say('')
         status.textContent = ''
       }, 1600)
     })
@@ -146,6 +143,14 @@
       frames((left) => ({ transform: `translateX(-${left}em)` })),
       timing,
     )
+  }
+
+  function copyIcons() {
+    return ['copy', 'tick'].map((name) => {
+      const icon = document.createElement('span')
+      icon.className = `icon ${name}`
+      return icon
+    })
   }
 
   // Pressing the big pin opens a ring of colours around it.

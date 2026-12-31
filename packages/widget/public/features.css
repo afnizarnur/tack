@@ -1027,8 +1027,6 @@
 }
 
 .v-assistant .copy-btn {
-  flex: none;
-  margin: 0;
   color: var(--ink-1);
 }
 

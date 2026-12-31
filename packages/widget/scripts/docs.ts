@@ -17,6 +17,20 @@ const HOME = {
     'Tack puts Figma-style comments on a live prototype through one script tag. Your AI assistant can read and resolve them.',
 }
 
+const PICTURES = Object.fromEntries(
+  [
+    'Afnizar Nur Ghifari',
+    'Elon Tusk',
+    'Gordon Ramsheep',
+    'Katy Purry',
+    'Saul Goodboy',
+    'Tim Cookie',
+  ].map((name) => {
+    const file = name.startsWith('Afnizar') ? 'afnizar' : name.toLowerCase().replaceAll(' ', '-')
+    return [name, `/people/${file}.webp`]
+  }),
+)
+
 try {
   const tokens = readFileSync(join(root, 'packages/tokens/generated/tokens.css'), 'utf8')
   const files = buildDocs({
@@ -26,6 +40,20 @@ try {
     site,
     extras: {
       start: () => ({
+        pictures: PICTURES,
+        threads: [
+          {
+            under: 'the-shortest-path-to-a-first-comment',
+            comments: [
+              { by: 'Katy Purry', ago: '3h', text: 'How much of this is me? I have no thumbs.' },
+              {
+                by: 'Afnizar Nur Ghifari',
+                ago: '3h',
+                text: 'You paste two things. Your assistant adds the script tag.',
+              },
+            ],
+          },
+        ],
         opening: {
           title: 'What brings you here?',
           links: [
@@ -44,6 +72,7 @@ try {
         },
       }),
       setup: () => ({
+        pictures: PICTURES,
         threads: [
           {
             under: 'allow-the-addresses',
@@ -63,6 +92,7 @@ try {
         ],
       }),
       reviewers: () => ({
+        pictures: PICTURES,
         threads: [
           {
             under: 'open-the-link',
@@ -82,6 +112,7 @@ try {
         ],
       }),
       'self-hosting': () => ({
+        pictures: PICTURES,
         threads: [
           {
             under: 'set-it-up',

@@ -6,6 +6,7 @@
     <!-- page tags -->
     <script src="/pin.js"></script>
     <link rel="stylesheet" href="/look.css" />
+    <link rel="stylesheet" href="/frame.css" />
     <link rel="stylesheet" href="/landing.css" />
     <link rel="stylesheet" href="/features.css" />
     <link rel="stylesheet" href="/theme-tokens.css" />
@@ -209,6 +210,7 @@
       }
     </script>
     <script src="/demo.js" defer></script>
+    <script src="/frame.js" defer></script>
     <script src="/landing.js" defer></script>
   </head>
   <body>
@@ -219,7 +221,7 @@
         <nav aria-label="Main">
           <a class="wide" href="#how">How it works</a>
           <a href="/docs">Docs</a>
-          <a href="https://github.com/afnizarnur/tack">GitHub</a>
+          <a class="square" href="https://github.com/afnizarnur/tack"><span class="icon github" aria-hidden="true"></span><span class="unseen">GitHub</span></a>
         </nav>
       </header>
     </div>
@@ -286,7 +288,7 @@
           </p>
         </div>
         <div class="code" id="tag-file">
-          <div class="code-head"><span>index.html</span><button class="copy-btn" type="button" data-copy="tag" aria-label="Copy the script tag" hidden>Copy</button></div>
+          <div class="code-head"><span>index.html</span><button class="copy-btn" type="button" data-copy="tag" aria-label="Copy the script tag" hidden></button></div>
           <pre><span class="dim">&lt;head&gt;</span><span class="in"><code id="tag">&lt;script src="https://&lt;your-tack-address&gt;/loader.js" <span class="nb">data-tack-key="&lt;project-key&gt;"</span> defer&gt;&lt;/script&gt;</code></span><span class="dim in">&lt;title&gt;Checkout, second try&lt;/title&gt;</span><span class="dim">&lt;/head&gt;</span></pre>
         </div>
       </section>
@@ -325,7 +327,7 @@
               <div class="hero-part">
                 <div class="message">
                   <p id="prompt">Read the open Tack comments on the checkout prototype. Fix each one, reply with what you changed, then resolve it.</p>
-                  <button class="copy-btn" type="button" data-copy="prompt" aria-label="Copy the message" hidden>Copy</button>
+                  <button class="copy-btn" type="button" data-copy="prompt" aria-label="Copy the message" hidden></button>
                 </div>
                 <div class="steps" role="img" aria-label="The assistant has read 8 open comments and changed the shipping row. It is replying to Elon Tusk, and will resolve the comment next.">
                   <div class="done"><i class="dot"></i><span>Read 8 open comments</span></div>
@@ -546,7 +548,7 @@
           You need Bun. <a href="/docs/self-hosting">One command sets it up</a>.
         </p>
         <div class="code" id="setup">
-          <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden>Copy</button></div>
+          <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden></button></div>
           <pre><span><code id="clone">git clone https://github.com/afnizarnur/tack.git
 cd tack
 bun install

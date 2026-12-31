@@ -6,12 +6,6 @@
 
 :root {
   --paper: #fffdf8;
-  --faint: color-mix(in srgb, var(--on-field-2) 88%, var(--field));
-}
-
-/* White on red has no room to be fainter. */
-:root[data-pin="white"] {
-  --faint: var(--on-field-2);
 }
 
 html {
@@ -48,15 +42,6 @@ a {
   display: none;
 }
 
-.unseen {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .skip {
   position: absolute;
   left: 16px;
@@ -72,11 +57,6 @@ a {
   top: 12px;
 }
 
-.wrap {
-  width: min(100% - 2 * clamp(20px, 5vw, 64px), 1200px);
-  margin-inline: auto;
-}
-
 h1,
 h2 {
   font-family: var(--title);
@@ -87,42 +67,6 @@ h2 {
 
 p {
   text-wrap: pretty;
-}
-
-.field {
-  overflow: hidden;
-  background: var(--field);
-  color: var(--on-field);
-}
-
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-block: 20px;
-  font-size: 0.9375rem;
-  font-weight: 500;
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font: 800 1.6875rem / 1 var(--title);
-  letter-spacing: -0.03em;
-  text-decoration: none;
-}
-
-nav {
-  display: flex;
-  gap: 4px;
-  margin-right: -10px;
-}
-
-nav a {
-  padding: 10px 12px;
-  text-decoration: none;
 }
 
 /* Hero */
@@ -521,17 +465,9 @@ h1 {
   color: var(--on-deep-2);
 }
 
-.copy-btn {
-  min-width: 88px;
-  min-height: 34px;
+/* The space on its right belongs to a marker. */
+.code .copy-btn {
   margin-right: 40px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font: 600 0.875rem / 1 var(--sans);
-  cursor: pointer;
 }
 
 pre {
@@ -796,52 +732,6 @@ pre .dim {
   margin-top: 10px;
   color: var(--text-2);
   font-size: 1rem;
-}
-
-footer .wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding-top: 32px;
-  color: var(--on-field-2);
-  font-size: 0.9375rem;
-}
-
-.fine-print {
-  color: var(--faint);
-  font-size: 0.8125rem;
-}
-
-.links {
-  display: flex;
-  gap: 2px;
-  margin-left: -14px;
-  padding: 0;
-  list-style: none;
-}
-
-.links a {
-  display: inline-block;
-  padding: 10px 14px;
-  color: var(--on-field);
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-/* Runs off the bottom of the page. The Tack toolbar floats over it. Its letters are taller than its
-   box, so without this it would take the clicks on the links above. */
-.word {
-  pointer-events: none;
-  user-select: none;
-  height: 0.62em;
-  margin-top: 12px;
-  color: color-mix(in srgb, var(--on-field) 11%, var(--field));
-  font: 800 clamp(10rem, 39vw, 36rem) / 0.74 var(--title);
-  letter-spacing: -0.05em;
-  text-align: center;
-  white-space: nowrap;
 }
 
 @media (hover: hover) {

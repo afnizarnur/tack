@@ -20,8 +20,8 @@ p a:focus-visible {
 .btn,
 .copy-btn,
 .menu-list button,
-:is(header, .links) a,
-:is(.menu, .side, .aside, .contents, .opening) a,
+:is(header nav, .links) a,
+:is(.menu, .side, .aside, .contents, .opening, .pager) a,
 summary {
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -34,7 +34,6 @@ summary {
 
 /* Links in a row: a soft pill, not a line. */
 header nav a,
-header > a:not(.home),
 .links a {
   border-radius: 999px;
 }
@@ -46,8 +45,7 @@ header > a:not(.home),
 
 .btn.line:active,
 .copy-btn:active,
-:is(header nav, .links) a:active,
-header > a:not(.home):active {
+:is(header nav, .links) a:active {
   background: var(--tint-2);
 }
 
@@ -63,31 +61,21 @@ header > a:not(.home):active {
   translate: 0 1.5px;
 }
 
-/* Copy buttons say what happened. The word and the tick come in together. */
+/* Copy buttons answer with a tick in the same place. */
 .copy-btn {
   position: relative;
-  text-align: center;
 }
 
 .copy-btn::after {
   content: "";
   position: absolute;
-  inset: -6px;
+  inset: -4px;
 }
 
-.copy-btn .said {
-  display: inline-block;
-}
-
-.copy-btn[data-said="Copied"] .said::before {
-  content: "";
-  display: inline-block;
-  width: 0.34em;
-  height: 0.68em;
-  margin: 0 0.5em 0.1em 0.1em;
-  border: solid currentColor;
-  border-width: 0 0.15em 0.15em 0;
-  rotate: 42deg;
+.copy-btn .icon {
+  transition:
+    opacity 0.15s,
+    scale 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
 /* The logo is a pin, so pressing it pushes it in. */
@@ -127,7 +115,8 @@ header > a:not(.home):active {
 }
 
 /* Docs */
-.opening a:active {
+.opening a:active,
+.pager a:active {
   background: color-mix(in srgb, var(--field) 28%, var(--raised));
 }
 
@@ -138,8 +127,7 @@ header > a:not(.home):active {
 
   .btn.line:hover:not(:active),
   .copy-btn:hover:not(:active),
-  :is(header nav, .links) a:hover:not(:active),
-  header > a:not(.home):hover:not(:active) {
+  :is(header nav, .links) a:hover:not(:active) {
     background: var(--tint);
   }
 
@@ -150,6 +138,10 @@ header > a:not(.home):active {
 
   .opening a:hover {
     box-shadow: 0 0 0 2px var(--on-field);
+  }
+
+  .pager a:hover {
+    box-shadow: 0 0 0 2px var(--ink);
   }
 
   :is(.menu, .side, .aside, .contents) a:hover:not([aria-current]) {
@@ -168,18 +160,19 @@ header > a:not(.home):active {
   }
 
   .copy-btn:active,
-  :is(header nav, .links) a:active,
-  header > a:not(.home):active {
+  :is(header nav, .links) a:active {
     scale: 0.96;
   }
 
   .menu-list button:active,
-  .opening a:active {
+  .opening a:active,
+  .pager a:active {
     scale: 0.985;
   }
 
-  .copy-btn .said {
-    animation: said 0.18s var(--give);
+  .copy-btn:not([data-said="Copied"]) .tick,
+  .copy-btn[data-said="Copied"] .copy {
+    scale: 0.6;
   }
 
   .pins label:active::before {
@@ -196,7 +189,7 @@ header > a:not(.home):active {
     translate: -1% -0.6%;
   }
 
-  :is(.logo, .home):active .logo-mark {
+  .logo:active .logo-mark {
     rotate: 0deg;
     translate: 0 2px;
   }
@@ -210,15 +203,8 @@ header > a:not(.home):active {
       scale: 1.12;
     }
 
-    :is(.logo, .home):hover:not(:active) .logo-mark {
+    .logo:hover:not(:active) .logo-mark {
       rotate: -14deg;
     }
-  }
-}
-
-@keyframes said {
-  from {
-    opacity: 0;
-    transform: translateY(0.35em);
   }
 }

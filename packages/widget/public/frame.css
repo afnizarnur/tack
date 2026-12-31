@@ -1,0 +1,169 @@
+/* The frame the landing page and the docs share: how wide it is, the top and the end. */
+:root {
+  --faint: color-mix(in srgb, var(--on-field-2) 88%, var(--field));
+}
+
+/* White on red has no room to be fainter. */
+:root[data-pin="white"] {
+  --faint: var(--on-field-2);
+}
+
+.wrap {
+  width: min(100% - 2 * clamp(20px, 5vw, 64px), 1200px);
+  margin-inline: auto;
+}
+
+.field {
+  overflow: hidden;
+  background: var(--field);
+  color: var(--on-field);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 20px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 1.6875rem / 1 var(--title);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+header nav {
+  display: flex;
+  gap: 4px;
+  margin-right: -10px;
+}
+
+header nav a {
+  padding: 10px 12px;
+  text-decoration: none;
+}
+
+footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 32px;
+  color: var(--on-field-2);
+  font-size: 0.9375rem;
+}
+
+.fine-print {
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.links {
+  display: flex;
+  gap: 2px;
+  margin-left: -14px;
+  padding: 0;
+  list-style: none;
+}
+
+.links a {
+  display: inline-block;
+  padding: 10px 14px;
+  color: var(--on-field);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+/* Runs off the bottom of the page. The Tack toolbar floats over it. Its letters are taller than its
+   box, so without this it would take the clicks on the links above. */
+.word {
+  pointer-events: none;
+  user-select: none;
+  height: 0.62em;
+  margin-top: 12px;
+  color: color-mix(in srgb, var(--on-field) 11%, var(--field));
+  font: 800 clamp(10rem, 39vw, 36rem) / 0.74 var(--title);
+  letter-spacing: -0.05em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Icons take the colour of the text around them. */
+.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+
+.icon.github {
+  mask-image: url("/icons/github.svg");
+}
+
+.icon.copy {
+  mask-image: url("/icons/copy.svg");
+}
+
+.icon.tick {
+  mask-image: url("/icons/tick.svg");
+}
+
+header nav {
+  align-items: center;
+}
+
+header nav .square {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+/* The two icons lie on each other, and one of them shows. */
+.copy-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.copy-btn[hidden] {
+  display: none;
+}
+
+.copy-btn .icon {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+}
+
+.copy-btn:not([data-said="Copied"]) .tick,
+.copy-btn[data-said="Copied"] .copy {
+  opacity: 0;
+}
+
+/* For screen readers only. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -389,3 +389,28 @@ test.describe('the pictures', () => {
     await expect(page.locator('.plays')).toHaveCount(0)
   })
 })
+
+test('a link to a part of the page glides there, and jumps with reduced motion', async ({
+  page,
+}) => {
+  const passed = () =>
+    page.evaluate(async () => {
+      const seen = new Set<number>()
+      for (const end = performance.now() + 1300; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame)
+        seen.add(Math.round(scrollY))
+      }
+      return { stops: seen.size, top: document.getElementById('how')?.getBoundingClientRect().top }
+    })
+  const how = page.getByRole('link', { name: 'How it works' })
+  await page.goto(HOME)
+  await how.click()
+  const slow = await passed()
+  expect(slow.stops).toBeGreaterThan(5)
+  expect(Math.abs((slow.top ?? 999) - 24)).toBeLessThan(3)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(HOME)
+  await how.click()
+  expect((await passed()).stops).toBeLessThan(4)
+})
