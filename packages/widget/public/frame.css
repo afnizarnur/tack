@@ -165,6 +165,25 @@ header nav .square {
   opacity: 0;
 }
 
+/* The logo of a platform in front of its name. They stay on one line. */
+.brand {
+  white-space: nowrap;
+}
+
+.brand > :is(img, .icon) {
+  display: inline-block;
+  width: auto;
+  height: 0.92em;
+  margin-right: 0.26em;
+  vertical-align: -0.09em;
+}
+
+.brand > .icon {
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.16em;
+}
+
 /* For screen readers only. */
 .unseen {
   position: absolute;
@@ -173,4 +192,61 @@ header nav .square {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The big pin is pushed in when the page opens. */
+/* It comes in along the needle, goes a little too deep, and shakes around the hole. */
+@keyframes stick {
+  0% {
+    opacity: 0;
+    transform: translate(18%, -22%) scale(1.4) rotate(5deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+
+  14% {
+    opacity: 1;
+  }
+
+  38% {
+    transform: translate(-0.8%, 1%) scale(0.965);
+  }
+
+  52% {
+    transform: rotate(-3.6deg);
+  }
+
+  67% {
+    transform: rotate(2.2deg);
+  }
+
+  82% {
+    transform: rotate(-0.9deg);
+  }
+}
+
+@keyframes land {
+  0% {
+    opacity: 0;
+    filter: blur(16px);
+    transform: translate(24%, 14%) scale(1.35);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+
+  38% {
+    opacity: 1;
+    filter: none;
+    transform: scale(0.95);
+  }
+
+  52% {
+    transform: rotate(-2.4deg);
+  }
+
+  67% {
+    transform: rotate(1.5deg);
+  }
+
+  82% {
+    transform: rotate(-0.6deg);
+  }
 }

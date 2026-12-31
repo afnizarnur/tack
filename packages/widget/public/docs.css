@@ -136,6 +136,47 @@ h1 {
 .top-pin > * {
   position: absolute;
   inset: 0;
+  transform-origin: 18.6% 62.2%;
+}
+
+/* A push makes it go in, and shake around the hole. docs.js moves it, and the card it holds a little. */
+.top-pin .pin-large {
+  rotate: var(--lean, 0deg);
+  scale: var(--push, 1);
+}
+
+.top-pin .pin-shadow {
+  rotate: calc(var(--lean, 0deg) * 0.65);
+  scale: var(--push, 1);
+}
+
+.choices li:last-child {
+  rotate: calc(var(--lean, 0deg) * -0.16);
+}
+
+/* Only its head can be pressed. The rest lets presses through to the card. */
+.top-pin .pin-head {
+  inset: 9% 35% 56% 28%;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .top-pin .pin-large {
+    animation: stick 0.68s 0.15s both;
+  }
+
+  .top-pin .pin-shadow {
+    animation: land 0.68s 0.15s both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-pin .pin-head {
+    display: none;
+  }
 }
 
 /* Menus */
