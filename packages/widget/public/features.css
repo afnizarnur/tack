@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: grouped by picture, and parts of different pictures never overlap */
 /* The feature cards on the landing page. Each picture (.vg) shows one raised part of Tack (.hero-part);
    the rest is fainter and fades out. Sizes in a picture are in em, 1em = 1/30 of its width, so it
    scales like an image. Styles stay in this file because the page's policy blocks inline ones. */
@@ -118,7 +119,7 @@
 }
 
 .hero-part {
-  border-radius: 1.1em;
+  border-radius: 1.5em;
   background: var(--surface);
   box-shadow: var(--lift);
 }
@@ -157,11 +158,21 @@
   color: var(--accent-text);
 }
 
-.tack-pin > span,
-.face > span {
-  font-size: 0.78em;
-  font-weight: 600;
-  letter-spacing: 0;
+/* Like the panel's: a ring in the button colour, and the photo in the shape of the marker. */
+.photo-pin {
+  padding: 0.15em;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 0.15em var(--accent),
+    0 0.3em 0.7em rgb(0 0 0 / 0.3);
+}
+
+.photo-pin img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50% 50% 50% 0.25em;
+  object-fit: cover;
 }
 
 .face {
@@ -177,17 +188,67 @@
 
 .act {
   display: inline-block;
-  padding: 0.45em 1em;
-  border-radius: 0.6em;
+  padding: 0.45em 1.1em;
+  border-radius: 99px;
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
 }
 
 .act.quiet {
+  border-radius: 0.6em;
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--hair-2);
   color: var(--ink-1);
+}
+
+/* Parts of the panel, as it is by default. */
+.write {
+  margin: 0;
+  padding: 0.7em 0.9em;
+  border-radius: 1.1em;
+  box-shadow: inset 0 0 0 0.12em var(--hair-2);
+  color: var(--ink-1);
+}
+
+.write.on {
+  box-shadow:
+    inset 0 0 0 0.12em var(--accent),
+    0 0 0 0.3em var(--tint);
+}
+
+.keys i {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 0.2em;
+  padding: 0 0.3em;
+  border-radius: 0.4em;
+  background: var(--hair);
+  font-style: normal;
+  text-align: center;
+}
+
+.shut {
+  position: relative;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.shut::before,
+.shut::after {
+  content: "";
+  position: absolute;
+  top: 0.48em;
+  left: 0;
+  width: 1.1em;
+  height: 0.13em;
+  border-radius: 1em;
+  background: var(--ink-2);
+  rotate: 45deg;
+}
+
+.shut::after {
+  rotate: -45deg;
 }
 
 .caret {
@@ -236,6 +297,7 @@
 }
 
 .v-follow .r4 {
+  border-radius: 1.1em;
   top: 13.4em;
   font-size: 1em;
 }
@@ -341,11 +403,17 @@
   padding: 1.1em 1.2em;
 }
 
+.v-list .title {
+  font-size: 1.3em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
 .v-list .search {
-  margin: 0.7em 0 0.9em;
-  padding: 0.5em 0.8em;
-  border-radius: 0.65em;
-  background: var(--hair);
+  margin: 0.6em -0.2em 0.8em;
+  padding: 0.5em 0.9em;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 0.12em var(--accent);
   color: var(--ink-1);
 }
 
@@ -359,24 +427,63 @@
 }
 
 .v-list .tabs {
-  gap: 1.2em;
-  padding-bottom: 0.8em;
+  margin: 0 -1.2em;
+  padding: 0 1.2em 0.9em;
   border-bottom: 1px solid var(--hair);
+  font-size: 0.94em;
 }
 
-.v-list .comment {
+.v-list .segments {
+  display: flex;
+  margin-left: -0.2em;
+  padding: 0.15em;
+  border-radius: 0.8em;
+  background: var(--hair);
+}
+
+.v-list .segments > * {
+  padding: 0.2em 0.7em;
+  border-radius: 0.65em;
+}
+
+.v-list .segments b {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--hair);
+}
+
+.v-list .only {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.v-list .toggle {
+  width: 2em;
+  height: 1.2em;
+  border: 0.15em solid transparent;
+  border-radius: 1em;
+  background: radial-gradient(circle at 0.45em 50%, var(--surface) 0.44em, transparent 0.48em)
+    var(--ink-4);
+}
+
+.vg .comment {
   display: grid;
   grid-template-columns: 2em 1fr;
   gap: 0 0.8em;
   padding-top: 0.85em;
 }
 
-.v-list .comment .face {
+.vg .comment .face {
   grid-row: span 2;
 }
 
-.v-list .unread {
+.v-list .comment small {
+  margin-left: auto;
+}
+
+.v-list .comment .line > .unread {
   flex: none;
+  margin-left: 0;
   width: 0.6em;
   height: 0.6em;
   border-radius: 50%;
@@ -389,6 +496,11 @@
 }
 
 /* One reply, and the reactions Tack has. */
+.v-react .after-it {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 0.12em var(--hair-2);
+}
+
 .v-react .before-it,
 .v-react .after-it {
   left: 5em;
@@ -421,8 +533,10 @@
   display: flex;
   justify-content: space-between;
   padding: 0.35em;
-  border-radius: 2em;
-  box-shadow: inset 0 0 0 1px var(--hair-2);
+  border-radius: 1.3em;
+  box-shadow:
+    0 0 0 1px var(--hair),
+    0 0.3em 0.8em -0.2em rgb(0 0 0 / 0.18);
 }
 
 .v-react .choices span {
@@ -430,13 +544,13 @@
   place-items: center;
   width: 2.2em;
   height: 2.2em;
-  border-radius: 50%;
+  border-radius: 0.9em;
   line-height: 1;
 }
 
 .v-react .choices .on {
-  background: var(--tint);
-  box-shadow: 0 0 0 0.12em var(--accent);
+  background: var(--hair);
+  scale: 1.12;
 }
 
 .v-react .pointer {
@@ -498,9 +612,9 @@
 
 .v-phone .sheet {
   position: absolute;
-  inset: 9.6em 0 0;
-  padding: 1.5em 1.1em;
-  border-radius: 1.3em 1.3em 0 0;
+  inset: 8.6em 0 0;
+  padding: 1.4em 0.9em;
+  border-radius: 1.5em 1.5em 0 0;
   background: var(--surface);
   box-shadow:
     0 0 0 1px var(--hair),
@@ -518,21 +632,27 @@
   background: var(--hair-2);
 }
 
-.v-phone .sheet p {
-  margin: 0.5em 0 0.6em;
+.v-phone .tools {
+  justify-content: flex-end;
+  gap: 0.9em;
+}
+
+.v-phone .tools > :last-child {
+  margin: 0 0.2em;
+}
+
+.v-phone .tools svg {
+  width: 1.4em;
+  stroke-width: 1.5;
+}
+
+.v-phone .comment {
+  padding: 0.7em 0.2em 1em;
   color: var(--ink-1);
 }
 
-.v-phone .size {
-  gap: 0.35em;
-}
-
-.v-phone .size svg {
-  width: 1.2em;
-}
-
-.v-phone .size > :last-child {
-  margin-left: 0;
+.v-phone .write {
+  color: var(--ink-2);
 }
 
 .v-phone .tack-pin {
@@ -542,86 +662,135 @@
 
 /* Typing a name, half done. */
 .v-name .hero-part {
-  top: 4.4em;
+  top: 3em;
   left: 4em;
   right: 4em;
-  padding: 1.3em;
+  padding: 0.7em;
 }
 
-.v-name .said {
-  color: var(--ink-1);
-  font-size: 1.1em;
+.v-name .write {
+  padding-bottom: 2em;
 }
 
-.v-name .field-name {
-  margin: 1.2em 0 0.9em;
-  padding: 0.6em 0.8em;
-  border-radius: 0.65em;
-  box-shadow:
-    inset 0 0 0 1px var(--accent),
-    0 0 0 0.25em var(--ring);
-  color: var(--ink-1);
+.v-name .write.on {
+  margin: 0.7em 0 0.9em;
+  padding-bottom: 0.7em;
 }
 
-.v-name .google {
-  top: 19em;
-  left: 7em;
-  right: 7em;
-  padding: 0.65em;
+.cancel {
+  margin-left: auto;
+}
+
+.line > .cancel + .act {
+  margin-left: 0.4em;
+}
+
+.v-name .or {
+  top: 19.5em;
+  left: 0;
+  right: 0;
   text-align: center;
 }
 
-/* The admin page's list, with one prototype in front. */
-.v-admin .far,
-.v-admin .hero-part {
-  gap: 0.9em;
-  padding: 0 1.2em;
+.v-name .google {
+  top: 19.5em;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.7em 1.4em 0.7em 1.1em;
+  border-radius: 99px;
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 0.12em var(--hair-2),
+    0 0.5em 1em -0.5em rgb(0 0 0 / 0.2);
+  color: var(--ink-1);
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
 }
 
-.v-admin .far {
-  left: 4em;
-  right: 4em;
-  height: 4.6em;
+.v-name .google img {
+  width: 1.35em;
 }
 
-.v-admin .p1 {
-  top: 2.2em;
+/* The admin page: what waits, and the prototypes it is on. */
+.v-admin .top {
+  top: 2.4em;
+  left: 2.6em;
+  right: 2.6em;
 }
 
-.v-admin .p3 {
-  top: 15.4em;
+.v-admin .top b {
+  display: block;
+  font: 800 1.75em / 1.1 var(--title);
+  letter-spacing: -0.03em;
 }
 
-.v-admin .p4 {
-  top: 20.7em;
+.v-admin .act {
+  font-size: 0.86em;
 }
 
 .v-admin .hero-part {
   top: 7.6em;
-  left: 2.4em;
-  right: 2.4em;
-  height: 7em;
+  left: 2.2em;
+  right: 2.2em;
 }
 
-.v-admin .hero-part b,
-.v-admin .far > span:nth-child(2) {
-  font-size: 1.05em;
+.v-admin .hero-part .line {
+  gap: 0.9em;
+  height: 4.7em;
+  padding: 0 1em;
+}
+
+.v-admin .hero-part .line + .line {
+  border-top: 1px solid var(--hair);
 }
 
 .v-admin small {
   display: block;
 }
 
-.v-admin .tack-pin {
+.v-admin .count {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 2.5em;
+  height: 2.5em;
+  border-radius: 50% 50% 50% 0.45em;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
 }
 
-.v-admin .small-pin {
-  width: 2.2em;
-  height: 2.2em;
+.v-admin .count.none {
   background: var(--hair);
-  box-shadow: none;
-  color: inherit;
+  color: var(--ink-2);
+}
+
+.v-admin .tools {
+  display: flex;
+  gap: 0.5em;
+}
+
+.v-admin .soft {
+  display: grid;
+  place-items: center;
+  min-width: 2.4em;
+  height: 2.4em;
+  border-radius: 99px;
+  background: var(--hair);
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.v-admin span.soft {
+  padding: 0 1em;
+}
+
+.v-admin .icon {
+  width: 1.2em;
+  height: 1.2em;
 }
 
 /* An invite, about to be accepted. */
@@ -848,12 +1017,32 @@
 }
 
 .v-look .themed em {
-  padding: 0.35em 0.9em;
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
   border-radius: var(--tack-radius-md);
   background: var(--tack-accent);
   color: var(--tack-accent-text);
-  font-style: normal;
-  font-weight: 600;
+}
+
+.v-look .themed em svg {
+  width: 1.2em;
+}
+
+/* Tack's own theme has rounder parts than its tokens say, see panel.css. */
+.v-look .themed[data-tack-theme="tack"] {
+  border-radius: 1.4em;
+}
+
+.v-look .themed[data-tack-theme="tack"] .reply {
+  border-radius: 1em;
+  background: var(--tack-card-fill);
+  box-shadow: inset 0 0 0 0.11em color-mix(in srgb, var(--tack-text-1) 16%, transparent);
+}
+
+.v-look .themed[data-tack-theme="tack"] em {
+  border-radius: 50%;
 }
 
 @media (max-width: 860px) {
@@ -960,25 +1149,19 @@
   top: 17.1em;
   left: 14.5em;
   right: 6.5em;
-  padding: 1.1em 1.2em;
+  padding: 0.7em;
 }
 
-.v-click .said {
-  margin: 0;
-  color: var(--ink-1);
-  font-size: 1.1em;
+.v-click .write {
+  padding-bottom: 1.9em;
 }
 
 .v-click .hero-part .line {
-  margin-top: 1.3em;
+  margin-top: 0.8em;
 }
 
-.v-click .cancel {
-  margin-left: auto;
-}
-
-.v-click .line > .act {
-  margin-left: 0.3em;
+:is(.v-click, .v-name) .keys {
+  padding-left: 0.4em;
 }
 
 /* An assistant, halfway through the comments. */

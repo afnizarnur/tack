@@ -231,7 +231,7 @@
       <div class="wrap hero">
         <h1><span id="headline">Comment on the prototype itself</span></h1>
         <p class="lede">
-          Tack puts Figma-style comments on a live prototype through one script tag. Your AI
+          Tack puts <span class="brand"><img src="/icons/figma.svg" alt="" />Figma-style</span> comments on a live prototype through one script tag. Your AI
           assistant can read and resolve them.
         </p>
         <div class="actions">
@@ -307,10 +307,10 @@
                   <div class="target">Pay €23</div>
                 </div>
               </div>
-              <div class="tack-pin"><span>ET</span></div>
+              <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
               <div class="hero-part">
-                <p class="said"><span class="typed"><span class="text">I pressed Pay. Now what?</span><span class="run"><i class="caret"></i></span></span></p>
-                <div class="line"><small>⌘ ↵ to post</small><span class="cancel">Cancel</span><span class="act">Post</span></div>
+                <p class="write on"><span class="typed"><span class="text">I pressed Pay. Now what?</span><span class="run"><i class="caret"></i></span></span></p>
+                <div class="line"><small class="keys"><i>⌘</i><i>↵</i> to post</small><span class="cancel">Cancel</span><span class="act">Post</span></div>
               </div>
             </div>
           </div>
@@ -356,7 +356,7 @@
                 <div class="hero-part line r4"><b>Shipping</b><b>€4</b></div>
                 <span class="was"></span>
                 <svg aria-hidden="true" class="path" viewBox="0 0 22 48" preserveAspectRatio="none"><path d="M20 2C-4 8-4 40 20 46" /></svg>
-                <div class="tack-pin"><span>ET</span></div>
+                <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
               </div>
             </div>
             <h3>Comments follow the element</h3>
@@ -371,7 +371,7 @@
                   <span class="mono">/cart<b>?state=empty</b></span>
                   <div class="screen"><b>Your cart is empty</b><span class="act quiet">Back to the shop</span></div>
                 </div>
-                <div class="tack-pin"><span>GR</span></div>
+                <div class="tack-pin photo-pin"><img src="/people/gordon-ramsheep.webp" alt="" /></div>
               </div>
             </div>
             <h3>Every state has its own</h3>
@@ -382,12 +382,12 @@
               <div class="vg-scene">
                 <div class="fade">
                   <div class="hero-part">
-                    <b>Comments</b>
+                    <div class="line"><b class="title">Comments</b><i class="shut"></i></div>
                     <div class="line search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg><span class="typed"><span class="text">shipping</span><span class="run"><i class="caret"></i></span></span></div>
-                    <div class="line tabs"><b>Open</b><small>Resolved</small><small>Only mine</small></div>
-                    <div class="comment"><img class="face" src="/people/elon-tusk.webp" alt="" /><div class="line"><b>Elon Tusk</b><small>41m</small><i class="unread"></i></div><span>I blinked and shipping moved.</span></div>
+                    <div class="line tabs"><span class="segments"><b>Open <small>2</small></b><span>Resolved</span></span><span class="only">Only mine<i class="toggle"></i></span></div>
+                    <div class="comment"><img class="face" src="/people/elon-tusk.webp" alt="" /><div class="line"><b>Elon Tusk</b><small>41m ago</small><i class="unread"></i></div><span>I blinked and shipping moved.</span></div>
                     <small class="group">Other pages</small>
-                    <div class="comment"><img class="face" src="/people/katy-purry.webp" alt="" /><div class="line"><b>Katy Purry</b><small>2h</small></div><span>Shipping should be free. I am a cat.</span></div>
+                    <div class="comment"><img class="face" src="/people/katy-purry.webp" alt="" /><div class="line"><b>Katy Purry</b><small>2h ago</small></div><span>Shipping should be free. I am a cat.</span></div>
                   </div>
                 </div>
               </div>
@@ -400,7 +400,7 @@
               <div class="vg-scene">
                 <div class="fade both">
                   <div class="far before-it"><span>I blinked and the total jumped.</span></div>
-                  <div class="far farther after-it"><span>Reply</span></div>
+                  <div class="far after-it"><span>Reply</span></div>
                 </div>
                 <div class="hero-part">
                   <div class="line"><span class="face"><svg aria-hidden="true" width="60%" viewBox="0 0 16 16"><path d="M8 1.75C8.45 5.6 10.4 7.55 14.25 8 10.4 8.45 8.45 10.4 8 14.25 7.55 10.4 5.6 8.45 1.75 8 5.6 7.55 7.55 5.6 8 1.75Z" /></svg></span><span><b>Claude</b>, for Afnizar</span><small>now</small></div>
@@ -420,28 +420,33 @@
                   <div class="far desktop"><i></i><i></i><i></i></div>
                   <div class="hero-part">
                     <div class="top"><b>Harbour Coffee</b><span class="pay-it">Pay €23</span></div>
-                    <div class="sheet"><div class="line"><b>Elon Tusk</b><small>now</small></div><p>My thumb is bigger than the price.</p><small class="line size"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M6.25 2h3.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-3.5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 6.25 2ZM7.25 11.75h1.5" /></svg><span>Phone</span></small></div>
+                    <div class="sheet">
+                      <div class="line tools"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M5.4 8.2 7.2 10l3.5-3.8" /></svg><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.75 8v.01M8 8v.01M12.25 8v.01" stroke-width="2.4" /></svg><i class="shut"></i></div>
+                      <div class="comment"><img class="face" src="/people/elon-tusk.webp" alt="" /><div class="line"><b>Elon Tusk</b><small>now</small></div><span>My thumb is bigger than the price.</span></div>
+                      <p class="write">Reply</p>
+                    </div>
                   </div>
                 </div>
-                <div class="tack-pin"><span>ET</span></div>
+                <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
               </div>
             </div>
             <h3>Works on phones</h3>
-            <p>Tap to comment. Each comment notes whether it came from a phone, a tablet or a desktop.</p>
+            <p>Tap to comment. The thread opens at the bottom of the screen, where your thumb can reach it.</p>
           </li>
           <li class="feature">
             <div class="vg v-name" role="img" aria-label="A comment being posted, with a name half typed.">
               <div class="vg-scene">
                 <div class="hero-part">
-                  <p class="said">Can the logo be bigger?</p>
-                  <div class="field-name"><span class="typed"><span class="text">Elon Tu</span><span class="run"><i class="caret"></i></span></span></div>
-                  <div class="line"><small>Your name</small><span class="act">Post</span></div>
+                  <p class="write">Can the logo be bigger?</p>
+                  <div class="write on"><span class="typed"><span class="text">Elon Tu</span><span class="run"><i class="caret"></i></span></span></div>
+                  <div class="line"><small class="keys"><i>⌘</i><i>↵</i> to post</small><span class="cancel">Cancel</span><span class="act">Post</span></div>
                 </div>
-                <div class="far google"><span>Continue with Google</span></div>
+                <small class="or">or</small>
+                <div class="google"><img src="/icons/google.svg" alt="" />Continue with Google</div>
               </div>
             </div>
             <h3>A name is enough</h3>
-            <p>People type a name, or sign in with Google. You pick which when you set up your Tack.</p>
+            <p>People type a name, or sign in with <span class="brand"><img src="/icons/google.svg" alt="" />Google</span>. You pick which when you set up your Tack.</p>
           </li>
         </ul>
       </section>
@@ -450,14 +455,17 @@
         <h2>For the person who runs it</h2>
         <ul class="feature-list">
           <li class="feature">
-            <div class="vg v-admin" role="img" aria-label="A list of prototypes with their open comments. Harbour Coffee has eight.">
+            <div class="vg v-admin" role="img" aria-label="The admin page with 12 open comments. Harbour Coffee has eight of them, Studio site three and Field notes one.">
               <div class="vg-scene">
-                <div class="fade both">
-                  <div class="far line p1"><span class="tack-pin small-pin"><span>3</span></span><span>Studio site</span><small>2h ago</small></div>
-                  <div class="far line p3"><span class="tack-pin small-pin"><span>1</span></span><span>Field notes</span><small>Yesterday</small></div>
-                  <div class="far farther line p4"><span class="tack-pin small-pin"><span>0</span></span><span>Portfolio</span><small>No comments</small></div>
+                <div class="fade">
+                  <div class="line top"><span><b>12 open comments</b><small>On 3 of 4 prototypes</small></span><span class="act">Invite someone</span></div>
+                  <div class="hero-part">
+                    <div class="line"><span class="count">8</span><span><b>Harbour Coffee</b><small>Last comment 42 minutes ago</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                    <div class="line"><span class="count">3</span><span><b>Studio site</b><small>Last comment 2 hours ago</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                    <div class="line"><span class="count">1</span><span><b>Field notes</b><small>Last comment yesterday</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                    <div class="line"><span class="count none">0</span><span><b>Portfolio</b><small>No comments yet</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                  </div>
                 </div>
-                <div class="hero-part line"><span class="tack-pin"><span>8</span></span><span><b>Harbour Coffee</b><small>harbour.example.com</small></span><span class="act quiet">Copy link</span></div>
               </div>
             </div>
             <h3>All your prototypes in one place</h3>
@@ -533,7 +541,7 @@
                 <div class="themed" data-tack-theme="tack" aria-hidden="true">
                   <div class="who"><img class="photo" src="/people/elon-tusk.webp" alt="" /><b>Elon Tusk</b><small>41m</small></div>
                   <p>Make it pop.</p>
-                  <div class="reply"><small>Reply</small><em>Post</em></div>
+                  <div class="reply"><small>Reply</small><em><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 12.75V3.5M4 7.4l4-4 4 4" /></svg></em></div>
                 </div>
               </div>
             </div>
@@ -544,8 +552,8 @@
       <section class="last" id="run">
         <h2>Run your own Tack</h2>
         <p>
-          Open source under the MIT licence, on your own Cloudflare account, with your own database.
-          You need Bun. <a href="/docs/self-hosting">One command sets it up</a>.
+          Open source under the MIT licence, on your own <span class="brand"><img src="/icons/cloudflare.svg" alt="" />Cloudflare</span> account, with your own database.
+          You need <span class="brand"><img src="/icons/bun.svg" alt="" />Bun</span>. <a href="/docs/self-hosting">One command sets it up</a>.
         </p>
         <div class="code" id="setup">
           <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden></button></div>
@@ -595,7 +603,7 @@ bun run setup</code></span></pre>
       <div class="wrap">
         <ul class="links">
           <li><a href="/docs">Docs</a></li>
-          <li><a href="https://github.com/afnizarnur/tack">GitHub</a></li>
+          <li><a href="https://github.com/afnizarnur/tack"><span class="brand"><span class="icon github" aria-hidden="true"></span>GitHub</span></a></li>
           <li><a href="/privacy">Privacy</a></li>
           <li><a href="/terms">Terms</a></li>
         </ul>

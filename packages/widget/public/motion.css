@@ -225,7 +225,6 @@
 @keyframes picked {
   from {
     background: transparent;
-    box-shadow: 0 0 0 0 transparent;
     transform: scale(0.85);
   }
 }
@@ -246,20 +245,22 @@
   }
 }
 
-.plays.v-admin .hero-part .tack-pin {
-  animation: pop 0.4s var(--pop) 0.35s both;
+/* The counts come in from the top of the list. */
+.plays.v-admin .count {
+  transform-origin: 0 100%;
+  animation: pop 0.35s var(--pop) 0.3s both;
 }
 
-.plays.v-admin .far .tack-pin {
-  animation: pop 0.35s var(--pop) 0.5s both;
+.plays.v-admin .line:nth-child(2) .count {
+  animation-delay: 0.42s;
 }
 
-.plays.v-admin .far.p3 .tack-pin {
-  animation-delay: 0.6s;
+.plays.v-admin .line:nth-child(3) .count {
+  animation-delay: 0.54s;
 }
 
-.plays.v-admin .far.p4 .tack-pin {
-  animation-delay: 0.7s;
+.plays.v-admin .line:nth-child(4) .count {
+  animation-delay: 0.66s;
 }
 
 /* The pointer presses the button. */
