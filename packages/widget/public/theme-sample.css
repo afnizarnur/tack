@@ -1,4 +1,11 @@
 /* Drawn with the tokens of the theme on the html element, from theme-tokens.css. */
+@font-face {
+  font-family: "Tack Inter";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -108,5 +115,30 @@ button {
 
   li span {
     text-align: end;
+  }
+}
+
+/* The button colours of the tack theme, as packages/widget/src/accent.ts makes them. */
+[data-accent="black"] button {
+  background: #17181a;
+}
+
+[data-accent="blue"] button {
+  background: #0b55e0;
+}
+
+[data-accent="green"] button {
+  background: #007a47;
+}
+
+[data-accent="yellow"] button {
+  background: #ffc81f;
+  color: #17181a;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-accent="black"] button {
+    background: #ececee;
+    color: #17181a;
   }
 }

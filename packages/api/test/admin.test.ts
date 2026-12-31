@@ -238,12 +238,12 @@ describe('your prototypes', () => {
     const a = await seedProject({ allowedOrigins: [PROTOTYPE] })
     expect(await page()).toContain('No open comments')
     await comment(a)
-    expect(await page()).toContain('1 open comment on 1 of 1')
+    expect(await page()).toMatch(/1 open comment<.*On 1 of 1 prototype</)
     const b = await seedProject({ allowedOrigins: [PROTOTYPE] })
     await seedProject()
     await comment(a)
     await comment(b)
-    expect(await page()).toContain('3 open comments on 2 of 3')
+    expect(await page()).toMatch(/3 open comments<.*On 2 of 3 prototypes</)
   })
 
   it('opens and copies the review link', async () => {
@@ -252,12 +252,11 @@ describe('your prototypes', () => {
     const html = await page()
     const link = `${PROTOTYPE}/home?review=${project.reviewCode}`
     expect(html).toContain(
-      `<a class="btn" href="${link}" target="_blank" rel="noopener noreferrer" aria-label="Open Shop">Open</a>`,
+      `href="${link}" target="_blank" rel="noopener noreferrer" aria-label="Open Shop">Open</a>`,
     )
     expect(html).toMatch(
       new RegExp(`<button[^>]* data-copy-text="${link.replace('?', '\\?')}"[^>]* hidden`),
     )
-    expect(html).toContain('proto.pages.dev/home')
     expect(html).not.toContain('a private remark')
   })
 

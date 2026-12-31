@@ -28,6 +28,22 @@
             "$ref": "./tokens/themes/ink-dark.json"
           }
         ],
+        "tack": [
+          {
+            "$ref": "./tokens/themes/tack.json"
+          }
+        ],
+        "tack-dark": [
+          {
+            "$ref": "./tokens/dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/ink-dark.json"
+          },
+          {
+            "$ref": "./tokens/themes/tack-dark.json"
+          }
+        ],
         "paper": [
           {
             "$ref": "./tokens/themes/paper.json"

@@ -148,7 +148,10 @@ export function rowLabel(
 function CountIcon() {
   return (
     <svg class="count-icon" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3.5 2.75h9a1.25 1.25 0 0 1 1.25 1.25v6a1.25 1.25 0 0 1-1.25 1.25H8.25L5 13.25v-2H3.5A1.25 1.25 0 0 1 2.25 10V4A1.25 1.25 0 0 1 3.5 2.75Z" />
+      <path
+        class="soft"
+        d="M8 2.5a5.5 5.5 0 1 1 0 11H3.8a1.3 1.3 0 0 1-1.3-1.3V8A5.5 5.5 0 0 1 8 2.5Z"
+      />
     </svg>
   )
 }

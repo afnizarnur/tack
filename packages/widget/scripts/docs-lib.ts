@@ -1,33 +1,51 @@
+import { pageTags } from '@tack/shared/page-tags'
 import { Marked, type Token, type Tokens } from 'marked'
 
-export type DocPage = { slug: string; summary: string }
+export type DocPage = { slug: string; summary: string; group?: string }
 
 // In reading order. A page's title is its first heading. The first page is served at /docs.
 export const PAGES: DocPage[] = [
-  { slug: 'start', summary: 'What Tack is, who it is for and the way to a first comment.' },
+  {
+    slug: 'start',
+    group: 'Begin',
+    summary: 'What Tack is, who it is for and the way to a first comment.',
+  },
   {
     slug: 'setup',
+    group: 'Begin',
     summary: 'A message for your assistant, the script tag, allowed addresses and the review link.',
   },
-  { slug: 'reviewers', summary: 'How to read, write and move comments on a prototype.' },
+  {
+    slug: 'reviewers',
+    group: 'Begin',
+    summary: 'How to read, write and move comments on a prototype.',
+  },
   {
     slug: 'assistant',
+    group: 'Use',
     summary: 'Connect Claude Code, what each tool does, and how a host invites people.',
   },
-  { slug: 'themes', summary: 'Pick a look for the widget, or change its colours and shapes.' },
+  {
+    slug: 'themes',
+    group: 'Use',
+    summary: 'Pick a look for the widget, or change its colours and shapes.',
+  },
   {
     slug: 'self-hosting',
+    group: 'Run',
     summary: 'Set up, update and manage your own Tack on Cloudflare.',
   },
   {
     slug: 'privacy-and-security',
+    group: 'Run',
     summary: 'What Tack stores, who can see it and what a leaked link or token can do.',
   },
   {
     slug: 'known-limits',
+    group: 'Run',
     summary: 'What does not work, or works differently than you may expect.',
   },
-  { slug: 'troubleshooting', summary: 'Causes and fixes, sorted by what you see.' },
+  { slug: 'troubleshooting', group: 'Run', summary: 'Causes and fixes, sorted by what you see.' },
 ]
 
 const FIRST = PAGES[0].slug
@@ -40,12 +58,27 @@ export type DocsInput = {
   read: (slug: string) => string
   // Whether a path from the repository root exists.
   exists: (path: string) => boolean
+  // Where the site will be, when that is known.
+  site?: string
   // Parts the site adds to a page, by its slug. They get the page's markdown.
   extras?: Record<string, (markdown: string) => Extra>
 }
 
-// HTML for the head, and HTML that goes under the first code block.
-export type Extra = { head: string; underFirstCode: string }
+export type Reply = { by: string; ago: string; text: string }
+export type Thread = { under: string; comments: Reply[] }
+
+export type Extra = {
+  /** HTML for the head. */
+  head?: string
+  /** HTML that goes under the first code block. */
+  underFirstCode?: string
+  /** A coloured opening with links, in place of the title. */
+  opening?: { title: string; links: { to: string; name: string; text: string }[] }
+  /** Drawings of a Tack thread, by the id of the heading they go under. Each only repeats what the page says. */
+  threads?: Thread[]
+  /** Photos for the people in the threads, by name. */
+  pictures?: Record<string, string>
+}
 
 type Heading = { id: string; text: string; depth: number }
 type Parsed = DocPage & { source: string; title: string; tokens: Token[]; headings: Heading[] }
@@ -136,13 +169,40 @@ function linkFinder(pages: Parsed[], exists: DocsInput['exists']) {
 
 type FindLink = ReturnType<typeof linkFinder>
 
+const initials = (name: string) =>
+  name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+
+function threadCard({ comments }: Thread, pictures: Record<string, string> = {}): string {
+  const [first] = comments
+  const face = (name: string, cls: string) =>
+    pictures[name] ? `<img class="${cls}" src="${escapeHtml(pictures[name])}" alt="">` : ''
+  const says = comments.map(
+    ({ by, ago, text }) =>
+      `<p>${face(by, 'face')}<b>${escapeHtml(by)}</b> <small>${escapeHtml(ago)}</small><br>${escapeHtml(text)}</p>`,
+  )
+  return `<aside class="thread" aria-label="${escapeHtml(first.text)}">
+${face(first.by, 'marker') || `<span class="marker" aria-hidden="true">${escapeHtml(initials(first.by))}</span>`}
+${says.join('\n')}
+</aside>
+`
+}
+
 function renderBody(page: Parsed, findLink: FindLink, extra?: Extra): string {
   let under = extra?.underFirstCode ?? ''
   const ids = page.headings.slice(1).map((heading) => heading.id)
+  const waiting = new Map(extra?.threads?.map((thread) => [thread.under, thread]))
   const marked = new Marked({
     renderer: {
       heading({ tokens, depth }) {
-        return `<h${depth} id="${ids.shift()}">${this.parser.parseInline(tokens)}</h${depth}>\n`
+        const id = ids.shift() ?? ''
+        const thread = waiting.get(id)
+        waiting.delete(id)
+        const card = thread ? threadCard(thread, extra?.pictures) : ''
+        return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>\n${card}`
       },
       link({ href, tokens }) {
         const target = findLink(page, href)
@@ -170,6 +230,9 @@ function renderBody(page: Parsed, findLink: FindLink, extra?: Extra): string {
   })
   const body = marked.parser(page.tokens.slice(1))
   if (under) throw new Error(`docs/${page.slug}.md needs a code block`)
+  if (waiting.size > 0) {
+    throw new Error(`docs/${page.slug}.md has no heading "${[...waiting.keys()].join('", "')}"`)
+  }
   return body
 }
 
@@ -184,12 +247,20 @@ function markdownCopy(page: Parsed, findLink: FindLink): string {
   return copy
 }
 
-function pageList(pages: Parsed[], current: Parsed): string {
-  const items = pages.map((page) => {
-    const here = page === current ? ' aria-current="page"' : ''
-    return `<li><a href="${urlOf(page.slug)}"${here}>${escapeHtml(page.title)}</a></li>`
-  })
-  return `<ul>\n${items.join('\n')}\n</ul>`
+function pageList(pages: Parsed[], current: Parsed, under = ''): string {
+  const groups = [...new Set(pages.map((page) => page.group))]
+  return groups
+    .map((group) => {
+      const items = pages
+        .filter((page) => page.group === group)
+        .map((page) => {
+          const here = page === current ? ' aria-current="page"' : ''
+          return `<li><a href="${urlOf(page.slug)}"${here}>${escapeHtml(page.title)}</a>${page === current ? under : ''}</li>`
+        })
+      const name = group ? `<p class="group">${escapeHtml(group)}</p>\n` : ''
+      return `${name}<ul>\n${items.join('\n')}\n</ul>`
+    })
+    .join('\n')
 }
 
 function headingList(sections: Heading[]): string {
@@ -209,9 +280,34 @@ ${link(pages[at + 1], 'next', 'Next')}
 </nav>`
 }
 
-function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink, extra?: Extra): string {
+function openingPart({ title, links }: NonNullable<Extra['opening']>): string {
+  const cards = links.map(
+    ({ to, name, text }) =>
+      `<li><a href="${urlOf(to)}"><strong>${escapeHtml(name)}</strong> <span>${escapeHtml(text)}</span></a></li>`,
+  )
+  return `<div class="wrap top opening">
+<h1>${escapeHtml(title)}</h1>
+<div class="choices">
+<ul>
+${cards.join('\n')}
+</ul>
+<div class="top-pin" aria-hidden="true"><span class="pin-shadow"></span><span class="pin-large"></span></div>
+</div>
+</div>
+`
+}
+
+function renderPage(
+  pages: Parsed[],
+  page: Parsed,
+  findLink: FindLink,
+  site?: string,
+  extra?: Extra,
+): string {
   const sections = page.headings.filter((heading) => heading.depth === 2)
   const long = sections.length >= LONG_PAGE
+  const margin = extra?.threads ? ' has-threads' : ''
+  const opening = extra?.opening
   const list = pageList(pages, page)
   const title = escapeHtml(page.title)
   return `<!doctype html>
@@ -219,37 +315,56 @@ function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink, extra?: E
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Tack docs</title>
-<meta name="description" content="${escapeHtml(page.summary)}">
+${pageTags({ title: page.title, summary: page.summary, site, path: urlOf(page.slug) })}
 <link rel="alternate" type="text/markdown" href="/docs/${page.slug}.md">
+<script src="/pin.js"></script>
+<link rel="stylesheet" href="/look.css">
+<link rel="stylesheet" href="/frame.css">
 <link rel="stylesheet" href="/docs.css">
-${extra?.head ?? ''}<script src="/docs.js" defer></script>
+<link rel="stylesheet" href="/states.css">
+${extra?.head ?? ''}<script src="/frame.js" defer></script>
+<script src="/docs.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
-<header>
-<a class="home" href="/"><span class="pin" aria-hidden="true"></span>Tack</a>
+<div class="field">
+<header class="wrap">
+<a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>Tack</a>
+<nav aria-label="Main">
 <a href="/docs">Docs</a>
+<a class="square" href="${GITHUB}"><span class="icon github" aria-hidden="true"></span><span class="unseen">GitHub</span></a>
+</nav>
 </header>
-<details class="menu">
+${
+  opening
+    ? openingPart(opening)
+    : `<div class="wrap top">\n<h1>${title}</h1>\n<p class="lede">${escapeHtml(page.summary)}</p>\n</div>\n`
+}</div>
+<details class="menu wrap">
 <summary>All docs</summary>
 <nav aria-label="Docs">${list}</nav>
 </details>
-<div class="frame">
-<nav class="side" aria-label="Docs">${list}</nav>
+<div class="wrap frame${margin}${opening ? ' has-steps' : ''}">
+<nav class="side" aria-label="Docs">${long ? pageList(pages, page, headingList(sections)) : list}</nav>
 <main id="content" tabindex="-1">
-<h1>${title}</h1>
 ${long ? `<details class="contents">\n<summary>On this page</summary>\n<nav aria-label="On this page">${headingList(sections)}</nav>\n</details>` : ''}
 ${renderBody(page, findLink, extra)}
 ${pager(pages, page)}
-<footer>
-<a href="/docs/${page.slug}.md">This page as Markdown</a>
-<a href="${GITHUB}">GitHub</a>
-<a href="/privacy">Privacy</a>
-</footer>
 </main>
-${long ? `<nav class="aside" aria-labelledby="on-this-page">\n<p id="on-this-page">On this page</p>\n${headingList(sections)}\n</nav>` : ''}
+${long && !margin ? `<nav class="aside" aria-labelledby="on-this-page">\n<p class="group" id="on-this-page">On this page</p>\n${headingList(sections)}\n</nav>` : ''}
 </div>
+<footer class="field">
+<div class="wrap">
+<ul class="links">
+<li><a href="/docs">Docs</a></li>
+<li><a href="${GITHUB}">GitHub</a></li>
+<li><a href="/privacy">Privacy</a></li>
+<li><a href="/terms">Terms</a></li>
+</ul>
+<p class="fine-print"><a href="/docs/${page.slug}.md">This page as Markdown</a></p>
+</div>
+<div class="word" aria-hidden="true">Tack</div>
+</footer>
 </body>
 </html>
 `
@@ -270,7 +385,13 @@ ${lines.join('\n')}
 }
 
 // Returns the files to write, by their path in the site.
-export function buildDocs({ pages, read, exists, extras }: DocsInput): Record<string, string> {
+export function buildDocs({
+  pages,
+  read,
+  exists,
+  site,
+  extras,
+}: DocsInput): Record<string, string> {
   const parsed = pages.map((page) => parse(page, read(page.slug)))
   const findLink = linkFinder(parsed, exists)
   const files: Record<string, string> = { 'llms.txt': llmsText(parsed) }
@@ -279,6 +400,7 @@ export function buildDocs({ pages, read, exists, extras }: DocsInput): Record<st
       parsed,
       page,
       findLink,
+      site,
       extras?.[page.slug]?.(page.source),
     )
     files[`docs/${page.slug}.md`] = markdownCopy(page, findLink)

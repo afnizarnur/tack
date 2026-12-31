@@ -11,7 +11,7 @@ bun install
 bun run setup
 ```
 
-It asks where Tack should live, your name and a contact email. Your name and email appear on your Tack's privacy page, which anyone can open. It also asks [how reviewers comment](#how-reviewers-comment). Then it checks your Cloudflare login, lists what it will do, and asks before it changes anything:
+It asks where Tack should live, your name and a contact email. Your name and email appear on your Tack's privacy and terms pages, which anyone can open. It also asks [how reviewers comment](#how-reviewers-comment). Then it checks your Cloudflare login, lists what it will do, and asks before it changes anything:
 
 1. Creates the database, or uses the one you have.
 2. Saves your settings in `packages/api/wrangler.deploy.jsonc`. Git ignores this file, so keep your own copy.
@@ -54,7 +54,7 @@ Skip this if reviewers comment with just a name. Each Tack needs its own Google 
 
 1. In [Google Cloud](https://console.cloud.google.com), create a project, then open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and press Get started. Choose the External audience.
 2. Under Clients, create a Web application. Leave the JavaScript origins empty and add this redirect address: `https://<your-tack-address>/auth/google/callback`. For local work, also add `http://localhost:8787/auth/google/callback`.
-3. Under Branding, add your home page `https://<your-tack-address>` and privacy page `https://<your-tack-address>/privacy`.
+3. Under Branding, add your home page `https://<your-tack-address>` privacy page `https://<your-tack-address>/privacy` and terms `https://<your-tack-address>/terms`.
 4. Under Audience, publish the app. While it is in testing, only the test users you list can sign in. Tack asks only for name, email and photo.
 5. Give setup the client ID, the client secret and the owner email. They are saved as Worker secrets and not in any file.
 
@@ -67,9 +67,9 @@ There are two ways to open it:
 - **With a link.** Ask your assistant for an admin link, or run `bun run admin-link --remote` in your Tack folder. The link works once, for 15 minutes. Keep it to yourself, because it opens the page for anyone who has it.
 - **With Google**, if you set that up. Open `https://<your-tack-address>/admin` and sign in. It uses the redirect address you already gave Google, so there is nothing to add there.
 
-**Your prototypes** lists each project in your own space with its open comments and when the last one came in. Open takes you to the prototype with its review link, and Copy link copies that link. If a row has no buttons, Tack does not know a page it can link to. That happens before the first comment, and when the allowed address has a `*` in it. Ask your assistant to [save its address](setup.md#the-address-reviewers-start-on).
+The top says how many comments are open. **Your prototypes** lists each project in your own space with its open comments and when the last one came in. Open takes you to the prototype with its review link, and the copy icon copies that link. If a row has no buttons, Tack does not know a page it can link to. That happens before the first comment, and when the allowed address has a `*` in it. Ask your assistant to [save its address](setup.md#the-address-reviewers-start-on).
 
-**People** lists the people you invited. You can invite someone, make a new token link, pause a space, end a token or cancel a link that is still waiting. These do the same as the assistant's tools, see [Invite people](assistant.md#invite-people).
+**People** lists the people you invited. Press Manage to see someone's prototypes, make a new token link, pause their space or end their token. Cancel link stops a link that is still waiting, at once. To invite someone, press Invite someone at the top. The link is shown once, so copy it before you leave the page. These do the same as the assistant's tools, see [Invite people](assistant.md#invite-people).
 
 **Who can open it.** Whoever has a link, and the owner of your Tack: the first person to sign in with the owner email, on a prototype or on this page. After that the Google account counts, not the email. People you invite cannot open it, and their assistants cannot make a link. The sign-in lasts 7 days and is separate from the one on your prototypes.
 

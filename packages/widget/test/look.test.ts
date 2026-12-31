@@ -30,8 +30,12 @@ const NEUTRAL_VIEWER = { '--tack-me': 'var(--tack-me-neutral)' }
 const read = (path: string) => readFileSync(join(UI, path), 'utf8')
 const tokens = `${read('derived.css')}\n${read('../../../tokens/generated/tokens.css')}`
 const app = props(block(css, css.search(/^\s*\.app \{/m)))
-const light: Values = { ...valuesFor(tokens, 'ink', 'light'), ...app }
-const dark: Values = { ...valuesFor(tokens, 'ink', 'dark'), ...app }
+const LOOKS = (['tack', 'ink'] as const).flatMap((id) =>
+  (['light', 'dark'] as const).map(
+    (mode) => [`${id}, ${mode}`, { ...valuesFor(tokens, id, mode), ...app }] as [string, Values],
+  ),
+)
+const [[, light], [, dark]] = LOOKS
 
 type Rgba = [number, number, number, number]
 
@@ -160,10 +164,7 @@ describe('the stylesheet', () => {
     expect(light[`--tack-person-${PERSON_COLORS.length}`]).toBeUndefined()
   })
 
-  for (const [name, theme] of [
-    ['light', light],
-    ['dark', dark],
-  ] as const) {
+  for (const [name, theme] of LOOKS) {
     it(`meets contrast for every text and icon pair in ${name}`, () => {
       const viewers = PERSON_COLORS.map((_, i) => ({ '--tack-me': `var(--tack-person-${i})` }))
       const meCases = [NEUTRAL_VIEWER, ...viewers].map((me) => ({ ...theme, ...me }))

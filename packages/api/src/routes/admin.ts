@@ -10,7 +10,7 @@ import {
   hostSessionKey,
   keepHostSession,
 } from '../lib/host-cookie'
-import { block, type Ctx, originOf, page, sentFromHere } from '../lib/page'
+import { type Ctx, originOf, type Page, page, sentFromHere } from '../lib/page'
 import { reviewerMode } from '../lib/reviewers'
 import { privatePage } from '../middleware/private-page'
 import { isOpenAdminLink } from '../services/admin-links'
@@ -19,7 +19,7 @@ import { findHost, signInWithLink } from '../services/host'
 import { createInvite, createTokenLink, pauseSpace, revokeInvite } from '../services/invites'
 import { getPeople, getPrototypes } from '../services/overview'
 import { endSession } from '../services/sessions'
-import { ADMIN_STYLE, adminBody, bar } from './admin-view'
+import { adminBody, app, smallBody } from './admin-view'
 
 const NOTICES = new Map<string, string>(
   Object.entries({
@@ -36,16 +36,29 @@ const NOTICES = new Map<string, string>(
   } satisfies Record<AdminNotice, string>),
 )
 
+const noticeText = (c: Ctx) => NOTICES.get(c.req.query('notice') ?? '')
+
 function notice(c: Ctx) {
-  const text = NOTICES.get(c.req.query('notice') ?? '')
+  const text = noticeText(c)
   return text ? html`<p class="notice" role="status">${text}</p>` : ''
 }
 
+/** What a press on the page did. It leaves by itself, and the page's script says it to screen readers. */
+function toast(c: Ctx) {
+  const text = noticeText(c)
+  // A failed notice is left over in the address when someone goes back after signing in.
+  return text && c.req.query('notice') !== 'failed'
+    ? html`<p id="toast" class="toast">${text}</p>`
+    : ''
+}
+
+/** Everything but the list: one box in the middle. */
+const small = (c: Ctx, options: Page) =>
+  page(c, { ...options, app: app(), body: smallBody(options.title, options.body) })
+
 function signInPage(c: Ctx) {
-  return page(c, {
+  return small(c, {
     title: 'Your Tack',
-    style: ADMIN_STYLE,
-    top: bar(),
     body:
       missingSettings(c.env).length > 0
         ? html`${notice(c)}
@@ -58,25 +71,21 @@ function signInPage(c: Ctx) {
 }
 
 const problem = (c: Ctx, title: string, text: string, status: 400 | 403 | 404 | 500) =>
-  page(c, {
+  small(c, {
     title,
     status,
-    style: ADMIN_STYLE,
-    top: bar(),
     body: html`<p>${text}</p><p><a href="/admin">Back to your Tack</a></p>`,
   })
 
 const linkPage = (c: Ctx, name: string, code: string, tokenLink: boolean) =>
-  page(c, {
+  small(c, {
     title: `${tokenLink ? 'New token link' : 'Invite link'} for ${name}`,
     script: true,
     once: true,
-    style: ADMIN_STYLE,
-    top: bar(),
-    body: html`<div class="once"><p><strong>Copy it before you leave.</strong> This page shows the link once. Anyone who has it can use it, so send it privately.</p>
-${block('link', 'link', `${originOf(c)}/invite/${code}`)}
-<p>It works once, for 7 days.</p>
-<p><a href="/admin">Back to your Tack</a></p></div>
+    body: html`<p>Send it to ${name} privately, because anyone who has it can use it. It works once, for 7 days.</p>
+<div class="give"><pre id="link" tabindex="0" role="group" aria-label="link">${originOf(c)}/invite/${code}</pre><button type="button" class="btn main" data-copy="link" hidden>Copy link</button></div>
+<p class="once"><strong>Copy it before you leave.</strong> This page shows the link only now.</p>
+<a class="btn" href="/admin">Back to your Tack</a>
 <p id="status" role="status" class="unseen"></p>`,
   })
 
@@ -115,24 +124,20 @@ adminRoutes.get('/', async (c) => {
     title: 'Your prototypes',
     form: true,
     script: true,
-    style: ADMIN_STYLE,
-    // Left over in the address when someone goes back after signing in.
-    top: html`${bar(host)}${c.req.query('notice') === 'failed' ? '' : notice(c)}`,
-    body: adminBody({
+    app: app(host),
+    body: html`${adminBody({
       prototypes,
       ...others,
       origin: originOf(c),
       forGuests: reviewerMode(c.env) === 'guests',
-    }),
+    })}${toast(c)}`,
   })
 })
 
 const badLink = (c: Ctx) =>
-  page(c, {
+  small(c, {
     title: "This link doesn't work",
     status: 404,
-    style: ADMIN_STYLE,
-    top: bar(),
     body: html`<p>It may have been used already, or it is older than 15 minutes. Ask your assistant for a new admin link, or run <code>bun run admin-link --remote</code> in your Tack folder.</p>`,
   })
 
@@ -141,12 +146,10 @@ adminRoutes.get('/open/:code', async (c) => {
   if (!(await isOpenAdminLink(c.env, c.req.param('code')))) {
     return (await signedInHost(c)) ? c.redirect(adminUrl(), 303) : badLink(c)
   }
-  return page(c, {
+  return small(c, {
     title: 'Open your admin page',
     form: true,
     pressOnce: true,
-    style: ADMIN_STYLE,
-    top: bar(),
     body: html`<p>This link works once. Use it on the computer you want to stay signed in on for 7 days.</p>
 <form method="post"><button class="btn main">Open your admin page</button></form>`,
   })

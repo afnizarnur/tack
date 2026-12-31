@@ -97,7 +97,7 @@ A project can also save one full address, the page reviewers should start on. Ta
 
 ## Pages with a content security policy
 
-Add the Tack address to `script-src` and `connect-src`. If your Tack uses Google sign-in, also add `https://lh3.googleusercontent.com` to `img-src` to show profile photos. Without it, people show as initials.
+Add the Tack address to `script-src` and `connect-src`. If your Tack uses Google sign-in, also add `https://lh3.googleusercontent.com` to `img-src` to show profile photos. Without it, people show as initials. To show Tack in its own font, add the address to `font-src` as well. Without it, Tack uses the system font.
 
 Pages that enforce Trusted Types are not supported.
 

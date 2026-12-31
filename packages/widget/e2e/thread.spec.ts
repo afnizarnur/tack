@@ -901,10 +901,8 @@ for (const scheme of ['light', 'dark'] as const) {
       'ellipsis',
     )
     await row.getByRole('button', { name: 'Edit' }).click()
-    const field = await boxOf(card(page).getByRole('textbox', { name: 'Edit comment' }))
-    await row.hover()
-    const after = await boxOf(tools)
-    expect(after.y + after.height + shadowReach).toBeLessThanOrEqual(field.y)
+    await expect(card(page).getByRole('textbox', { name: 'Edit comment' })).toBeVisible()
+    await expect(tools).toHaveCount(0)
   })
 }
 

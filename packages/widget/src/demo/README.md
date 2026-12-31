@@ -29,6 +29,7 @@
 | Setting      | What it does                                                                        |
 | ------------ | ----------------------------------------------------------------------------------- |
 | `agents`     | Names shown as assistants. Everyone else is a person.                               |
+| `pictures`   | Optional. Addresses of photos by name, such as `{ "Mira": "/mira.webp" }`.          |
 | `name`       | Optional. Lets the page open this thread, see below. Each name once.                |
 | `on`         | Selector of the element the pin sits on. If nothing matches, the sample is skipped. |
 | `at`         | Where on that element, in percent from the left and top. The middle if left out.    |
@@ -44,7 +45,7 @@ The script tag takes the same `data-tack-*` look attributes as `loader.js`. To c
 await window.tackDemo.setTheme({ theme: 'console', mode: 'dark' })
 ```
 
-It takes `theme`, `mode`, `pin`, `avatar`, `sidebar`, `rows` and `motion`; what you leave out goes back to the theme's own choice. The widget is put on the page again, so an open card or a half-written comment closes. Posted comments stay.
+It takes `theme`, `mode`, `pin`, `avatar`, `sidebar`, `rows`, `motion` and `accent`; what you leave out goes back to the theme's own choice. The widget is put on the page again, so an open card or a half-written comment closes. Posted comments stay.
 
 To open a sample's thread from the page, for example as the visitor scrolls to it:
 
@@ -56,4 +57,4 @@ It takes no focus, does not scroll, and the thread stays unread until the visito
 
 In the widget this is `peek.ts`, one listener that is only added when the key is `demo`, plus `peek` in `state.ts`.
 
-The page needs `script-src 'self'`, and nothing else for Tack: no `connect-src`, `img-src` or inline styles. Most pages also want `style-src 'self'; img-src 'self'` for their own stylesheet and icon.
+The page needs `script-src 'self'`, and nothing else for Tack: no `connect-src`, `img-src` or inline styles. `font-src 'self'` lets it use Inter from `/fonts`; without it the system font shows. Most pages also want `style-src 'self'; img-src 'self'` for their own stylesheet and icon.

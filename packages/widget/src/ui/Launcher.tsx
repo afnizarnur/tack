@@ -15,8 +15,8 @@ function BrandMark() {
 function CommentIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3.5 2.75h9a1.25 1.25 0 0 1 1.25 1.25v6a1.25 1.25 0 0 1-1.25 1.25H8.25L5 13.25v-2H3.5A1.25 1.25 0 0 1 2.25 10V4A1.25 1.25 0 0 1 3.5 2.75Z" />
-      <path d="M8 5.25v3.5M6.25 7h3.5" />
+      <path class="soft" d="M8 2a6 6 0 1 1 0 12H3.4A1.4 1.4 0 0 1 2 12.6V8a6 6 0 0 1 6-6Z" />
+      <path class="plus" d="M8 5.5v5M5.5 8h5" />
     </svg>
   )
 }
@@ -24,7 +24,8 @@ function CommentIcon() {
 function ListIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2.75 4.25h10.5M2.75 8h10.5M2.75 11.75h6.5" />
+      <path d="M6 4h7.5M6 8h7.5M6 12h4.5" />
+      <path d="M2.75 4v.01M2.75 8v.01M2.75 12v.01" stroke-width="2.2" />
     </svg>
   )
 }
@@ -32,8 +33,11 @@ function ListIcon() {
 function EyeIcon({ off }: { off: boolean }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8Z" />
-      <circle cx="8" cy="8" r="1.75" />
+      <path
+        class="soft"
+        d="M1.9 8.7a1.4 1.4 0 0 1 0-1.4C3.2 5.1 5.5 3.7 8 3.7s4.8 1.4 6.1 3.6a1.4 1.4 0 0 1 0 1.4c-1.3 2.2-3.6 3.6-6.1 3.6S3.2 10.9 1.9 8.7Z"
+      />
+      <circle class="pupil" cx="8" cy="8" r="1.9" />
       {off && <path d="m3 13 10-10" />}
     </svg>
   )
@@ -70,6 +74,9 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
           onClick={() => state.toggleMode()}
         >
           <CommentIcon />
+          <span class="word" aria-hidden="true">
+            Comment
+          </span>
         </button>
       </Tip>
       <Tip label="Comments">

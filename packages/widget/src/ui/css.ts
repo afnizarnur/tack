@@ -3,6 +3,7 @@ import choices from './choices.css?inline'
 import derived from './derived.css?inline'
 import focus from './focus.css?inline'
 import motion from './motion.css?inline'
+import panel from './panel.css?inline'
 import components from './styles.css?inline'
 import arcade from './themes/arcade.css?inline'
 import aubergine from './themes/aubergine.css?inline'
@@ -21,6 +22,7 @@ import office from './themes/office.css?inline'
 import oracle from './themes/oracle.css?inline'
 import paper from './themes/paper.css?inline'
 import sunset from './themes/sunset.css?inline'
+import tack from './themes/tack.css?inline'
 import taxi from './themes/taxi.css?inline'
 import tide from './themes/tide.css?inline'
 import tomato from './themes/tomato.css?inline'
@@ -43,9 +45,12 @@ const details = [
   oracle,
   paper,
   sunset,
+  tack,
   taxi,
   tide,
   tomato,
 ]
 
-export const css = [derived, tokens, motion, components, choices, ...details, focus].join('\n')
+export const css = [derived, tokens, motion, components, choices, ...details, panel, focus].join(
+  '\n',
+)

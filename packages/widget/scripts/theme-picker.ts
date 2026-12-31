@@ -21,6 +21,9 @@ const TOKENS = [
 // Only a dark theme sets this one itself: it comes from dark.json.
 const DARK_TOKEN = '--tack-chip-mine-tint:'
 
+const FOLLOW_SYSTEM = ['tack', 'ink']
+const ACCENTS = ['red', 'black', 'blue', 'green', 'yellow']
+
 export type Groups = { light: ThemeId[]; dark: ThemeId[] }
 
 type Input = { markdown: string; tokens: string; themes: typeof THEMES }
@@ -64,11 +67,12 @@ export function themeGroups({ markdown, tokens, themes }: Input): Groups {
 }
 
 // The widget's tokens for a normal page: an element with data-tack-theme gets that theme's values.
+// Not the widget itself, whose own rules would lose to these.
 export function themeCss(tokens: string): string {
   const found = new Set<string>()
   const lines = withoutComments(tokens)
-    .replace(/:host\((.+)\) \{/g, '$1 {')
-    .replace(/:host \{/g, '[data-tack-theme] {')
+    .replace(/:host\((.+)\) \{/g, ':not(tack-root)$1 {')
+    .replace(/:host \{/g, ':not(tack-root)[data-tack-theme] {')
     .split('\n')
     .filter((line) => {
       const name = /^\s*--tack-([\w-]+):/.exec(line)?.[1]
@@ -92,7 +96,7 @@ export function themePicker(input: Input): string {
     const attributes = [
       `value="${id}"`,
       id === first ? 'checked' : '',
-      id === 'ink' ? 'aria-describedby="ink-note"' : '',
+      FOLLOW_SYSTEM.includes(id) ? 'aria-describedby="system-note"' : '',
     ]
     return `<label><input type="radio" name="theme" autocomplete="off" ${attributes.filter(Boolean).join(' ')}><span class="swatch" data-tack-theme="${id}" aria-hidden="true">Aa<svg viewBox="0 0 28 34"><path d="${PIN_PATHS[input.themes[id].pin]}"/></svg></span>${label(id)}</label>`
   }
@@ -111,8 +115,14 @@ ${ids.map(option).join('\n')}
 ${group('light', light)}
 ${group('dark', dark)}
 </fieldset>
+<fieldset class="accents">
+<legend>Button colour</legend>
+<div class="options">
+${ACCENTS.map((name) => `<label><input type="radio" name="accent" autocomplete="off" value="${name}"${name === 'red' ? ' checked' : ''}><span class="dab ${name}" aria-hidden="true"></span>${label(name)}</label>`).join('\n')}
+</div>
+</fieldset>
 <iframe title="Sample prototype with comments"></iframe>
-<p class="note">This is a sample. Nothing you write in it is sent or saved. <span id="ink-note">Ink follows your light or dark setting.</span></p>
+<p class="note">This is a sample. Nothing you write in it is sent or saved. <span id="system-note">Tack and Ink follow your light or dark setting.</span></p>
 </div>
 <script src="/docs-themes.js"></script>
 `

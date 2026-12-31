@@ -6,10 +6,26 @@ Add a theme to the [script tag](setup.md#the-script-tag). Everyone who opens the
 <script src="https://<your-tack-address>/loader.js" data-tack-key="…" data-tack-theme="paper" defer></script>
 ```
 
-- Light: `ink` (the default, also dark), `paper`, `linen`, `oracle`, `office`, `iris`, `clover`, `aubergine`, `tomato`, `frost`, `bubblegum`, `taxi`, `arcade`
+- Light: `tack` (the default, also dark), `ink` (also dark), `paper`, `linen`, `oracle`, `office`, `iris`, `clover`, `aubergine`, `tomato`, `frost`, `bubblegum`, `taxi`, `arcade`
 - Dark: `console`, `midnight`, `darkroom`, `nebula`, `lantern`, `ember`, `tide`, `sunset`
 
-`ink` follows the system's light or dark setting. `data-tack-mode="light"` or `"dark"` locks it. Every other theme always looks the same.
+`tack` and `ink` follow the system's light or dark setting. `data-tack-mode="light"` or `"dark"` locks them. Every other theme always looks the same.
+
+`ink` was the default until December 2026. To keep that look, add `data-tack-theme="ink"`.
+
+`tack` also has a layout of its own: rounder cards and buttons, and a shorter comments list. The list leaves out the last reply and the screen size of each comment. The other themes show both.
+
+## Change the button colour
+
+With the `tack` theme, `data-tack-accent` sets the colour of the main buttons:
+
+```html
+<script src="https://<your-tack-address>/loader.js" data-tack-key="…" data-tack-accent="blue" defer></script>
+```
+
+Use `red` (the default), `black`, `blue`, `green`, `yellow`, or your own colour as hex, such as `#6b2fb3`. Tack picks white or dark text to go with it. On a dark page, a colour that is too dark to see becomes a light button. People's markers keep their own colours.
+
+## Change the shapes
 
 Each theme picks five styles. Set one yourself to override it:
 
@@ -36,7 +52,7 @@ tack-root {
 }
 ```
 
-- Start from a theme other than `ink`, or lock `ink` with `data-tack-mode`. Otherwise your light colours can meet its dark ones. `ink` also keeps its own hover, switch and tooltip colours, so for a dark look start from a dark theme.
+- Start from a theme other than `tack` or `ink`, or lock those with `data-tack-mode`. Otherwise your light colours can meet their dark ones. `tack` also keeps its round buttons and fields, whatever you set for the corners. Both also keep their own hover, switch and tooltip colours, so for a dark look start from a dark theme.
 - Check the contrast yourself. Tack only checks its own themes.
 - Only the tokens below are safe to use. Others can change at any time.
 

@@ -86,7 +86,7 @@ export function failuresIn(theme: string, values: Values): string[] {
 }
 
 const files = readdirSync(DIR).map((file) => file.replace('.json', ''))
-const themes = files.filter((id) => id !== 'ink-dark')
+const themes = files.filter((id) => !id.endsWith('-dark'))
 
 describe('themes', () => {
   test('there is a token file for each theme the widget knows', () => {
@@ -101,7 +101,9 @@ describe('themes', () => {
 
   test('text, buttons, pins and signals can be read in every theme', () => {
     expect(themes.flatMap((id) => failuresIn(id, valuesFor(css, id)))).toEqual([])
-    expect(failuresIn('ink, dark', valuesFor(css, 'ink', 'dark'))).toEqual([])
+    for (const id of ['ink', 'tack']) {
+      expect(failuresIn(`${id}, dark`, valuesFor(css, id, 'dark'))).toEqual([])
+    }
   })
 
   // Text on surface-2 over raised, as in packages/widget/public/theme-sample.css.
@@ -118,7 +120,9 @@ describe('themes', () => {
       )
     }
     expect(themes.flatMap((id) => low(id, valuesFor(css, id)))).toEqual([])
-    expect(low('ink, dark', valuesFor(css, 'ink', 'dark'))).toEqual([])
+    for (const id of ['ink', 'tack']) {
+      expect(low(`${id}, dark`, valuesFor(css, id, 'dark'))).toEqual([])
+    }
   })
 
   test("Aubergine's sidebar can be read in its own colours", () => {

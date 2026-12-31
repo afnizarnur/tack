@@ -229,9 +229,9 @@ test('open a thread from its pin as a sheet, then reply, react and resolve by ta
   await card(page).getByRole('textbox', { name: 'Reply' }).tap()
   await page.keyboard.type('On it')
   const send = card(page).getByRole('button', { name: 'Send' })
-  const sendHit = await hitTarget(send)
-  expect(sendHit.hits).toEqual([true, true, true, true])
-  expect(sendHit.box.width).toBe(24)
+  // It pops in, and has its full size after that.
+  await expect.poll(async () => (await boxOf(send)).width).toBe(30)
+  expect((await hitTarget(send)).hits).toEqual([true, true, true, true])
   await send.tap()
   await expect(card(page).locator('article.comment')).toHaveCount(2)
 

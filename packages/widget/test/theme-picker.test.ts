@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { themeCss, themeGroups, themePicker } from '../scripts/theme-picker'
+import { readAccent } from '../src/accent'
 import { THEMES } from '../src/theme'
 
 const ROOT = join(import.meta.dirname, '../../..')
@@ -17,7 +18,7 @@ describe('the list of themes in the text', () => {
   test('has every theme once, in the right group', () => {
     const { light, dark } = themeGroups(input)
     expect([...light, ...dark].sort()).toEqual(Object.keys(THEMES).sort())
-    expect(light[0]).toBe('ink')
+    expect(light.slice(0, 2)).toEqual(['tack', 'ink'])
     expect(dark).toContain('console')
   })
 
@@ -43,7 +44,7 @@ describe('the picker', () => {
   const frame = /<iframe[^>]*><\/iframe>/.exec(html)?.[0] ?? ''
   // happy-dom logs an error for every frame.
   const page = new DOMParser().parseFromString(html.replace(frame, ''), 'text/html')
-  const radios = [...page.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
+  const radios = [...page.querySelectorAll<HTMLInputElement>('input[name="theme"]')]
 
   test('is hidden until its script runs, and loads no sample by itself', () => {
     expect(page.querySelector('.picker')?.hasAttribute('hidden')).toBe(true)
@@ -63,6 +64,12 @@ describe('the picker', () => {
     expect(groups).toEqual(['Light', 'Dark'])
   })
 
+  test('offers the button colours the widget knows, starting with its own', () => {
+    const accents = [...page.querySelectorAll<HTMLInputElement>('input[name="accent"]')]
+    expect(accents.map((radio) => radio.value).filter((name) => !readAccent(name))).toEqual([])
+    expect(accents.find((radio) => radio.hasAttribute('checked'))?.value).toBe('red')
+  })
+
   test('needs a real theme in the first script tag', () => {
     const wrong = changed('data-tack-theme="paper"', 'data-tack-theme="papier"')
     expect(() => themePicker(wrong)).toThrow('first script tag')
@@ -76,7 +83,7 @@ describe('the tokens for the swatches and the sample', () => {
     for (const id of Object.keys(THEMES)) expect(css).toContain(`[data-tack-theme="${id}"]`)
     expect(css).toMatch(/\[data-tack-theme="paper"\] \{[^}]*--tack-surface: #f7efe3;/)
     expect(css).toMatch(
-      /prefers-color-scheme: dark\) \{\s*\[data-tack-theme="ink"\][^{]*\{[^}]*--tack-surface: #161618;/,
+      /prefers-color-scheme: dark\) \{\s*:not\(tack-root\)\[data-tack-theme="ink"\][^{]*\{[^}]*--tack-surface: #161618;/,
     )
   })
 
@@ -86,6 +93,12 @@ describe('the tokens for the swatches and the sample', () => {
     for (const [, name] of css.matchAll(/var\((--tack-[\w-]+)/g)) {
       expect(css).toContain(`${name}:`)
     }
+  })
+
+  test('leave the widget on the page alone', () => {
+    const selectors = [...css.matchAll(/^\s*(\S*\[data-tack-theme[^{]*) \{/gm)].map((m) => m[1])
+    expect(selectors.length).toBeGreaterThan(20)
+    for (const selector of selectors) expect(selector).toMatch(/^:not\(tack-root\)/)
   })
 
   test('a token that was renamed stops the build', () => {

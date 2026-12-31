@@ -45,7 +45,7 @@ test('copies the review link', async ({ page, context, browserName }) => {
   await signIn(page, OWNER)
   const copy = row(page, 'Admin sample').getByRole('button', { name: 'Copy link' })
   await copy.click()
-  await expect(copy).toHaveText('Copied')
+  await expect(copy).toHaveAttribute('data-said', 'Copied')
   if (browserName === 'chromium') {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LINK)
   }
@@ -54,7 +54,7 @@ test('copies the review link', async ({ page, context, browserName }) => {
 test('makes an invite and cancels it', async ({ page, request }) => {
   const name = `Lena ${crypto.randomUUID().slice(0, 8)}`
   await signIn(page, OWNER)
-  await page.getByText('Invite someone').click()
+  await page.getByRole('button', { name: 'Invite someone' }).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Google email').fill('lena@example.com')
   await page.getByRole('button', { name: 'Make invite link' }).click()
@@ -64,7 +64,9 @@ test('makes an invite and cancels it', async ({ page, request }) => {
 
   await page.getByRole('link', { name: 'Back to your Tack' }).click()
   await row(page, name).getByRole('button', { name: 'Cancel link' }).click()
-  await expect(page.getByText('That link no longer works.')).toBeVisible()
+  await expect(page.locator('#toast')).toHaveText('That link no longer works.')
+  await expect(page).toHaveURL(`${API}/admin`)
+  await expect(page.getByRole('status')).toHaveText('That link no longer works.')
   await expect(row(page, name)).toHaveCount(0)
   expect((await request.get(link)).status()).toBe(404)
 })
@@ -75,7 +77,7 @@ test('fits on a phone with long names and old dates', async ({ page }) => {
   const width = () => page.evaluate(() => document.documentElement.scrollWidth)
   await signIn(page, OWNER)
   await row(page, 'Admin sample')
-    .locator('h2')
+    .locator('h3')
     .evaluate((el) => {
       el.textContent = 'x'.repeat(80)
     })
@@ -87,12 +89,12 @@ test('fits on a phone with long names and old dates', async ({ page }) => {
     mini.className = 'mini'
     mini.innerHTML =
       '<span>Shop redesign</span><small>3 open</small><small>Last comment 26 September 2026</small>'
-    document.querySelector('.people')?.append(mini)
+    document.querySelector('main')?.append(mini)
     return mini.querySelector('span')?.getBoundingClientRect().width ?? 0
   })
   expect(project).toBeGreaterThan(200)
 
-  await page.getByText('Invite someone').click()
+  await page.getByRole('button', { name: 'Invite someone' }).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Google email').fill('long@example.com')
   await page.getByRole('button', { name: 'Make invite link' }).click()

@@ -1,46 +1,11 @@
-:root {
-  color-scheme: light dark;
-  --page: #f4f4f5;
-  --sheet: #ffffff;
-  --sheet-2: #f4f4f5;
-  --text: #161618;
-  --text-2: #505158;
-  --line: #dcdce0;
-  --line-strong: #8a8b92;
-  --fill: #161618;
-  --fill-hover: #36373b;
-  --on-fill: #ffffff;
-  --mark: #fdeec2;
-  --sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial,
-    sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-
-  /* The column, and what an open thread needs beside it: 6px past the edge, the card, a margin. */
-  --col: 680px;
-  --thread: 320px;
-  --edge: 20px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #1d1d20;
-    --sheet: #131315;
-    --sheet-2: #1d1d20;
-    --text: #ececee;
-    --text-2: #b0b1b8;
-    --line: #35363b;
-    --line-strong: #80818a;
-    --fill: #ececee;
-    --fill-hover: #cfcfd2;
-    --on-fill: #161618;
-    --mark: #453b1c;
-  }
-}
-
+/* Colours and fonts are in look.css. */
 * {
   box-sizing: border-box;
   margin: 0;
+}
+
+:root {
+  --paper: #fffdf8;
 }
 
 html {
@@ -49,10 +14,8 @@ html {
   scroll-padding-block: 24px 96px;
 }
 
-/* The room at the end is for the Tack toolbar. */
 body {
-  padding-bottom: 88px;
-  background: var(--page);
+  background: var(--sheet);
   color: var(--text);
   font: 1.0625rem / 1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -61,123 +24,88 @@ body {
 
 a {
   color: inherit;
-  text-underline-offset: 0.2em;
-  text-decoration-color: var(--line-strong);
+  text-decoration: none;
 }
 
-:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
-  border-radius: 4px;
+/* Links in the text: a faint line under them, solid when you point at them. */
+:where(.block, .last, .feature, .paper) p a {
+  color: var(--link, var(--ink));
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.26em;
+  transition: text-decoration-color 0.15s;
 }
 
-[hidden]:is(.btn, .copy-btn) {
+[hidden]:is(.btn, .copy-btn, .pins, .pin-button) {
   display: none;
-}
-
-.unseen {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .skip {
   position: absolute;
   left: 16px;
   top: -60px;
-  z-index: 1;
+  z-index: 5;
   padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--fill);
-  color: var(--on-fill);
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--sheet);
 }
 
 .skip:focus {
   top: 12px;
 }
 
-.col {
-  width: min(100% - 2 * var(--edge), var(--col));
-  margin-inline: auto;
-}
-
-/* Centred, but never so far right that an open thread no longer fits beside it. */
-@media (min-width: 1100px) {
-  .col {
-    margin-left: min(50% - var(--col) / 2, 100% - var(--col) - var(--thread));
-  }
-}
-
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-block: 24px;
-  font-size: 0.9375rem;
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.logo svg {
-  width: 22px;
-  height: 22px;
-  fill: currentColor;
-}
-
-nav {
-  display: flex;
-  gap: 4px;
-  margin-right: -10px;
-}
-
-nav a {
-  padding: 8px 10px;
-  color: var(--text-2);
-  text-decoration: none;
-}
-
-.hero {
-  padding-block: clamp(48px, 9vw, 112px) clamp(72px, 9vw, 120px);
-}
-
-/* The space on the right belongs to the pin. */
-h1 {
-  padding-right: 44px;
-  font-size: clamp(2.625rem, 1.5rem + 4.6vw, 5rem);
-  line-height: 1.02;
+h1,
+h2 {
+  font-family: var(--title);
+  font-weight: 800;
   letter-spacing: -0.035em;
-  font-weight: 600;
   text-wrap: balance;
 }
 
-/* A pin after the last word: the word and the room for it wrap together. */
-.pin-room {
-  display: inline-block;
-  padding-right: 32px;
+p {
+  text-wrap: pretty;
+}
+
+/* Hero */
+.hero {
+  position: relative;
+  padding-top: clamp(32px, 4.4vw, 72px);
+}
+
+h1 {
+  max-width: 8.6em;
+  font-size: clamp(2.5rem, 1rem + 4.4vw, 5rem);
+  line-height: 0.95;
+}
+
+/* The logo of a platform in front of its name. They stay on one line. */
+.brand {
   white-space: nowrap;
 }
 
-.pin-room > * {
-  padding-right: 5px;
+.brand > :is(img, .icon) {
+  display: inline-block;
+  width: auto;
+  height: 0.92em;
+  margin-right: 0.26em;
+  vertical-align: -0.09em;
+}
+
+.brand > .icon {
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.16em;
 }
 
 .lede {
-  max-width: 26.5em;
-  margin-top: 24px;
-  color: var(--text-2);
+  max-width: 30em;
+  margin-top: 18px;
+  color: var(--on-field-2);
   font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
-  line-height: 1.5;
-  text-wrap: pretty;
+  line-height: 1.45;
 }
 
 .actions {
@@ -185,37 +113,36 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 24px;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: 46px;
-  padding: 0 18px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font: 500 1rem / 1 var(--sans);
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  font: 600 1rem / 1 var(--sans);
   text-decoration: none;
   cursor: pointer;
 }
 
 .btn.solid {
-  background: var(--fill);
-  color: var(--on-fill);
+  background: var(--button);
+  color: var(--button-text);
 }
 
 .btn.line {
-  border-color: var(--line-strong);
-  color: var(--text);
+  border-color: var(--on-field);
 }
 
 .btn kbd {
   padding: 4px 7px;
-  border-radius: 4px;
+  border-radius: 5px;
   background: color-mix(in srgb, currentColor 18%, transparent);
-  font: 500 0.8125rem / 1 var(--sans);
+  font: 600 0.8125rem / 1 var(--sans);
 }
 
 @media (pointer: coarse) {
@@ -225,77 +152,345 @@ h1 {
 }
 
 .small {
-  margin-top: 18px;
-  color: var(--text-2);
+  margin-top: 16px;
+  color: var(--on-field-2);
   font-size: 0.9375rem;
 }
 
-section {
-  padding-block: clamp(56px, 7vw, 96px);
-  border-top: 1px solid var(--line);
+/* The prototype, held by the pin. In the pin's picture the needle goes in at 18.6% and 62.2%, and the
+   middle of the head is at 47.4% and 26.3%. scripts/pins/render.ts decides both. */
+.stuck {
+  position: relative;
+  margin-top: 32px;
 }
 
-h2 {
-  font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.25rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  font-weight: 600;
-  text-wrap: balance;
+.big-pin {
+  --size: clamp(380px, 41vw, 540px);
+  --reach: max(calc(var(--size) * 0.285), 92px);
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--size) * -0.6);
+  right: calc(var(--size) * -0.16);
+  width: var(--size);
+  height: var(--size);
+  pointer-events: none;
 }
 
-section p {
-  max-width: 36em;
-  color: var(--text-2);
-  text-wrap: pretty;
+.big-pin > :is(.pin-large, .pin-shadow) {
+  position: absolute;
+  inset: 0;
+  transform-origin: 18.6% 62.2%;
 }
 
-h2 + p,
-#limits {
-  margin-top: 12px;
-}
-
-section .after {
-  margin-top: 20px;
-}
-
-section strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-/* What each step looks like where it happens. The space above holds the pin. */
-.surface {
-  margin-top: 40px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--sheet);
-}
-
-.surface-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 46px;
-  padding: 0 8px 0 18px;
-  border-bottom: 1px solid var(--line);
-  color: var(--text-2);
-  font-size: 0.875rem;
-}
-
-.copy-btn {
-  min-width: 64px;
-  min-height: 32px;
-  padding: 0 12px;
+.pin-button {
+  position: absolute;
+  top: 9%;
+  left: 28%;
+  width: 37%;
+  height: 35%;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font: 500 0.875rem / 1 var(--sans);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.big-pin::before {
+  content: "";
+  position: absolute;
+  top: calc(26.3% - var(--reach) - 38px);
+  left: calc(47.4% - var(--reach) - 38px);
+  width: calc(2 * var(--reach) + 76px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    transparent 60%,
+    color-mix(in srgb, var(--sheet) 42%, transparent) 60.5%
+  );
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+/* Drops of colour in a ring around the head. */
+.pins {
+  position: absolute;
+  top: 26.3%;
+  left: 47.4%;
+  width: 0;
+  height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.pins label {
+  --x: calc(cos(var(--at)) * var(--reach));
+  --y: calc(sin(var(--at)) * var(--reach));
+  position: absolute;
+  top: -23px;
+  left: -23px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.55), transparent 34%), var(--drop);
+  box-shadow:
+    0 0 0 3px var(--raised),
+    0 8px 16px -2px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  opacity: 0;
+  scale: 0.3;
+}
+
+.pins .red {
+  --at: -120deg;
+  --drop: #e5281a;
+}
+
+.pins .black {
+  --at: -60deg;
+  --drop: #1d1e21;
+}
+
+.pins .blue {
+  --at: 0deg;
+  --drop: #0b5cf0;
+}
+
+.pins .green {
+  --at: 60deg;
+  --drop: #00834c;
+}
+
+.pins .yellow {
+  --at: 120deg;
+  --drop: #ffbf00;
+}
+
+.pins .white {
+  --at: 180deg;
+  --drop: #f4f2ee;
+}
+
+.pins input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
+.pins label:has(:checked) {
+  outline: 3px solid var(--on-field);
+  outline-offset: 5px;
+}
+
+.pins label:has(:focus-visible) {
+  outline: 3px solid var(--on-field);
+  outline-offset: 8px;
+}
+
+.open .pins {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.big-pin.open::before {
+  opacity: 1;
+  transform: none;
+}
+
+.open .pins label {
+  opacity: 1;
+  scale: 1;
+  translate: var(--x) var(--y);
+}
+
+/* The ring may reach over the header. */
+.field:has(.big-pin) {
+  position: relative;
+  z-index: 1;
+  overflow: clip visible;
+  clip-path: inset(-120px 0 0);
+}
+
+.proto {
+  overflow: hidden;
+  border-radius: 18px 18px 0 0;
+  background: #ffffff;
+  box-shadow: 0 30px 80px -20px color-mix(in srgb, #000000 38%, transparent);
+  color: #22252b;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.proto-bar {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 28px;
+  border-bottom: 1px solid #e6e7ea;
+}
+
+:where(.proto-bar, .input) span {
+  color: #5b606a;
+}
+
+.proto-body {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 40px;
+  padding: 22px 28px 36px;
+}
+
+.proto-title {
+  margin-bottom: 14px;
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+:where(.input) span {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+.input b {
+  display: block;
+  margin: 4px 0 12px;
+  padding: 9px 12px;
+  border: 1px solid #c4c7ce;
+  border-radius: 7px;
+  font-weight: 400;
+}
+
+.order {
+  align-self: start;
+  padding: 18px 20px 20px;
+  border-radius: 10px;
+  background: #f4f5f6;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+}
+
+.total {
+  margin-top: 6px;
+  border-top: 1px solid #d9dbe0;
+  font-weight: 600;
+}
+
+.pay {
+  margin-top: 10px;
+  padding: 11px;
+  border-radius: 7px;
+  background: #2c313a;
+  color: #ffffff;
+  text-align: center;
+}
+
+/* Blocks */
+.blocks {
+  display: grid;
+  gap: 20px;
+  padding-top: 28px;
+}
+
+.block {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(28px, 4vw, 52px);
+  border-radius: 28px;
+}
+
+.block h2 {
+  font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+  line-height: 1.02;
+}
+
+:where(.block, .last) p {
+  color: var(--quiet, var(--text-2));
+}
+
+:where(.block) p {
+  max-width: 28em;
+  margin-top: 12px;
+}
+
+.deep {
+  --quiet: var(--on-deep-2);
+  --link: var(--on-deep);
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 48px;
+  align-items: center;
+  background: var(--deep);
+  color: var(--on-deep);
+}
+
+.tinted {
+  --quiet: var(--on-field-2);
+  --link: var(--on-field);
+  display: flex;
+  flex-direction: column;
+  background: var(--field);
+  color: var(--on-field);
+}
+
+.grey {
+  background: var(--grey);
+}
+
+.grey h2,
+.last h2 {
+  color: var(--ink);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+/* Code */
+.code {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--deep);
+  color: var(--on-deep);
+}
+
+.deep .code {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 8px 0 20px;
+  font-size: 0.875rem;
+}
+
+.code .code-head {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--on-deep-2);
+}
+
+/* The space on its right belongs to a marker. */
+.code .copy-btn {
+  margin-right: 40px;
+}
+
 pre {
-  padding: 16px 0;
+  padding: 16px 0 20px;
   font: 0.875rem / 1.75 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -305,13 +500,13 @@ code {
   font: inherit;
 }
 
-pre > span {
+:where(pre) > span {
   display: block;
-  padding: 0 18px;
+  padding: 0 20px;
 }
 
-pre > .in {
-  padding-left: 34px;
+pre .in {
+  padding-left: 36px;
 }
 
 pre .nb {
@@ -320,106 +515,335 @@ pre .nb {
 }
 
 pre .dim {
-  color: var(--text-2);
+  color: var(--on-deep-2);
 }
 
-pre .added {
-  padding-block: 6px;
-  background: var(--mark);
+/* Motion: the pin is pushed in once, and a picked colour spreads over the page from its drop. */
+@media (prefers-reduced-motion: no-preference) {
+  .big-pin > .pin-large {
+    animation: stick 0.68s 0.2s both;
+  }
+
+  .big-pin > .pin-shadow {
+    animation: land 0.68s 0.2s both;
+  }
+
+  .pins {
+    transition: visibility 0s 0.3s;
+  }
+
+  .big-pin::before {
+    transition:
+      opacity 0.2s,
+      transform 0.3s ease-in;
+  }
+
+  .pins label {
+    transition:
+      translate 0.26s cubic-bezier(0.5, -0.5, 0.7, 0.6) calc((5 - var(--i)) * 0.012s),
+      scale 0.26s calc((5 - var(--i)) * 0.012s),
+      opacity 0.12s 0.1s;
+  }
+
+  .open .pins {
+    transition: none;
+  }
+
+  .big-pin.open::before {
+    transition:
+      opacity 0.15s,
+      transform 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+
+  .open .pins label {
+    transition:
+      translate 0.42s cubic-bezier(0.2, 1.55, 0.45, 1) calc(var(--i) * 0.028s),
+      scale 0.3s cubic-bezier(0.2, 1.4, 0.45, 1) calc(var(--i) * 0.028s),
+      opacity 0.1s calc(var(--i) * 0.028s);
+  }
+
+  .pins label:nth-of-type(1) {
+    --i: 0;
+  }
+
+  .pins label:nth-of-type(2) {
+    --i: 1;
+  }
+
+  .pins label:nth-of-type(3) {
+    --i: 2;
+  }
+
+  .pins label:nth-of-type(4) {
+    --i: 3;
+  }
+
+  .pins label:nth-of-type(5) {
+    --i: 4;
+  }
+
+  .pins label:nth-of-type(6) {
+    --i: 5;
+  }
+
+  ::view-transition-old(root) {
+    animation: none;
+  }
+
+  ::view-transition-new(root) {
+    animation: flood 0.6s cubic-bezier(0.45, 0, 0.2, 1);
+    mix-blend-mode: normal;
+  }
 }
 
-.surface .prompt {
-  max-width: none;
-  padding: 16px 18px 18px;
+/* It comes in along the needle, goes a little too deep, and shakes around the hole. */
+@keyframes stick {
+  0% {
+    opacity: 0;
+    transform: translate(18%, -22%) scale(1.4) rotate(5deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+
+  14% {
+    opacity: 1;
+  }
+
+  38% {
+    transform: translate(-0.8%, 1%) scale(0.965);
+  }
+
+  52% {
+    transform: rotate(-3.6deg);
+  }
+
+  67% {
+    transform: rotate(2.2deg);
+  }
+
+  82% {
+    transform: rotate(-0.9deg);
+  }
+}
+
+@keyframes land {
+  0% {
+    opacity: 0;
+    filter: blur(16px);
+    transform: translate(24%, 14%) scale(1.35);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+
+  38% {
+    opacity: 1;
+    filter: none;
+    transform: scale(0.95);
+  }
+
+  52% {
+    transform: rotate(-2.4deg);
+  }
+
+  67% {
+    transform: rotate(1.5deg);
+  }
+
+  82% {
+    transform: rotate(-0.6deg);
+  }
+}
+
+@keyframes flood {
+  from {
+    clip-path: circle(0 at var(--flood-x) var(--flood-y));
+  }
+
+  to {
+    clip-path: circle(150vmax at var(--flood-x) var(--flood-y));
+  }
+}
+
+/* End */
+.last {
+  padding-block: clamp(64px, 9vw, 120px) clamp(48px, 6vw, 80px);
+  text-align: center;
+}
+
+.last h2 {
+  font-size: clamp(2.75rem, 1rem + 6vw, 5.75rem);
+  line-height: 0.95;
+}
+
+:where(.last) > p {
+  text-wrap: balance;
+  max-width: 34em;
+  margin: 18px auto 0;
+}
+
+.last .code {
+  max-width: 600px;
+  margin: 32px auto 0;
+  text-align: left;
+}
+
+/* Notes held by small pins, on the colour of the page's top. */
+.board {
+  padding-block: 72px 56px;
+}
+
+.board h2 {
+  font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+  line-height: 1.02;
+}
+
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 56px;
+}
+
+.paper {
+  --link: var(--text);
+  position: relative;
+  padding: 44px 28px 30px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 24px 40px -20px rgb(0 0 0 / 0.4);
   color: var(--text);
+  rotate: -1.6deg;
+}
+
+.paper:nth-child(2) {
+  translate: 0 14px;
+  rotate: 1.2deg;
+}
+
+.paper:nth-child(3) {
+  rotate: -0.6deg;
+}
+
+/* Each pin has its own colour, place and tilt. landing.js draws new ones on every visit. */
+.paper .pin-logo {
+  position: absolute;
+  top: -34px;
+  left: calc(var(--spot, 46) * 1%);
+  width: 68px;
+  height: 68px;
+  rotate: calc(var(--tilt, 0) * 1deg);
+  transform-origin: 18% 91%;
+}
+
+.paper:nth-child(2) .pin-logo {
+  --spot: 68;
+  --tilt: -58;
+}
+
+.paper:nth-child(3) .pin-logo {
+  --spot: 22;
+  --tilt: 14;
+}
+
+.paper h3 {
+  font: 700 1.375rem / 1.15 var(--title);
+  letter-spacing: -0.02em;
+}
+
+.paper p {
+  margin-top: 10px;
+  color: var(--text-2);
   font-size: 1rem;
 }
 
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-}
-
-.dots {
-  display: flex;
-  gap: 14px;
-  padding-left: 8px;
-  color: var(--line-strong);
-}
-
-.dots svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.url {
-  flex: 1;
-  min-width: 0;
-  padding: 9px 16px;
-  border-radius: 8px;
-  background: var(--sheet-2);
-  color: var(--text-2);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.url b {
-  display: inline-block;
-  padding: 2px 3px;
-  border-radius: 3px;
-  background: var(--mark);
-  color: var(--text);
-  font-weight: 500;
-}
-
-footer {
-  padding-block: 28px;
-  border-top: 1px solid var(--line);
-  color: var(--text-2);
-  font-size: 0.9375rem;
-}
-
-footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  padding: 0;
-  list-style: none;
-}
-
-footer a {
-  display: inline-block;
-  padding: 6px 0;
-}
-
 @media (hover: hover) {
-  .btn.solid:hover {
-    background: var(--fill-hover);
-  }
-
-  .btn.line:hover,
-  .copy-btn:hover {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  a:hover {
+  :where(.block, .last, .feature, .paper) p a:hover {
     text-decoration-color: currentColor;
   }
+}
 
-  nav a:hover {
-    color: var(--text);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: var(--raised);
   }
 }
 
-@media (max-width: 480px) {
+/* On a low window the thread on the prototype still has to fit. */
+@media (min-width: 1100px) and (max-height: 780px) {
+  header {
+    padding-block: 12px;
+  }
+
+  .hero {
+    padding-top: 24px;
+  }
+
+  h1 {
+    font-size: 4.25rem;
+  }
+
+  .lede {
+    margin-top: 14px;
+  }
+
+  .actions {
+    margin-top: 18px;
+  }
+
+  .stuck {
+    margin-top: 26px;
+  }
+}
+
+@media (max-width: 860px) {
+  .deep,
+  .pair,
+  .notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deep {
+    gap: 28px;
+  }
+
+  .notes {
+    gap: 48px;
+  }
+}
+
+/* The pin goes above the headline, and its tip points at it. */
+@media (max-width: 700px) {
+  .hero {
+    padding-top: 204px;
+  }
+
+  .stuck {
+    position: static;
+    margin-top: 32px;
+  }
+
+  .big-pin {
+    --size: 290px;
+    top: 0;
+    right: -44px;
+  }
+
+  h1 {
+    font-size: clamp(2.25rem, 11.2vw, 3.75rem);
+  }
+
+  .proto-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .proto-bar {
+    padding: 14px 20px;
+  }
+
+  .block {
+    border-radius: 22px;
+  }
+
   nav a.wide {
     display: none;
   }

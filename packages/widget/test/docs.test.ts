@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { buildDocs, slugger } from '../scripts/docs-lib'
+import { buildDocs, type Extra, slugger } from '../scripts/docs-lib'
 
 const PAGES = [
   { slug: 'start', summary: 'The first page.' },
@@ -8,7 +8,7 @@ const PAGES = [
 ]
 const FILES = ['README.md', 'docs/development.md', 'packages/api/src/mcp.ts']
 
-function build(changes: Record<string, string> = {}) {
+function build(changes: Record<string, string> = {}, extras: Record<string, Extra> = {}) {
   const sources: Record<string, string> = {
     start: '# Start here\n\nHello.\n',
     setup: '# Add Tack\n\n## Allow the addresses\n\nText.\n',
@@ -19,6 +19,7 @@ function build(changes: Record<string, string> = {}) {
     pages: PAGES,
     read: (slug) => sources[slug],
     exists: (path) => FILES.includes(path),
+    extras: Object.fromEntries(Object.entries(extras).map(([slug, extra]) => [slug, () => extra])),
   })
 }
 
@@ -158,7 +159,7 @@ describe('docs pages', () => {
 
   test('a page marks itself in the menu and links to its neighbours', () => {
     const page = parsed(build()['docs/setup.html'])
-    expect(page.title).toBe('Add Tack · Tack docs')
+    expect(page.title).toBe('Add Tack')
     expect(page.querySelector('.side [aria-current="page"]')?.textContent).toBe('Add Tack')
     expect(page.querySelector('[rel="prev"]')?.getAttribute('href')).toBe('/docs')
     expect(page.querySelector('[rel="next"]')?.getAttribute('href')).toBe('/docs/limits')
@@ -174,5 +175,40 @@ describe('docs pages', () => {
       )
     expect(lists(long)).toEqual(['#one', '#two', '#three', '#four'])
     expect(lists('# T\n\n## One\n')).toEqual([])
+  })
+})
+
+describe('parts the site adds', () => {
+  const thread = (under: string) => ({
+    under,
+    comments: [
+      { by: 'Tomás Rey', ago: '2d', text: 'Why <not>?' },
+      { by: 'Dimas', ago: '1d', text: 'Add it.' },
+    ],
+  })
+
+  test('a thread goes under its heading, on the page only', () => {
+    const files = build({}, { setup: { threads: [thread('allow-the-addresses')] } })
+    const card = parsed(files['docs/setup.html']).querySelector('h2 + aside.thread')
+    expect(card?.querySelector('.marker')?.textContent).toBe('TR')
+    expect(card?.querySelector('p')?.textContent).toBe('Tomás Rey 2dWhy <not>?')
+    expect(files['docs/setup.md']).not.toContain('Why')
+  })
+
+  test('a thread under a heading that is gone stops the build', () => {
+    expect(() => build({}, { setup: { threads: [thread('old-name')] } })).toThrow(
+      'docs/setup.md has no heading "old-name"',
+    )
+  })
+
+  test('an opening takes the place of the title and links to pages', () => {
+    const opening = {
+      title: 'What brings you here?',
+      links: [{ to: 'setup', name: 'I have a prototype', text: 'Add it.' }],
+    }
+    const page = parsed(build({}, { start: { opening } })['docs.html'])
+    expect([...page.querySelectorAll('h1')].map((h1) => h1.textContent)).toEqual([opening.title])
+    expect(page.querySelector('.opening a')?.getAttribute('href')).toBe('/docs/setup')
+    expect(page.title).toBe('Start here · Tack')
   })
 })

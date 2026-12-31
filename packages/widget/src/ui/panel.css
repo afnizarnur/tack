@@ -1,0 +1,391 @@
+/* The panel as Tack ships it: sizes, icons and motion. Only for the default theme. The other themes keep
+   the plain layout of styles.css, and their files may only change looks. */
+/* The attribute is there twice, so that these also win over the dark values. */
+:host([data-tack-theme="tack"][data-tack-theme]) {
+  --tack-unread: var(--tack-accent);
+  --tack-radius-lg: 20px;
+  --tack-radius-md: 11px;
+  --tack-radius-sm: 7px;
+  --tack-radius-pop: 16px;
+  --tack-radius-round: 999px;
+  --tack-text-md: 14px;
+  --tack-line-md: 21px;
+  --tack-text-sm: 12.5px;
+  --tack-line-sm: 18px;
+  --tack-avatar: 26px;
+  --tack-control-md: 32px;
+  --tack-control-lg: 36px;
+  --tack-head-height: 52px;
+  --tack-dot: 8px;
+  --tack-icon-md: 18px;
+  --tack-stroke: 1.45;
+  --tack-field-focus: inset 0 0 0 1.5px var(--tack-accent), 0 0 0 4px var(--tack-hover);
+}
+
+@supports (color: color-mix(in srgb, red, transparent)) {
+  :host([data-tack-theme="tack"][data-tack-theme]) {
+    --tack-field-focus:
+      inset 0 0 0 1.5px var(--tack-accent),
+      0 0 0 4px color-mix(in srgb, var(--tack-accent) 14%, transparent);
+  }
+}
+
+/* Icons with a light fill */
+:host([data-tack-theme="tack"]) .soft {
+  fill: currentColor;
+  fill-opacity: 0.13;
+}
+
+:host([data-tack-theme="tack"]) .pupil {
+  fill: currentColor;
+}
+
+:host([data-tack-theme="tack"]) .plus {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Toolbar */
+:host([data-tack-theme="tack"]) .bar .brand {
+  display: none;
+}
+
+/* As tall as in the other themes, because whatever is under it cannot be clicked. */
+:host([data-tack-theme="tack"]) .bar button {
+  height: 32px;
+  border-radius: 999px;
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"] {
+  background: var(--tack-accent);
+  color: var(--tack-accent-text);
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"] .soft {
+  fill-opacity: 0.22;
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"][aria-pressed="false"] {
+  padding: 0 18px 0 13px;
+  font-weight: 600;
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"][aria-pressed="true"] {
+  background: var(--tack-accent-hover);
+}
+
+:host([data-tack-theme="tack"]) .bar button[data-launcher="comment"][aria-pressed="true"] .plus {
+  transform: rotate(45deg);
+}
+
+:host([data-tack-theme="tack"]) .bar .dot {
+  top: 3px;
+  right: 3px;
+}
+
+/* The element that is picked */
+:host([data-tack-theme="tack"]) :is(.outline, .target)::before {
+  border-color: var(--tack-accent);
+  border-radius: 8px;
+  background: var(--tack-hover);
+}
+
+:host([data-tack-theme="tack"]) .label::before {
+  background: var(--tack-accent);
+}
+
+/* Cards */
+:host([data-tack-theme="tack"]) :is(.card-head .title, .list-title) {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+}
+
+:host([data-tack-theme="tack"]) .comment {
+  margin: 0 6px;
+  padding: 10px;
+}
+
+:host([data-tack-theme="tack"]) .comment-body {
+  margin-top: 3px;
+}
+
+:host([data-tack-theme="tack"]) .reply-box {
+  padding: 11px 10px 10px 14px;
+}
+
+/* Somewhere to write looks open: white, with an edge you can see. */
+:host([data-tack-theme="tack"]) .reply-box,
+:host([data-tack-theme="tack"]) .field:not(.reply-field) {
+  border-radius: 14px;
+  background: var(--tack-raised);
+  box-shadow: inset 0 0 0 1.5px var(--tack-line-2);
+}
+
+:host([data-tack-theme="tack"]) .reply-box:focus-within,
+:host([data-tack-theme="tack"]) .field:not(.reply-field):focus {
+  box-shadow: var(--tack-field-focus);
+}
+
+:host([data-tack-theme="tack"]) .field::placeholder {
+  color: var(--tack-text-2);
+}
+
+:host([data-tack-theme="tack"]) .reply {
+  padding: 8px;
+}
+
+/* On a phone the sheet keeps room for the toolbar in its own padding. */
+:host([data-tack-theme="tack"]) .card.composer:not(.sheet) {
+  padding: 4px;
+}
+
+:host([data-tack-theme="tack"]) .composer textarea.body {
+  min-height: 76px;
+  padding: 12px;
+}
+
+:host([data-tack-theme="tack"]) .field.search {
+  border-radius: 999px;
+}
+
+:host([data-tack-theme="tack"]) button.primary,
+:host([data-tack-theme="tack"]) button.text:not(.small) {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+}
+
+/* White with an edge, so that Google's logo has the only colour on it. */
+:host([data-tack-theme="tack"]) button.google {
+  height: 36px;
+  padding: 0 16px 0 13px;
+  gap: 9px;
+  border-radius: 999px;
+  background: var(--tack-raised);
+  box-shadow: inset 0 0 0 1.5px var(--tack-line-2);
+  color: var(--tack-text-1);
+  font-weight: 600;
+}
+
+:host([data-tack-theme="tack"]) button.google:focus-visible {
+  box-shadow:
+    inset 0 0 0 1.5px var(--tack-line-2),
+    var(--tack-ring);
+}
+
+:host([data-tack-theme="tack"]) .send {
+  width: 30px;
+  height: 30px;
+}
+
+:host([data-tack-theme="tack"]) .chip {
+  height: 28px;
+  padding: 0 10px 0 8px;
+}
+
+/* Editing happens in one box, like writing a reply: the text, and what to do with it below. */
+:host([data-tack-theme="tack"]) .edit {
+  gap: 6px;
+  margin-top: 6px;
+  padding: 10px 8px 8px 12px;
+  border-radius: 14px;
+  background: var(--tack-raised);
+  box-shadow: inset 0 0 0 1.5px var(--tack-line-2);
+}
+
+:host([data-tack-theme="tack"]) .edit:focus-within {
+  box-shadow: var(--tack-field-focus);
+}
+
+:host([data-tack-theme="tack"]) .edit .field:not(.reply-field),
+:host([data-tack-theme="tack"]) .edit .field:not(.reply-field):focus {
+  min-height: 42px;
+  padding: 0 4px 0 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:host([data-tack-theme="tack"]) .edit .actions {
+  gap: 2px;
+}
+
+:host([data-tack-theme="tack"]) .edit .keys {
+  padding-left: 3px;
+}
+
+:host([data-tack-theme="tack"]) .edit .actions :is(button.text, button.primary) {
+  height: 28px;
+  padding: 0 11px;
+  font-size: var(--tack-text-sm);
+}
+
+/* The box around the comment is enough while it is being changed. */
+:host([data-tack-theme="tack"]) .comment:has(.edit) {
+  background: none;
+}
+
+/* Deleting asks in place, with two buttons as wide as the text above them. */
+:host([data-tack-theme="tack"]) .confirm {
+  display: grid;
+  justify-content: stretch;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--tack-line);
+  border-radius: 0;
+  background: none;
+}
+
+:host([data-tack-theme="tack"]) .card-head + .confirm {
+  margin: 0 6px 6px;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--tack-hover);
+}
+
+:host([data-tack-theme="tack"]) .confirm .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+:host([data-tack-theme="tack"]) .confirm .actions :is(button.text, button.primary) {
+  justify-content: center;
+  height: 32px;
+  padding: 0;
+}
+
+:host([data-tack-theme="tack"]) .confirm .actions button.text {
+  background: var(--tack-raised);
+  box-shadow: inset 0 0 0 1px var(--tack-line-2);
+  color: var(--tack-text-1);
+}
+
+/* An open menu says enough by itself. */
+:host([data-tack-theme="tack"]) button[aria-label="More"][aria-expanded="true"] ~ .tooltip {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  :host([data-tack-theme="tack"]) :is(.edit, .confirm) .actions :is(button.text, button.primary) {
+    height: 40px;
+  }
+}
+
+/* All eight fit in one row when they start under the photo. */
+:host([data-tack-theme="tack"]) .comment > .picker {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+/* The list says less in each row. Everything is in the thread. */
+:host([data-tack-theme="tack"]) .list-row {
+  padding: 12px 10px;
+}
+
+:host([data-tack-theme="tack"]) .list-row .row-comment {
+  color: var(--tack-text-2);
+}
+
+:host([data-tack-theme="tack"]) .list-row :is(.row-reply, .row-size),
+:host([data-tack-theme="tack"]) .list-row .row-side:not(:has(.row-count)) {
+  display: none;
+}
+
+:host([data-tack-theme="tack"]) .list-row .row-top {
+  padding-right: 14px;
+}
+
+:host([data-tack-theme="tack"]) .list-row > .dot {
+  top: 19px;
+}
+
+@media (hover: hover) {
+  :host([data-tack-theme="tack"])
+    :is(button.icon, button.text, button.google):not(:disabled):hover {
+    background: var(--tack-hover);
+    color: var(--tack-text-1);
+  }
+
+  :host([data-tack-theme="tack"]) :is(button.primary, .send):not(:disabled):hover,
+  :host([data-tack-theme="tack"]) .bar button[data-launcher="comment"]:hover {
+    background: var(--tack-accent-hover);
+    color: var(--tack-accent-text);
+  }
+
+  :host([data-tack-theme="tack"]) button.icon[aria-label="Resolve"]:not(:disabled):hover {
+    color: var(--tack-accent);
+  }
+}
+
+/* Motion: a marker is pushed in like the pin on the site. The icons keep still. */
+@media (prefers-reduced-motion: no-preference) {
+  :host([data-tack-theme="tack"][data-tack-motion]) {
+    --tack-react-scale: 1.2;
+    --tack-react-time: 200ms;
+  }
+
+  /* The plus turns into a cross, because the button then stops commenting. */
+  :host([data-tack-theme="tack"]) .plus {
+    transition: transform 0.16s var(--tack-ease);
+  }
+
+  :host([data-tack-theme="tack"][data-tack-motion="springy"])
+    :is(.pin.draft .bubble, .bubble.landed) {
+    transform-origin: 0 100%;
+    animation: tack-stab 0.52s both;
+  }
+
+  /* One short move for the whole row, from the button that opened it. */
+  :host([data-tack-theme="tack"]) .picker {
+    transform-origin: 100% 0;
+    animation: tack-picker 0.12s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  @media (hover: hover) {
+    :host([data-tack-theme="tack"]) .picker .emoji:not(:active):hover {
+      transform: scale(1.1);
+    }
+  }
+}
+
+/* It comes in along its point, goes a little too deep, and shakes around it. */
+@keyframes tack-stab {
+  0% {
+    opacity: 0;
+    transform: translate(9px, -20px) scale(1.25) rotate(8deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  38% {
+    transform: scale(0.93);
+  }
+
+  54% {
+    transform: rotate(-9deg);
+  }
+
+  70% {
+    transform: rotate(5deg);
+  }
+
+  85% {
+    transform: rotate(-2deg);
+  }
+}
+
+@keyframes tack-picker {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}

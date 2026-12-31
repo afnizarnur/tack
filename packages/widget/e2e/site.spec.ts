@@ -36,17 +36,18 @@ test.describe('the home page', () => {
     expect(problems).toEqual([])
   })
 
-  test('says what Tack is, in the order it is set up, and links on', async ({ page }) => {
+  test('says what Tack is and links on', async ({ page }) => {
     await page.goto(HOME)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Comment on the prototype itself',
     )
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-      'Connect your assistant',
-      'Add one script tag',
-      'Share a review link',
-      'Let your assistant read and resolve the comments',
-      'Run your own',
+      'One script tag',
+      'Click the thing you mean',
+      'Your assistant takes it from there',
+      'For the people who comment',
+      'For the person who runs it',
+      'Run your own Tack',
       'Before you start',
     ])
     const hrefs = await page
@@ -55,17 +56,20 @@ test.describe('the home page', () => {
     for (const wanted of [
       '/docs',
       '/docs/setup',
+      '/docs/assistant',
+      '/docs/themes',
       '/docs/self-hosting',
       '/docs/known-limits',
       'https://github.com/afnizarnur/tack',
       '/privacy',
+      '/terms',
     ]) {
       expect(hrefs).toContain(wanted)
     }
     for (const href of hrefs.filter((h) => h.startsWith('#'))) {
       await expect(page.locator(href)).toHaveCount(1)
     }
-    await expect(pins(page)).toHaveCount(9)
+    await expect(pins(page)).toHaveCount(8)
   })
 
   test('the button starts a comment, and it posts', async ({ page }) => {
@@ -78,54 +82,110 @@ test.describe('the home page', () => {
     await page.keyboard.type('Does this work?')
     await tack(page).getByRole('button', { name: 'Post' }).click()
     await says(page, 'Does this work?')
-    await expect(pins(page)).toHaveCount(10)
+    await expect(pins(page)).toHaveCount(9)
     await showPart(page, 'tag-file')
     await page.waitForTimeout(500)
     await says(page, 'Does this work?')
   })
 
-  test('the thread for the part being read opens, without focus or a scroll', async ({ page }) => {
+  test('one thread opens on the prototype, without focus or a scroll', async ({ page }) => {
     await page.goto(HOME)
-    await says(page, 'a separate tool')
-    await showPart(page, 'tag-file')
-    const at = await page.evaluate(() => scrollY)
-    await says(page, 'Is this all of it?')
+    await says(page, 'I blinked and the total jumped')
     expect(await page.evaluate(() => [scrollY, document.activeElement?.localName])).toEqual([
-      at,
+      0,
       'body',
     ])
     await expect(
-      tack(page).getByRole('button', { name: /^Comments, 9 open/ }),
-    ).toHaveAccessibleName('Comments, 9 open, 8 unread')
+      tack(page).getByRole('button', { name: /^Comments, 8 open/ }),
+    ).toHaveAccessibleName('Comments, 8 open, 7 unread')
     await page.keyboard.press('Escape')
     await expect(card(page)).toHaveCount(0)
     expect(await page.evaluate(() => document.activeElement?.localName)).toBe('body')
-    await showPart(page, 'link-bar')
-    await page.waitForTimeout(500)
+    await showPart(page, 'tag-file')
+    await page.waitForTimeout(300)
     await expect(card(page)).toHaveCount(0)
   })
 
-  test('the first thread opens when the styles arrive late', async ({ page }) => {
+  test('that thread waits until the prototype is on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 })
+    await page.goto(HOME)
+    await expect(pins(page)).toHaveCount(8)
+    await page.waitForTimeout(300)
+    await expect(card(page)).toHaveCount(0)
+    await showPart(page, 'shipping')
+    await says(page, 'I blinked and the total jumped')
+  })
+
+  test('it opens when the styles arrive late', async ({ page }) => {
     await page.route('**/landing.css', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 400))
       await route.continue()
     })
     await page.goto(HOME)
-    await says(page, 'a separate tool')
+    await says(page, 'I blinked and the total jumped')
   })
 
-  test('a click on an empty part of the page counts as closing, a link does not', async ({
+  test('a pin colours the page and the comments, and is still there next time', async ({
     page,
   }) => {
+    const field = () =>
+      page.locator('.hero').evaluate((el) => {
+        const parent = el.parentElement as HTMLElement
+        return getComputedStyle(parent).getPropertyValue('--field').trim()
+      })
+    const button = tack(page).getByRole('button', { name: 'Comment', exact: true })
     await page.goto(HOME)
-    await says(page, 'a separate tool')
-    await page.getByRole('link', { name: 'How it works' }).click()
-    await says(page, 'Where do I get the token?')
-    await page.mouse.click(12, 300)
-    await expect(card(page)).toHaveCount(0)
-    await showPart(page, 'link-bar')
-    await page.waitForTimeout(500)
-    await expect(card(page)).toHaveCount(0)
+    expect(await field()).toBe('#ffc4d2')
+    await expect(button).toHaveCSS('background-color', 'rgb(207, 30, 11)')
+
+    const bigPin = page.getByRole('button', { name: 'Change the pin’s colour' })
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await bigPin.click()
+    await page.getByRole('radio', { name: 'Blue' }).click()
+    await expect.poll(field).toBe('#c3d9ff')
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await expect(button).toHaveCSS('background-color', 'rgb(11, 85, 224)')
+
+    await page.reload()
+    expect(await field()).toBe('#c3d9ff')
+    await expect(button).toHaveCSS('background-color', 'rgb(11, 85, 224)')
+
+    await bigPin.click()
+    await expect(page.getByRole('radio', { name: 'Blue' })).toBeChecked()
+    await page.getByRole('radio', { name: 'White' }).click()
+    await expect.poll(field).toBe('#c9200f')
+    await expect(button).toHaveCSS('background-color', 'rgb(207, 30, 11)')
+  })
+
+  test('picking a theme puts it on the comments on the page', async ({ page }) => {
+    await page.goto(HOME)
+    const host = page.locator('tack-root')
+    await expect(host).toHaveAttribute('data-tack-theme', 'tack')
+    const midnight = page.getByRole('button', { name: 'Midnight' })
+    await midnight.click()
+    await expect(midnight).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('data-tack-theme="midnight"')).toBeVisible()
+    await expect(host).toHaveAttribute('data-tack-theme', 'midnight')
+
+    await page.getByRole('button', { name: 'Change the pin’s colour' }).click()
+    await page.getByRole('radio', { name: 'Blue' }).click()
+    await expect(page.getByText('data-tack-theme="tack"')).toBeVisible()
+    await expect(host).toHaveAttribute('data-tack-theme', 'tack')
+  })
+
+  test('the ring of colours works with the keyboard', async ({ page }) => {
+    await page.goto(HOME)
+    const bigPin = page.getByRole('button', { name: 'Change the pin’s colour' })
+    await bigPin.focus()
+    await page.keyboard.press('Enter')
+    await expect(bigPin).toHaveAttribute('aria-expanded', 'true')
+    await page.getByRole('radio', { name: 'Red' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
+    await expect(page.locator('html')).toHaveAttribute('data-pin', 'black')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await expect(bigPin).toBeFocused()
   })
 
   for (const [why, setUp] of [
@@ -135,7 +195,7 @@ test.describe('the home page', () => {
     test(`no thread opens by itself with ${why}`, async ({ page }) => {
       await setUp(page)
       await page.goto(HOME)
-      await expect(pins(page)).toHaveCount(9)
+      await expect(pins(page)).toHaveCount(8)
       await showPart(page, 'tag-file')
       await page.waitForTimeout(500)
       await expect(card(page)).toHaveCount(0)
@@ -147,7 +207,7 @@ test.describe('the home page', () => {
     for (const width of [360, 390, 768, 1100, 1600]) {
       await page.setViewportSize({ width, height: 900 })
       await page.goto(HOME)
-      await expect(pins(page)).toHaveCount(9)
+      await expect(pins(page)).toHaveCount(8)
       const height = await page.evaluate(() => document.documentElement.scrollHeight)
       await page.setViewportSize({ width, height })
       await expect.poll(() => page.evaluate(covered), `${width} wide`).toEqual([])
@@ -164,7 +224,7 @@ function covered(): string[] {
   const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   while (words.nextNode()) {
     const node = words.currentNode as Text
-    if (node.parentElement?.closest('script, noscript, .unseen, .skip')) continue
+    if (node.parentElement?.closest('script, noscript, .unseen, .skip, .vg')) continue
     for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {
       const range = document.createRange()
       range.setStart(node, index)
@@ -189,15 +249,17 @@ test('leads to the privacy page', async ({ page }) => {
   await expect(page).toHaveURL(`${API}/privacy`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy')
   await expect(page.getByText('has not added their details yet').first()).toBeVisible()
-  await expect(page.locator('.pin')).toHaveCSS('width', '32px')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Terms' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms')
 })
 
 test('without JavaScript the page still reads', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto(HOME)
-  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6)
-  await expect(page.getByText('claude mcp add')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(7)
+  await expect(page.getByText('bun run setup')).toBeVisible()
+  await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByRole('button')).toHaveCount(0)
   await context.close()
 })
@@ -209,7 +271,7 @@ test('the home page runs only its own files, and no page can be framed', async (
   const policy = async (path: string) =>
     (await request.get(`${API}${path}`)).headers()['content-security-policy']
   expect(await policy('/')).toBe(
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   )
   expect(await policy('/privacy')).toContain("default-src 'none'")
   expect(await policy('/privacy')).toContain("frame-ancestors 'none'")
@@ -229,4 +291,129 @@ test('the home page runs only its own files, and no page can be framed', async (
   await expect.poll(() => asked).toContain(`${FIXTURES}/demo.css`)
   expect(asked).toContain(HOME)
   expect(asked).not.toContain(`${API}/landing.css`)
+})
+
+test('every page has its title, icons and sharing tags, without a colon', async ({
+  page,
+  request,
+}) => {
+  const titles: Record<string, string> = {
+    '/': 'Comment on the prototype itself · Tack',
+    '/docs': 'Start here · Tack',
+    '/docs/themes': 'Themes · Tack',
+    '/docs/setup': 'Add Tack to your project',
+    '/privacy': 'Privacy · Tack',
+    '/terms': 'Terms · Tack',
+  }
+  for (const [path, title] of Object.entries(titles)) {
+    await page.goto(`${API}${path}`)
+    await expect(page, path).toHaveTitle(title)
+    const content = (name: string) =>
+      page.locator(`meta[property="og:${name}"]`).getAttribute('content')
+    for (const name of ['title', 'description']) expect(await content(name), path).toBeTruthy()
+    expect(await content('title')).not.toContain(':')
+    expect(await content('image'), path).toMatch(/\/share\.png$/)
+  }
+  for (const file of ['share.png', 'touch-icon.png', 'favicon.png', 'icon.svg']) {
+    expect((await request.get(`${API}/${file}`)).status(), file).toBe(200)
+  }
+})
+
+test.describe('the pictures', () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [740, 360],
+  ]) {
+    test(`all play while scrolling a window of ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto(HOME)
+      const waiting = page.locator('.plays:not(.go)')
+      expect(await waiting.count()).toBeGreaterThan(5)
+      const end = await page.evaluate(() => document.documentElement.scrollHeight)
+      for (let y = 0; y < end; y += height / 4) {
+        await page.evaluate((top) => scrollTo(0, top), y)
+        await page.waitForTimeout(30)
+      }
+      await expect(waiting).toHaveCount(0)
+      await expect(page.locator('.paper').last()).toHaveCSS('opacity', '1')
+    })
+  }
+
+  test('loop while they are on screen, and rest as they are drawn', async ({ page }) => {
+    await page.goto(HOME)
+    const pin = page.locator('.v-follow .tack-pin')
+    const row = page.locator('.v-follow .r4')
+    await pin.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const gaps = await page.evaluate(async () => {
+      const top = (query: string) =>
+        document.querySelector(query)?.getBoundingClientRect().top ?? Number.NaN
+      const found = { gaps: new Set<number>(), turns: 0 }
+      let last = top('.v-follow .r4')
+      let way = 0
+      for (const end = performance.now() + 9000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame)
+        const now = top('.v-follow .r4')
+        found.gaps.add(Math.round(now - top('.v-follow .tack-pin')))
+        const next = Math.sign(Math.round(now - last))
+        if (next && next !== way) {
+          found.turns++
+          way = next
+        }
+        last = now
+      }
+      return { gaps: [...found.gaps], turns: found.turns }
+    })
+    // Down, back up and down again, with the marker on its row the whole time.
+    expect(gaps.turns).toBeGreaterThanOrEqual(3)
+    expect(Math.max(...gaps.gaps) - Math.min(...gaps.gaps)).toBeLessThanOrEqual(1)
+    await expect(row).toBeVisible()
+  })
+
+  test('the open thread leaves with the prototype, unless someone uses it', async ({ page }) => {
+    await page.goto(HOME)
+    await says(page, 'I blinked and the total jumped')
+    await page.locator('#host').evaluate((el) => el.scrollIntoView())
+    await expect(card(page)).toHaveCount(0)
+
+    await page.reload()
+    await page.evaluate(() => scrollTo(0, 0))
+    await says(page, 'I blinked and the total jumped')
+    await tack(page).getByRole('textbox', { name: 'Reply' }).click()
+    await page.locator('#host').evaluate((el) => el.scrollIntoView())
+    await page.waitForTimeout(500)
+    await says(page, 'I blinked and the total jumped')
+  })
+
+  test('stay still with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(HOME)
+    await expect(page.getByRole('heading', { name: 'Before you start' })).toBeVisible()
+    await expect(page.locator('.plays')).toHaveCount(0)
+  })
+})
+
+test('a link to a part of the page glides there, and jumps with reduced motion', async ({
+  page,
+}) => {
+  const passed = () =>
+    page.evaluate(async () => {
+      const seen = new Set<number>()
+      for (const end = performance.now() + 1300; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame)
+        seen.add(Math.round(scrollY))
+      }
+      return { stops: seen.size, top: document.getElementById('how')?.getBoundingClientRect().top }
+    })
+  const how = page.getByRole('link', { name: 'How it works' })
+  await page.goto(HOME)
+  await how.click()
+  const slow = await passed()
+  expect(slow.stops).toBeGreaterThan(5)
+  expect(Math.abs((slow.top ?? 999) - 24)).toBeLessThan(3)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(HOME)
+  await how.click()
+  expect((await passed()).stops).toBeLessThan(4)
 })

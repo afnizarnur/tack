@@ -1,0 +1,263 @@
+/* The look the landing page and the docs share. The pin picks the colours: data-pin on the html
+   element, set by pin.js. test/look-css.test.ts checks that every pair can be read. */
+@font-face {
+  font-family: "Gabarito";
+  src: url("/fonts/gabarito.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --title: "Gabarito", "Trebuchet MS", system-ui, sans-serif;
+  --sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sheet: #ffffff;
+  --grey: #f0f1f3;
+  --raised: #ffffff;
+  --text: #17181a;
+  --text-2: #4b4e55;
+  --line: rgba(23, 24, 26, 0.12);
+  --edge: #83868e;
+  --on-deep: #ffffff;
+  --on-deep-2: #d8d3d5;
+}
+
+:root {
+  --field: #ffc4d2;
+  --on-field: #3d0a14;
+  --on-field-2: #5f2531;
+  --ink: #3d0a14;
+  --button: #cf1e0b;
+  --button-text: #ffffff;
+  --accent: #cf1e0b;
+  --accent-text: #ffffff;
+  --soft: #ffeaef;
+  --deep: #3d0a14;
+}
+
+:root[data-pin="black"] {
+  --field: #ffd23e;
+  --on-field: #191503;
+  --on-field-2: #3f3509;
+  --ink: #17181a;
+  --button: #17181a;
+  --button-text: #ffffff;
+  --accent: #17181a;
+  --accent-text: #ffffff;
+  --soft: #fff3c9;
+  --deep: #17181a;
+}
+
+:root[data-pin="blue"] {
+  --field: #c3d9ff;
+  --on-field: #0b1a40;
+  --on-field-2: #2b3b62;
+  --ink: #0b1a40;
+  --button: #0b55e0;
+  --button-text: #ffffff;
+  --accent: #0b55e0;
+  --accent-text: #ffffff;
+  --soft: #eaf2ff;
+  --deep: #0b1a40;
+}
+
+:root[data-pin="green"] {
+  --field: #b9ecc9;
+  --on-field: #04291a;
+  --on-field-2: #21482f;
+  --ink: #04291a;
+  --button: #007a47;
+  --button-text: #ffffff;
+  --accent: #007a47;
+  --accent-text: #ffffff;
+  --soft: #e6f8ec;
+  --deep: #04291a;
+}
+
+:root[data-pin="yellow"] {
+  --field: #a3b4ff;
+  --on-field: #12163a;
+  --on-field-2: #2a3060;
+  --ink: #12163a;
+  --button: #ffc81f;
+  --button-text: #1f1800;
+  --accent: #ffc81f;
+  --accent-text: #1f1800;
+  --soft: #e9edff;
+  --deep: #12163a;
+}
+
+:root[data-pin="white"] {
+  --field: #c9200f;
+  --on-field: #ffffff;
+  --on-field-2: #ffe3de;
+  --ink: #33100b;
+  --button: #ffffff;
+  --button-text: #a3170a;
+  --accent: #cf1e0b;
+  --accent-text: #ffffff;
+  --soft: #fdeae7;
+  --deep: #33100b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sheet: #141416;
+    --grey: #1f1f22;
+    --raised: #28282c;
+    --text: #f1f1f2;
+    --text-2: #bcbdc3;
+    --line: rgba(255, 255, 255, 0.14);
+    --edge: #85868e;
+  }
+
+  :root {
+    --field: #3a2028;
+    --on-field: #f8f1f3;
+    --on-field-2: #d6c3c9;
+    --ink: #f4f3f2;
+    --button: #cf1e0b;
+    --button-text: #ffffff;
+    --accent: #cf1e0b;
+    --accent-text: #ffffff;
+    --soft: #281b1f;
+    --deep: #34151d;
+  }
+
+  :root[data-pin="black"] {
+    --field: #655311;
+    --on-field: #fbf6e4;
+    --on-field-2: #ebe2c0;
+    --ink: #f4f3f2;
+    --button: #ececee;
+    --button-text: #17181a;
+    --accent: #ececee;
+    --accent-text: #17181a;
+    --soft: #29251a;
+    --deep: #2d2712;
+  }
+
+  :root[data-pin="blue"] {
+    --field: #1b2b4c;
+    --on-field: #eff4ff;
+    --on-field-2: #bccaea;
+    --ink: #f4f3f2;
+    --button: #0b55e0;
+    --button-text: #ffffff;
+    --accent: #0b55e0;
+    --accent-text: #ffffff;
+    --soft: #1a212f;
+    --deep: #14233f;
+  }
+
+  :root[data-pin="green"] {
+    --field: #143828;
+    --on-field: #ecf8f0;
+    --on-field-2: #b5d3c1;
+    --ink: #f4f3f2;
+    --button: #007a47;
+    --button-text: #ffffff;
+    --accent: #007a47;
+    --accent-text: #ffffff;
+    --soft: #18241e;
+    --deep: #0d2e20;
+  }
+
+  :root[data-pin="yellow"] {
+    --field: #292f55;
+    --on-field: #f1f3ff;
+    --on-field-2: #c3c9ea;
+    --ink: #f4f3f2;
+    --button: #ffc81f;
+    --button-text: #1f1800;
+    --accent: #ffc81f;
+    --accent-text: #1f1800;
+    --soft: #1e202c;
+    --deep: #20254a;
+  }
+
+  :root[data-pin="white"] {
+    --field: #6b170d;
+    --on-field: #fff5f3;
+    --on-field-2: #f3cdc7;
+    --ink: #f4f3f2;
+    --button: #ffffff;
+    --button-text: #a3170a;
+    --accent: #cf1e0b;
+    --accent-text: #ffffff;
+    --soft: #2b1b19;
+    --deep: #3d130d;
+  }
+}
+
+/* The flat logo, in the colour of the text next to it. */
+.logo-mark {
+  width: 22px;
+  height: 28px;
+  background: currentColor;
+  mask: url("/logo.svg") center / contain no-repeat;
+}
+
+.pin-logo {
+  background: url("/pins/red-logo.webp") center / contain no-repeat;
+}
+
+.pin-large {
+  background: url("/pins/red.webp") center / contain no-repeat;
+}
+
+/* The same shadow for every pin, in the page's own dark colour. */
+.pin-shadow {
+  background: color-mix(in srgb, var(--deep) 78%, transparent);
+  mask: url("/pins/shadow.webp") center / contain no-repeat;
+}
+
+[data-pin="black"] .pin-logo {
+  background-image: url("/pins/black-logo.webp");
+}
+
+[data-pin="black"] .pin-large {
+  background-image: url("/pins/black.webp");
+}
+
+[data-pin="blue"] .pin-logo {
+  background-image: url("/pins/blue-logo.webp");
+}
+
+[data-pin="blue"] .pin-large {
+  background-image: url("/pins/blue.webp");
+}
+
+[data-pin="green"] .pin-logo {
+  background-image: url("/pins/green-logo.webp");
+}
+
+[data-pin="green"] .pin-large {
+  background-image: url("/pins/green.webp");
+}
+
+[data-pin="yellow"] .pin-logo {
+  background-image: url("/pins/yellow-logo.webp");
+}
+
+[data-pin="yellow"] .pin-large {
+  background-image: url("/pins/yellow.webp");
+}
+
+[data-pin="white"] .pin-logo {
+  background-image: url("/pins/white-logo.webp");
+}
+
+[data-pin="white"] .pin-large {
+  background-image: url("/pins/white.webp");
+}

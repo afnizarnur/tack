@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-tack-theme="ink">
+<html lang="en" data-tack-theme="tack">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,24 +9,28 @@
 <link rel="stylesheet" href="/theme-sample.css">
 <script type="application/json" data-tack-demo>
 {
-  "agents": ["Claude, for Sari"],
+  "agents": ["Claude, for Afnizar"],
+  "pictures": {
+    "Gordon Ramsheep": "/people/gordon-ramsheep.webp",
+    "Katy Purry": "/people/katy-purry.webp"
+  },
   "samples": [
     {
       "on": "#title",
       "at": [100, 30],
-      "by": "Tomás",
-      "text": "Which Saturday? Can we show the date here too?",
+      "by": "Gordon Ramsheep",
+      "text": "Which Saturday? I have missed three already. Can we show the date too?",
       "ago": 52,
-      "reactions": { "👍": ["Maya"] },
+      "reactions": { "👍": ["Katy Purry"] },
       "replies": [
-        { "by": "Claude, for Sari", "text": "Yes. I can add it after the day, on the same line.", "ago": 12 }
+        { "by": "Claude, for Afnizar", "text": "Yes. I can add it after the day, on the same line. No more excuses, chef.", "ago": 12 }
       ]
     },
     {
       "on": "#knife",
       "at": [100, 30],
-      "by": "Maya",
-      "text": "Does “2 places” mean two are left, or two for each person?",
+      "by": "Katy Purry",
+      "text": "Does “2 places” mean two are left, or two for each person? I only brought one knife.",
       "ago": 34
     }
   ]

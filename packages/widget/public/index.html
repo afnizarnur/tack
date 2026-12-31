@@ -3,170 +3,206 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tack: comment on the prototype itself</title>
-    <meta name="description" content="Tack puts Figma-style comments on a live prototype through one script tag. Your AI assistant can read and resolve them." />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Tack" />
-    <meta property="og:title" content="Comment on the prototype itself" />
-    <meta property="og:description" content="Tack puts Figma-style comments on a live prototype through one script tag. Your AI assistant can read and resolve them." />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- page tags -->
+    <script src="/pin.js"></script>
+    <link rel="stylesheet" href="/look.css" />
+    <link rel="stylesheet" href="/frame.css" />
     <link rel="stylesheet" href="/landing.css" />
+    <link rel="stylesheet" href="/features.css" />
+    <link rel="stylesheet" href="/theme-tokens.css" />
+    <link rel="stylesheet" href="/motion.css" />
+    <link rel="stylesheet" href="/states.css" />
     <script type="application/json" data-tack-demo>
       {
-        "agents": ["Claude, for Dimas"],
+        "agents": [
+          "Claude, for Afnizar"
+        ],
+        "pictures": {
+          "Afnizar Nur Ghifari": "/people/afnizar.webp",
+        "Elon Tusk": "/people/elon-tusk.webp",
+        "Gordon Ramsheep": "/people/gordon-ramsheep.webp",
+        "Katy Purry": "/people/katy-purry.webp",
+        "Saul Goodboy": "/people/saul-goodboy.webp",
+        "Tim Cookie": "/people/tim-cookie.webp"
+        },
         "samples": [
+          {
+            "name": "total",
+            "on": "#shipping",
+            "at": [
+              42,
+              75
+            ],
+            "by": "Elon Tusk",
+            "ago": 41,
+            "text": "I blinked and the total jumped. An elephant never forgets a number. Can we keep its space while shipping loads?",
+            "replies": [
+              {
+                "by": "Claude, for Afnizar",
+                "ago": 26,
+                "text": "Fixed. The row keeps its height now. You may blink again.",
+                "reactions": {
+                  "👍": [
+                    "Elon Tusk"
+                  ]
+                }
+              }
+            ]
+          },
           {
             "name": "hello",
             "on": "#headline",
-            "at": [95, 45],
-            "by": "Maya Lindqvist",
+            "at": [
+              100,
+              6
+            ],
+            "by": "Gordon Ramsheep",
             "ago": 190,
-            "text": "Clear. But where do the comments go, a separate tool?",
+            "text": "I clicked a headline and a comment came out. Where does it go, a separate tool? My kitchen already has eleven.",
             "replies": [
               {
-                "by": "Dimas Pratama",
+                "by": "Afnizar Nur Ghifari",
                 "ago": 172,
-                "text": "Nowhere else. They stay here, pinned to the thing you clicked. Reply to me, or press C and pin your own.",
-                "reactions": { "👍": ["Maya Lindqvist", "Noor Haddad"] }
+                "text": "Nowhere else, chef. It stays pinned to the thing you clicked. Press C and pin your own. This page is only for trying it, so nothing you write here is sent or saved.",
+                "reactions": {
+                  "👍": [
+                    "Gordon Ramsheep",
+                    "Saul Goodboy"
+                  ]
+                }
               }
             ]
           },
           {
-            "name": "figma",
-            "on": "#why",
-            "at": [100, 128],
-            "by": "Priya Nair",
-            "ago": 240,
-            "text": "We already comment in Figma. Why again here?",
-            "replies": [
-              {
-                "by": "Maya Lindqvist",
-                "ago": 231,
-                "text": "Because the prototype has the real type, the real scroll and the real loading. The frames never showed how long the address form gets.",
-                "reactions": { "👀": ["Dimas Pratama"] }
-              }
-            ]
-          },
-          {
-            "name": "saved",
-            "on": "#saved",
-            "at": [100, 155],
-            "by": "Noor Haddad",
-            "ago": 140,
-            "text": "Worth repeating in the comment box? People will worry that a test comment stays.",
-            "replies": [
-              {
-                "by": "Dimas Pratama",
-                "ago": 131,
-                "text": "Reload the page and yours are gone. I think that settles it."
-              }
-            ]
+            "name": "street",
+            "on": "#street",
+            "at": [
+              88,
+              50
+            ],
+            "by": "Katy Purry",
+            "ago": 95,
+            "text": "Does this take a second line? I live in a box, inside another box."
           },
           {
             "name": "own",
             "on": "#own",
-            "at": [90, 0],
-            "by": "Ines Calder",
+            "at": [
+              90,
+              0
+            ],
+            "by": "Saul Goodboy",
             "ago": 1720,
-            "text": "“Get started” could mean anything. Say what happens when I press it.",
+            "text": "“Get started” could mean anything. My client got started, and now he owns a boat. Say what happens when I press it.",
             "replies": [
               {
-                "by": "Claude, for Dimas",
+                "by": "Claude, for Afnizar",
                 "ago": 1501,
-                "text": "Renamed it to “Run your own” and pointed it at the setup commands."
+                "text": "Renamed it to “Run your own” and pointed it at the setup commands. The boat is out of scope."
               }
             ],
-            "resolved": { "by": "Claude, for Dimas", "ago": 1500 }
-          },
-          {
-            "name": "connect",
-            "on": "#connect",
-            "at": [95, 0],
-            "by": "Tomás Rey",
-            "ago": 118,
-            "text": "Where do I get the token?",
-            "replies": [
-              {
-                "by": "Dimas Pratama",
-                "ago": 110,
-                "text": "From the person who runs the Tack. If you run your own, setup makes one and shows it once, so copy it then."
-              }
-            ]
+            "resolved": {
+              "by": "Claude, for Afnizar",
+              "ago": 1500
+            }
           },
           {
             "name": "tag",
             "on": "#tag-file",
-            "at": [95, 0],
-            "by": "Tomás Rey",
+            "at": [
+              96,
+              0
+            ],
+            "by": "Gordon Ramsheep",
             "ago": 95,
-            "text": "Is this all of it? No package, no wrapper around my app?",
+            "text": "Is this ALL of it? No package? No wrapper? Where is the rest of the dish?",
             "replies": [
               {
-                "by": "Dimas Pratama",
+                "by": "Afnizar Nur Ghifari",
                 "ago": 88,
-                "text": "This is all of it. Add the prototype’s address to the project as well, or people can read but not post. Localhost always works."
+                "text": "That is the whole dish, chef. Add the prototype’s address to the project as well, or people can read but not post. Localhost always works."
               }
             ]
           },
           {
-            "name": "link",
-            "on": "#link-bar",
-            "at": [95, 0],
-            "by": "Noor Haddad",
+            "name": "account",
+            "on": "#click",
+            "at": [
+              96,
+              0
+            ],
+            "by": "Elon Tusk",
             "ago": 64,
-            "text": "Does the client need an account to look at this?",
+            "text": "Do I need an account? The last one I got was quite expensive.",
             "replies": [
               {
-                "by": "Dimas Pratama",
+                "by": "Afnizar Nur Ghifari",
                 "ago": 60,
-                "text": "Not to look. Anyone with the link can read. To post they type a name or sign in with Google. Whoever runs Tack picks which.",
-                "reactions": { "✅": ["Noor Haddad"] }
+                "text": "Not to look, and this one is free. Anyone with the link can read. To post, you type a name or sign in with Google. Whoever runs Tack picks which.",
+                "reactions": {
+                  "✅": [
+                    "Elon Tusk"
+                  ]
+                }
               }
             ]
           },
           {
-            "name": "resolve",
-            "on": "#ask",
-            "at": [95, 0],
-            "by": "Ines Calder",
-            "ago": 41,
-            "text": "The total jumps when shipping loads. Can we keep its space?",
+            "name": "brand",
+            "on": "#look",
+            "at": [
+              96,
+              0
+            ],
+            "by": "Katy Purry",
+            "ago": 52,
+            "text": "My brand is purple. My manager says it is “not purple, aubergine”. Can the buttons be that?",
             "replies": [
               {
-                "by": "Claude, for Dimas",
-                "ago": 26,
-                "text": "Kept the row’s height while shipping loads, so the total stays put. Have a look, and I will resolve this if it is right."
-              },
-              { "by": "Ines Calder", "ago": 12, "text": "Much better, go ahead." }
+                "by": "Afnizar Nur Ghifari",
+                "ago": 49,
+                "text": "The buttons take any colour. There is also a theme called Aubergine. Please tell your manager I had no idea."
+              }
             ]
           },
           {
             "name": "run",
             "on": "#setup",
-            "at": [95, 0],
-            "by": "Tomás Rey",
+            "at": [
+              96,
+              0
+            ],
+            "by": "Tim Cookie",
             "ago": 33,
-            "text": "What do I need before I run this?",
+            "text": "What do I need before I run this? Last time someone said “just run it”, I met Saul.",
             "replies": [
               {
-                "by": "Dimas Pratama",
+                "by": "Afnizar Nur Ghifari",
                 "ago": 30,
-                "text": "Bun and a Cloudflare account. Setup lists what it will do and asks before it changes anything. It also asks how people comment: with just a name, or with Google sign-in."
+                "text": "Bun and a Cloudflare account. Setup lists what it will do and asks before it changes anything. It also asks how people comment, with just a name or with Google."
+              },
+              {
+                "by": "Saul Goodboy",
+                "ago": 29,
+                "text": "A pleasure as always."
               }
             ]
           },
           {
             "name": "limits",
             "on": "#limits",
-            "at": [95, 0],
-            "by": "Noor Haddad",
+            "at": [
+              90,
+              0
+            ],
+            "by": "Saul Goodboy",
             "ago": 18,
-            "text": "What can’t it do? I would rather know now.",
+            "text": "For the record, what can’t it do? Take your time. I bill by the hour.",
             "replies": [
               {
-                "by": "Dimas Pratama",
+                "by": "Afnizar Nur Ghifari",
                 "ago": 15,
-                "text": "The ones people meet first are written here. The rest are under Known limits in the docs."
+                "text": "The big ones are on this note. The rest are under Known limits in the docs. That took one minute."
               }
             ]
           }
@@ -174,147 +210,406 @@
       }
     </script>
     <script src="/demo.js" defer></script>
+    <script src="/frame.js" defer></script>
     <script src="/landing.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="col">
-      <a class="logo" href="/">
-        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 28H14A14 14 0 1 0 0 14V25A3 3 0 0 0 3 28Z" /></svg>
-        Tack
-      </a>
-      <nav aria-label="Main">
-        <a class="wide" href="#how">How it works</a>
-        <a href="/docs">Docs</a>
-        <a href="https://github.com/afnizarnur/tack">GitHub</a>
-      </nav>
-    </header>
+    <div class="field head">
+      <header class="wrap">
+        <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>Tack</a>
+        <nav aria-label="Main">
+          <a class="wide" href="#how">How it works</a>
+          <a href="/docs">Docs</a>
+          <a class="square" href="https://github.com/afnizarnur/tack"><span class="icon github" aria-hidden="true"></span><span class="unseen">GitHub</span></a>
+        </nav>
+      </header>
+    </div>
 
     <main id="main">
-      <div class="col hero">
-        <h1 id="headline">Comment on the prototype itself</h1>
+    <div class="field">
+      <div class="wrap hero">
+        <h1><span id="headline">Comment on the prototype itself</span></h1>
         <p class="lede">
-          Tack puts Figma-style comments on a live prototype through one script tag. Your AI
-          assistant can read and resolve them. This page is one you can comment
-          <span class="pin-room"><span id="why">on.</span></span>
+          Tack puts <span class="brand"><img src="/icons/figma.svg" alt="" />Figma-style</span> comments on a live prototype through one script tag. Your AI
+          assistant can read and resolve them.
         </p>
         <div class="actions">
           <button class="btn solid" type="button" data-comment hidden>Leave a comment <kbd aria-hidden="true">C</kbd></button>
           <a class="btn line" id="own" href="#run">Run your own</a>
         </div>
-        <p class="small">
-          Try anything. Nothing you write here is sent or
-          <span class="pin-room"><span id="saved">saved.</span></span>
-        </p>
         <noscript><p class="small">Commenting on this page needs JavaScript.</p></noscript>
+
+        <div class="stuck">
+          <div class="big-pin">
+            <span class="pin-shadow" aria-hidden="true"></span>
+            <span class="pin-large" aria-hidden="true"></span>
+            <button class="pin-button" type="button" aria-expanded="false" aria-controls="pins" aria-label="Change the pin’s colour" hidden></button>
+            <fieldset class="pins" id="pins" hidden>
+              <legend class="unseen">Pin colour</legend>
+              <label class="red"><input type="radio" name="pin" value="red" autocomplete="off" checked /><span class="unseen">Red</span></label>
+              <label class="black"><input type="radio" name="pin" value="black" autocomplete="off" /><span class="unseen">Black</span></label>
+              <label class="blue"><input type="radio" name="pin" value="blue" autocomplete="off" /><span class="unseen">Blue</span></label>
+              <label class="green"><input type="radio" name="pin" value="green" autocomplete="off" /><span class="unseen">Green</span></label>
+              <label class="yellow"><input type="radio" name="pin" value="yellow" autocomplete="off" /><span class="unseen">Yellow</span></label>
+              <label class="white"><input type="radio" name="pin" value="white" autocomplete="off" /><span class="unseen">White</span></label>
+            </fieldset>
+          </div>
+          <section class="proto" aria-label="A sample prototype, with comments on it">
+            <div class="proto-bar"><b>Harbour Coffee</b><span>Checkout</span></div>
+            <div class="proto-body">
+              <div class="form">
+                <p class="proto-title">Where should we send it?</p>
+                <p class="input"><span>Name</span><b>Ana Torres</b></p>
+                <p class="input" id="street"><span>Street and number</span><b>14 Quay Street</b></p>
+                <p class="input"><span>City</span><b>Porto</b></p>
+              </div>
+              <div class="order">
+                <p class="proto-title">Your order</p>
+                <p class="item"><span>House blend, 500 g</span><span>€14</span></p>
+                <p class="item"><span>Paper filters</span><span>€5</span></p>
+                <p class="item" id="shipping"><span>Shipping</span><span>€4</span></p>
+                <p class="item total"><span>Total</span><span>€23</span></p>
+                <p class="pay">Pay €23</p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap blocks">
+      <section class="block deep" id="how">
+        <div>
+          <h2>One script tag</h2>
+          <p>
+            <a href="/docs/setup">Put it early in the head</a>, or let your assistant do it. People
+            who do not have the review link never see Tack.
+          </p>
+        </div>
+        <div class="code" id="tag-file">
+          <div class="code-head"><span>index.html</span><button class="copy-btn" type="button" data-copy="tag" aria-label="Copy the script tag" hidden></button></div>
+          <pre><span class="dim">&lt;head&gt;</span><span class="in"><code id="tag">&lt;script src="https://&lt;your-tack-address&gt;/loader.js" <span class="nb">data-tack-key="&lt;project-key&gt;"</span> defer&gt;&lt;/script&gt;</code></span><span class="dim in">&lt;title&gt;Checkout, second try&lt;/title&gt;</span><span class="dim">&lt;/head&gt;</span></pre>
+        </div>
+      </section>
+
+      <div class="pair">
+        <section class="block tinted pictured" id="click">
+          <h2>Click the thing you mean</h2>
+          <p>Reviewers open a link, press C and write. They do not need an account to read.</p>
+          <div class="vg wide v-click" role="img" aria-label="The Pay button of a checkout page is picked, and a comment on it is being typed: I pressed Pay. Now what?">
+            <div class="vg-scene">
+              <div class="fade">
+                <div class="far page">
+                  <div class="line"><span>Harbour Coffee</span><small>Checkout</small></div>
+                  <div class="line sum"><span>Shipping</span><span>€4</span></div>
+                  <div class="line"><span>Total</span><span>€23</span></div>
+                  <div class="target">Pay €23</div>
+                </div>
+              </div>
+              <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
+              <div class="hero-part">
+                <p class="write on"><span class="typed"><span class="text">I pressed Pay. Now what?</span><span class="run"><i class="caret"></i></span></span></p>
+                <div class="line"><small class="keys"><i>⌘</i><i>↵</i> to post</small><span class="cancel">Cancel</span><span class="act">Post</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="block grey pictured">
+          <h2>Your assistant takes it from there</h2>
+          <p>
+            It <a href="/docs/assistant">reads the comment</a> and the element it is pinned to, makes
+            the change, replies and resolves it.
+          </p>
+          <div class="vg wide v-assistant">
+            <div class="vg-scene">
+              <div class="far" aria-hidden="true"><b>Elon Tusk</b> I blinked and the total jumped.</div>
+              <div class="hero-part">
+                <div class="message">
+                  <p id="prompt">Read the open Tack comments on the checkout prototype. Fix each one, reply with what you changed, then resolve it.</p>
+                  <button class="copy-btn" type="button" data-copy="prompt" aria-label="Copy the message" hidden></button>
+                </div>
+                <div class="steps" role="img" aria-label="The assistant has read 8 open comments and changed the shipping row. It is replying to Elon Tusk, and will resolve the comment next.">
+                  <div class="done"><i class="dot"></i><span>Read 8 open comments</span></div>
+                  <div class="done"><i class="dot"></i><span>Changed <span class="mono">checkout.css</span></span></div>
+                  <div class="now"><i class="dot"></i><b>Replying to Elon Tusk</b></div>
+                  <div class="next"><i class="dot"></i><span>Resolve the comment</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <section id="how">
-        <div class="col">
-          <h2>Connect your assistant</h2>
-          <p>
-            Start here, because your assistant sets up the rest. You need the address of a Tack and
-            a token. Both come from the person who runs it, or from setup if you run your own. This
-            is the command for Claude Code, and you run it once.
-          </p>
-          <div class="surface" id="connect">
-            <div class="surface-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy="mcp" aria-label="Copy the connect command" hidden>Copy</button></div>
-            <pre><span><code id="mcp">claude mcp add --transport http tack https://&lt;your-tack-address&gt;/mcp <span class="nb">--header "Authorization: Bearer &lt;token&gt;"</span></code></span></pre>
-          </div>
-        </div>
+      <section class="features" id="comments">
+        <h2>For the people who comment</h2>
+        <ul class="feature-list">
+          <li class="feature">
+            <div class="vg v-follow" role="img" aria-label="A new row pushes Shipping down in an order, and the comment on it moves along.">
+              <div class="vg-scene">
+                <div class="fade both">
+                  <div class="far farther line r1"><span>House blend, 500 g</span><span>€14</span></div>
+                  <div class="far line r2"><span>Paper filters</span><span>€5</span></div>
+                  <div class="far line r3"><span>Gift wrap</span><span>€3</span></div>
+                  <div class="far line r5"><span>Total</span><span>€26</span></div>
+                </div>
+                <div class="hero-part line r4"><b>Shipping</b><b>€4</b></div>
+                <span class="was"></span>
+                <svg aria-hidden="true" class="path" viewBox="0 0 22 48" preserveAspectRatio="none"><path d="M20 2C-4 8-4 40 20 46" /></svg>
+                <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
+              </div>
+            </div>
+            <h3>Comments follow the element</h3>
+            <p>Change the layout and the comment moves with the thing it is about. You can also drag it somewhere else.</p>
+          </li>
+          <li class="feature">
+            <div class="vg v-states" role="img" aria-label="Three states of a cart page. The empty state is in front, with a comment of its own.">
+              <div class="vg-scene">
+                <div class="far farther s1"><span class="mono">/cart?state=full</span></div>
+                <div class="far s2"><span class="mono">/cart?state=loading</span></div>
+                <div class="hero-part">
+                  <span class="mono">/cart<b>?state=empty</b></span>
+                  <div class="screen"><b>Your cart is empty</b><span class="act quiet">Back to the shop</span></div>
+                </div>
+                <div class="tack-pin photo-pin"><img src="/people/gordon-ramsheep.webp" alt="" /></div>
+              </div>
+            </div>
+            <h3>Every state has its own</h3>
+            <p>Empty, loading, error: when the state is in the address, its comments only show there.</p>
+          </li>
+          <li class="feature">
+            <div class="vg v-list" role="img" aria-label="The comments list, searched for the word shipping. It finds comments on this page and on others.">
+              <div class="vg-scene">
+                <div class="fade">
+                  <div class="hero-part">
+                    <div class="line"><b class="title">Comments</b><i class="shut"></i></div>
+                    <div class="line search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg><span class="typed"><span class="text">shipping</span><span class="run"><i class="caret"></i></span></span></div>
+                    <div class="line tabs"><span class="segments"><b>Open <small>2</small></b><span>Resolved</span></span><span class="only">Only mine<i class="toggle"></i></span></div>
+                    <div class="comment"><img class="face" src="/people/elon-tusk.webp" alt="" /><div class="line"><b>Elon Tusk</b><small>41m ago</small><i class="unread"></i></div><span>I blinked and shipping moved.</span></div>
+                    <small class="group">Other pages</small>
+                    <div class="comment"><img class="face" src="/people/katy-purry.webp" alt="" /><div class="line"><b>Katy Purry</b><small>2h ago</small></div><span>Shipping should be free. I am a cat.</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <h3>One list for every page</h3>
+            <p>Search all the comments, see what is new to you, or show only your own. It covers every page of the prototype.</p>
+          </li>
+          <li class="feature">
+            <div class="vg v-react" role="img" aria-label="A reply from Claude, with the check mark picked from a row of reactions.">
+              <div class="vg-scene">
+                <div class="fade both">
+                  <div class="far before-it"><span>I blinked and the total jumped.</span></div>
+                  <div class="far after-it"><span>Reply</span></div>
+                </div>
+                <div class="hero-part">
+                  <div class="line"><span class="face"><svg aria-hidden="true" width="60%" viewBox="0 0 16 16"><path d="M8 1.75C8.45 5.6 10.4 7.55 14.25 8 10.4 8.45 8.45 10.4 8 14.25 7.55 10.4 5.6 8.45 1.75 8 5.6 7.55 7.55 5.6 8 1.75Z" /></svg></span><span><b>Claude</b>, for Afnizar</span><small>now</small></div>
+                  <p class="said">Fixed. You may blink again.</p>
+                  <div class="choices"><span>👍</span><span>❤️</span><span>😂</span><span>🎉</span><span>👀</span><span class="on">✅</span><span>🤔</span><span>🔥</span></div>
+                </div>
+                <svg aria-hidden="true" class="pointer" viewBox="0 0 24 24"><path d="M5 3l14.5 7.6-6.3 1.9-2.6 6.1z" /></svg>
+              </div>
+            </div>
+            <h3>Reply, react, resolve</h3>
+            <p>Answer in the thread, or only react. Resolve it when it is done, and open it again if it is not.</p>
+          </li>
+          <li class="feature">
+            <div class="vg v-phone" role="img" aria-label="A phone showing a checkout page, with a comment open at the bottom of the screen.">
+              <div class="vg-scene">
+                <div class="fade">
+                  <div class="far desktop"><i></i><i></i><i></i></div>
+                  <div class="hero-part">
+                    <div class="top"><b>Harbour Coffee</b><span class="pay-it">Pay €23</span></div>
+                    <div class="sheet">
+                      <div class="line tools"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M5.4 8.2 7.2 10l3.5-3.8" /></svg><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.75 8v.01M8 8v.01M12.25 8v.01" stroke-width="2.4" /></svg><i class="shut"></i></div>
+                      <div class="comment"><img class="face" src="/people/elon-tusk.webp" alt="" /><div class="line"><b>Elon Tusk</b><small>now</small></div><span>My thumb is bigger than the price.</span></div>
+                      <p class="write">Reply</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
+              </div>
+            </div>
+            <h3>Works on phones</h3>
+            <p>Tap to comment. The thread opens at the bottom of the screen, where your thumb can reach it.</p>
+          </li>
+          <li class="feature">
+            <div class="vg v-name" role="img" aria-label="A comment being posted, with a name half typed.">
+              <div class="vg-scene">
+                <div class="hero-part">
+                  <p class="write">Can the logo be bigger?</p>
+                  <div class="write on"><span class="typed"><span class="text">Elon Tu</span><span class="run"><i class="caret"></i></span></span></div>
+                  <div class="line"><small class="keys"><i>⌘</i><i>↵</i> to post</small><span class="cancel">Cancel</span><span class="act">Post</span></div>
+                </div>
+                <small class="or">or</small>
+                <div class="google"><img src="/icons/google.svg" alt="" />Continue with Google</div>
+              </div>
+            </div>
+            <h3>A name is enough</h3>
+            <p>People type a name, or sign in with <span class="brand"><img src="/icons/google.svg" alt="" />Google</span>. You pick which when you set up your Tack.</p>
+          </li>
+        </ul>
       </section>
 
-      <section>
-        <div class="col">
-          <h2>Add one script tag</h2>
-          <p>
-            Ask your assistant to create a Tack project for the prototype. It gets this tag back with
-            your project key filled in, and can place it for you, early in the head. Tell it the
-            addresses the prototype is served from. On any other address people can read but not post,
-            except localhost, which always works.
-          </p>
-          <div class="surface" id="tag-file">
-            <div class="surface-head"><span>index.html</span><button class="copy-btn" type="button" data-copy="tag" aria-label="Copy the script tag" hidden>Copy</button></div>
-            <pre><span class="dim">&lt;head&gt;</span><span class="added in"><code id="tag">&lt;script src="https://&lt;your-tack-address&gt;/loader.js" <span class="nb">data-tack-key="&lt;project-key&gt;"</span> defer&gt;&lt;/script&gt;</code></span><span class="dim in">&lt;title&gt;Checkout, second try&lt;/title&gt;</span><span class="dim">&lt;/head&gt;</span></pre>
-          </div>
-        </div>
+      <section class="features" id="host">
+        <h2>For the person who runs it</h2>
+        <ul class="feature-list">
+          <li class="feature">
+            <div class="vg v-admin" role="img" aria-label="The admin page with 12 open comments. Harbour Coffee has eight of them, Studio site three and Field notes one.">
+              <div class="vg-scene">
+                <div class="fade">
+                  <div class="line top"><span><b>12 open comments</b><small>On 3 of 4 prototypes</small></span><span class="act">Invite someone</span></div>
+                  <div class="hero-part">
+                    <div class="line"><span class="count">8</span><span><b>Harbour Coffee</b><small>Last comment 42 minutes ago</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                    <div class="line"><span class="count">3</span><span><b>Studio site</b><small>Last comment 2 hours ago</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                    <div class="line"><span class="count">1</span><span><b>Field notes</b><small>Last comment yesterday</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                    <div class="line"><span class="count none">0</span><span><b>Portfolio</b><small>No comments yet</small></span><span class="tools"><i class="soft"><i class="icon copy"></i></i><span class="soft">Open</span></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <h3>All your prototypes in one place</h3>
+            <p>Your admin page shows what still has open comments, with the review link for each prototype.</p>
+          </li>
+          <li class="feature">
+            <div class="vg v-invite" role="img" aria-label="An invite to Tack for Sam, with the pointer on the Accept invite button.">
+              <div class="vg-scene">
+                <div class="far"></div>
+                <div class="hero-part">
+                  <b>You’re invited to Tack</b>
+                  <p>Hi Sam. Accept to get a private space for your projects.</p>
+                  <span class="act">Accept invite</span>
+                  <small>The link works once.</small>
+                </div>
+                <svg aria-hidden="true" class="pointer" viewBox="0 0 24 24"><path d="M5 3l14.5 7.6-6.3 1.9-2.6 6.1z" /></svg>
+              </div>
+            </div>
+            <h3>Share it with your team</h3>
+            <p>Send an invite. Each person gets a private space with their own projects, and a token for their assistant.</p>
+          </li>
+          <li class="feature">
+            <div class="vg v-ignore" role="img" aria-label="A part of a page marked to be ignored. Its text and markup are left out, and only its position is saved.">
+              <div class="vg-scene">
+                <div class="far"><span class="mono">data-tack-ignore</span><i class="hidden-text"></i></div>
+                <div class="hero-part">
+                  <div class="line"><b>Text</b><small>Left out</small></div>
+                  <div class="line"><b>Markup</b><small>Left out</small></div>
+                  <div class="line"><b>Position</b><b class="kept">Saved</b></div>
+                </div>
+              </div>
+            </div>
+            <h3>Keep real data out</h3>
+            <p>Mark a part with <code>data-tack-ignore</code> and people can still comment on it, but Tack stores none of its content.</p>
+          </li>
+          <li class="feature wide-card" id="look">
+            <div class="words">
+              <h3>Make it look like yours</h3>
+              <p>
+                <a href="/docs/themes">22 themes</a>, or your own colours. Pick one here and the comments on this page change
+                with it.
+              </p>
+              <p class="setting"><code>data-tack-theme="<span data-look-name>tack</span>"</code></p>
+            </div>
+            <div class="vg v-look">
+              <div class="vg-scene">
+                <div class="far menu" hidden>
+                  <fieldset class="menu-list" aria-label="Theme">
+                    <button type="button" data-look="tack"><span class="look-dot" data-tack-theme="tack"></span>Tack</button>
+                    <button type="button" data-look="ink"><span class="look-dot" data-tack-theme="ink"></span>Ink</button>
+                    <button type="button" data-look="paper"><span class="look-dot" data-tack-theme="paper"></span>Paper</button>
+                    <button type="button" data-look="linen"><span class="look-dot" data-tack-theme="linen"></span>Linen</button>
+                    <button type="button" data-look="oracle"><span class="look-dot" data-tack-theme="oracle"></span>Oracle</button>
+                    <button type="button" data-look="office"><span class="look-dot" data-tack-theme="office"></span>Office</button>
+                    <button type="button" data-look="iris"><span class="look-dot" data-tack-theme="iris"></span>Iris</button>
+                    <button type="button" data-look="clover"><span class="look-dot" data-tack-theme="clover"></span>Clover</button>
+                    <button type="button" data-look="aubergine"><span class="look-dot" data-tack-theme="aubergine"></span>Aubergine</button>
+                    <button type="button" data-look="tomato"><span class="look-dot" data-tack-theme="tomato"></span>Tomato</button>
+                    <button type="button" data-look="frost"><span class="look-dot" data-tack-theme="frost"></span>Frost</button>
+                    <button type="button" data-look="bubblegum"><span class="look-dot" data-tack-theme="bubblegum"></span>Bubblegum</button>
+                    <button type="button" data-look="taxi"><span class="look-dot" data-tack-theme="taxi"></span>Taxi</button>
+                    <button type="button" data-look="arcade"><span class="look-dot" data-tack-theme="arcade"></span>Arcade</button>
+                    <button type="button" data-look="console"><span class="look-dot" data-tack-theme="console"></span>Console</button>
+                    <button type="button" data-look="midnight"><span class="look-dot" data-tack-theme="midnight"></span>Midnight</button>
+                    <button type="button" data-look="darkroom"><span class="look-dot" data-tack-theme="darkroom"></span>Darkroom</button>
+                    <button type="button" data-look="nebula"><span class="look-dot" data-tack-theme="nebula"></span>Nebula</button>
+                    <button type="button" data-look="lantern"><span class="look-dot" data-tack-theme="lantern"></span>Lantern</button>
+                    <button type="button" data-look="ember"><span class="look-dot" data-tack-theme="ember"></span>Ember</button>
+                    <button type="button" data-look="tide"><span class="look-dot" data-tack-theme="tide"></span>Tide</button>
+                    <button type="button" data-look="sunset"><span class="look-dot" data-tack-theme="sunset"></span>Sunset</button>
+                  </fieldset>
+                </div>
+                <div class="themed" data-tack-theme="tack" aria-hidden="true">
+                  <div class="who"><img class="photo" src="/people/elon-tusk.webp" alt="" /><b>Elon Tusk</b><small>41m</small></div>
+                  <p>Make it pop.</p>
+                  <div class="reply"><small>Reply</small><em><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 12.75V3.5M4 7.4l4-4 4 4" /></svg></em></div>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
       </section>
 
-      <section>
-        <div class="col">
-          <h2>Share a review link</h2>
-          <p>
-            It is your prototype’s own address with a review code on the end. The code comes with the
-            project too. Anyone with the link can read the comments. To post, they type a name or
-            sign in with Google. Whoever runs Tack picks which.
-          </p>
-          <div class="surface bar" id="link-bar">
-            <span class="dots">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 8a4.75 4.75 0 1 0 1.4-3.36M3.25 2.75v2.5h2.5" /></svg>
-            </span>
-            <div class="url">https://checkout.example.com/<b>?review=&lt;review-code&gt;</b></div>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div class="col">
-          <h2>Let your assistant read and resolve the comments</h2>
-          <p>
-            It sees each comment with the element it is pinned to. It can reply in the thread and
-            resolve it once the change is made, and reviewers see both on the prototype. Ask in your
-            own words, for example:
-          </p>
-          <div class="surface" id="ask">
-            <div class="surface-head"><span>Message to your assistant</span><button class="copy-btn" type="button" data-copy="prompt" aria-label="Copy the message" hidden>Copy</button></div>
-            <p class="prompt" id="prompt">Read the open Tack comments on the checkout prototype. Fix each one, reply with what you changed, then resolve it.</p>
-          </div>
-          <p class="after">The <a href="/docs/setup">setup guide</a> has every step in full.</p>
-        </div>
-      </section>
-
-      <section id="run">
-        <div class="col">
-          <h2>Run your own</h2>
-          <p>
-            Tack is open source under the MIT licence. It runs on your own Cloudflare account, with
-            your own database, and one command sets it up. You need Bun. Reviewers can
-            comment with just a name, or you can add Google sign-in.
-          </p>
-          <div class="surface" id="setup">
-            <div class="surface-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden>Copy</button></div>
-            <pre><span><code id="clone">git clone https://github.com/afnizarnur/tack.git
+      <section class="last" id="run">
+        <h2>Run your own Tack</h2>
+        <p>
+          Open source under the MIT licence, on your own <span class="brand"><img src="/icons/cloudflare.svg" alt="" />Cloudflare</span> account, with your own database.
+          You need <span class="brand"><img src="/icons/bun.svg" alt="" />Bun</span>. <a href="/docs/self-hosting">One command sets it up</a>.
+        </p>
+        <div class="code" id="setup">
+          <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden></button></div>
+          <pre><span><code id="clone">git clone https://github.com/afnizarnur/tack.git
 cd tack
 bun install
 bun run setup</code></span></pre>
-          </div>
-          <p class="after"><a href="/docs/self-hosting">Run your own Tack</a> explains what setup does and how to update.</p>
-          <p class="after"><strong>Want to use this one instead?</strong> Invites to this Tack come from the person who runs it.</p>
         </div>
       </section>
+    </div>
 
-      <section>
-        <div class="col">
-          <h2>Before you start</h2>
-          <div id="limits">
+    <section class="field board">
+      <div class="wrap">
+        <h2>Before you start</h2>
+        <div class="notes">
+          <div class="paper" id="limits">
+            <span class="pin-logo" aria-hidden="true"></span>
+            <h3>What it can’t do</h3>
             <p>
               Tack cannot see inside iframes, canvas or video, and hover states cannot be commented
-              on. When an element is gone, its pin stays where it was, faded. The rest is in
-              <a href="/docs/known-limits">Known limits</a>.
+              on. When an element is gone, its marker stays where it was, faded. There are a few
+              <a href="/docs/known-limits">smaller limits</a> too.
             </p>
-            <p class="after"><strong>Here to review something?</strong> Open the link you were sent. The comments are on that prototype, not on this page.</p>
+          </div>
+          <div class="paper">
+            <span class="pin-logo" aria-hidden="true"></span>
+            <h3>Here to review something?</h3>
+            <p>
+              Open the link you were sent. The comments are on that prototype, not on this page.
+              There is a <a href="/docs/reviewers">short guide</a> if you need it.
+            </p>
+          </div>
+          <div class="paper">
+            <span class="pin-logo" aria-hidden="true"></span>
+            <h3>Want to use this Tack?</h3>
+            <p>
+              Invites come from the person who runs it. There is no open sign-up, but you can
+              <a href="#run">run your own</a>.
+            </p>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
     </main>
 
-    <footer class="col">
-      <ul>
-        <li><a href="/docs">Docs</a></li>
-        <li><a href="https://github.com/afnizarnur/tack">GitHub</a></li>
-        <li><a href="/privacy">Privacy</a></li>
-      </ul>
+    <footer class="field">
+      <div class="wrap">
+        <ul class="links">
+          <li><a href="/docs">Docs</a></li>
+          <li><a href="https://github.com/afnizarnur/tack"><span class="brand"><span class="icon github" aria-hidden="true"></span>GitHub</span></a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
+        </ul>
+        <p class="fine-print">This page is only for trying it. Nothing you write here is sent or saved.</p>
+      </div>
+      <div class="word" aria-hidden="true">Tack</div>
     </footer>
     <p class="unseen" id="status" role="status"></p>
   </body>

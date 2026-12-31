@@ -21,7 +21,7 @@ export const reviewer = (name = 'Rodrigo'): Reviewer => ({
 export const OWNER: Reviewer = { email: 'owner@example.com', name: 'Owner' }
 
 export type ThemeAttrs = Partial<
-  Record<'theme' | 'mode' | 'pin' | 'avatar' | 'sidebar' | 'rows', string>
+  Record<'theme' | 'mode' | 'pin' | 'avatar' | 'sidebar' | 'rows' | 'accent', string>
 >
 
 export type OpenOptions = {
