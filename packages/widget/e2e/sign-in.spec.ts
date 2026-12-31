@@ -166,7 +166,8 @@ test('another tab signs in and out with you, and keeps a half-typed reply', asyn
   await expect(google(list(page))).toBeVisible()
   await expect(google(card(other))).toBeVisible()
   await expect(reply).toHaveValue('Half typed')
-  expect(writes).toEqual([])
+  // Someone who signs in may bring the way a pin is found up to date. The reply is what must not go.
+  expect(writes.filter((write) => !write.endsWith('/position'))).toEqual([])
 })
 
 test('signed out, you can read, and only what you can start is offered', async ({ page }) => {

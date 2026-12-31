@@ -81,6 +81,7 @@ inviteRoutes.get('/:code', async (c) => {
       title: 'Get a new token for Tack',
       summary: 'A private link to a new token. It works once.',
       form: true,
+      pressOnce: true,
       body: html`<p>Hi ${invite.name}. This gives you a new token for the space you already have. Your projects and comments stay as they are.</p>
 <p>Your old token stops working when you press the button. You'll see the new one once, so open this on the computer you work on.</p>
 <form method="post"><button class="main">Get a new token</button></form>
@@ -92,6 +93,7 @@ inviteRoutes.get('/:code', async (c) => {
     summary:
       'Get a private space where people leave comments on your prototype, pinned to the thing they mean.',
     form: true,
+    pressOnce: true,
     body: html`<p>Hi ${invite.name}. With Tack, people leave comments on your prototype, pinned to the thing they mean.</p>
 <p>Accept to get a private space for your projects, and a token that connects your coding assistant to it. You'll see the token once, so open this on the computer you work on.</p>
 <form method="post"><button class="main">Accept invite</button></form>

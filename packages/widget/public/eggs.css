@@ -1,0 +1,58 @@
+/* The surprises in eggs.js. */
+.egg-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.egg-pin {
+  position: absolute;
+  background: center / contain no-repeat;
+  filter: drop-shadow(10px 6px 5px rgb(0 0 0 / 0.22));
+  transform-origin: 43% 97%;
+}
+
+.egg-cat {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+}
+
+.egg-cat img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border: 4px solid var(--accent);
+  border-radius: 50% 50% 50% 10px;
+  background: var(--raised);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.3);
+  transform-origin: 50% 100%;
+}
+
+.egg-cat p {
+  position: absolute;
+  bottom: 60px;
+  left: 60px;
+  width: max-content;
+  max-width: 220px;
+  padding: 10px 14px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--raised);
+  box-shadow: 0 12px 30px -8px rgb(0 0 0 / 0.4);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  opacity: 0;
+  scale: 0.9;
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.15s,
+    scale 0.25s cubic-bezier(0.25, 1.6, 0.45, 1);
+}
+
+.egg-cat .on {
+  opacity: 1;
+  scale: 1;
+}
