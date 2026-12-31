@@ -65,6 +65,13 @@ footer .wrap {
   font-size: 0.8125rem;
 }
 
+.fine-print a {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.26em;
+}
+
 .links {
   display: flex;
   gap: 2px;

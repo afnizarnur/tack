@@ -61,11 +61,11 @@ test.describe('the home page', () => {
       '/docs/self-hosting',
       '/docs/known-limits',
       'https://github.com/afnizarnur/tack',
-      '/privacy',
-      '/terms',
     ]) {
       expect(hrefs).toContain(wanted)
     }
+    // Those pages are there for who needs them, and the home page does not point at them.
+    for (const hidden of ['/privacy', '/terms']) expect(hrefs).not.toContain(hidden)
     for (const href of hrefs.filter((h) => h.startsWith('#'))) {
       await expect(page.locator(href)).toHaveCount(1)
     }
@@ -301,10 +301,8 @@ function covered(): string[] {
   return found
 }
 
-test('leads to the privacy page', async ({ page }) => {
-  await page.goto(HOME)
-  await page.getByRole('link', { name: 'Privacy' }).click()
-  await expect(page).toHaveURL(`${API}/privacy`)
+test('the privacy page opens and leads to the terms', async ({ page }) => {
+  await page.goto(`${API}/privacy`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy')
   await expect(page.getByText('has not added their details yet').first()).toBeVisible()
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Terms' }).click()
