@@ -21,7 +21,7 @@ const choices = (
 ): Choices => ({ pin, avatar, sidebar, rows, motion })
 
 export const THEMES = {
-  tack: choices('teardrop', 'round', 'floating', 'plain'),
+  tack: choices('teardrop', 'round', 'floating', 'plain', 'springy'),
   ink: choices('teardrop', 'round', 'floating', 'plain'),
   paper: choices('teardrop', 'round', 'floating', 'ruled'),
   linen: choices('speech', 'round', 'floating', 'cards'),

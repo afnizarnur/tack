@@ -51,8 +51,8 @@ const dot = (cx: number) => <circle cx={cx} cy="8" r="1" fill="currentColor" str
 const ICONS = {
   check: (
     <>
-      <circle cx="8" cy="8" r="5.75" />
-      <path d="M5.75 8.1 7.3 9.65l2.95-3.15" />
+      <circle class="soft" cx="8" cy="8" r="6" />
+      <path d="M5.4 8.2 7.2 10l3.5-3.8" />
     </>
   ),
   reopen: <path d="M3.25 8a4.75 4.75 0 1 0 1.4-3.36M3.25 2.75v2.5h2.5" />,
@@ -63,19 +63,31 @@ const ICONS = {
       {dot(12.25)}
     </>
   ),
-  up: <path d="M3.5 10 8 5.5l4.5 4.5" />,
-  down: <path d="M3.5 6 8 10.5 12.5 6" />,
-  back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
-  send: <path d="M8 12.75v-9.5M4.25 7 8 3.25 11.75 7" />,
+  up: <path d="m4 9.75 4-4 4 4" />,
+  down: <path d="m4 6.25 4 4 4-4" />,
+  back: <path d="m9.75 4-4 4 4 4" />,
+  send: <path d="M8 12.75V3.5M4 7.4l4-4 4 4" />,
   smile: (
     <>
-      <path d="M13.7 7.25A5.75 5.75 0 1 1 8.75 2.3" />
-      <path d="M5.9 9.6c.5.65 1.25 1.05 2.1 1.05s1.6-.4 2.1-1.05M6 6.6v.05M9.9 6.6v.05M12.25 1.5v4M10.25 3.5h4" />
+      <path class="soft" d="M13.4 8.4A5.9 5.9 0 1 1 7.6 2.6" />
+      <path d="M5.3 9.4c.5.95 1.35 1.5 2.4 1.5s1.9-.55 2.4-1.5M5.9 6.5v.3M9.5 6.5v.3" />
+      <path d="M12.4 1.6v4.2M10.3 3.7h4.2" />
     </>
   ),
-  pencil: <path d="m10.25 2.75 3 3-7.5 7.5h-3v-3l7.5-7.5ZM8.75 4.25l3 3" />,
+  pencil: (
+    <>
+      <path
+        class="soft"
+        d="M10.1 3.1a1.6 1.6 0 0 1 2.3 0l.5.5a1.6 1.6 0 0 1 0 2.3l-6.6 6.6-3.4.6.6-3.4 6.6-6.6Z"
+      />
+      <path d="m8.8 4.4 2.8 2.8" />
+    </>
+  ),
   trash: (
-    <path d="M2.75 4.5h10.5M6.25 4.5V3h3.5v1.5M4 4.5l.55 8.1a1 1 0 0 0 1 .9h4.9a1 1 0 0 0 1-.9L12 4.5" />
+    <>
+      <path class="soft" d="m3.9 4.6.6 7.6a1.5 1.5 0 0 0 1.5 1.4h4a1.5 1.5 0 0 0 1.5-1.4l.6-7.6" />
+      <path d="M2.5 4.5h11M6 4.4v-.9a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v.9" />
+    </>
   ),
 }
 
@@ -941,7 +953,7 @@ export function CommentRow({
         )}
         <Reactions comment={comment} readOnly={readOnly} onReact={onReact} />
       </div>
-      {!readOnly && (
+      {!readOnly && !isEditing && !confirming && (
         <div class="comment-tools">
           <Tip label="Add reaction">
             <button

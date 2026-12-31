@@ -14,7 +14,7 @@ describe('readTheme', () => {
       avatar: 'round',
       sidebar: 'floating',
       rows: 'plain',
-      motion: 'calm',
+      motion: 'springy',
     })
     expect(warn).not.toHaveBeenCalled()
   })

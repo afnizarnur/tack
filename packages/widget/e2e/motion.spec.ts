@@ -42,7 +42,8 @@ async function setUp(page: Page, attrs = {}) {
 
 const settle = (page: Page) =>
   tack(page).evaluate(async (host) => {
-    await Promise.all(host.shadowRoot?.getAnimations().map((a) => a.finished) ?? [])
+    // A part that leaves the page takes its animation along, unfinished.
+    await Promise.allSettled(host.shadowRoot?.getAnimations().map((a) => a.finished) ?? [])
   })
 
 const refresh = (page: Page) =>
@@ -91,7 +92,7 @@ test('a pin from someone else lands, your own stays put after posting', async ({
   await seed.thread(who.maya, BOOKS, 'Book swap', 'Needs a date.')
   await refresh(page)
   await expect(pinBy(page, 'Maya Lee')).toBeVisible()
-  await expect.poll(() => moves(page)).toContain('tack-land bubble')
+  await expect.poll(() => moves(page)).toMatch(/tack-stab .*bubble|tack-stab bubble/)
   await settle(page)
   await page.evaluate(() => window.dispatchEvent(new Event('scroll')))
   await refresh(page)
@@ -104,13 +105,13 @@ test('a pin from someone else lands, your own stays put after posting', async ({
   await page.mouse.click(box.x + 200, box.y + 60)
   const composer = tack(page).getByRole('dialog', { name: 'New comment' })
   await composer.getByRole('textbox').fill('Swap these?')
-  await expect.poll(() => moves(page)).toContain('tack-land bubble')
+  await expect.poll(() => moves(page)).toMatch(/tack-stab .*bubble|tack-stab bubble/)
   await settle(page)
   await watch(page)
   await composer.getByRole('button', { name: 'Post' }).click()
   await expect(pinBy(page, 'Rodrigo N')).toBeVisible()
   await expect(composer).toHaveCount(0)
-  expect(await moves(page)).not.toMatch(/tack-(land|pop)/)
+  expect(await moves(page)).not.toMatch(/tack-(land|stab|pop)/)
 })
 
 test('a new reply slides in, and pings a pin that is not open once', async ({ page }) => {
@@ -207,7 +208,7 @@ test('a reply on your own new pin rings it without making it pop', async ({ page
   await seed.reply(who.nico, mine.id, 'Added one.')
   await refresh(page)
   await expect.poll(() => moves(page)).toContain('tack-ping')
-  expect(await moves(page)).not.toMatch(/tack-(pop|land)/)
+  expect(await moves(page)).not.toMatch(/tack-(pop|land|stab)/)
 })
 
 test('an open card is in its final place as soon as the list closes', async ({ page }) => {

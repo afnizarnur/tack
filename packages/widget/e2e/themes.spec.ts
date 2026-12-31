@@ -129,7 +129,7 @@ test('the ring goes around the tail too', async ({ page }) => {
     const style = getComputedStyle(el)
     return { stroke: style.stroke, width: Number.parseFloat(style.strokeWidth) }
   })
-  expect(reach.stroke).toBe('rgb(59, 148, 253)')
+  expect(reach.stroke).toBe('rgb(207, 30, 11)')
   expect(reach.width).toBeGreaterThanOrEqual(6)
   const paths = await pin.locator('path').evaluateAll((all) => all.map((p) => p.getAttribute('d')))
   expect(new Set(paths).size).toBe(1)
