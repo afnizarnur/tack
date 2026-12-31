@@ -828,15 +828,10 @@
   color: inherit;
 }
 
-.initials {
-  display: grid;
-  place-items: center;
-  width: 2.5em;
-  height: 2.5em;
+.photo {
+  width: 2.1em;
+  height: 2.1em;
   border-radius: 50%;
-  background: var(--tack-accent);
-  color: var(--tack-accent-text);
-  font: 600 0.8em / 1 var(--sans);
 }
 
 .v-look .themed :is(.who, .reply) small {

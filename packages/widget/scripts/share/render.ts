@@ -14,7 +14,7 @@ const [title, body, pin, shadow, logo, photo] = await Promise.all([
   file('pins/red.webp', 'image/webp'),
   file('pins/shadow.webp', 'image/webp'),
   file('logo.svg', 'image/svg+xml'),
-  file('people/elon-tusk.svg', 'image/svg+xml'),
+  file('people/elon-tusk.webp', 'image/webp'),
 ])
 
 const share = `<style>
