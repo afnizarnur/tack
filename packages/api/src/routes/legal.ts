@@ -53,6 +53,7 @@ ${raw(pageTags({ title, summary, site: new URL(c.req.url).origin, path }))}
 <link rel="stylesheet" href="/look.css">
 <link rel="stylesheet" href="/frame.css">
 <link rel="stylesheet" href="/docs.css">
+<link rel="stylesheet" href="/texture.css">
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/states.css">
 <script src="/frame.js" defer></script>

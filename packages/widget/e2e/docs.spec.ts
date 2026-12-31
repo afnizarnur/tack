@@ -207,3 +207,18 @@ test.describe('the theme picker', () => {
     expect(framed).not.toContain('connect-src')
   })
 })
+
+test('a press on the pin of the first page shakes it, and the card under it still works', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`${API}/docs`)
+  await page.waitForTimeout(1000)
+  const lean = () =>
+    page.locator('.choices').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--lean'))
+  await page.locator('.pin-head').click()
+  await expect.poll(lean).not.toBe('')
+  await expect.poll(lean, { timeout: 5000 }).toBe('')
+  await page.locator('.choices li:last-child a').click()
+  await expect(page).not.toHaveURL(/\/docs$/)
+})

@@ -300,7 +300,7 @@ function openingPart(
 <ul>
 ${cards.join('\n')}
 </ul>
-<div class="top-pin" aria-hidden="true"><span class="pin-shadow"></span><span class="pin-large"></span></div>
+<div class="top-pin" aria-hidden="true"><span class="pin-shadow"></span><span class="pin-large"></span><span class="pin-head"></span></div>
 </div>
 </div>
 `
@@ -334,6 +334,7 @@ ${pageTags({ title: page.title, summary: page.summary, site, path: urlOf(page.sl
 <link rel="stylesheet" href="/look.css">
 <link rel="stylesheet" href="/frame.css">
 <link rel="stylesheet" href="/docs.css">
+<link rel="stylesheet" href="/texture.css">
 <link rel="stylesheet" href="/states.css">
 ${extra?.head ?? ''}<script src="/frame.js" defer></script>
 <script src="/docs.js" defer></script>
@@ -370,7 +371,7 @@ ${long && !margin ? `<nav class="aside" aria-labelledby="on-this-page">\n<p clas
 <div class="wrap">
 <ul class="links">
 <li><a href="/docs">Docs</a></li>
-<li><a href="${GITHUB}">GitHub</a></li>
+<li><a href="${GITHUB}"><span class="brand"><span class="icon github" aria-hidden="true"></span>GitHub</span></a></li>
 </ul>
 <p class="fine-print"><a href="/docs/${page.slug}.md">This page as Markdown</a></p>
 </div>

@@ -114,21 +114,56 @@
     })
   }
 
-  // A push against a pin makes its note swing.
+  // A push against a pin makes its note swing, away from the side that was pressed. More pushes add
+  // to the swing it already has, so it never jumps.
   function swingTheNotes() {
+    const PULL = 95
+    const DRAG = 3.6
+    const PUSH = 105
+    const FASTEST = 230
     for (const note of document.querySelectorAll('.paper')) {
       const pin = note.querySelector('.pin-logo')
-      pin.addEventListener('click', () => {
+      let angle = 0
+      let speed = 0
+      let last = 0
+      const swing = (now) => {
+        let left = Math.min((now - last) / 1000, 0.05)
+        last = now
+        // Small steps of time, so it swings the same on a slow screen.
+        while (left > 0) {
+          const step = Math.min(left, 1 / 240)
+          speed -= (PULL * angle + DRAG * speed) * step
+          angle += speed * step
+          left -= step
+        }
+        if (Math.abs(angle) < 0.04 && Math.abs(speed) < 0.6) {
+          angle = speed = last = 0
+          note.style.removeProperty('--swing')
+          return
+        }
+        note.style.setProperty('--swing', `${angle.toFixed(3)}deg`)
+        requestAnimationFrame(swing)
+      }
+      pin.addEventListener('click', (event) => {
         if (calm.matches) return
-        const { left, width } = note.getBoundingClientRect()
-        const spot = pin.getBoundingClientRect()
-        const inner = `${((spot.left + spot.width / 2 - left) / width) * 100}% 0`
-        const way = pick([-1, 1])
-        note.style.transformOrigin = inner
-        note.animate(
-          [0, 9, -7, 5, -3, 1.5, 0].map((angle) => ({ transform: `rotate(${angle * way}deg)` })),
-          { duration: 2200, easing: 'ease-in-out' },
+        // Its tip is where it turns, so a smaller pin is one that is pushed in.
+        pin.animate(
+          [
+            { scale: 0.9, easing: 'ease-out' },
+            { scale: 0.8, offset: 0.2, easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+            { scale: 1.07, offset: 0.55, easing: 'ease-in-out' },
+            { scale: 0.98, offset: 0.8, easing: 'ease-in-out' },
+            { scale: 1 },
+          ],
+          380,
         )
+        const { left, width } = pin.getBoundingClientRect()
+        const side = event.clientX < left + width / 2 ? -1 : 1
+        const way = Math.abs(speed) > 8 ? Math.sign(speed) : side
+        speed = Math.max(-FASTEST, Math.min(FASTEST, speed + way * PUSH))
+        if (last) return
+        last = performance.now()
+        requestAnimationFrame(swing)
       })
     }
   }

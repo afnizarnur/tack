@@ -210,20 +210,20 @@
 
 /* The command is typed, setup shows its plan and gets a yes, and then it works down the list. */
 .plays.v-run .command {
-  animation: write 0.6s steps(13) 0.15s both;
+  animation: write 0.36s steps(13) both;
 }
 
 .plays.v-run .hero-part {
   transform-origin: 50% 0;
-  animation: open 0.35s var(--glide) 0.95s both;
+  animation: open 0.3s var(--glide) 0.3s both;
 }
 
 .plays.v-run .go-on {
-  animation: appear 0.25s 1.35s both;
+  animation: appear 0.2s 0.5s both;
 }
 
 .plays.v-run li {
-  --go: calc(2.35s + var(--turn, 0) * 0.24s);
+  --go: calc(1.1s + var(--turn, 0) * 0.13s);
 }
 
 .plays.v-run li:nth-child(2) {
@@ -247,7 +247,7 @@
 }
 
 .plays.v-run .r9 {
-  animation: rise 0.45s var(--glide) 3.4s both;
+  animation: rise 0.4s var(--glide) 1.65s both;
 }
 
 @keyframes write {
@@ -269,24 +269,24 @@
 /* The cord runs over the card, and the pin comes down on its end. */
 .plays.v-connect .cord {
   transform-origin: 0 50%;
-  animation: reach 0.55s cubic-bezier(0.645, 0.045, 0.355, 1) 0.35s both;
+  animation: reach 0.36s cubic-bezier(0.32, 0.72, 0, 1) 0.1s both;
 }
 
 .plays.v-connect .pin-standing {
   transform-origin: 43% 97%;
-  animation: drop 0.75s 0.75s both;
+  animation: drop 0.65s 0.3s both;
 }
 
 .plays.v-connect .shade {
-  animation: near 0.3s cubic-bezier(0.55, 0, 0.9, 0.6) 0.75s both;
+  animation: near 0.26s cubic-bezier(0.55, 0, 0.9, 0.6) 0.3s both;
 }
 
 .plays.v-connect .ring {
-  animation: spread 0.7s var(--glide) 1.05s both;
+  animation: spread 0.6s var(--glide) 0.56s both;
 }
 
 .plays.v-connect .state {
-  animation: pop 0.35s var(--pop) 1.25s both;
+  animation: pop 0.3s var(--pop) 0.66s both;
 }
 
 @keyframes reach {
@@ -295,7 +295,7 @@
   }
 }
 
-/* It falls for 0.3s, gives way a little when it hits, and shakes around the hole. */
+/* It falls for 0.26s, gives way a little when it hits, and shakes around the hole. */
 @keyframes drop {
   0% {
     opacity: 0;
@@ -344,17 +344,17 @@
 
 /* The answer comes in, the link is written, and then there is a first comment. */
 .plays.v-link .hero-part {
-  animation: rise 0.4s var(--glide) 0.2s both;
+  animation: rise 0.32s var(--glide) both;
 }
 
 .plays.v-link .address {
   display: inline-block;
-  animation: write 0.8s steps(31) 0.65s both;
+  animation: write 0.5s steps(31) 0.25s both;
 }
 
 .plays.v-link .tack-pin {
   transform-origin: 0 100%;
-  animation: pop 0.35s var(--pop) 1.75s both;
+  animation: pop 0.35s var(--pop) 0.85s both;
 }
 
 /* A tap opens the comment on a phone. */
@@ -485,84 +485,65 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* One step closes while the next one opens, and its picture comes in from the same side. The curve is
-     a spring without a bounce that looks done after 0.35s. */
+  /* One step closes while the next one opens, and its picture comes in from the same side. Most of the
+     way is done in the first 0.15s, so a press is answered right away. */
   .setup {
-    --spring: 0.65s
-      linear(
-        0,
-        0.0792,
-        0.2371,
-        0.4044,
-        0.5525,
-        0.6726,
-        0.7652,
-        0.8341,
-        0.8842,
-        0.9199,
-        0.9451,
-        0.9626,
-        0.9747,
-        0.9829,
-        0.9886,
-        0.9924,
-        0.9949,
-        0.9966,
-        0.9978,
-        0.9985,
-        0.999,
-        1
-      );
+    --slide: 0.4s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   .ready .setup-steps .more {
     transition:
-      grid-template-rows var(--spring),
-      opacity 0.25s 0.08s,
+      grid-template-rows var(--slide),
+      opacity 0.2s,
       visibility 0s;
   }
 
   .ready .setup-steps li.closed .more {
     transition:
-      grid-template-rows var(--spring),
-      opacity 0.12s,
-      visibility 0s 0.35s;
+      grid-template-rows var(--slide),
+      opacity 0.1s,
+      visibility 0s 0.2s;
   }
 
   .ready .setup-steps .more > div {
-    transition: transform var(--spring);
+    transition: transform var(--slide);
   }
 
   .setup-steps li.closed .more > div {
-    transform: translateY(-10px);
+    transform: translateY(-8px);
   }
 
   .ready .setup-steps button.step::before {
     transition:
-      background-color 0.2s,
-      color 0.2s;
+      background-color 0.15s,
+      color 0.15s,
+      scale 0.3s cubic-bezier(0.25, 1.6, 0.45, 1);
+  }
+
+  .setup-steps button.step:active::before {
+    scale: 0.84;
   }
 
   .ready .setup-pictures .vg {
     transition:
-      transform var(--spring),
-      opacity 0.25s 0.06s,
+      transform var(--slide),
+      opacity 0.18s,
       visibility 0s;
   }
 
   .setup-pictures .vg:not(.on) {
-    transform: perspective(60em) translateY(16%) rotateX(-16deg) scale(0.92);
+    transform: perspective(60em) translateY(10%) rotateX(-9deg) scale(0.95);
   }
 
   .ready .setup-pictures .vg:not(.on) {
     transition:
-      transform var(--spring),
-      opacity 0.15s,
-      visibility 0s 0.15s;
+      transform var(--slide),
+      opacity 0.12s,
+      visibility 0s 0.12s;
   }
 
   .setup-pictures .vg.past {
-    transform: perspective(60em) translateY(-16%) rotateX(16deg) scale(0.92);
+    transform: perspective(60em) translateY(-10%) rotateX(9deg) scale(0.95);
   }
 
   .themed {

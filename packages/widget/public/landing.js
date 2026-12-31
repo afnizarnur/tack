@@ -47,11 +47,11 @@
   function scatterPins() {
     const colours = ['red', 'black', 'blue', 'green', 'yellow']
     const between = (low, high) => Math.round(low + Math.random() * (high - low))
-    for (const pin of document.querySelectorAll('.paper .pin-logo')) {
+    for (const note of document.querySelectorAll('.paper')) {
       const [colour] = colours.splice(between(0, colours.length - 1), 1)
-      pin.style.backgroundImage = `url("/pins/${colour}-logo.webp")`
-      pin.style.setProperty('--spot', between(12, 66))
-      pin.style.setProperty('--tilt', between(-72, 18))
+      note.querySelector('.pin-logo').style.backgroundImage = `url("/pins/${colour}-logo.webp")`
+      note.style.setProperty('--spot', between(12, 66))
+      note.style.setProperty('--tilt', between(-72, 18))
     }
   }
 
@@ -114,13 +114,13 @@
     }
     playPicture = (picture) => {
       const player = players.get(picture)
-      if (player?.seen) player.play()
+      if (player?.seen) player.play(true)
     }
   }
 
   function typingStarts(picture) {
     if (picture.matches('.v-click')) return 1000
-    return picture.matches('.v-run') ? 1800 : 350
+    return picture.matches('.v-run') ? 750 : 200
   }
 
   const REST = 2600
@@ -134,6 +134,7 @@
       .filter(({ effect }) => effect.getComputedTiming().iterations !== Infinity)
     const length = Math.max(...parts.map(({ effect }) => effect.getComputedTiming().endTime))
     let busy = false
+    let latest = 0
     // The picture of a step that is not open.
     const hidden = () => picture.matches('.setup-pictures > :not(.on)')
     const run = (rate, from) => {
@@ -147,19 +148,27 @@
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const player = {
       seen: false,
-      async play() {
-        if (busy || hidden()) return
+      // A step that is opened starts its picture from the beginning, also halfway through a round.
+      async play(fresh = false) {
+        if ((busy && !fresh) || hidden()) return
         busy = true
+        latest += 1
+        const mine = latest
+        const over = () => mine !== latest
         picture.classList.add('go')
         await run(1, 0)
-        while (again) {
+        while (again && !over()) {
           await wait(REST)
+          if (over()) return
           // Off screen it rests as it is drawn, until it is seen again.
           if (!player.seen || document.hidden || hidden()) break
           await run(-BACK, length)
+          if (over()) return
           await wait(400)
+          if (over()) return
           await run(1, 0)
         }
+        if (over()) return
         busy = !again
       },
     }

@@ -83,25 +83,6 @@ h1 {
   line-height: 0.95;
 }
 
-/* The logo of a platform in front of its name. They stay on one line. */
-.brand {
-  white-space: nowrap;
-}
-
-.brand > :is(img, .icon) {
-  display: inline-block;
-  width: auto;
-  height: 0.92em;
-  margin-right: 0.26em;
-  vertical-align: -0.09em;
-}
-
-.brand > .icon {
-  width: 1.05em;
-  height: 1.05em;
-  vertical-align: -0.16em;
-}
-
 .lede {
   max-width: 30em;
   margin-top: 18px;
@@ -745,62 +726,6 @@ code {
   }
 }
 
-/* It comes in along the needle, goes a little too deep, and shakes around the hole. */
-@keyframes stick {
-  0% {
-    opacity: 0;
-    transform: translate(18%, -22%) scale(1.4) rotate(5deg);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
-  }
-
-  14% {
-    opacity: 1;
-  }
-
-  38% {
-    transform: translate(-0.8%, 1%) scale(0.965);
-  }
-
-  52% {
-    transform: rotate(-3.6deg);
-  }
-
-  67% {
-    transform: rotate(2.2deg);
-  }
-
-  82% {
-    transform: rotate(-0.9deg);
-  }
-}
-
-@keyframes land {
-  0% {
-    opacity: 0;
-    filter: blur(16px);
-    transform: translate(24%, 14%) scale(1.35);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
-  }
-
-  38% {
-    opacity: 1;
-    filter: none;
-    transform: scale(0.95);
-  }
-
-  52% {
-    transform: rotate(-2.4deg);
-  }
-
-  67% {
-    transform: rotate(1.5deg);
-  }
-
-  82% {
-    transform: rotate(-0.6deg);
-  }
-}
-
 @keyframes flood {
   from {
     clip-path: circle(0 at var(--flood-x) var(--flood-y));
@@ -857,37 +782,40 @@ code {
   background: var(--paper);
   box-shadow: 0 24px 40px -20px rgb(0 0 0 / 0.4);
   color: var(--text);
-  rotate: -1.6deg;
+  rotate: calc(var(--lean) + var(--swing, 0deg));
+  transform-origin: calc(var(--spot) * 1% + 12px) 28px;
+}
+
+/* A note hangs from the tip of its pin. Each pin has its own colour, place and tilt, and landing.js
+   draws new ones on every visit. */
+.paper:nth-child(1) {
+  --lean: -1.6deg;
+  --spot: 46;
+  --tilt: 0;
 }
 
 .paper:nth-child(2) {
+  --lean: 1.2deg;
+  --spot: 68;
+  --tilt: -58;
   translate: 0 14px;
-  rotate: 1.2deg;
 }
 
 .paper:nth-child(3) {
-  rotate: -0.6deg;
+  --lean: -0.6deg;
+  --spot: 22;
+  --tilt: 14;
 }
 
-/* Each pin has its own colour, place and tilt. landing.js draws new ones on every visit. */
+/* The pin is in the wall, so it stays still when its note swings. */
 .paper .pin-logo {
   position: absolute;
   top: -34px;
-  left: calc(var(--spot, 46) * 1%);
+  left: calc(var(--spot) * 1%);
   width: 68px;
   height: 68px;
-  rotate: calc(var(--tilt, 0) * 1deg);
+  rotate: calc(var(--tilt) * 1deg - var(--swing, 0deg));
   transform-origin: 18% 91%;
-}
-
-.paper:nth-child(2) .pin-logo {
-  --spot: 68;
-  --tilt: -58;
-}
-
-.paper:nth-child(3) .pin-logo {
-  --spot: 22;
-  --tilt: 14;
 }
 
 .paper h3 {

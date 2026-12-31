@@ -1,0 +1,110 @@
+/* The coloured parts of the pages are paper, and on the landing page pins were in it before. It is there to be felt
+   more than seen. ::before is shade and ::after is light, both behind the words.
+   scripts/textures/render.ts draws the pictures. */
+:root {
+  --shade: color-mix(in srgb, var(--deep) 31%, transparent);
+  --shine: rgb(255 255 255 / 0.43);
+}
+
+:where(.field, .block.tinted, .block.deep, .paper) {
+  isolation: isolate;
+}
+
+:is(.block.tinted, .field) {
+  position: relative;
+}
+
+:where(.field, .block.tinted, .block.deep, .paper)::before,
+:where(.field, .block.tinted, .block.deep)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+:where(.field, .block.tinted, .block.deep, .paper)::before {
+  background: var(--shade);
+  mask: url("/textures/paper-shade.webp") 0 0 / 256px;
+}
+
+:where(.field, .block.tinted, .block.deep)::after {
+  background: var(--shine);
+  mask: url("/textures/paper-light.webp") 0 0 / 256px;
+}
+
+.block.deep {
+  --shade: rgb(0 0 0 / 0.36);
+  --shine: rgb(255 255 255 / 0.16);
+}
+
+.paper {
+  --shade: rgb(90 70 48 / 0.2);
+}
+
+/* Two parts that touch: the paper of the upper one ends where the lower one begins. */
+:is(.head, .board)::before,
+:is(.head, .board)::after {
+  mask-position: 0 100%;
+}
+
+/* The holes stay clear of the words: above the big pin, and next to the last heading. */
+.field:has(.big-pin) {
+  --holes: calc(50% + min(470px, 33vw)) 14px;
+}
+
+.board {
+  --holes: calc(50% + min(400px, 28vw)) 26px;
+}
+
+.field:has(.big-pin)::before,
+.field.board::before {
+  mask-image: url("/textures/holes-shade.webp"), url("/textures/paper-shade.webp");
+}
+
+.field:has(.big-pin)::after,
+.field.board::after {
+  mask-image: url("/textures/holes-light.webp"), url("/textures/paper-light.webp");
+}
+
+:is(.field:has(.big-pin), .board)::before,
+:is(.field:has(.big-pin), .board)::after {
+  mask-repeat: no-repeat, repeat;
+  mask-size: 240px, 256px;
+  mask-position:
+    var(--holes),
+    0 var(--paper-from, 0);
+}
+
+.board {
+  --paper-from: 100%;
+}
+
+/* The paper shows through the big word too. */
+.word {
+  color: var(--on-field);
+  opacity: 0.11;
+}
+
+@media (max-width: 700px) {
+  .field:has(.big-pin) {
+    --holes: -14px 36px;
+  }
+
+  .board {
+    --holes: calc(100% + 96px) 6px;
+  }
+}
+
+/* Shade alone is hard to see on a dark wall, so light does more of the work. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shade: rgb(0 0 0 / 0.5);
+    --shine: rgb(255 255 255 / 0.2);
+  }
+
+  .paper {
+    --shade: rgb(0 0 0 / 0.4);
+  }
+}

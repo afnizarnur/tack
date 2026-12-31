@@ -125,6 +125,7 @@ ${
   app
     ? html`<style nonce="${nonce}">${raw(app.style)}</style>`
     : html`<link rel="stylesheet" href="/frame.css">
+<link rel="stylesheet" href="/texture.css">
 <style nonce="${nonce}">${raw(STYLE)}</style>
 <link rel="stylesheet" href="/states.css">`
 }

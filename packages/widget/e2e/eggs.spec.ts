@@ -68,3 +68,33 @@ test('with reduced motion the big pin stays where it is', async ({ page }) => {
   await page.waitForTimeout(500)
   await expect(page.locator('.proto')).toHaveCSS('rotate', 'none')
 })
+
+test('a press on a small pin makes its note swing while the pin stays, and it comes to rest', async ({
+  page,
+}) => {
+  await page.goto(HOME)
+  const note = page.locator('.paper').nth(1)
+  const pin = note.locator('.pin-logo')
+  const swing = () => note.evaluate((el) => el.style.getPropertyValue('--swing'))
+  await pin.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(1200)
+  const turned = () =>
+    note.evaluate((el) => {
+      const angle = (part: Element) => Number.parseFloat(getComputedStyle(part).rotate)
+      return angle(el) + angle(el.querySelector('.pin-logo') as Element)
+    })
+  const still = await turned()
+  await pin.click()
+  await expect.poll(swing).not.toBe('')
+  expect(Math.abs((await turned()) - still)).toBeLessThan(0.1)
+  await expect.poll(swing, { timeout: 8000 }).toBe('')
+})
+
+test('with reduced motion a note does not swing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(HOME)
+  const note = page.locator('.paper').nth(1)
+  await note.locator('.pin-logo').click()
+  await page.waitForTimeout(200)
+  expect(await note.evaluate((el) => el.style.getPropertyValue('--swing'))).toBe('')
+})
