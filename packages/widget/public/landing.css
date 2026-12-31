@@ -312,6 +312,18 @@ h1 {
   translate: var(--x) var(--y);
 }
 
+/* They come out from under the pointer, and a second press is meant for the pin. */
+.open .pins :is(label, input) {
+  animation: arrive 0.3s;
+}
+
+@keyframes arrive {
+  0%,
+  100% {
+    pointer-events: none;
+  }
+}
+
 /* The ring may reach over the header. */
 .field:has(.big-pin) {
   position: relative;
