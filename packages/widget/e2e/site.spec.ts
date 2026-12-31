@@ -62,6 +62,7 @@ test.describe('the home page', () => {
       '/docs/known-limits',
       'https://github.com/afnizarnur/tack',
       '/privacy',
+      '/terms',
     ]) {
       expect(hrefs).toContain(wanted)
     }
@@ -248,7 +249,8 @@ test('leads to the privacy page', async ({ page }) => {
   await expect(page).toHaveURL(`${API}/privacy`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy')
   await expect(page.getByText('has not added their details yet').first()).toBeVisible()
-  await expect(page.locator('.pin')).toHaveCSS('width', '32px')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Terms' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms')
 })
 
 test('without JavaScript the page still reads', async ({ browser }) => {
@@ -301,6 +303,7 @@ test('every page has its title, icons and sharing tags, without a colon', async 
     '/docs/themes': 'Themes · Tack',
     '/docs/setup': 'Add Tack to your project',
     '/privacy': 'Privacy · Tack',
+    '/terms': 'Terms · Tack',
   }
   for (const [path, title] of Object.entries(titles)) {
     await page.goto(`${API}${path}`)

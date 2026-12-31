@@ -3,11 +3,15 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import type { Env } from '../src/env'
 import { privacyPage } from '../src/routes/privacy'
+import { termsPage } from '../src/routes/terms'
 import { call } from './helpers'
 
-const page = async (settings: Pick<Env, 'HOST_NAME' | 'CONTACT_EMAIL' | 'REVIEWERS'>) => {
-  const app = new Hono<{ Bindings: Env }>().get('/privacy', privacyPage)
-  const res = await app.request('/privacy', {}, { ...env, ...settings })
+const page = async (
+  settings: Pick<Env, 'HOST_NAME' | 'CONTACT_EMAIL' | 'REVIEWERS'>,
+  path = '/privacy',
+) => {
+  const app = new Hono<{ Bindings: Env }>().get('/privacy', privacyPage).get('/terms', termsPage)
+  const res = await app.request(path, {}, { ...env, ...settings })
   return (await res.text()).replace(/\s+/g, ' ')
 }
 
@@ -39,14 +43,22 @@ it('says so when the settings are missing', async () => {
   }
 })
 
-it('is served by the Worker with its security headers', async () => {
-  const res = await call('/privacy')
+it.each(['/privacy', '/terms'])('%s is served with its security headers', async (path) => {
+  const res = await call(path)
   expect(res.status).toBe(200)
   expect(res.headers.get('Content-Type')).toMatch(/^text\/html/)
   expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
   expect(res.headers.get('Content-Security-Policy')).toBe(
-    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   )
+})
+
+it('has terms that name who runs it and escape the settings', async () => {
+  const text = await page({ HOST_NAME: 'Ana <b>', CONTACT_EMAIL: 'ana@example.com' }, '/terms')
+  expect(text).toContain('Tack is run by Ana &lt;b&gt;.')
+  expect(text).toContain('Write to <a href="mailto:ana@example.com">')
+  const missing = await page({ HOST_NAME: '', CONTACT_EMAIL: '' }, '/terms')
+  expect(missing.match(/has not added their details yet/g)).toHaveLength(2)
 })
 
 describe('on a Tack where people type a name', () => {

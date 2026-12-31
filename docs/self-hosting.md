@@ -11,7 +11,7 @@ bun install
 bun run setup
 ```
 
-It asks where Tack should live, your name and a contact email. Your name and email appear on your Tack's privacy page, which anyone can open. It also asks [how reviewers comment](#how-reviewers-comment). Then it checks your Cloudflare login, lists what it will do, and asks before it changes anything:
+It asks where Tack should live, your name and a contact email. Your name and email appear on your Tack's privacy and terms pages, which anyone can open. It also asks [how reviewers comment](#how-reviewers-comment). Then it checks your Cloudflare login, lists what it will do, and asks before it changes anything:
 
 1. Creates the database, or uses the one you have.
 2. Saves your settings in `packages/api/wrangler.deploy.jsonc`. Git ignores this file, so keep your own copy.
@@ -54,7 +54,7 @@ Skip this if reviewers comment with just a name. Each Tack needs its own Google 
 
 1. In [Google Cloud](https://console.cloud.google.com), create a project, then open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and press Get started. Choose the External audience.
 2. Under Clients, create a Web application. Leave the JavaScript origins empty and add this redirect address: `https://<your-tack-address>/auth/google/callback`. For local work, also add `http://localhost:8787/auth/google/callback`.
-3. Under Branding, add your home page `https://<your-tack-address>` and privacy page `https://<your-tack-address>/privacy`.
+3. Under Branding, add your home page `https://<your-tack-address>` privacy page `https://<your-tack-address>/privacy` and terms `https://<your-tack-address>/terms`.
 4. Under Audience, publish the app. While it is in testing, only the test users you list can sign in. Tack asks only for name, email and photo.
 5. Give setup the client ID, the client secret and the owner email. They are saved as Worker secrets and not in any file.
 

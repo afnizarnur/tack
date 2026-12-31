@@ -12,6 +12,7 @@ import { authRoutes } from './routes/auth'
 import { inviteRoutes } from './routes/invite'
 import { privacyPage } from './routes/privacy'
 import { publicRoutes } from './routes/public'
+import { termsPage } from './routes/terms'
 import { createProject, listProjects, withSetup } from './services/projects'
 
 const NewProjectInput = z.object({
@@ -24,6 +25,7 @@ const app = new Hono<{ Bindings: Env; Variables: TokenVariables }>()
 
 app.get('/health', (c) => c.json({ ok: true }))
 app.get('/privacy', privacyPage)
+app.get('/terms', termsPage)
 
 app.use(
   '/v1/*',

@@ -359,6 +359,7 @@ ${long && !margin ? `<nav class="aside" aria-labelledby="on-this-page">\n<p clas
 <li><a href="/docs">Docs</a></li>
 <li><a href="${GITHUB}">GitHub</a></li>
 <li><a href="/privacy">Privacy</a></li>
+<li><a href="/terms">Terms</a></li>
 </ul>
 <p class="fine-print"><a href="/docs/${page.slug}.md">This page as Markdown</a></p>
 </div>

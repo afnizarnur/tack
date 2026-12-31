@@ -3,7 +3,7 @@
 ## Packages
 
 - `packages/widget`: the browser widget. `loader.js` is the small script the prototype includes; it loads `widget.js` (Preact, inside one shadow root on a `<tack-root>` element) only when a review code is present.
-- `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) that serves the built widget files, the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, the `/privacy` and `/invite` pages, the host's page at `/admin`, and scripts to set up, deploy and manage tokens.
+- `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) that serves the built widget files, the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, the `/privacy`, `/terms` and `/invite` pages, the host's page at `/admin`, and scripts to set up, deploy and manage tokens.
 - `packages/tokens`: Tack's design tokens, one JSON file per theme, built into CSS with [Terrazzo](https://terrazzo.app/).
 - `packages/shared`: the Zod schemas and types shared by the API and the widget, plus origin matching, review link, page path and viewport size helpers.
 
