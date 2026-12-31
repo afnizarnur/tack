@@ -495,69 +495,6 @@
   margin-top: 1em;
 }
 
-/* One reply, and the reactions Tack has. */
-.v-react .after-it {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 0.12em var(--hair-2);
-}
-
-.v-react .before-it,
-.v-react .after-it {
-  left: 5em;
-  right: 5em;
-  padding: 0.9em 1.2em;
-}
-
-.v-react .before-it {
-  top: -0.6em;
-}
-
-.v-react .after-it {
-  top: 19.4em;
-}
-
-.v-react .hero-part {
-  top: 6.4em;
-  left: 3em;
-  right: 3em;
-  padding: 1.2em 1.3em 1.2em;
-}
-
-.v-react .said {
-  margin: 0.5em 0 0.9em;
-  color: var(--ink-1);
-  font-size: 1.15em;
-}
-
-.v-react .choices {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.35em;
-  border-radius: 1.3em;
-  box-shadow:
-    0 0 0 1px var(--hair),
-    0 0.3em 0.8em -0.2em rgb(0 0 0 / 0.18);
-}
-
-.v-react .choices span {
-  display: grid;
-  place-items: center;
-  width: 2.2em;
-  height: 2.2em;
-  border-radius: 0.9em;
-  line-height: 1;
-}
-
-.v-react .choices .on {
-  background: var(--hair);
-  scale: 1.12;
-}
-
-.v-react .pointer {
-  top: 14.3em;
-  left: 19.2em;
-}
-
 /* A phone, with the wider screens behind it. */
 .v-phone .desktop {
   top: 3.4em;
@@ -1296,6 +1233,294 @@
   .v-assistant .hero-part {
     height: 29em;
   }
+}
+
+/* The first card is twice as wide, with its words on the left. */
+@media (min-width: 861px) {
+  .lead {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+  }
+
+  .lead .words {
+    order: -1;
+    padding-left: 40px;
+  }
+
+  .lead h3 {
+    padding: 0;
+    font-size: 1.75rem;
+  }
+}
+
+.lead p {
+  margin-top: 10px;
+  color: var(--text-2);
+}
+
+@media (max-width: 860px) {
+  .lead .words {
+    padding-bottom: 30px;
+  }
+
+  .lead p {
+    margin-top: 8px;
+    padding-inline: 28px;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 620px) {
+  .lead p {
+    padding-inline: 22px;
+  }
+}
+
+/* The three moments of setting up Tack. */
+.v-run .far {
+  left: 6em;
+  right: 6em;
+  padding: 0 1.2em;
+}
+
+.v-run .r0 {
+  top: 1.6em;
+  height: 6em;
+  padding-top: 0.7em;
+  align-items: start;
+}
+
+.v-run .r9 {
+  top: 20.4em;
+  height: 3.6em;
+}
+
+.v-run .r9 b {
+  color: inherit;
+}
+
+.v-run .hero-part {
+  top: 4.8em;
+  left: 4em;
+  right: 4em;
+  padding: 1.1em 1.4em 1em;
+}
+
+.v-link .who > b:last-child {
+  margin-left: 0;
+}
+
+.v-run ol {
+  display: grid;
+  gap: 0.3em;
+  margin: 0.7em 0 0.9em;
+  padding: 0;
+  list-style: none;
+  counter-reset: part;
+}
+
+.v-run li {
+  position: relative;
+  display: flex;
+  gap: 0.8em;
+  counter-increment: part;
+}
+
+.v-run li::before {
+  content: counter(part);
+  width: 1em;
+  color: var(--ink-3);
+  text-align: center;
+  opacity: 0;
+}
+
+/* Setup is done with them. */
+.v-run li::after {
+  content: "";
+  position: absolute;
+  top: 0.28em;
+  left: 0.3em;
+  width: 0.4em;
+  height: 0.75em;
+  border: solid var(--accent);
+  border-width: 0 0.16em 0.16em 0;
+  rotate: 42deg;
+}
+
+.v-run .go-on {
+  margin: 0 -1.4em;
+  padding: 0.9em 1.4em 0;
+  border-top: 1px solid var(--hair);
+}
+
+.v-run .yes {
+  min-width: 6em;
+  padding: 0.3em 0.9em;
+  border-radius: 99px;
+  box-shadow:
+    inset 0 0 0 0.12em var(--accent),
+    0 0 0 0.3em var(--tint);
+  color: var(--ink-1);
+}
+
+.v-connect .far {
+  left: 6em;
+  right: 6em;
+  height: 3.6em;
+  padding: 0 1.3em;
+}
+
+.v-connect .r1 {
+  top: 0.4em;
+}
+
+.v-connect .r2 {
+  top: 4.7em;
+}
+
+.v-connect .r5 {
+  top: 20em;
+}
+
+.v-connect .hero-part {
+  top: 9em;
+  left: 4em;
+  right: 4em;
+  padding: 1.7em 1.4em 1.2em;
+}
+
+/* A cord on the card, from the assistant to where the pin goes in. */
+.ground {
+  --pin: 8.6em;
+  display: flex;
+  align-items: center;
+  margin-bottom: 1em;
+  padding-right: 4.4em;
+}
+
+.cord {
+  flex: 1;
+  height: 0.2em;
+  border-radius: 0 1em 1em 0;
+  background: var(--accent);
+}
+
+/* The hole. Everything around it is placed from here. */
+.spot {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.spot > * {
+  position: absolute;
+}
+
+/* The point of the pin is at 43% and 97% of its picture. */
+.pin-standing {
+  top: calc(var(--pin) * -0.97 + 0.15em);
+  left: calc(var(--pin) * -0.43);
+  width: var(--pin);
+  height: var(--pin);
+}
+
+/* Both lie flat on the card, so they are wider than they are high. */
+.spot .ring {
+  inset: -0.9em -2.4em;
+  border: 0.2em solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.spot .shade {
+  top: -0.7em;
+  left: -0.2em;
+  width: 5.2em;
+  height: 1.3em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.3), transparent);
+  transform-origin: 0 50%;
+  rotate: 9deg;
+}
+
+.disc {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4em;
+  height: 4em;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 0.18em var(--accent),
+    0 0 0 0.5em var(--tint);
+}
+
+.vg .disc svg {
+  width: 1.9em;
+  fill: var(--ink-1);
+  stroke: none;
+}
+
+.v-connect .state {
+  padding: 0.2em 0.8em;
+  border-radius: 99px;
+  background: var(--hair);
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.v-link .page {
+  top: 1.4em;
+  left: 5.4em;
+  right: 5.4em;
+  height: 20em;
+}
+
+.v-link .page .line {
+  padding: 0.75em 1.3em;
+}
+
+.v-link .page .line:first-child {
+  border-bottom: 1px solid var(--hair);
+}
+
+.v-link .tack-pin {
+  position: absolute;
+  top: 5.2em;
+  left: 23.3em;
+}
+
+.v-link .hero-part {
+  top: 9.6em;
+  left: 3em;
+  right: 3em;
+  padding: 1.2em 1.3em;
+}
+
+.vg .who svg {
+  width: 1.2em;
+  fill: currentColor;
+  stroke: none;
+}
+
+.v-link .write {
+  max-width: none;
+  margin: 0.9em 0;
+  overflow: hidden;
+  font-size: 0.92em;
+  white-space: nowrap;
+}
+
+.v-link .write b {
+  color: color-mix(in oklab, var(--accent) 82%, var(--ink-1));
+}
+
+.v-link small {
+  display: block;
 }
 
 @media (prefers-color-scheme: dark) {

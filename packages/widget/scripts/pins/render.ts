@@ -15,6 +15,8 @@ const COLORS = {
   white: '#f4f2ee',
 }
 const STUCK = { lean: [0.45, 0.56, 0.69], sunk: 0.2, size: 1100, type: 'image/webp' }
+// Upright and seen a little from above, as it goes into a page that lies flat.
+const STANDING = { lean: [0.1, 0.86, 0.5], size: 360, type: 'image/webp' }
 const LOGO = { lean: [0.5, 0.72, 0.42], size: 160, type: 'image/webp' }
 
 type Drawing = {
@@ -66,6 +68,7 @@ try {
   for (const [name, color] of Object.entries(COLORS)) {
     await draw(join(out, `${name}.webp`), { color, ...STUCK, only: 'pin' })
     await draw(join(out, `${name}-logo.webp`), { color, ...LOGO })
+    await draw(join(out, `${name}-standing.webp`), { color, ...STANDING })
   }
   await draw(join(out, 'shadow.webp'), { color: COLORS.red, ...STUCK, only: 'shadow' })
   await browser.close()

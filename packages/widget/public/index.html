@@ -28,10 +28,10 @@
         "samples": [
           {
             "name": "total",
-            "on": "#shipping",
+            "on": "#order",
             "at": [
-              42,
-              75
+              100,
+              52
             ],
             "by": "Elon Tusk",
             "ago": 41,
@@ -108,7 +108,7 @@
           },
           {
             "name": "tag",
-            "on": "#tag-file",
+            "on": "#ask-step",
             "at": [
               96,
               0
@@ -219,7 +219,7 @@
       <header class="wrap">
         <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>Tack</a>
         <nav aria-label="Main">
-          <a class="wide" href="#how">How it works</a>
+          <a class="wide" href="#run">Run your own</a>
           <a href="/docs">Docs</a>
           <a class="square" href="https://github.com/afnizarnur/tack"><span class="icon github" aria-hidden="true"></span><span class="unseen">GitHub</span></a>
         </nav>
@@ -264,7 +264,7 @@
                 <p class="input" id="street"><span>Street and number</span><b>14 Quay Street</b></p>
                 <p class="input"><span>City</span><b>Porto</b></p>
               </div>
-              <div class="order">
+              <div class="order" id="order">
                 <p class="proto-title">Your order</p>
                 <p class="item"><span>House blend, 500 g</span><span>€14</span></p>
                 <p class="item"><span>Paper filters</span><span>€5</span></p>
@@ -279,72 +279,156 @@
     </div>
 
     <div class="wrap blocks">
-      <section class="block deep" id="how">
-        <div>
-          <h2>One script tag</h2>
-          <p>
-            <a href="/docs/setup">Put it early in the head</a>, or let your assistant do it. People
-            who do not have the review link never see Tack.
-          </p>
-        </div>
-        <div class="code" id="tag-file">
-          <div class="code-head"><span>index.html</span><button class="copy-btn" type="button" data-copy="tag" aria-label="Copy the script tag" hidden></button></div>
-          <pre><span class="dim">&lt;head&gt;</span><span class="in"><code id="tag">&lt;script src="https://&lt;your-tack-address&gt;/loader.js" <span class="nb">data-tack-key="&lt;project-key&gt;"</span> defer&gt;&lt;/script&gt;</code></span><span class="dim in">&lt;title&gt;Checkout, second try&lt;/title&gt;</span><span class="dim">&lt;/head&gt;</span></pre>
+      <section class="how" id="how">
+        <h2>How it works</h2>
+        <div class="pair">
+          <div class="block tinted pictured" id="click">
+            <h3 class="big">Click the thing you mean</h3>
+            <p>Reviewers open a link, press C and write. They do not need an account to read.</p>
+            <div class="vg wide v-click" role="img" aria-label="The Pay button of a checkout page is picked, and a comment on it is being typed: I pressed Pay. Now what?">
+              <div class="vg-scene">
+                <div class="fade">
+                  <div class="far page">
+                    <div class="line"><span>Harbour Coffee</span><small>Checkout</small></div>
+                    <div class="line sum"><span>Shipping</span><span>€4</span></div>
+                    <div class="line"><span>Total</span><span>€23</span></div>
+                    <div class="target">Pay €23</div>
+                  </div>
+                </div>
+                <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
+                <div class="hero-part">
+                  <p class="write on"><span class="typed"><span class="text">I pressed Pay. Now what?</span><span class="run"><i class="caret"></i></span></span></p>
+                  <div class="line"><small class="keys"><i>⌘</i><i>↵</i> to post</small><span class="cancel">Cancel</span><span class="act">Post</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="block grey pictured">
+            <h3 class="big">Your assistant takes it from there</h3>
+            <p>
+              It <a href="/docs/assistant">reads the comment</a> and the element it is pinned to, makes
+              the change, replies and resolves it.
+            </p>
+            <div class="vg wide v-assistant">
+              <div class="vg-scene">
+                <div class="far" aria-hidden="true"><b>Elon Tusk</b> I blinked and the total jumped.</div>
+                <div class="hero-part">
+                  <div class="message">
+                    <p id="prompt">Read the open Tack comments on the checkout prototype. Fix each one, reply with what you changed, then resolve it.</p>
+                    <button class="copy-btn" type="button" data-copy="prompt" aria-label="Copy the message" hidden></button>
+                  </div>
+                  <div class="steps" role="img" aria-label="The assistant has read 8 open comments and changed the shipping row. It is replying to Elon Tusk, and will resolve the comment next.">
+                    <div class="done"><i class="dot"></i><span>Read 8 open comments</span></div>
+                    <div class="done"><i class="dot"></i><span>Changed <span class="mono">checkout.css</span></span></div>
+                    <div class="now"><i class="dot"></i><b>Replying to Elon Tusk</b></div>
+                    <div class="next"><i class="dot"></i><span>Resolve the comment</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <div class="pair">
-        <section class="block tinted pictured" id="click">
-          <h2>Click the thing you mean</h2>
-          <p>Reviewers open a link, press C and write. They do not need an account to read.</p>
-          <div class="vg wide v-click" role="img" aria-label="The Pay button of a checkout page is picked, and a comment on it is being typed: I pressed Pay. Now what?">
+      <section class="block deep setup" id="run">
+        <div class="setup-words">
+          <h2>Run your own Tack</h2>
+          <p>
+            Open source under the MIT licence. The comments stay in a database of your own.
+          </p>
+          <ol class="setup-steps">
+            <li>
+              <h3>Set it up</h3>
+              <div class="more"><div>
+                <p>
+                  You need <span class="brand"><img src="/icons/bun.svg" alt="" />Bun</span> and a free <span class="brand"><img src="/icons/cloudflare.svg" alt="" />Cloudflare</span> account. <a href="/docs/self-hosting">Setup asks first</a>, then does the rest.
+                </p>
+                <div class="cmd" id="setup">
+                  <pre><code id="clone">git clone https://github.com/afnizarnur/tack.git
+cd tack
+bun install
+bun run setup</code></pre>
+                  <button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden></button>
+                </div>
+              </div></div>
+            </li>
+            <li>
+              <h3>Connect your assistant</h3>
+              <div class="more"><div>
+                <p>
+                  Setup ends with this command, with your address and token in it. Run it in your
+                  prototype’s folder.
+                </p>
+                <div class="cmd">
+                  <pre><code id="connect">claude mcp add --transport http tack https://&lt;your-tack-address&gt;/mcp --header "Authorization: Bearer &lt;token&gt;"</code></pre>
+                  <button class="copy-btn" type="button" data-copy="connect" aria-label="Copy the command that connects your assistant" hidden></button>
+                </div>
+              </div></div>
+            </li>
+            <li id="ask-step">
+              <h3>Ask it to add Tack</h3>
+              <div class="more"><div>
+                <p>
+                  Paste this. It adds <a href="/docs/setup">one script tag</a> and gives you the link
+                  to share.
+                </p>
+                <div class="cmd">
+                  <pre><code id="ask">Set up Tack in this app. Create a Tack project for it with its preview and production addresses. Put the script tag early in &lt;head&gt;. Follow https://&lt;your-tack-address&gt;/docs/setup.md. Then give me the review link.</code></pre>
+                  <button class="copy-btn" type="button" data-copy="ask" aria-label="Copy the message that adds Tack" hidden></button>
+                </div>
+              </div></div>
+            </li>
+          </ol>
+        </div>
+        <div class="setup-pictures">
+          <div class="vg v-run on" role="img" aria-label="Setup lists what it will do: create the database, create the tables, deploy Tack and make your token. Then it asks: Go ahead?">
+            <div class="vg-scene">
+              <div class="far line r0 mono"><span class="command">bun run setup</span></div>
+              <div class="far line r9"><b>Tack is running</b><small>workers.dev</small></div>
+              <div class="hero-part">
+                <b>Setup will</b>
+                <ol><li>Create the database</li><li>Create the tables</li><li>Deploy Tack</li><li>Make your token</li></ol>
+                <div class="line go-on"><b>Go ahead?</b><span class="yes mono"><span class="typed"><span class="text">yes</span><span class="run"><i class="caret"></i></span></span></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="vg v-connect" role="img" aria-label="Tack is connected to your assistant, in a list with its other tools.">
+            <div class="vg-scene">
+              <div class="fade both">
+                <div class="far farther line r1"><span>github</span><small>Connected</small></div>
+                <div class="far line r2"><span>figma</span></div>
+                <div class="far line r5"><span>linear</span><small>Connected</small></div>
+              </div>
+              <div class="hero-part">
+                <div class="ground"><span class="disc"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c.8 5.6 3.4 8.2 9 9-5.6.8-8.2 3.4-9 9-.8-5.6-3.4-8.2-9-9 5.6-.8 8.2-3.4 9-9Z" /></svg></span><i class="cord"></i><span class="spot"><i class="ring"></i><i class="shade"></i><span class="pin-standing"></span></span></div>
+                <div class="line"><b>tack</b><span class="state">✓ Connected</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="vg v-link" role="img" aria-label="Your assistant says that Tack is on your prototype and gives the review link. The prototype behind it has its first comment.">
             <div class="vg-scene">
               <div class="fade">
                 <div class="far page">
                   <div class="line"><span>Harbour Coffee</span><small>Checkout</small></div>
-                  <div class="line sum"><span>Shipping</span><span>€4</span></div>
+                  <div class="line"><span>Shipping</span><span>€4</span></div>
                   <div class="line"><span>Total</span><span>€23</span></div>
-                  <div class="target">Pay €23</div>
                 </div>
               </div>
-              <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
+              <span class="tack-pin photo-pin"><img src="/people/katy-purry.webp" alt="" /></span>
               <div class="hero-part">
-                <p class="write on"><span class="typed"><span class="text">I pressed Pay. Now what?</span><span class="run"><i class="caret"></i></span></span></p>
-                <div class="line"><small class="keys"><i>⌘</i><i>↵</i> to post</small><span class="cancel">Cancel</span><span class="act">Post</span></div>
+                <div class="line who"><span class="face"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c.8 5.6 3.4 8.2 9 9-5.6.8-8.2 3.4-9 9-.8-5.6-3.4-8.2-9-9 5.6-.8 8.2-3.4 9-9Z" /></svg></span><b>Tack is on your prototype</b></div>
+                <p class="write on mono"><span class="address">harbour-coffee.example/<b>?review=</b></span></p>
+                <small>Anyone with the link can read the comments</small>
               </div>
             </div>
           </div>
-        </section>
-        <section class="block grey pictured">
-          <h2>Your assistant takes it from there</h2>
-          <p>
-            It <a href="/docs/assistant">reads the comment</a> and the element it is pinned to, makes
-            the change, replies and resolves it.
-          </p>
-          <div class="vg wide v-assistant">
-            <div class="vg-scene">
-              <div class="far" aria-hidden="true"><b>Elon Tusk</b> I blinked and the total jumped.</div>
-              <div class="hero-part">
-                <div class="message">
-                  <p id="prompt">Read the open Tack comments on the checkout prototype. Fix each one, reply with what you changed, then resolve it.</p>
-                  <button class="copy-btn" type="button" data-copy="prompt" aria-label="Copy the message" hidden></button>
-                </div>
-                <div class="steps" role="img" aria-label="The assistant has read 8 open comments and changed the shipping row. It is replying to Elon Tusk, and will resolve the comment next.">
-                  <div class="done"><i class="dot"></i><span>Read 8 open comments</span></div>
-                  <div class="done"><i class="dot"></i><span>Changed <span class="mono">checkout.css</span></span></div>
-                  <div class="now"><i class="dot"></i><b>Replying to Elon Tusk</b></div>
-                  <div class="next"><i class="dot"></i><span>Resolve the comment</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section class="features" id="comments">
         <h2>For the people who comment</h2>
         <ul class="feature-list">
-          <li class="feature">
+          <li class="feature lead">
             <div class="vg v-follow" role="img" aria-label="A new row pushes Shipping down in an order, and the comment on it moves along.">
               <div class="vg-scene">
                 <div class="fade both">
@@ -359,8 +443,10 @@
                 <div class="tack-pin photo-pin"><img src="/people/elon-tusk.webp" alt="" /></div>
               </div>
             </div>
-            <h3>Comments follow the element</h3>
-            <p>Change the layout and the comment moves with the thing it is about. You can also drag it somewhere else.</p>
+            <div class="words">
+              <h3>Comments follow the element</h3>
+              <p>Change the layout and the comment moves with the thing it is about. You can also drag it somewhere else.</p>
+            </div>
           </li>
           <li class="feature">
             <div class="vg v-states" role="img" aria-label="Three states of a cart page. The empty state is in front, with a comment of its own.">
@@ -394,24 +480,6 @@
             </div>
             <h3>One list for every page</h3>
             <p>Search all the comments, see what is new to you, or show only your own. It covers every page of the prototype.</p>
-          </li>
-          <li class="feature">
-            <div class="vg v-react" role="img" aria-label="A reply from Claude, with the check mark picked from a row of reactions.">
-              <div class="vg-scene">
-                <div class="fade both">
-                  <div class="far before-it"><span>I blinked and the total jumped.</span></div>
-                  <div class="far after-it"><span>Reply</span></div>
-                </div>
-                <div class="hero-part">
-                  <div class="line"><span class="face"><svg aria-hidden="true" width="60%" viewBox="0 0 16 16"><path d="M8 1.75C8.45 5.6 10.4 7.55 14.25 8 10.4 8.45 8.45 10.4 8 14.25 7.55 10.4 5.6 8.45 1.75 8 5.6 7.55 7.55 5.6 8 1.75Z" /></svg></span><span><b>Claude</b>, for Afnizar</span><small>now</small></div>
-                  <p class="said">Fixed. You may blink again.</p>
-                  <div class="choices"><span>👍</span><span>❤️</span><span>😂</span><span>🎉</span><span>👀</span><span class="on">✅</span><span>🤔</span><span>🔥</span></div>
-                </div>
-                <svg aria-hidden="true" class="pointer" viewBox="0 0 24 24"><path d="M5 3l14.5 7.6-6.3 1.9-2.6 6.1z" /></svg>
-              </div>
-            </div>
-            <h3>Reply, react, resolve</h3>
-            <p>Answer in the thread, or only react. Resolve it when it is done, and open it again if it is not.</p>
           </li>
           <li class="feature">
             <div class="vg v-phone" role="img" aria-label="A phone showing a checkout page, with a comment open at the bottom of the screen.">
@@ -485,7 +553,7 @@
               </div>
             </div>
             <h3>Share it with your team</h3>
-            <p>Send an invite. Each person gets a private space with their own projects, and a token for their assistant.</p>
+            <p>Invite people to your Tack. Each person gets a private space with their own projects, and a token for their assistant.</p>
           </li>
           <li class="feature">
             <div class="vg v-ignore" role="img" aria-label="A part of a page marked to be ignored. Its text and markup are left out, and only its position is saved.">
@@ -549,19 +617,10 @@
         </ul>
       </section>
 
-      <section class="last" id="run">
-        <h2>Run your own Tack</h2>
-        <p>
-          Open source under the MIT licence, on your own <span class="brand"><img src="/icons/cloudflare.svg" alt="" />Cloudflare</span> account, with your own database.
-          You need <span class="brand"><img src="/icons/bun.svg" alt="" />Bun</span>. <a href="/docs/self-hosting">One command sets it up</a>.
-        </p>
-        <div class="code" id="setup">
-          <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden></button></div>
-          <pre><span><code id="clone">git clone https://github.com/afnizarnur/tack.git
-cd tack
-bun install
-bun run setup</code></span></pre>
-        </div>
+      <section class="last">
+        <h2>Pin it to yours</h2>
+        <p>Five commands and one message to your assistant.</p>
+        <div class="go"><a class="btn solid" href="#run">Run your own</a></div>
       </section>
     </div>
 
@@ -588,10 +647,10 @@ bun run setup</code></span></pre>
           </div>
           <div class="paper">
             <span class="pin-logo" aria-hidden="true"></span>
-            <h3>Want to use this Tack?</h3>
+            <h3>Have an invite?</h3>
             <p>
-              Invites come from the person who runs it. There is no open sign-up, but you can
-              <a href="#run">run your own</a>.
+              Open the link and accept. There is nothing to install, and you get a private space on
+              that person’s Tack.
             </p>
           </div>
         </div>

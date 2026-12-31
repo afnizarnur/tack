@@ -20,6 +20,7 @@ p a:focus-visible {
 .btn,
 .copy-btn,
 .menu-list button,
+.setup-steps button.step,
 :is(header nav, .links) a,
 :is(.menu, .side, .aside, .contents, .opening, .pager) a,
 summary {
@@ -129,6 +130,10 @@ header nav a,
   .copy-btn:hover:not(:active),
   :is(header nav, .links) a:hover:not(:active) {
     background: var(--tint);
+  }
+
+  .setup-steps button.step:hover {
+    color: var(--on-deep);
   }
 
   .menu-list button:hover:not([aria-pressed="true"]) {

@@ -212,6 +212,10 @@
   background: url("/pins/red-logo.webp") center / contain no-repeat;
 }
 
+.pin-standing {
+  background: url("/pins/red-standing.webp") center / contain no-repeat;
+}
+
 .pin-large {
   background: url("/pins/red.webp") center / contain no-repeat;
 }
@@ -226,12 +230,20 @@
   background-image: url("/pins/black-logo.webp");
 }
 
+[data-pin="black"] .pin-standing {
+  background-image: url("/pins/black-standing.webp");
+}
+
 [data-pin="black"] .pin-large {
   background-image: url("/pins/black.webp");
 }
 
 [data-pin="blue"] .pin-logo {
   background-image: url("/pins/blue-logo.webp");
+}
+
+[data-pin="blue"] .pin-standing {
+  background-image: url("/pins/blue-standing.webp");
 }
 
 [data-pin="blue"] .pin-large {
@@ -242,6 +254,10 @@
   background-image: url("/pins/green-logo.webp");
 }
 
+[data-pin="green"] .pin-standing {
+  background-image: url("/pins/green-standing.webp");
+}
+
 [data-pin="green"] .pin-large {
   background-image: url("/pins/green.webp");
 }
@@ -250,12 +266,20 @@
   background-image: url("/pins/yellow-logo.webp");
 }
 
+[data-pin="yellow"] .pin-standing {
+  background-image: url("/pins/yellow-standing.webp");
+}
+
 [data-pin="yellow"] .pin-large {
   background-image: url("/pins/yellow.webp");
 }
 
 [data-pin="white"] .pin-logo {
   background-image: url("/pins/white-logo.webp");
+}
+
+[data-pin="white"] .pin-standing {
+  background-image: url("/pins/white-standing.webp");
 }
 
 [data-pin="white"] .pin-large {

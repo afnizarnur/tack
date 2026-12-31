@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: grouped by part of the page, and the parts never overlap */
 /* Colours and fonts are in look.css. */
 * {
   box-sizing: border-box;
@@ -58,7 +59,8 @@ a {
 }
 
 h1,
-h2 {
+h2,
+.big {
   font-family: var(--title);
   font-weight: 800;
   letter-spacing: -0.035em;
@@ -318,25 +320,59 @@ h1 {
   clip-path: inset(-120px 0 0);
 }
 
+/* It has no bottom edge: it widens into the page, with two soft corners. */
 .proto {
-  overflow: hidden;
-  border-radius: 18px 18px 0 0;
-  background: #ffffff;
-  box-shadow: 0 30px 80px -20px color-mix(in srgb, #000000 38%, transparent);
-  color: #22252b;
+  --part: #f4f5f6;
+  --rule: #e6e7ea;
+  --field-line: #c4c7ce;
+  --label: #5b606a;
+  --pay: #2c313a;
+  --pay-text: #ffffff;
+  --turn: 44px;
+  position: relative;
+  border-radius: 28px 28px 0 0;
+  background: var(--sheet);
+  color: var(--text);
   font-size: 0.9375rem;
   line-height: 1.5;
+}
+
+.proto::before,
+.proto::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--turn);
+  height: var(--turn);
+}
+
+.proto::before {
+  right: 100%;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(var(--turn) - 0.5px),
+    var(--sheet) var(--turn)
+  );
+}
+
+.proto::after {
+  left: 100%;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(var(--turn) - 0.5px),
+    var(--sheet) var(--turn)
+  );
 }
 
 .proto-bar {
   display: flex;
   justify-content: space-between;
   padding: 16px 28px;
-  border-bottom: 1px solid #e6e7ea;
+  border-bottom: 1px solid var(--rule);
 }
 
 :where(.proto-bar, .input) span {
-  color: #5b606a;
+  color: var(--label);
 }
 
 .proto-body {
@@ -362,7 +398,7 @@ h1 {
   display: block;
   margin: 4px 0 12px;
   padding: 9px 12px;
-  border: 1px solid #c4c7ce;
+  border: 1px solid var(--field-line);
   border-radius: 7px;
   font-weight: 400;
 }
@@ -371,7 +407,7 @@ h1 {
   align-self: start;
   padding: 18px 20px 20px;
   border-radius: 10px;
-  background: #f4f5f6;
+  background: var(--part);
 }
 
 .item {
@@ -382,7 +418,7 @@ h1 {
 
 .total {
   margin-top: 6px;
-  border-top: 1px solid #d9dbe0;
+  border-top: 1px solid var(--field-line);
   font-weight: 600;
 }
 
@@ -390,16 +426,24 @@ h1 {
   margin-top: 10px;
   padding: 11px;
   border-radius: 7px;
-  background: #2c313a;
-  color: #ffffff;
+  background: var(--pay);
+  color: var(--pay-text);
   text-align: center;
+}
+
+/* Room beside the order for the comment that opens on it. */
+@media (min-width: 1100px) {
+  .proto-body {
+    grid-template-columns: 1.1fr 1fr 300px;
+    gap: 32px;
+  }
 }
 
 /* Blocks */
 .blocks {
   display: grid;
   gap: 20px;
-  padding-top: 28px;
+  padding-top: clamp(48px, 5vw, 72px);
 }
 
 .block {
@@ -409,7 +453,7 @@ h1 {
   border-radius: 28px;
 }
 
-.block h2 {
+.block :is(h2, .big) {
   font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
   line-height: 1.02;
 }
@@ -426,10 +470,6 @@ h1 {
 .deep {
   --quiet: var(--on-deep-2);
   --link: var(--on-deep);
-  display: grid;
-  grid-template-columns: 1fr 1.25fr;
-  gap: 48px;
-  align-items: center;
   background: var(--deep);
   color: var(--on-deep);
 }
@@ -447,7 +487,8 @@ h1 {
   background: var(--grey);
 }
 
-.grey h2,
+.how > h2,
+.grey .big,
 .last h2 {
   color: var(--ink);
 }
@@ -458,64 +499,160 @@ h1 {
   gap: 20px;
 }
 
-/* Code */
-.code {
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--deep);
-  color: var(--on-deep);
+.how > h2 {
+  margin-bottom: 28px;
+  font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+  line-height: 1.02;
 }
 
-.deep .code {
-  background: rgba(255, 255, 255, 0.09);
+/* Setting up: the steps on the left, a picture of the open one on the right. */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 48px;
+  align-items: center;
 }
 
-.code-head {
+.setup-steps {
+  margin-top: 28px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.setup-steps li {
+  position: relative;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  counter-increment: step;
+}
+
+.setup-steps h3 {
+  font: 700 1.375rem / 1.15 var(--title);
+  letter-spacing: -0.02em;
+}
+
+/* The words are pressed when there is a script. Without one all steps are open. */
+.setup-steps h3:not(:has(button)),
+.setup-steps button.step {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 48px;
-  padding: 0 8px 0 20px;
-  font-size: 0.875rem;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 0;
 }
 
-.code .code-head {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+.setup-steps button.step {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.setup-steps h3:not(:has(button))::before,
+.setup-steps button.step::before {
+  content: counter(step);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--button);
+  color: var(--button-text);
+  font: 800 0.9375rem / 1 var(--title);
+}
+
+.setup-steps button[aria-expanded="false"] {
   color: var(--on-deep-2);
 }
 
-/* The space on its right belongs to a marker. */
-.code .copy-btn {
-  margin-right: 40px;
+.setup-steps button[aria-expanded="false"]::before {
+  background: rgb(255 255 255 / 0.16);
+  color: var(--on-deep);
 }
 
+.setup-steps .more {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.setup-steps .more > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.setup-steps .cmd {
+  margin-bottom: 20px;
+}
+
+.setup-steps li.closed .more {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.setup-steps p {
+  margin: 0 0 14px;
+  font-size: 1rem;
+}
+
+.cmd {
+  position: relative;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.09);
+}
+
+/* Room for four lines, so the block keeps its height from step to step. */
 pre {
-  padding: 16px 0 20px;
-  font: 0.875rem / 1.75 var(--mono);
+  min-height: calc(4 * 1.7em + 28px);
+  padding: 14px 16px 14px 18px;
+  font: 0.8125rem / 1.7 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The first line leaves room for the Copy button. */
+pre::before {
+  content: "";
+  float: right;
+  width: 32px;
+  height: 1.7em;
+}
+
+.cmd .copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
 }
 
 code {
   font: inherit;
 }
 
-:where(pre) > span {
-  display: block;
-  padding: 0 20px;
+.setup-pictures {
+  display: grid;
 }
 
-pre .in {
-  padding-left: 36px;
+.setup-pictures .vg {
+  --far: rgb(255 255 255 / 0.1);
+  grid-area: 1 / 1;
 }
 
-pre .nb {
-  display: inline-block;
-  max-width: 100%;
+/* A stack: the pictures of earlier steps have gone up, the later ones wait below. */
+.setup-pictures .vg:not(.on) {
+  opacity: 0;
+  visibility: hidden;
 }
 
-pre .dim {
-  color: var(--on-deep-2);
+.setup-pictures .far {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+
+.setup-pictures :is(.far, .far small) {
+  color: rgb(255 255 255 / 0.66);
 }
 
 /* Motion: the pin is pushed in once, and a picked colour spreads over the page from its drop. */
@@ -679,10 +816,8 @@ pre .dim {
   margin: 18px auto 0;
 }
 
-.last .code {
-  max-width: 600px;
-  margin: 32px auto 0;
-  text-align: left;
+.last .go {
+  margin-top: 28px;
 }
 
 /* Notes held by small pins, on the colour of the page's top. */
@@ -764,6 +899,15 @@ pre .dim {
   :root {
     --paper: var(--raised);
   }
+
+  .proto {
+    --part: #1f1f22;
+    --rule: rgb(255 255 255 / 0.12);
+    --field-line: rgb(255 255 255 / 0.24);
+    --label: #a9abb3;
+    --pay: #ececee;
+    --pay-text: #17181a;
+  }
 }
 
 /* On a low window the thread on the prototype still has to fit. */
@@ -794,13 +938,13 @@ pre .dim {
 }
 
 @media (max-width: 860px) {
-  .deep,
+  .setup,
   .pair,
   .notes {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .deep {
+  .setup {
     gap: 28px;
   }
 
@@ -848,7 +992,7 @@ pre .dim {
     display: none;
   }
 
-  pre {
-    font-size: 0.8125rem;
+  .proto {
+    --turn: 20px;
   }
 }

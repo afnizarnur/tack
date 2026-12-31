@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: grouped by picture, and parts of different pictures never overlap */
 /* The pictures on the landing page play while they are on screen: forwards, a rest as they are drawn in
    features.css, backwards, and again. landing.js adds .plays and .go, and runs all parts of a picture
    on one clock. Without it, or with reduced motion, they are still. */
@@ -207,26 +208,153 @@
   animation-delay: 1.25s;
 }
 
-/* The pointer goes to the check mark. */
-.plays.v-react .pointer {
-  animation: go-pick 0.75s cubic-bezier(0.45, 0, 0.2, 1) 0.3s both;
+/* The command is typed, setup shows its plan and gets a yes, and then it works down the list. */
+.plays.v-run .command {
+  animation: write 0.6s steps(13) 0.15s both;
 }
 
-.plays.v-react .on {
-  animation: picked 0.35s var(--pop) 1.05s both;
+.plays.v-run .hero-part {
+  transform-origin: 50% 0;
+  animation: open 0.35s var(--glide) 0.95s both;
 }
 
-@keyframes go-pick {
+.plays.v-run .go-on {
+  animation: appear 0.25s 1.35s both;
+}
+
+.plays.v-run li {
+  --go: calc(2.35s + var(--turn, 0) * 0.24s);
+}
+
+.plays.v-run li:nth-child(2) {
+  --turn: 1;
+}
+
+.plays.v-run li:nth-child(3) {
+  --turn: 2;
+}
+
+.plays.v-run li:nth-child(4) {
+  --turn: 3;
+}
+
+.plays.v-run li::before {
+  animation: leave 0.15s var(--go) both;
+}
+
+.plays.v-run li::after {
+  animation: pop 0.35s var(--pop) var(--go) both;
+}
+
+.plays.v-run .r9 {
+  animation: rise 0.45s var(--glide) 3.4s both;
+}
+
+@keyframes write {
   from {
-    transform: translate(6em, 7em);
+    clip-path: inset(-0.3em 100% -0.3em 0);
+  }
+
+  to {
+    clip-path: inset(-0.3em 0 -0.3em 0);
   }
 }
 
-@keyframes picked {
+@keyframes leave {
   from {
-    background: transparent;
-    transform: scale(0.85);
+    opacity: 1;
   }
+}
+
+/* The cord runs over the card, and the pin comes down on its end. */
+.plays.v-connect .cord {
+  transform-origin: 0 50%;
+  animation: reach 0.55s cubic-bezier(0.645, 0.045, 0.355, 1) 0.35s both;
+}
+
+.plays.v-connect .pin-standing {
+  transform-origin: 43% 97%;
+  animation: drop 0.75s 0.75s both;
+}
+
+.plays.v-connect .shade {
+  animation: near 0.3s cubic-bezier(0.55, 0, 0.9, 0.6) 0.75s both;
+}
+
+.plays.v-connect .ring {
+  animation: spread 0.7s var(--glide) 1.05s both;
+}
+
+.plays.v-connect .state {
+  animation: pop 0.35s var(--pop) 1.25s both;
+}
+
+@keyframes reach {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* It falls for 0.3s, gives way a little when it hits, and shakes around the hole. */
+@keyframes drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-5.5em) rotate(5deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.6);
+  }
+
+  16% {
+    opacity: 1;
+  }
+
+  40% {
+    transform: scale(1.03, 0.94);
+  }
+
+  56% {
+    transform: rotate(-4deg);
+  }
+
+  72% {
+    transform: rotate(2.2deg);
+  }
+
+  86% {
+    transform: rotate(-0.8deg);
+  }
+}
+
+@keyframes near {
+  from {
+    opacity: 0;
+    transform: translateX(0.6em) scale(0.8);
+  }
+}
+
+@keyframes spread {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+
+  8% {
+    opacity: 0.7;
+  }
+}
+
+/* The answer comes in, the link is written, and then there is a first comment. */
+.plays.v-link .hero-part {
+  animation: rise 0.4s var(--glide) 0.2s both;
+}
+
+.plays.v-link .address {
+  display: inline-block;
+  animation: write 0.8s steps(31) 0.65s both;
+}
+
+.plays.v-link .tack-pin {
+  transform-origin: 0 100%;
+  animation: pop 0.35s var(--pop) 1.75s both;
 }
 
 /* A tap opens the comment on a phone. */
@@ -357,6 +485,86 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* One step closes while the next one opens, and its picture comes in from the same side. The curve is
+     a spring without a bounce that looks done after 0.35s. */
+  .setup {
+    --spring: 0.65s
+      linear(
+        0,
+        0.0792,
+        0.2371,
+        0.4044,
+        0.5525,
+        0.6726,
+        0.7652,
+        0.8341,
+        0.8842,
+        0.9199,
+        0.9451,
+        0.9626,
+        0.9747,
+        0.9829,
+        0.9886,
+        0.9924,
+        0.9949,
+        0.9966,
+        0.9978,
+        0.9985,
+        0.999,
+        1
+      );
+  }
+
+  .ready .setup-steps .more {
+    transition:
+      grid-template-rows var(--spring),
+      opacity 0.25s 0.08s,
+      visibility 0s;
+  }
+
+  .ready .setup-steps li.closed .more {
+    transition:
+      grid-template-rows var(--spring),
+      opacity 0.12s,
+      visibility 0s 0.35s;
+  }
+
+  .ready .setup-steps .more > div {
+    transition: transform var(--spring);
+  }
+
+  .setup-steps li.closed .more > div {
+    transform: translateY(-10px);
+  }
+
+  .ready .setup-steps button.step::before {
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+
+  .ready .setup-pictures .vg {
+    transition:
+      transform var(--spring),
+      opacity 0.25s 0.06s,
+      visibility 0s;
+  }
+
+  .setup-pictures .vg:not(.on) {
+    transform: perspective(60em) translateY(16%) rotateX(-16deg) scale(0.92);
+  }
+
+  .ready .setup-pictures .vg:not(.on) {
+    transition:
+      transform var(--spring),
+      opacity 0.15s,
+      visibility 0s 0.15s;
+  }
+
+  .setup-pictures .vg.past {
+    transform: perspective(60em) translateY(-16%) rotateX(16deg) scale(0.92);
+  }
+
   .themed {
     transition:
       background-color 0.2s,
