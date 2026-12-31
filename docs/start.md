@@ -1,6 +1,6 @@
 # Start here
 
-With Tack, people leave comments on a live prototype, pinned to the thing they mean. You add one script tag to the prototype. Your coding assistant reads the comments, replies and resolves them through an MCP server.
+Tack puts Figma-style comments on your live prototype. Your team says what they mean, right where they mean it. You add one script tag to the prototype, and your coding assistant can read the comments, reply and resolve them through an MCP server.
 
 The script stays out of the way for everyone else. It shows nothing until someone opens the review link in their browser.
 

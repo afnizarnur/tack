@@ -1,7 +1,7 @@
 <div align="center">
   <img src=".github/app-icon.svg" width="64" alt="">
   <h1>Tack</h1>
-  <p>Pin comments to a live prototype, and let an AI assistant read and resolve them.</p>
+  <p>Figma-style comments on your live prototype. Your team says what they mean, right where they mean it.</p>
   <p><a href="https://tack.afnizarnur.com">Try it</a> · <a href="docs/start.md">Docs</a> · <a href="docs/self-hosting.md">Run your own</a> · <a href="docs/reviewers.md">For reviewers</a></p>
 </div>
 
