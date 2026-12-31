@@ -21,6 +21,15 @@ Bun.serve({
     if (url.pathname === SCRIPT) {
       return new Response(toolbar, { headers: { 'Content-Type': 'text/javascript' } })
     }
+    if (url.pathname.startsWith('/sketches/')) {
+      // Mockups that are never committed. They live in the ignored folder of this checkout.
+      const name = url.pathname.slice('/sketches/'.length)
+      const file = Bun.file(new URL(`../../.superpowers/design/${name}`, import.meta.url))
+      if (name.includes('..') || !(await file.exists())) return new Response('Not found', { status: 404 })
+      if (!name.endsWith('.html')) return new Response(file)
+      const sketch = `${await file.text()}<script src="${SCRIPT}" defer></script>`
+      return new Response(sketch, { headers: { 'Content-Type': 'text/html' } })
+    }
     const page = await fetch(new Request(SITE + url.pathname + url.search, request), {
       redirect: 'manual',
     })
