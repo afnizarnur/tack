@@ -7,7 +7,14 @@ for (const block of document.querySelectorAll('.code')) {
   const code = block.querySelector('code')
   const button = document.createElement('button')
   button.type = 'button'
-  button.textContent = 'Copy'
+  button.className = 'copy-btn'
+  const say = (word) => {
+    button.dataset.said = word
+    button.replaceChildren(
+      Object.assign(document.createElement('span'), { className: 'said', textContent: word }),
+    )
+  }
+  say('Copy')
   button.setAttribute('aria-label', 'Copy code')
   let timer
   button.addEventListener('click', async () => {
@@ -18,11 +25,11 @@ for (const block of document.querySelectorAll('.code')) {
       getSelection().selectAllChildren(code)
       result = 'Selected'
     }
-    button.textContent = result
+    say(result)
     status.textContent = result === 'Copied' ? 'Copied' : 'Selected, now copy it'
     clearTimeout(timer)
     timer = setTimeout(() => {
-      button.textContent = 'Copy'
+      say('Copy')
       status.textContent = ''
     }, 2500)
   })

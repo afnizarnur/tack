@@ -765,7 +765,7 @@
   scrollbar-width: none;
 }
 
-.v-look .menu-list button {
+.menu-list button {
   display: flex;
   align-items: center;
   gap: 0.8em;
@@ -779,12 +779,7 @@
   cursor: pointer;
 }
 
-.v-look .menu-list button:focus-visible {
-  border-radius: 0.6em;
-  outline-offset: -2px;
-}
-
-.v-look .menu-list button[aria-pressed="true"] {
+.menu-list button[aria-pressed="true"] {
   background: var(--hair);
   color: var(--ink-1);
   font-weight: 600;
@@ -859,12 +854,6 @@
   color: var(--tack-accent-text);
   font-style: normal;
   font-weight: 600;
-}
-
-@media (hover: hover) {
-  .menu-list button:hover {
-    background: var(--hair);
-  }
 }
 
 @media (max-width: 860px) {

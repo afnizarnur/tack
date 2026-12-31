@@ -44,12 +44,6 @@ a {
   transition: text-decoration-color 0.15s;
 }
 
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-  border-radius: 4px;
-}
-
 [hidden]:is(.btn, .copy-btn, .pins, .pin-button) {
   display: none;
 }
@@ -127,7 +121,7 @@ nav {
 }
 
 nav a {
-  padding: 10px;
+  padding: 10px 12px;
   text-decoration: none;
 }
 
@@ -170,10 +164,6 @@ h1 {
   font: 600 1rem / 1 var(--sans);
   text-decoration: none;
   cursor: pointer;
-}
-
-.btn:focus-visible {
-  border-radius: 999px;
 }
 
 .btn.solid {
@@ -240,10 +230,6 @@ h1 {
   background: none;
   cursor: pointer;
   pointer-events: auto;
-}
-
-.pin-button:focus-visible {
-  border-radius: 50%;
 }
 
 .big-pin::before {
@@ -536,7 +522,7 @@ h1 {
 }
 
 .copy-btn {
-  min-width: 64px;
+  min-width: 88px;
   min-height: 34px;
   margin-right: 40px;
   padding: 0 12px;
@@ -581,7 +567,6 @@ pre .dim {
 @media (prefers-reduced-motion: no-preference) {
   .big-pin > .pin-large {
     animation: stick 0.68s 0.2s both;
-    transition: rotate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
 
   .big-pin > .pin-shadow {
@@ -831,14 +816,15 @@ footer .wrap {
 
 .links {
   display: flex;
-  gap: 20px;
+  gap: 2px;
+  margin-left: -14px;
   padding: 0;
   list-style: none;
 }
 
 .links a {
   display: inline-block;
-  padding: 10px 0;
+  padding: 10px 14px;
   color: var(--on-field);
   font-size: 1.0625rem;
   font-weight: 600;
@@ -859,33 +845,8 @@ footer .wrap {
 }
 
 @media (hover: hover) {
-  .btn.solid:hover {
-    background: color-mix(in srgb, var(--button) 88%, var(--on-field));
-  }
-
-  .btn.line:hover {
-    background: color-mix(in srgb, currentColor 9%, transparent);
-  }
-
-  .copy-btn:hover {
-    background: color-mix(in srgb, currentColor 14%, transparent);
-  }
-
   :where(.block, .last, .feature, .paper) p a:hover {
     text-decoration-color: currentColor;
-  }
-
-  nav a:hover,
-  .links a:hover {
-    opacity: 0.7;
-  }
-
-  .big-pin:has(.pin-button:hover) > .pin-large {
-    rotate: -2.5deg;
-  }
-
-  .open .pins label:hover {
-    scale: 1.14;
   }
 }
 

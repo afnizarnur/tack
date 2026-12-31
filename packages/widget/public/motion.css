@@ -356,14 +356,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .btn {
-    transition: scale 0.15s;
-  }
-
-  .btn:active {
-    scale: 0.97;
-  }
-
   .themed {
     transition:
       background-color 0.2s,

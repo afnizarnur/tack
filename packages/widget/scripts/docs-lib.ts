@@ -313,6 +313,7 @@ ${pageTags({ title: page.title, summary: page.summary, site, path: urlOf(page.sl
 <script src="/pin.js"></script>
 <link rel="stylesheet" href="/look.css">
 <link rel="stylesheet" href="/docs.css">
+<link rel="stylesheet" href="/states.css">
 ${extra?.head ?? ''}<script src="/docs.js" defer></script>
 </head>
 <body>

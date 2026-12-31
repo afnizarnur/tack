@@ -1,0 +1,224 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: states of different parts are grouped by what happens to them */
+/* How things answer to a pointer, a finger and the keyboard, on the landing page and in the docs.
+   Hover shows that something can be pressed, a press gives way a little, and the focus ring follows
+   the shape of what it is on. Colours change with everyone. Movement stops with reduced motion. */
+:root {
+  --tint: color-mix(in srgb, currentColor 9%, transparent);
+  --tint-2: color-mix(in srgb, currentColor 16%, transparent);
+  --give: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+:is(a, button, summary, label):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+p a:focus-visible {
+  border-radius: 3px;
+}
+
+.btn,
+.copy-btn,
+.menu-list button,
+:is(header, .links) a,
+:is(.menu, .side, .aside, .contents, .opening) a,
+summary {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s,
+    color 0.15s,
+    scale 0.15s var(--give);
+}
+
+/* Links in a row: a soft pill, not a line. */
+header nav a,
+header > a:not(.home),
+.links a {
+  border-radius: 999px;
+}
+
+/* Buttons */
+.btn.solid:active {
+  background: color-mix(in srgb, var(--button) 78%, var(--on-field));
+}
+
+.btn.line:active,
+.copy-btn:active,
+:is(header nav, .links) a:active,
+header > a:not(.home):active {
+  background: var(--tint-2);
+}
+
+.btn kbd {
+  box-shadow: 0 1.5px 0 color-mix(in srgb, currentColor 30%, transparent);
+  transition:
+    translate 0.12s var(--give),
+    box-shadow 0.12s;
+}
+
+.btn:active kbd {
+  box-shadow: 0 0 0 transparent;
+  translate: 0 1.5px;
+}
+
+/* Copy buttons say what happened. The word and the tick come in together. */
+.copy-btn {
+  position: relative;
+  text-align: center;
+}
+
+.copy-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.copy-btn .said {
+  display: inline-block;
+}
+
+.copy-btn[data-said="Copied"] .said::before {
+  content: "";
+  display: inline-block;
+  width: 0.34em;
+  height: 0.68em;
+  margin: 0 0.5em 0.1em 0.1em;
+  border: solid currentColor;
+  border-width: 0 0.15em 0.15em 0;
+  rotate: 42deg;
+}
+
+/* The logo is a pin, so pressing it pushes it in. */
+.logo-mark {
+  transform-origin: 50% 100%;
+  transition:
+    rotate 0.2s cubic-bezier(0.3, 1.5, 0.5, 1),
+    translate 0.12s var(--give);
+}
+
+/* The theme menu: pointing at a row is lighter than having picked it. */
+.menu-list button[aria-pressed="true"]::after {
+  content: "";
+  width: 0.36em;
+  height: 0.7em;
+  margin: 0 0.4em 0.15em auto;
+  border: solid var(--ink-1);
+  border-width: 0 0.14em 0.14em 0;
+  rotate: 42deg;
+}
+
+/* The big pin and its colours */
+.big-pin > :is(.pin-large, .pin-shadow) {
+  transition:
+    rotate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1),
+    translate 0.14s var(--give),
+    scale 0.14s var(--give);
+}
+
+.pins label::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  transition: scale 0.14s var(--give);
+}
+
+/* Docs */
+.opening a:active {
+  background: color-mix(in srgb, var(--field) 28%, var(--raised));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn.solid:hover:not(:active) {
+    background: color-mix(in srgb, var(--button) 88%, var(--on-field));
+  }
+
+  .btn.line:hover:not(:active),
+  .copy-btn:hover:not(:active),
+  :is(header nav, .links) a:hover:not(:active),
+  header > a:not(.home):hover:not(:active) {
+    background: var(--tint);
+  }
+
+  .menu-list button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--hair) 55%, transparent);
+    color: var(--ink-1);
+  }
+
+  .opening a:hover {
+    box-shadow: 0 0 0 2px var(--on-field);
+  }
+
+  :is(.menu, .side, .aside, .contents) a:hover:not([aria-current]) {
+    background: var(--tint);
+    color: var(--text);
+  }
+
+  summary:hover {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active {
+    scale: 0.97;
+  }
+
+  .copy-btn:active,
+  :is(header nav, .links) a:active,
+  header > a:not(.home):active {
+    scale: 0.96;
+  }
+
+  .menu-list button:active,
+  .opening a:active {
+    scale: 0.985;
+  }
+
+  .copy-btn .said {
+    animation: said 0.18s var(--give);
+  }
+
+  .pins label:active::before {
+    scale: 0.9;
+  }
+
+  .big-pin:has(.pin-button:active) > .pin-large {
+    scale: 0.985;
+    translate: -0.9% 1.1%;
+  }
+
+  .big-pin:has(.pin-button:active) > .pin-shadow {
+    scale: 0.96;
+    translate: -1% -0.6%;
+  }
+
+  :is(.logo, .home):active .logo-mark {
+    rotate: 0deg;
+    translate: 0 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .big-pin:has(.pin-button:hover:not(:active)) > .pin-large {
+      rotate: -2.5deg;
+    }
+
+    .pins label:hover:not(:active)::before {
+      scale: 1.12;
+    }
+
+    :is(.logo, .home):hover:not(:active) .logo-mark {
+      rotate: -14deg;
+    }
+  }
+}
+
+@keyframes said {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}

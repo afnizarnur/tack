@@ -5,6 +5,12 @@
     const source = document.getElementById(button.dataset.copy)
     const label = button.textContent
     let timer
+    const say = (word) => {
+      button.dataset.said = word
+      button.replaceChildren(
+        Object.assign(document.createElement('span'), { className: 'said', textContent: word }),
+      )
+    }
     button.hidden = false
     button.addEventListener('click', async () => {
       let said = 'Copied'
@@ -14,11 +20,11 @@
         getSelection().selectAllChildren(source)
         said = 'Selected'
       }
-      button.textContent = said
+      say(said)
       status.textContent = said
       clearTimeout(timer)
       timer = setTimeout(() => {
-        button.textContent = label
+        say(label)
         status.textContent = ''
       }, 1600)
     })
@@ -207,6 +213,8 @@
   function pickALook() {
     const menu = document.querySelector('.v-look .menu')
     const list = menu.firstElementChild
+    const card = document.querySelector('.themed')
+    const calm = matchMedia('(prefers-reduced-motion: reduce)')
     menu.hidden = false
     showLook('tack')
     list.addEventListener('click', ({ target }) => {
@@ -214,7 +222,11 @@
       if (!row) return
       const theme = row.dataset.look
       showLook(theme)
-      list.scrollTo({ top: row.offsetTop - list.clientHeight * 0.32, behavior: 'smooth' })
+      if (!calm.matches) card.animate({ scale: [0.98, 1] }, { duration: 220, easing: 'ease-out' })
+      list.scrollTo({
+        top: row.offsetTop - list.clientHeight * 0.32,
+        behavior: calm.matches ? 'auto' : 'smooth',
+      })
       demo?.setTheme(theme === 'tack' ? { theme, accent: sitePin.accent() } : { theme })
     })
   }
