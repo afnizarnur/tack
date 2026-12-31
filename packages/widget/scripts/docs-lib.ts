@@ -387,7 +387,7 @@ function llmsText(pages: Parsed[]): string {
   )
   return `# Tack
 
-> Comments pinned to a live prototype through one script tag. An AI assistant reads and resolves them through an MCP server.
+> Figma-style comments on a live prototype, added with one script tag. An AI assistant can read, answer and resolve them through an MCP server.
 
 ## Docs
 
