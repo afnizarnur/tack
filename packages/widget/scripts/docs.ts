@@ -43,13 +43,13 @@ try {
         pictures: PICTURES,
         threads: [
           {
-            under: 'the-shortest-path-to-a-first-comment',
+            under: 'from-nothing-to-a-first-comment',
             comments: [
               { by: 'Katy Purry', ago: '3h', text: 'How much of this is me? I have no thumbs.' },
               {
                 by: 'Afnizar Nur Ghifari',
                 ago: '3h',
-                text: 'You paste two things. Your assistant adds the script tag.',
+                text: 'You copy and paste. Your assistant adds the script tag.',
               },
             ],
           },
@@ -57,16 +57,20 @@ try {
         opening: {
           title: 'What brings you here?',
           links: [
-            { to: 'setup', name: 'I have a prototype', text: 'Put Tack on it and get feedback.' },
+            {
+              to: 'start#from-nothing-to-a-first-comment',
+              name: 'I want Tack on my prototype',
+              text: 'Five steps to a first comment.',
+            },
             {
               to: 'reviewers',
               name: 'I got a review link',
               text: 'How to comment. Takes a minute.',
             },
             {
-              to: 'self-hosting',
-              name: 'I want my own Tack',
-              text: 'Run it on your Cloudflare account.',
+              to: 'setup#connect-your-assistant',
+              name: 'I have an invite',
+              text: 'Accept it, then connect your assistant.',
             },
           ],
         },

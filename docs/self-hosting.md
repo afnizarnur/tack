@@ -20,7 +20,7 @@ It asks where Tack should live, your name and a contact email. Your name and ema
 5. Helps you turn on Google sign-in, if you chose that.
 6. Makes a token for your assistant and prints the command that connects it. The token is shown once.
 
-It ends with the address of [your admin page](#your-admin-page), or with a link that opens it once.
+It ends with the address of [your admin page](look-after.md#your-admin-page), or with a link that opens it once.
 
 To see the steps without changing anything, run `bun run setup --dry-run`.
 
@@ -28,7 +28,7 @@ To see the steps without changing anything, run `bun run setup --dry-run`.
 
 **If it stops halfway**, run it again. It keeps your answers, the database and the sign-in settings, and asks before making another token.
 
-Next, [add Tack to a prototype](setup.md). To let other people use your Tack for their own prototypes, [invite them](assistant.md#invite-people).
+Next, [add Tack to a prototype](setup.md). To let other people use your Tack for their own prototypes, [invite them](look-after.md#invite-people).
 
 ## How reviewers comment
 
@@ -60,45 +60,6 @@ Skip this if reviewers comment with just a name. Each Tack needs its own Google 
 
 The owner email is used once: the first person to sign in with that Google email becomes the owner. After that, changing it does nothing.
 
-## Your admin page
-
-There are two ways to open it:
-
-- **With a link.** Ask your assistant for an admin link, or run `bun run admin-link --remote` in your Tack folder. The link works once, for 15 minutes. Keep it to yourself, because it opens the page for anyone who has it.
-- **With Google**, if you set that up. Open `https://<your-tack-address>/admin` and sign in. It uses the redirect address you already gave Google, so there is nothing to add there.
-
-The top says how many comments are open. **Your prototypes** lists each project in your own space with its open comments and when the last one came in. Open takes you to the prototype with its review link, and the copy icon copies that link. If a row has no buttons, Tack does not know a page it can link to. That happens before the first comment, and when the allowed address has a `*` in it. Ask your assistant to [save its address](setup.md#the-address-reviewers-start-on).
-
-**People** lists the people you invited. Press Manage to see someone's prototypes, make a new token link, pause their space or end their token. Cancel link stops a link that is still waiting, at once. To invite someone, press Invite someone at the top. The link is shown once, so copy it before you leave the page. These do the same as the assistant's tools, see [Invite people](assistant.md#invite-people).
-
-**Who can open it.** Whoever has a link, and the owner of your Tack: the first person to sign in with the owner email, on a prototype or on this page. After that the Google account counts, not the email. People you invite cannot open it, and their assistants cannot make a link. The sign-in lasts 7 days and is separate from the one on your prototypes.
-
-## Update
-
-```sh
-git pull
-bun install
-bun run setup
-```
-
-The database has to be updated before the new version is deployed, because the new version expects the new tables. `bun run setup` does both in that order.
-
-To deploy again without the questions, run `bun run --cwd packages/api deploy`. It builds the site and the widget first and uses your `wrangler.deploy.jsonc`. It does not update the database, so after `git pull` do step 3 of [Do it by hand](#do-it-by-hand) before it. Do not run a bare `wrangler deploy`: it reads `wrangler.jsonc`, which is only for local work, and the widget it serves could be out of date.
-
-## Tokens
-
-The MCP endpoint at `/mcp` and the `/admin/...` routes, such as `/admin/projects`, need a bearer token. [Your admin page](#your-admin-page) at `/admin` does not use one, see above for how to open it. In `packages/api`:
-
-```sh
-bun run token create "Owner name" --remote
-bun run token list --remote
-bun run token revoke <id> --remote
-```
-
-These tokens act in your own space, and can invite people. The list marks the tokens of people you invited with `invited`, and `revoke` works on those too.
-
-`--remote` acts on your deployed database. Without it, the script uses the local one. It prints which database it used. A new token is shown once, so copy it when it appears. Revoking an id with no active token exits with an error.
-
 ## Do it by hand
 
 Setup needs a terminal it can ask questions in. These are the same steps without it. Run them in `packages/api`.
@@ -127,3 +88,7 @@ Setup needs a terminal it can ask questions in. These are the same steps without
 In `packages/api`, `bunx wrangler d1 migrations apply tack --local` prepares the local database and `bunx wrangler dev` serves the Worker. Build the widget first with `bun run build` from the repository root.
 
 Settings for local work go in `packages/api/.dev.vars`, which git ignores: `REVIEWERS=guests` to comment with just a name, or `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `OWNER_EMAIL` for Google sign-in. With neither, comments can be read but nobody can post, and `/auth/google/start` names what is missing. `bun run admin-link` without `--remote` prints a link to the local admin page. `HOST_NAME` and `CONTACT_EMAIL` fill in the privacy page; without them it says that you have not added your details yet.
+
+## After setup
+
+[Look after your Tack](look-after.md) has your admin page, inviting people, updating and tokens.
