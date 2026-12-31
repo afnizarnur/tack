@@ -63,6 +63,12 @@ describe('loader run', () => {
     expect(scripts[0].dataset.tackReview).toBe('abc')
   })
 
+  test('the widget is read as UTF-8, also on a page that does not name its encoding', async () => {
+    window.happyDOM.setURL('https://p.dev/a?review=abc')
+    await runLoader()
+    expect(appended()[0].charset).toBe('utf-8')
+  })
+
   test('a comment link is cleaned from the url and passed on', async () => {
     window.happyDOM.setURL('https://p.dev/a?review=abc&tack=t1&tab=2#x')
     await runLoader()
