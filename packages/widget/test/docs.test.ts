@@ -211,4 +211,17 @@ describe('parts the site adds', () => {
     expect(page.querySelector('.opening a')?.getAttribute('href')).toBe('/docs/setup')
     expect(page.title).toBe('Start here · Tack')
   })
+
+  test('an opening can link to a part of a page, and the build stops when that part is gone', () => {
+    const opening = (to: string) => ({ title: 'Hi', links: [{ to, name: 'Go', text: 'There.' }] })
+    const html = build({}, { start: { opening: opening('setup#allow-the-addresses') } })[
+      'docs.html'
+    ]
+    expect(parsed(html).querySelector('.opening a')?.getAttribute('href')).toBe(
+      '/docs/setup#allow-the-addresses',
+    )
+    expect(() => build({}, { start: { opening: opening('setup#gone') } })).toThrow(
+      'setup.md has no heading with that id',
+    )
+  })
 })

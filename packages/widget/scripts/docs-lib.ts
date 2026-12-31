@@ -23,7 +23,7 @@ export const PAGES: DocPage[] = [
   {
     slug: 'assistant',
     group: 'Use',
-    summary: 'Connect Claude Code, what each tool does, and how a host invites people.',
+    summary: 'Connect Claude Code, what to ask it, and what each tool does.',
   },
   {
     slug: 'themes',
@@ -33,7 +33,12 @@ export const PAGES: DocPage[] = [
   {
     slug: 'self-hosting',
     group: 'Run',
-    summary: 'Set up, update and manage your own Tack on Cloudflare.',
+    summary: 'Set up your own Tack on Cloudflare, and choose how people comment.',
+  },
+  {
+    slug: 'look-after',
+    group: 'Run',
+    summary: 'Your admin page, inviting people, updating and tokens.',
   },
   {
     slug: 'privacy-and-security',
@@ -72,7 +77,7 @@ export type Extra = {
   head?: string
   /** HTML that goes under the first code block. */
   underFirstCode?: string
-  /** A coloured opening with links, in place of the title. */
+  /** A coloured opening with links, in place of the title. `to` is a slug, or a slug and `#part`. */
   opening?: { title: string; links: { to: string; name: string; text: string }[] }
   /** Drawings of a Tack thread, by the id of the heading they go under. Each only repeats what the page says. */
   threads?: Thread[]
@@ -280,11 +285,15 @@ ${link(pages[at + 1], 'next', 'Next')}
 </nav>`
 }
 
-function openingPart({ title, links }: NonNullable<Extra['opening']>): string {
-  const cards = links.map(
-    ({ to, name, text }) =>
-      `<li><a href="${urlOf(to)}"><strong>${escapeHtml(name)}</strong> <span>${escapeHtml(text)}</span></a></li>`,
-  )
+function openingPart(
+  { title, links }: NonNullable<Extra['opening']>,
+  urlTo: (href: string) => string,
+): string {
+  const cards = links.map(({ to, name, text }) => {
+    const [slug, part] = to.split('#')
+    const url = urlTo(`${slug}.md${part ? `#${part}` : ''}`)
+    return `<li><a href="${url}"><strong>${escapeHtml(name)}</strong> <span>${escapeHtml(text)}</span></a></li>`
+  })
   return `<div class="wrap top opening">
 <h1>${escapeHtml(title)}</h1>
 <div class="choices">
@@ -308,6 +317,10 @@ function renderPage(
   const long = sections.length >= LONG_PAGE
   const margin = extra?.threads ? ' has-threads' : ''
   const opening = extra?.opening
+  const urlTo = (href: string) => {
+    const target = findLink(page, href)
+    return target.kind === 'as-is' ? href : target.url
+  }
   const list = pageList(pages, page)
   const title = escapeHtml(page.title)
   return `<!doctype html>
@@ -337,7 +350,7 @@ ${extra?.head ?? ''}<script src="/frame.js" defer></script>
 </header>
 ${
   opening
-    ? openingPart(opening)
+    ? openingPart(opening, urlTo)
     : `<div class="wrap top">\n<h1>${title}</h1>\n<p class="lede">${escapeHtml(page.summary)}</p>\n</div>\n`
 }</div>
 <details class="menu wrap">
@@ -358,8 +371,6 @@ ${long && !margin ? `<nav class="aside" aria-labelledby="on-this-page">\n<p clas
 <ul class="links">
 <li><a href="/docs">Docs</a></li>
 <li><a href="${GITHUB}">GitHub</a></li>
-<li><a href="/privacy">Privacy</a></li>
-<li><a href="/terms">Terms</a></li>
 </ul>
 <p class="fine-print"><a href="/docs/${page.slug}.md">This page as Markdown</a></p>
 </div>

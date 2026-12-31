@@ -15,6 +15,10 @@ test('the docs open at /docs and lead from page to page', async ({ page }) => {
   const res = await page.goto(`${API}/docs`)
   expect(res?.status()).toBe(200)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('What brings you here?')
+  await expect(page.locator('.opening a').first()).toHaveAttribute(
+    'href',
+    '/docs#from-nothing-to-a-first-comment',
+  )
   await page.getByRole('link', { name: 'Next Add Tack to your project' }).click()
   await expect(page).toHaveURL(`${API}/docs/setup`)
   const current = page.getByRole('navigation', { name: 'Docs' }).locator('[aria-current="page"]')

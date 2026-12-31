@@ -42,14 +42,14 @@ test.describe('the home page', () => {
       'Comment on the prototype itself',
     )
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-      'One script tag',
-      'Click the thing you mean',
-      'Your assistant takes it from there',
+      'How it works',
+      'Run your own Tack',
       'For the people who comment',
       'For the person who runs it',
-      'Run your own Tack',
+      'Pin it to yours',
       'Before you start',
     ])
+    await expect(page.locator('.feature h3')).toHaveCount(9)
     const hrefs = await page
       .locator('a')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
@@ -61,11 +61,11 @@ test.describe('the home page', () => {
       '/docs/self-hosting',
       '/docs/known-limits',
       'https://github.com/afnizarnur/tack',
-      '/privacy',
-      '/terms',
     ]) {
       expect(hrefs).toContain(wanted)
     }
+    // Those pages are there for who needs them, and the home page does not point at them.
+    for (const hidden of ['/privacy', '/terms']) expect(hrefs).not.toContain(hidden)
     for (const href of hrefs.filter((h) => h.startsWith('#'))) {
       await expect(page.locator(href)).toHaveCount(1)
     }
@@ -83,7 +83,7 @@ test.describe('the home page', () => {
     await tack(page).getByRole('button', { name: 'Post' }).click()
     await says(page, 'Does this work?')
     await expect(pins(page)).toHaveCount(9)
-    await showPart(page, 'tag-file')
+    await showPart(page, 'run')
     await page.waitForTimeout(500)
     await says(page, 'Does this work?')
   })
@@ -101,9 +101,67 @@ test.describe('the home page', () => {
     await page.keyboard.press('Escape')
     await expect(card(page)).toHaveCount(0)
     expect(await page.evaluate(() => document.activeElement?.localName)).toBe('body')
-    await showPart(page, 'tag-file')
+    await showPart(page, 'run')
     await page.waitForTimeout(300)
     await expect(card(page)).toHaveCount(0)
+  })
+
+  for (const [width, height] of [
+    [1100, 800],
+    [1440, 900],
+    [1440, 1600],
+  ]) {
+    test(`that thread covers no part of the order in ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto(HOME)
+      await says(page, 'I blinked and the total jumped')
+      const thread = await card(page).boundingBox()
+      const order = await page.locator('#order').boundingBox()
+      expect(thread?.x).toBeGreaterThan((order?.x ?? 0) + (order?.width ?? 9999))
+    })
+  }
+
+  test('it closes when the cards come up', async ({ page }) => {
+    await page.goto(HOME)
+    await says(page, 'I blinked and the total jumped')
+    await showPart(page, 'click')
+    await expect(card(page)).toHaveCount(0)
+  })
+
+  test('one setup step is open at a time, with its picture', async ({ page }) => {
+    await page.goto(HOME)
+    const step = (name: string) => page.getByRole('button', { name, exact: true })
+    const picture = (name: RegExp) => page.getByRole('img', { name })
+    await expect(step('Set it up')).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByText('bun run setup').first()).toBeVisible()
+    await expect(page.locator('#connect')).toBeHidden()
+    await expect(picture(/^Setup lists what it will do/)).toBeVisible()
+
+    await step('Connect your assistant').focus()
+    await page.keyboard.press('Enter')
+    await expect(step('Connect your assistant')).toBeFocused()
+    await expect(step('Connect your assistant')).toHaveAttribute('aria-expanded', 'true')
+    await expect(step('Set it up')).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator('#connect')).toBeVisible()
+    await expect(page.locator('#clone')).toBeHidden()
+    await expect(picture(/^Tack is connected to your assistant/)).toBeVisible()
+    await expect(picture(/^Setup lists what it will do/)).toBeHidden()
+    // Closed steps are as wide as the open one.
+    const widths = await page
+      .locator('.setup-steps > li')
+      .evaluateAll((steps) => steps.map((el) => el.getBoundingClientRect().width))
+    expect(new Set(widths).size).toBe(1)
+  })
+
+  test('the page below does not move when a setup step opens', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(HOME)
+    const end = () => page.locator('#run').evaluate((el) => el.getBoundingClientRect().height)
+    const before = await end()
+    await page.getByRole('button', { name: 'Connect your assistant', exact: true }).click()
+    await expect(page.locator('#connect')).toBeVisible()
+    await page.waitForTimeout(800)
+    expect(Math.abs((await end()) - before)).toBeLessThanOrEqual(1)
   })
 
   test('that thread waits until the prototype is on screen', async ({ page }) => {
@@ -196,7 +254,7 @@ test.describe('the home page', () => {
       await setUp(page)
       await page.goto(HOME)
       await expect(pins(page)).toHaveCount(8)
-      await showPart(page, 'tag-file')
+      await showPart(page, 'run')
       await page.waitForTimeout(500)
       await expect(card(page)).toHaveCount(0)
     })
@@ -243,10 +301,8 @@ function covered(): string[] {
   return found
 }
 
-test('leads to the privacy page', async ({ page }) => {
-  await page.goto(HOME)
-  await page.getByRole('link', { name: 'Privacy' }).click()
-  await expect(page).toHaveURL(`${API}/privacy`)
+test('the privacy page opens and leads to the terms', async ({ page }) => {
+  await page.goto(`${API}/privacy`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy')
   await expect(page.getByText('has not added their details yet').first()).toBeVisible()
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Terms' }).click()
@@ -257,8 +313,8 @@ test('without JavaScript the page still reads', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto(HOME)
-  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(7)
-  await expect(page.getByText('bun run setup')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6)
+  for (const id of ['clone', 'connect', 'ask']) await expect(page.locator(`#${id}`)).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByRole('button')).toHaveCount(0)
   await context.close()
@@ -328,7 +384,8 @@ test.describe('the pictures', () => {
     test(`all play while scrolling a window of ${width} by ${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await page.goto(HOME)
-      const waiting = page.locator('.plays:not(.go)')
+      // The pictures of the closed steps wait until their step is opened.
+      const waiting = page.locator('.plays:not(.go):not(.setup-pictures > :not(.on))')
       expect(await waiting.count()).toBeGreaterThan(5)
       const end = await page.evaluate(() => document.documentElement.scrollHeight)
       for (let y = 0; y < end; y += height / 4) {
@@ -339,6 +396,24 @@ test.describe('the pictures', () => {
       await expect(page.locator('.paper').last()).toHaveCSS('opacity', '1')
     })
   }
+
+  test('the picture of a setup step plays when the step is opened', async ({ page }) => {
+    await page.goto(HOME)
+    await page.locator('.setup-pictures').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await expect(page.locator('.v-run')).toHaveClass(/\bgo\b/)
+    for (const [name, picture] of [
+      ['Connect your assistant', '.v-connect'],
+      ['Ask it to add Tack', '.v-link'],
+    ]) {
+      await expect(page.locator(picture)).not.toHaveClass(/\bgo\b/)
+      await page.getByRole('button', { name, exact: true }).click()
+      await expect(page.locator(picture)).toHaveClass(/\bgo\b/)
+      const length = await page
+        .locator(picture)
+        .evaluate((el) => el.getAnimations({ subtree: true }).length)
+      expect(length).toBeGreaterThan(0)
+    }
+  })
 
   test('loop while they are on screen, and rest as they are drawn', async ({ page }) => {
     await page.goto(HOME)
@@ -403,17 +478,19 @@ test('a link to a part of the page glides there, and jumps with reduced motion',
         await new Promise(requestAnimationFrame)
         seen.add(Math.round(scrollY))
       }
-      return { stops: seen.size, top: document.getElementById('how')?.getBoundingClientRect().top }
+      return { stops: seen.size, top: document.getElementById('run')?.getBoundingClientRect().top }
     })
-  const how = page.getByRole('link', { name: 'How it works' })
+  const run = page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Run your own' })
   await page.goto(HOME)
-  await how.click()
+  await run.click()
   const slow = await passed()
   expect(slow.stops).toBeGreaterThan(5)
   expect(Math.abs((slow.top ?? 999) - 24)).toBeLessThan(3)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(HOME)
-  await how.click()
+  await run.click()
   expect((await passed()).stops).toBeLessThan(4)
 })

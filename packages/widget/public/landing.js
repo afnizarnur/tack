@@ -27,7 +27,11 @@
     })
   }
 
+  // Starts a picture that was hidden until now.
+  let playPicture = () => {}
+
   scatterPins()
+  setUpSteps()
   playPictures()
 
   const demo = window.tackDemo
@@ -51,6 +55,38 @@
     }
   }
 
+  // One step of setting up is open at a time, and its picture is next to it.
+  function setUpSteps() {
+    const steps = [...document.querySelectorAll('.setup-steps > li')]
+    const pictures = [...document.querySelectorAll('.setup-pictures > .vg')]
+    const parts = steps.map((step) => {
+      const title = step.querySelector('h3')
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'step'
+      button.append(...title.childNodes)
+      title.append(button)
+      return { button, step }
+    })
+    const open = (wanted) => {
+      for (const [index, { button, step }] of parts.entries()) {
+        button.setAttribute('aria-expanded', String(index === wanted))
+        step.classList.toggle('closed', index !== wanted)
+        pictures[index].classList.toggle('on', index === wanted)
+        pictures[index].classList.toggle('past', index < wanted)
+      }
+      playPicture(pictures[wanted])
+    }
+    for (const [index, { button }] of parts.entries()) {
+      button.addEventListener('click', () => open(index))
+    }
+    open(0)
+    // The first step is open from the start, so nothing slides shut while the page loads.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => document.getElementById('run').classList.add('ready')),
+    )
+  }
+
   // The pictures play while they are on screen, over and over. The notes at the end are text to read,
   // so they are put up once.
   async function playPictures() {
@@ -72,10 +108,19 @@
     for (const picture of document.querySelectorAll('.vg:not(.v-look), .notes')) {
       picture.classList.add('plays')
       const typing = picture.querySelector('.typed')
-      if (typing) type(typing, picture.matches('.v-click') ? 1000 : 350)
+      if (typing) type(typing, typingStarts(picture))
       players.set(picture, makePlayer(picture, picture.matches('.vg')))
       watch.observe(picture)
     }
+    playPicture = (picture) => {
+      const player = players.get(picture)
+      if (player?.seen) player.play()
+    }
+  }
+
+  function typingStarts(picture) {
+    if (picture.matches('.v-click')) return 1000
+    return picture.matches('.v-run') ? 1800 : 350
   }
 
   const REST = 2600
@@ -89,6 +134,8 @@
       .filter(({ effect }) => effect.getComputedTiming().iterations !== Infinity)
     const length = Math.max(...parts.map(({ effect }) => effect.getComputedTiming().endTime))
     let busy = false
+    // The picture of a step that is not open.
+    const hidden = () => picture.matches('.setup-pictures > :not(.on)')
     const run = (rate, from) => {
       const now = document.timeline.currentTime
       for (const part of parts) {
@@ -101,14 +148,14 @@
     const player = {
       seen: false,
       async play() {
-        if (busy) return
+        if (busy || hidden()) return
         busy = true
         picture.classList.add('go')
         await run(1, 0)
         while (again) {
           await wait(REST)
           // Off screen it rests as it is drawn, until it is seen again.
-          if (!player.seen || document.hidden) break
+          if (!player.seen || document.hidden || hidden()) break
           await run(-BACK, length)
           await wait(400)
           await run(1, 0)
@@ -266,21 +313,25 @@
       },
       { rootMargin: '0px 0px -20px' },
     )
-    // An open thread stays in the window when its pin is gone, and would cover the rest of the page.
+    // An open thread stays in the window when its pin is gone, and would cover the cards that come up.
     // Once someone uses it, it is theirs to close.
     const closeWhenGone = () => {
-      const leave = new IntersectionObserver(([{ isIntersecting }]) => {
-        if (isIntersecting) return
+      const cards = document.querySelector('.pair')
+      const leave = () => {
+        if (scrollY < 80 || cards.getBoundingClientRect().top > innerHeight * 0.85) return
         stop()
-        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-      })
+        const close = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+        // Not during the scroll itself: Firefox warns about pages that move things then.
+        requestAnimationFrame(() => document.body.dispatchEvent(close))
+      }
       const used = ({ target }) => target.localName === 'tack-root' && stop()
       const stop = () => {
-        leave.disconnect()
+        removeEventListener('scroll', leave)
         for (const type of ['pointerdown', 'keydown']) removeEventListener(type, used, true)
       }
+      addEventListener('scroll', leave, { passive: true })
       for (const type of ['pointerdown', 'keydown']) addEventListener(type, used, true)
-      leave.observe(document.querySelector('.proto'))
+      leave()
     }
     const start = () => watch.observe(document.getElementById('shipping'))
     // Safari can run this before the styles are there, with everything in the wrong place.

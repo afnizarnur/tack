@@ -58,10 +58,10 @@ describe('the look of the landing page and the docs', () => {
     expect(low).toEqual([])
   })
 
-  it('has both pictures of every pin and one shadow, and nothing else', () => {
-    const wanted = NAMES.flatMap((name) => [`${name}.webp`, `${name}-logo.webp`]).concat(
-      'shadow.webp',
-    )
+  it('has the three pictures of every pin and one shadow, and nothing else', () => {
+    const wanted = NAMES.flatMap((name) =>
+      ['', '-logo', '-standing'].map((kind) => `${name}${kind}.webp`),
+    ).concat('shadow.webp')
     expect(readdirSync(join(PUBLIC, 'pins')).sort()).toEqual(wanted.sort())
     const used = [...css.matchAll(/url\("\/([^"]+)"\)/g)].map(([, path]) => path)
     for (const path of used) expect(existsSync(join(PUBLIC, path)), path).toBe(true)
