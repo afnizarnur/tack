@@ -24,6 +24,7 @@ import {
   withoutThread,
   withReply,
 } from './drafts'
+import { isSheet } from './layout'
 import { takeReviewCode } from './loader-lib'
 import { validName } from './name'
 import { buildRecord } from './record'
@@ -1018,8 +1019,13 @@ export function createState() {
       mode.value = 'idle'
     },
     toggleList() {
-      if (listOpen.value) closeList(true)
-      else listOpen.value = true
+      if (listOpen.value) {
+        closeList(true)
+        return
+      }
+      // Only one sheet fits on a narrow screen, so the list takes the card's place.
+      if (isSheet(innerWidth)) reset(null)
+      listOpen.value = true
     },
     closeList(returnFocus = true) {
       closeList(returnFocus)

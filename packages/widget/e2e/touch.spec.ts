@@ -265,6 +265,26 @@ test('the list is a sheet, rows are 44 px tall, and a row tap opens the thread',
   await expect(card(page).locator('article.comment')).toHaveText(/Needs a date/)
 })
 
+test('the Comments button swaps an open thread for the list, and keeps the reply', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'))
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Ben').tap()
+  const reply = card(page).getByRole('textbox', { name: 'Reply' })
+  await reply.fill('Half a thought')
+
+  await commentsButton(page).tap()
+  await expect(card(page)).toHaveCount(0)
+  await isSheetAtBottom(page, list(page))
+  await expect(commentsButton(page)).toHaveAttribute('aria-expanded', 'true')
+
+  await list(page).getByRole('button', { name: /^Ben,/ }).tap()
+  await expect(list(page)).toHaveCount(0)
+  await expect(reply).toHaveValue('Half a thought')
+})
+
 test('the thread and list sheets close with Close, the composer sheet has Cancel and Post', async ({
   page,
 }) => {
