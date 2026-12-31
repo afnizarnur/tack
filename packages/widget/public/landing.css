@@ -4,15 +4,23 @@
   margin: 0;
 }
 
+:root {
+  --paper: #fffdf8;
+  --faint: color-mix(in srgb, var(--on-field-2) 88%, var(--field));
+}
+
+/* White on red has no room to be fainter. */
+:root[data-pin="white"] {
+  --faint: var(--on-field-2);
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-block: 24px 96px;
 }
 
-/* The room at the end is for the Tack toolbar. */
 body {
-  padding-bottom: 88px;
   background: var(--sheet);
   color: var(--text);
   font: 1.0625rem / 1.55 var(--sans);
@@ -22,7 +30,18 @@ body {
 
 a {
   color: inherit;
-  text-underline-offset: 0.2em;
+  text-decoration: none;
+}
+
+/* Links in the text: a faint line under them, solid when you point at them. */
+:where(.block, .last, .feature, .paper) p a {
+  color: var(--link, var(--ink));
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.26em;
+  transition: text-decoration-color 0.15s;
 }
 
 :focus-visible {
@@ -31,7 +50,7 @@ a {
   border-radius: 4px;
 }
 
-[hidden]:is(.btn, .copy-btn, .pins) {
+[hidden]:is(.btn, .copy-btn, .pins, .pin-button) {
   display: none;
 }
 
@@ -101,11 +120,6 @@ header {
   text-decoration: none;
 }
 
-.pin-logo {
-  width: 38px;
-  height: 38px;
-}
-
 nav {
   display: flex;
   gap: 4px;
@@ -125,7 +139,7 @@ nav a {
 
 h1 {
   max-width: 8.6em;
-  font-size: clamp(2.75rem, 1rem + 6.6vw, 6.75rem);
+  font-size: clamp(2.5rem, 1rem + 4.4vw, 5rem);
   line-height: 0.95;
 }
 
@@ -190,20 +204,16 @@ h1 {
   font-size: 0.9375rem;
 }
 
-.actions .small {
-  max-width: 21em;
-  margin: 0 0 0 8px;
-  line-height: 1.4;
-}
-
-/* The prototype, held by the pin. The tip of the pin is at 16% and 62% of its picture. */
+/* The prototype, held by the pin. In the pin's picture the needle goes in at 18.6% and 62.2%, and the
+   middle of the head is at 47.4% and 26.3%. scripts/pins/render.ts decides both. */
 .stuck {
   position: relative;
   margin-top: 32px;
 }
 
-.stuck .pin-large {
+.big-pin {
   --size: clamp(380px, 41vw, 540px);
+  --reach: max(calc(var(--size) * 0.285), 92px);
   position: absolute;
   z-index: 1;
   top: calc(var(--size) * -0.6);
@@ -211,6 +221,152 @@ h1 {
   width: var(--size);
   height: var(--size);
   pointer-events: none;
+}
+
+.big-pin > :is(.pin-large, .pin-shadow) {
+  position: absolute;
+  inset: 0;
+  transform-origin: 18.6% 62.2%;
+}
+
+.pin-button {
+  position: absolute;
+  top: 9%;
+  left: 28%;
+  width: 37%;
+  height: 35%;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.pin-button:focus-visible {
+  border-radius: 50%;
+}
+
+.big-pin::before {
+  content: "";
+  position: absolute;
+  top: calc(26.3% - var(--reach) - 38px);
+  left: calc(47.4% - var(--reach) - 38px);
+  width: calc(2 * var(--reach) + 76px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    transparent 60%,
+    color-mix(in srgb, var(--sheet) 42%, transparent) 60.5%
+  );
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+/* Drops of colour in a ring around the head. */
+.pins {
+  position: absolute;
+  top: 26.3%;
+  left: 47.4%;
+  width: 0;
+  height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.pins label {
+  --x: calc(cos(var(--at)) * var(--reach));
+  --y: calc(sin(var(--at)) * var(--reach));
+  position: absolute;
+  top: -23px;
+  left: -23px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.55), transparent 34%), var(--drop);
+  box-shadow:
+    0 0 0 3px var(--raised),
+    0 8px 16px -2px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  opacity: 0;
+  scale: 0.3;
+}
+
+.pins .red {
+  --at: -120deg;
+  --drop: #e5281a;
+}
+
+.pins .black {
+  --at: -60deg;
+  --drop: #1d1e21;
+}
+
+.pins .blue {
+  --at: 0deg;
+  --drop: #0b5cf0;
+}
+
+.pins .green {
+  --at: 60deg;
+  --drop: #00834c;
+}
+
+.pins .yellow {
+  --at: 120deg;
+  --drop: #ffbf00;
+}
+
+.pins .white {
+  --at: 180deg;
+  --drop: #f4f2ee;
+}
+
+.pins input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pins label:has(:checked) {
+  outline: 3px solid var(--on-field);
+  outline-offset: 5px;
+}
+
+.pins label:has(:focus-visible) {
+  outline: 3px solid var(--on-field);
+  outline-offset: 8px;
+}
+
+.open .pins {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.big-pin.open::before {
+  opacity: 1;
+  transform: none;
+}
+
+.open .pins label {
+  opacity: 1;
+  scale: 1;
+  translate: var(--x) var(--y);
+}
+
+/* The ring may reach over the header. */
+.field:has(.big-pin) {
+  position: relative;
+  z-index: 1;
+  overflow: clip visible;
+  clip-path: inset(-120px 0 0);
 }
 
 .proto {
@@ -309,7 +465,7 @@ h1 {
   line-height: 1.02;
 }
 
-:where(.block, .last, .before) p {
+:where(.block, .last) p {
   color: var(--quiet, var(--text-2));
 }
 
@@ -318,14 +474,9 @@ h1 {
   margin-top: 12px;
 }
 
-.more {
-  margin-top: 12px;
-  color: inherit;
-  font-weight: 600;
-}
-
 .deep {
   --quiet: var(--on-deep-2);
+  --link: var(--on-deep);
   display: grid;
   grid-template-columns: 1fr 1.25fr;
   gap: 48px;
@@ -336,6 +487,7 @@ h1 {
 
 .tinted {
   --quiet: var(--on-field-2);
+  --link: var(--on-field);
   display: flex;
   flex-direction: column;
   background: var(--field);
@@ -346,18 +498,8 @@ h1 {
   background: var(--grey);
 }
 
-.soft {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  min-height: 440px;
-  background: var(--soft);
-}
-
 .grey h2,
-.soft h2,
-.last h2,
-.before h2 {
+.last h2 {
   color: var(--ink);
 }
 
@@ -365,10 +507,6 @@ h1 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
-}
-
-.gap {
-  margin-bottom: 32px;
 }
 
 /* Code */
@@ -439,161 +577,148 @@ pre .dim {
   color: var(--on-deep-2);
 }
 
-/* A drawing of a comment. The real ones on this page come from the widget. */
-.scene {
-  position: relative;
-  height: 142px;
-  margin-block: auto 0;
-  color: #22252b;
-}
-
-.row {
-  display: flex;
-  justify-content: space-between;
-  padding: 20px 24px;
-  border-radius: 14px;
-  background: #ffffff;
-  font-size: 1.125rem;
-}
-
-.marker {
-  position: absolute;
-  top: 17px;
-  left: 46%;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 2px solid #ffffff;
-  border-radius: 50% 50% 50% 4px;
-  background: #c2410c;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
-  color: #ffffff;
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-
-.note {
-  position: absolute;
-  top: 60px;
-  left: 30%;
-  width: min(290px, 66%);
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: #ffffff;
-  box-shadow:
-    0 18px 40px -12px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(0, 0, 0, 0.06);
-  font-size: 0.875rem;
-}
-
-.ask {
-  margin-top: 32px;
-  border-radius: 16px;
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--line);
-}
-
-.ask .code-head {
-  color: var(--text-2);
-}
-
-.ask .copy-btn {
-  margin-right: 0;
-}
-
-:where(.ask) p {
-  max-width: none;
-  margin: 0;
-  padding: 2px 20px 20px;
-  color: var(--text);
-}
-
-/* Pick your pin */
-.pins {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
-  margin-top: 26px;
-  padding: 0;
-  border: 0;
-}
-
-.pins label {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--raised);
-  cursor: pointer;
-}
-
-.pins input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.pins label:has(:checked) {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.pins label:has(:focus-visible) {
-  outline: 3px solid var(--ink);
-  outline-offset: 5px;
-}
-
-.setting {
-  overflow-wrap: anywhere;
-  font: 0.9375rem / 1.6 var(--mono);
-}
-
-.soft .setting {
-  margin-top: 22px;
-  color: var(--ink);
-}
-
-.soft > .pin-large {
-  position: absolute;
-  top: -110px;
-  right: -40px;
-  width: 640px;
-  height: 640px;
-  pointer-events: none;
-}
-
+/* Motion: the pin is pushed in once, and a picked colour spreads over the page from its drop. */
 @media (prefers-reduced-motion: no-preference) {
-  .field,
-  .block {
-    transition: background-color 0.3s ease;
+  .big-pin > .pin-large {
+    animation: stick 0.68s 0.2s both;
+    transition: rotate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
 
-  .dropped .pin-large {
-    animation: drop 0.42s cubic-bezier(0.25, 0.8, 0.35, 1);
+  .big-pin > .pin-shadow {
+    animation: land 0.68s 0.2s both;
+  }
+
+  .pins {
+    transition: visibility 0s 0.3s;
+  }
+
+  .big-pin::before {
+    transition:
+      opacity 0.2s,
+      transform 0.3s ease-in;
+  }
+
+  .pins label {
+    transition:
+      translate 0.26s cubic-bezier(0.5, -0.5, 0.7, 0.6) calc((5 - var(--i)) * 0.012s),
+      scale 0.26s calc((5 - var(--i)) * 0.012s),
+      opacity 0.12s 0.1s;
+  }
+
+  .open .pins {
+    transition: none;
+  }
+
+  .big-pin.open::before {
+    transition:
+      opacity 0.15s,
+      transform 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+
+  .open .pins label {
+    transition:
+      translate 0.42s cubic-bezier(0.2, 1.55, 0.45, 1) calc(var(--i) * 0.028s),
+      scale 0.3s cubic-bezier(0.2, 1.4, 0.45, 1) calc(var(--i) * 0.028s),
+      opacity 0.1s calc(var(--i) * 0.028s);
+  }
+
+  .pins label:nth-of-type(1) {
+    --i: 0;
+  }
+
+  .pins label:nth-of-type(2) {
+    --i: 1;
+  }
+
+  .pins label:nth-of-type(3) {
+    --i: 2;
+  }
+
+  .pins label:nth-of-type(4) {
+    --i: 3;
+  }
+
+  .pins label:nth-of-type(5) {
+    --i: 4;
+  }
+
+  .pins label:nth-of-type(6) {
+    --i: 5;
+  }
+
+  ::view-transition-old(root) {
+    animation: none;
+  }
+
+  ::view-transition-new(root) {
+    animation: flood 0.6s cubic-bezier(0.45, 0, 0.2, 1);
+    mix-blend-mode: normal;
   }
 }
 
-@keyframes drop {
-  from {
+/* It comes in along the needle, goes a little too deep, and shakes around the hole. */
+@keyframes stick {
+  0% {
     opacity: 0;
-    transform: translate(80px, -110px) scale(1.1);
+    transform: translate(18%, -22%) scale(1.4) rotate(5deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
   }
 
-  60% {
+  14% {
     opacity: 1;
   }
 
-  75% {
-    transform: translate(-3px, 4px) scale(0.99);
+  38% {
+    transform: translate(-0.8%, 1%) scale(0.965);
+  }
+
+  52% {
+    transform: rotate(-3.6deg);
+  }
+
+  67% {
+    transform: rotate(2.2deg);
+  }
+
+  82% {
+    transform: rotate(-0.9deg);
+  }
+}
+
+@keyframes land {
+  0% {
+    opacity: 0;
+    filter: blur(16px);
+    transform: translate(24%, 14%) scale(1.35);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+
+  38% {
+    opacity: 1;
+    filter: none;
+    transform: scale(0.95);
+  }
+
+  52% {
+    transform: rotate(-2.4deg);
+  }
+
+  67% {
+    transform: rotate(1.5deg);
+  }
+
+  82% {
+    transform: rotate(-0.6deg);
+  }
+}
+
+@keyframes flood {
+  from {
+    clip-path: circle(0 at var(--flood-x) var(--flood-y));
+  }
+
+  to {
+    clip-path: circle(150vmax at var(--flood-x) var(--flood-y));
   }
 }
 
@@ -619,50 +744,118 @@ pre .dim {
   text-align: left;
 }
 
-.before {
-  padding-block: 40px 56px;
-  border-top: 1px solid var(--line);
+/* Notes held by small pins, on the colour of the page's top. */
+.board {
+  padding-block: 72px 56px;
 }
 
-.before h2 {
-  font-size: 1.75rem;
+.board h2 {
+  font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+  line-height: 1.02;
 }
 
-.columns {
+.notes {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
-  gap: 16px 48px;
-  margin-top: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 56px;
 }
 
-/* The space on the right belongs to the marker. */
-#limits {
-  padding-right: 40px;
-}
-
-.before strong {
+.paper {
+  --link: var(--text);
+  position: relative;
+  padding: 44px 28px 30px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 24px 40px -20px rgb(0 0 0 / 0.4);
   color: var(--text);
-  font-weight: 600;
+  rotate: -1.6deg;
 }
 
-footer {
-  padding-block: 24px;
-  border-top: 1px solid var(--line);
+.paper:nth-child(2) {
+  translate: 0 14px;
+  rotate: 1.2deg;
+}
+
+.paper:nth-child(3) {
+  rotate: -0.6deg;
+}
+
+/* Each pin has its own colour, place and tilt. landing.js draws new ones on every visit. */
+.paper .pin-logo {
+  position: absolute;
+  top: -34px;
+  left: calc(var(--spot, 46) * 1%);
+  width: 68px;
+  height: 68px;
+  rotate: calc(var(--tilt, 0) * 1deg);
+  transform-origin: 18% 91%;
+}
+
+.paper:nth-child(2) .pin-logo {
+  --spot: 68;
+  --tilt: -58;
+}
+
+.paper:nth-child(3) .pin-logo {
+  --spot: 22;
+  --tilt: 14;
+}
+
+.paper h3 {
+  font: 700 1.375rem / 1.15 var(--title);
+  letter-spacing: -0.02em;
+}
+
+.paper p {
+  margin-top: 10px;
   color: var(--text-2);
+  font-size: 1rem;
+}
+
+footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 32px;
+  color: var(--on-field-2);
   font-size: 0.9375rem;
 }
 
-footer ul {
+.fine-print {
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.links {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
+  gap: 20px;
   padding: 0;
   list-style: none;
 }
 
-footer a {
+.links a {
   display: inline-block;
-  padding: 6px 0;
+  padding: 10px 0;
+  color: var(--on-field);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+/* Runs off the bottom of the page. The Tack toolbar floats over it. Its letters are taller than its
+   box, so without this it would take the clicks on the links above. */
+.word {
+  pointer-events: none;
+  user-select: none;
+  height: 0.62em;
+  margin-top: 12px;
+  color: color-mix(in srgb, var(--on-field) 11%, var(--field));
+  font: 800 clamp(10rem, 39vw, 36rem) / 0.74 var(--title);
+  letter-spacing: -0.05em;
+  text-align: center;
+  white-space: nowrap;
 }
 
 @media (hover: hover) {
@@ -678,18 +871,27 @@ footer a {
     background: color-mix(in srgb, currentColor 14%, transparent);
   }
 
-  nav a:hover {
-    text-decoration: underline;
+  :where(.block, .last, .feature, .paper) p a:hover {
+    text-decoration-color: currentColor;
   }
 
-  .pins label:hover {
-    border-color: var(--edge);
+  nav a:hover,
+  .links a:hover {
+    opacity: 0.7;
+  }
+
+  .big-pin:has(.pin-button:hover) > .pin-large {
+    rotate: -2.5deg;
+  }
+
+  .open .pins label:hover {
+    scale: 1.14;
   }
 }
 
 @media (prefers-color-scheme: dark) {
-  .pins label {
-    background: #45464d;
+  :root {
+    --paper: var(--raised);
   }
 }
 
@@ -704,7 +906,7 @@ footer a {
   }
 
   h1 {
-    font-size: 4.875rem;
+    font-size: 4.25rem;
   }
 
   .lede {
@@ -723,8 +925,7 @@ footer a {
 @media (max-width: 860px) {
   .deep,
   .pair,
-  .soft,
-  .columns {
+  .notes {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -732,23 +933,15 @@ footer a {
     gap: 28px;
   }
 
-  .soft {
-    padding-bottom: 340px;
-  }
-
-  .soft > .pin-large {
-    top: auto;
-    right: -30px;
-    bottom: -80px;
-    width: 440px;
-    height: 440px;
+  .notes {
+    gap: 48px;
   }
 }
 
 /* The pin goes above the headline, and its tip points at it. */
 @media (max-width: 700px) {
   .hero {
-    padding-top: 190px;
+    padding-top: 204px;
   }
 
   .stuck {
@@ -756,9 +949,9 @@ footer a {
     margin-top: 32px;
   }
 
-  .stuck .pin-large {
+  .big-pin {
     --size: 290px;
-    top: -14px;
+    top: 0;
     right: -44px;
   }
 

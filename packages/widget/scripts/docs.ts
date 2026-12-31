@@ -1,11 +1,21 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { pageTags } from '@tack/shared/page-tags'
 import { THEMES } from '../src/theme'
 import { buildDocs, PAGES } from './docs-lib'
 import { themeCss, themePicker } from './theme-picker'
 
 const root = join(import.meta.dir, '../../..')
 const dist = join(import.meta.dir, '../dist')
+// The deploy script sets it. Without it, shared links have no picture in most chat apps.
+const site = process.env.TACK_SITE
+
+const HOME_TAGS = '<!-- page tags -->'
+const HOME = {
+  title: 'Comment on the prototype itself',
+  summary:
+    'Tack puts Figma-style comments on a live prototype through one script tag. Your AI assistant can read and resolve them.',
+}
 
 try {
   const tokens = readFileSync(join(root, 'packages/tokens/generated/tokens.css'), 'utf8')
@@ -13,6 +23,7 @@ try {
     pages: PAGES,
     read: (slug) => readFileSync(join(root, 'docs', `${slug}.md`), 'utf8'),
     exists: (path) => existsSync(join(root, path)),
+    site,
     extras: {
       start: () => ({
         opening: {
@@ -37,9 +48,13 @@ try {
           {
             under: 'allow-the-addresses',
             comments: [
-              { by: 'Tomás Rey', ago: '2d', text: 'People can read but not post. Why?' },
               {
-                by: 'Dimas Pratama',
+                by: 'Tim Cookie',
+                ago: '2d',
+                text: 'People can read but not post. I did not touch anything. Why?',
+              },
+              {
+                by: 'Afnizar Nur Ghifari',
                 ago: '2d',
                 text: 'The address is not on the list. Ask your assistant to add it.',
               },
@@ -53,11 +68,15 @@ try {
             under: 'open-the-link',
             comments: [
               {
-                by: 'Noor Haddad',
+                by: 'Elon Tusk',
                 ago: '1d',
-                text: 'Google will not let me in from our chat app.',
+                text: 'Google will not let me in from our chat app. I am who I say I am.',
               },
-              { by: 'Dimas Pratama', ago: '1d', text: 'Open the link in your normal browser.' },
+              {
+                by: 'Afnizar Nur Ghifari',
+                ago: '1d',
+                text: 'Open the link in your normal browser.',
+              },
             ],
           },
         ],
@@ -68,14 +87,14 @@ try {
             under: 'set-it-up',
             comments: [
               {
-                by: 'Noor Haddad',
+                by: 'Katy Purry',
                 ago: '5h',
-                text: 'I closed the window. Can I see the token again?',
+                text: 'I closed the window. With my paw. Can I see the token again?',
               },
               {
-                by: 'Dimas Pratama',
+                by: 'Afnizar Nur Ghifari',
                 ago: '4h',
-                text: 'No, it is shown once. Run setup again and let it make another.',
+                text: 'No, it is shown once. Run setup again and let it make another. Use fewer paws.',
               },
             ],
           },
@@ -88,6 +107,9 @@ try {
     },
   })
   files['theme-tokens.css'] = themeCss(tokens)
+  const home = readFileSync(join(dist, '../public/index.html'), 'utf8')
+  if (!home.includes(HOME_TAGS)) throw new Error(`index.html needs ${HOME_TAGS} in its head`)
+  files['index.html'] = home.replace(HOME_TAGS, pageTags({ ...HOME, site, path: '/' }))
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dist, path)), { recursive: true })
     writeFileSync(join(dist, path), text)

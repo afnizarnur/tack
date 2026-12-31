@@ -159,7 +159,7 @@ describe('docs pages', () => {
 
   test('a page marks itself in the menu and links to its neighbours', () => {
     const page = parsed(build()['docs/setup.html'])
-    expect(page.title).toBe('Add Tack · Tack docs')
+    expect(page.title).toBe('Add Tack')
     expect(page.querySelector('.side [aria-current="page"]')?.textContent).toBe('Add Tack')
     expect(page.querySelector('[rel="prev"]')?.getAttribute('href')).toBe('/docs')
     expect(page.querySelector('[rel="next"]')?.getAttribute('href')).toBe('/docs/limits')
@@ -209,6 +209,6 @@ describe('parts the site adds', () => {
     const page = parsed(build({}, { start: { opening } })['docs.html'])
     expect([...page.querySelectorAll('h1')].map((h1) => h1.textContent)).toEqual([opening.title])
     expect(page.querySelector('.opening a')?.getAttribute('href')).toBe('/docs/setup')
-    expect(page.title).toBe('Start here · Tack docs')
+    expect(page.title).toBe('Start here · Tack')
   })
 })

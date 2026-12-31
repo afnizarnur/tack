@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contrast, readAccent } from '../src/accent'
+import { THEMES } from '../src/theme'
 
 const PUBLIC = join(import.meta.dirname, '../public')
 const read = (file: string) => readFileSync(join(PUBLIC, file), 'utf8')
@@ -57,8 +58,10 @@ describe('the look of the landing page and the docs', () => {
     expect(low).toEqual([])
   })
 
-  it('has both pictures of every pin, and nothing else', () => {
-    const wanted = NAMES.flatMap((name) => [`${name}.webp`, `${name}-logo.webp`])
+  it('has both pictures of every pin and one shadow, and nothing else', () => {
+    const wanted = NAMES.flatMap((name) => [`${name}.webp`, `${name}-logo.webp`]).concat(
+      'shadow.webp',
+    )
     expect(readdirSync(join(PUBLIC, 'pins')).sort()).toEqual(wanted.sort())
     const used = [...css.matchAll(/url\("\/([^"]+)"\)/g)].map(([, path]) => path)
     for (const path of used) expect(existsSync(join(PUBLIC, path)), path).toBe(true)
@@ -69,6 +72,11 @@ describe('the look of the landing page and the docs', () => {
     expect([...script.matchAll(/'(\w+)'/g)].map(([, name]) => name)).toEqual(NAMES)
     const choices = read('index.html').matchAll(/name="pin" value="(\w+)"/g)
     expect([...choices].map(([, name]) => name)).toEqual(NAMES)
+  })
+
+  it('offers every theme the widget has', () => {
+    const offered = [...read('index.html').matchAll(/data-look="(\w+)"/g)].map(([, name]) => name)
+    expect(offered.sort()).toEqual(Object.keys(THEMES).sort())
   })
 
   it('gives each pin the button colour of the setting with its name', () => {

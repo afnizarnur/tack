@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 const LIGHT = [-3.6, 5, 8]
-const SHADOW = { passes: 90, spread: 2.6, height: 10, strength: 0.45 }
+const SHADOW = { passes: 160, spread: 2.3, height: 10, strength: 0.62 }
+const WALL = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
 
 // Points of the outline from the tip up: [radius, height, corner radius].
 const NEEDLE = [
@@ -106,11 +107,16 @@ function drawShadow(pin, camera, canvas) {
   for (const [part, material] of parts) part.material = material
 }
 
-/** `lean` is where the head points, from the tip. With a shadow the pin sticks in a page. */
-window.drawPin = ({ color, lean, size, shadow, type }) => {
+/**
+ * `lean` is where the head points, from the tip. `sunk` is how much of the needle is in the wall.
+ * `only` draws the pin or its shadow alone, both in the same place, so the page can move them apart.
+ */
+window.drawPin = ({ color, lean, size, sunk = 0, only, type }) => {
   renderer.setSize(size, size, false)
   const pin = new THREE.Group()
-  pin.add(makePin(color))
+  const model = makePin(color)
+  model.position.y = -sunk
+  pin.add(model)
   pin.quaternion.setFromUnitVectors(
     new THREE.Vector3(0, 1, 0),
     new THREE.Vector3(...lean).normalize(),
@@ -119,17 +125,20 @@ window.drawPin = ({ color, lean, size, shadow, type }) => {
   const middle = box.getCenter(new THREE.Vector3())
   const { x, y } = box.getSize(new THREE.Vector3())
   let half = (Math.max(x, y) / 2) * 1.06
-  if (shadow) {
-    half *= 1.8
-    middle.x += 0.45
-    middle.y -= 0.5
+  if (only) {
+    half *= 1.7
+    middle.x += 0.4
+    middle.y -= 0.45
   }
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 50)
   camera.position.set(middle.x, middle.y, 20)
 
   const out = Object.assign(document.createElement('canvas'), { width: size, height: size })
   const canvas = out.getContext('2d')
-  if (shadow) drawShadow(pin, camera, canvas)
+  if (only === 'shadow') {
+    drawShadow(pin, camera, canvas)
+    return out.toDataURL(type, 0.9)
+  }
 
   const light = new THREE.DirectionalLight('#fff', 1.9)
   light.position.set(...LIGHT)
@@ -137,7 +146,9 @@ window.drawPin = ({ color, lean, size, shadow, type }) => {
   scene.environment = room
   scene.environmentIntensity = 0.6
   scene.add(pin, light, light.target)
+  renderer.clippingPlanes = only ? [WALL] : []
   renderer.render(scene, camera)
+  renderer.clippingPlanes = []
   canvas.drawImage(renderer.domElement, 0, 0)
   return out.toDataURL(type, 0.9)
 }

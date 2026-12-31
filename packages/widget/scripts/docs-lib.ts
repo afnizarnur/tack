@@ -1,3 +1,4 @@
+import { pageTags } from '@tack/shared/page-tags'
 import { Marked, type Token, type Tokens } from 'marked'
 
 export type DocPage = { slug: string; summary: string; group?: string }
@@ -57,6 +58,8 @@ export type DocsInput = {
   read: (slug: string) => string
   // Whether a path from the repository root exists.
   exists: (path: string) => boolean
+  // Where the site will be, when that is known.
+  site?: string
   // Parts the site adds to a page, by its slug. They get the page's markdown.
   extras?: Record<string, (markdown: string) => Extra>
 }
@@ -287,7 +290,13 @@ ${cards.join('\n')}
 `
 }
 
-function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink, extra?: Extra): string {
+function renderPage(
+  pages: Parsed[],
+  page: Parsed,
+  findLink: FindLink,
+  site?: string,
+  extra?: Extra,
+): string {
   const sections = page.headings.filter((heading) => heading.depth === 2)
   const long = sections.length >= LONG_PAGE
   const margin = extra?.threads ? ' has-threads' : ''
@@ -299,10 +308,8 @@ function renderPage(pages: Parsed[], page: Parsed, findLink: FindLink, extra?: E
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Tack docs</title>
-<meta name="description" content="${escapeHtml(page.summary)}">
+${pageTags({ title: page.title, summary: page.summary, site, path: urlOf(page.slug) })}
 <link rel="alternate" type="text/markdown" href="/docs/${page.slug}.md">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/pin.js"></script>
 <link rel="stylesheet" href="/look.css">
 <link rel="stylesheet" href="/docs.css">
@@ -312,7 +319,7 @@ ${extra?.head ?? ''}<script src="/docs.js" defer></script>
 <a class="skip" href="#content">Skip to content</a>
 <div class="field">
 <header>
-<a class="home" href="/"><span class="pin-logo" aria-hidden="true"></span>Tack</a>
+<a class="home" href="/"><span class="logo-mark" aria-hidden="true"></span>Tack</a>
 <a href="/docs">Docs</a>
 <a href="${GITHUB}">GitHub</a>
 </header>
@@ -355,7 +362,13 @@ ${lines.join('\n')}
 }
 
 // Returns the files to write, by their path in the site.
-export function buildDocs({ pages, read, exists, extras }: DocsInput): Record<string, string> {
+export function buildDocs({
+  pages,
+  read,
+  exists,
+  site,
+  extras,
+}: DocsInput): Record<string, string> {
   const parsed = pages.map((page) => parse(page, read(page.slug)))
   const findLink = linkFinder(parsed, exists)
   const files: Record<string, string> = { 'llms.txt': llmsText(parsed) }
@@ -364,6 +377,7 @@ export function buildDocs({ pages, read, exists, extras }: DocsInput): Record<st
       parsed,
       page,
       findLink,
+      site,
       extras?.[page.slug]?.(page.source),
     )
     files[`docs/${page.slug}.md`] = markdownCopy(page, findLink)

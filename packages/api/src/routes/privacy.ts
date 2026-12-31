@@ -1,5 +1,6 @@
+import { pageTags } from '@tack/shared/page-tags'
 import type { Context } from 'hono'
-import { html } from 'hono/html'
+import { html, raw } from 'hono/html'
 import type { Env } from '../env'
 import { reviewerMode } from '../lib/reviewers'
 
@@ -52,11 +53,13 @@ const guests: Words = {
   after: '',
 }
 
+const SUMMARY = 'What Tack keeps when you comment on a prototype, and how to have it deleted.'
+
 export function privacyPage(c: Context<{ Bindings: Env }>) {
   const words = reviewerMode(c.env) === 'guests' ? guests : google
   c.header(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   )
   c.header('X-Content-Type-Options', 'nosniff')
   return c.html(html`<!doctype html>
@@ -64,7 +67,7 @@ export function privacyPage(c: Context<{ Bindings: Env }>) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Privacy | Tack</title>
+    ${raw(pageTags({ title: 'Privacy', summary: SUMMARY, site: new URL(c.req.url).origin, path: '/privacy' }))}
     <link rel="stylesheet" href="/site.css" />
   </head>
   <body>

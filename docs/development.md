@@ -40,7 +40,7 @@ The Themes page also gets a theme picker, from `packages/widget/scripts/theme-pi
 
 The landing page and the docs share `look.css` and `pin.js` in `packages/widget/public`. `pin.js` puts the chosen pin on the `html` element before the page is drawn, and `look.css` has the colours for each one, light and dark. A test checks their contrast.
 
-The 3D pins in `public/pins` and the icon in the README come from a model. To draw them again, run `bun packages/widget/scripts/pins/render.ts`. The small flat icon is `.github/icon.svg`.
+The 3D pins in `public/pins` and the icon in the README come from a model. To draw them again, run `bun packages/widget/scripts/pins/render.ts`. The sharing picture, the phone icon and `favicon.png` come from `packages/widget/scripts/share/render.ts`; run it after a change to the logo, the red pin or the headline. The small flat icon is `.github/icon.svg`.
 
 The fonts in `public/fonts` are Gabarito and Inter, both under the SIL Open Font License. The widget loads Inter from there too.
 

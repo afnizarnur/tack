@@ -45,7 +45,7 @@ it('is served by the Worker with its security headers', async () => {
   expect(res.headers.get('Content-Type')).toMatch(/^text\/html/)
   expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
   expect(res.headers.get('Content-Security-Policy')).toBe(
-    "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   )
 })
 

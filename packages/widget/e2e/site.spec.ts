@@ -45,7 +45,8 @@ test.describe('the home page', () => {
       'One script tag',
       'Click the thing you mean',
       'Your assistant takes it from there',
-      'Pick your pin',
+      'For the people who comment',
+      'For the person who runs it',
       'Run your own Tack',
       'Before you start',
     ])
@@ -88,7 +89,7 @@ test.describe('the home page', () => {
 
   test('one thread opens on the prototype, without focus or a scroll', async ({ page }) => {
     await page.goto(HOME)
-    await says(page, 'The total jumps')
+    await says(page, 'I blinked and the total jumped')
     expect(await page.evaluate(() => [scrollY, document.activeElement?.localName])).toEqual([
       0,
       'body',
@@ -111,7 +112,7 @@ test.describe('the home page', () => {
     await page.waitForTimeout(300)
     await expect(card(page)).toHaveCount(0)
     await showPart(page, 'shipping')
-    await says(page, 'The total jumps')
+    await says(page, 'I blinked and the total jumped')
   })
 
   test('it opens when the styles arrive late', async ({ page }) => {
@@ -120,7 +121,7 @@ test.describe('the home page', () => {
       await route.continue()
     })
     await page.goto(HOME)
-    await says(page, 'The total jumps')
+    await says(page, 'I blinked and the total jumped')
   })
 
   test('a pin colours the page and the comments, and is still there next time', async ({
@@ -136,19 +137,54 @@ test.describe('the home page', () => {
     expect(await field()).toBe('#ffc4d2')
     await expect(button).toHaveCSS('background-color', 'rgb(207, 30, 11)')
 
-    await page.getByRole('radio', { name: 'Blue' }).check()
-    expect(await field()).toBe('#c3d9ff')
-    await expect(page.getByText('data-tack-accent="blue"')).toBeVisible()
+    const bigPin = page.getByRole('button', { name: 'Change the pin’s colour' })
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await bigPin.click()
+    await page.getByRole('radio', { name: 'Blue' }).click()
+    await expect.poll(field).toBe('#c3d9ff')
+    await expect(page.getByRole('radio')).toHaveCount(0)
     await expect(button).toHaveCSS('background-color', 'rgb(11, 85, 224)')
 
     await page.reload()
     expect(await field()).toBe('#c3d9ff')
-    await expect(page.getByRole('radio', { name: 'Blue' })).toBeChecked()
     await expect(button).toHaveCSS('background-color', 'rgb(11, 85, 224)')
 
-    await page.getByRole('radio', { name: 'White' }).check()
-    await expect(page.getByText('data-tack-accent="red"')).toBeVisible()
+    await bigPin.click()
+    await expect(page.getByRole('radio', { name: 'Blue' })).toBeChecked()
+    await page.getByRole('radio', { name: 'White' }).click()
+    await expect.poll(field).toBe('#c9200f')
     await expect(button).toHaveCSS('background-color', 'rgb(207, 30, 11)')
+  })
+
+  test('picking a theme puts it on the comments on the page', async ({ page }) => {
+    await page.goto(HOME)
+    const host = page.locator('tack-root')
+    await expect(host).toHaveAttribute('data-tack-theme', 'tack')
+    const midnight = page.getByRole('button', { name: 'Midnight' })
+    await midnight.click()
+    await expect(midnight).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('data-tack-theme="midnight"')).toBeVisible()
+    await expect(host).toHaveAttribute('data-tack-theme', 'midnight')
+
+    await page.getByRole('button', { name: 'Change the pin’s colour' }).click()
+    await page.getByRole('radio', { name: 'Blue' }).click()
+    await expect(page.getByText('data-tack-theme="tack"')).toBeVisible()
+    await expect(host).toHaveAttribute('data-tack-theme', 'tack')
+  })
+
+  test('the ring of colours works with the keyboard', async ({ page }) => {
+    await page.goto(HOME)
+    const bigPin = page.getByRole('button', { name: 'Change the pin’s colour' })
+    await bigPin.focus()
+    await page.keyboard.press('Enter')
+    await expect(bigPin).toHaveAttribute('aria-expanded', 'true')
+    await page.getByRole('radio', { name: 'Red' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
+    await expect(page.locator('html')).toHaveAttribute('data-pin', 'black')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await expect(bigPin).toBeFocused()
   })
 
   for (const [why, setUp] of [
@@ -187,7 +223,7 @@ function covered(): string[] {
   const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   while (words.nextNode()) {
     const node = words.currentNode as Text
-    if (node.parentElement?.closest('script, noscript, .unseen, .skip, .scene')) continue
+    if (node.parentElement?.closest('script, noscript, .unseen, .skip, .vg')) continue
     for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {
       const range = document.createRange()
       range.setStart(node, index)
@@ -219,7 +255,7 @@ test('without JavaScript the page still reads', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto(HOME)
-  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6)
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(7)
   await expect(page.getByText('bun run setup')).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByRole('button')).toHaveCount(0)
@@ -253,4 +289,103 @@ test('the home page runs only its own files, and no page can be framed', async (
   await expect.poll(() => asked).toContain(`${FIXTURES}/demo.css`)
   expect(asked).toContain(HOME)
   expect(asked).not.toContain(`${API}/landing.css`)
+})
+
+test('every page has its title, icons and sharing tags, without a colon', async ({
+  page,
+  request,
+}) => {
+  const titles: Record<string, string> = {
+    '/': 'Comment on the prototype itself · Tack',
+    '/docs': 'Start here · Tack',
+    '/docs/themes': 'Themes · Tack',
+    '/docs/setup': 'Add Tack to your project',
+    '/privacy': 'Privacy · Tack',
+  }
+  for (const [path, title] of Object.entries(titles)) {
+    await page.goto(`${API}${path}`)
+    await expect(page, path).toHaveTitle(title)
+    const content = (name: string) =>
+      page.locator(`meta[property="og:${name}"]`).getAttribute('content')
+    for (const name of ['title', 'description']) expect(await content(name), path).toBeTruthy()
+    expect(await content('title')).not.toContain(':')
+    expect(await content('image'), path).toMatch(/\/share\.png$/)
+  }
+  for (const file of ['share.png', 'touch-icon.png', 'favicon.png', 'icon.svg']) {
+    expect((await request.get(`${API}/${file}`)).status(), file).toBe(200)
+  }
+})
+
+test.describe('the pictures', () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [740, 360],
+  ]) {
+    test(`all play while scrolling a window of ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto(HOME)
+      const waiting = page.locator('.plays:not(.go)')
+      expect(await waiting.count()).toBeGreaterThan(5)
+      const end = await page.evaluate(() => document.documentElement.scrollHeight)
+      for (let y = 0; y < end; y += height / 4) {
+        await page.evaluate((top) => scrollTo(0, top), y)
+        await page.waitForTimeout(30)
+      }
+      await expect(waiting).toHaveCount(0)
+      await expect(page.locator('.paper').last()).toHaveCSS('opacity', '1')
+    })
+  }
+
+  test('loop while they are on screen, and rest as they are drawn', async ({ page }) => {
+    await page.goto(HOME)
+    const pin = page.locator('.v-follow .tack-pin')
+    const row = page.locator('.v-follow .r4')
+    await pin.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const gaps = await page.evaluate(async () => {
+      const top = (query: string) =>
+        document.querySelector(query)?.getBoundingClientRect().top ?? Number.NaN
+      const found = { gaps: new Set<number>(), turns: 0 }
+      let last = top('.v-follow .r4')
+      let way = 0
+      for (const end = performance.now() + 9000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame)
+        const now = top('.v-follow .r4')
+        found.gaps.add(Math.round(now - top('.v-follow .tack-pin')))
+        const next = Math.sign(Math.round(now - last))
+        if (next && next !== way) {
+          found.turns++
+          way = next
+        }
+        last = now
+      }
+      return { gaps: [...found.gaps], turns: found.turns }
+    })
+    // Down, back up and down again, with the marker on its row the whole time.
+    expect(gaps.turns).toBeGreaterThanOrEqual(3)
+    expect(Math.max(...gaps.gaps) - Math.min(...gaps.gaps)).toBeLessThanOrEqual(1)
+    await expect(row).toBeVisible()
+  })
+
+  test('the open thread leaves with the prototype, unless someone uses it', async ({ page }) => {
+    await page.goto(HOME)
+    await says(page, 'I blinked and the total jumped')
+    await page.locator('#host').evaluate((el) => el.scrollIntoView())
+    await expect(card(page)).toHaveCount(0)
+
+    await page.reload()
+    await page.evaluate(() => scrollTo(0, 0))
+    await says(page, 'I blinked and the total jumped')
+    await tack(page).getByRole('textbox', { name: 'Reply' }).click()
+    await page.locator('#host').evaluate((el) => el.scrollIntoView())
+    await page.waitForTimeout(500)
+    await says(page, 'I blinked and the total jumped')
+  })
+
+  test('stay still with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(HOME)
+    await expect(page.getByRole('heading', { name: 'Before you start' })).toBeVisible()
+    await expect(page.locator('.plays')).toHaveCount(0)
+  })
 })

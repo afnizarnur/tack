@@ -1,3 +1,4 @@
+import { pageTags } from '@tack/shared/page-tags'
 import type { Context } from 'hono'
 import { html, raw } from 'hono/html'
 import type { Env } from '../env'
@@ -7,6 +8,8 @@ export type Ctx = Context<{ Bindings: Env }>
 export type Html = ReturnType<typeof html>
 type Page = {
   title: string
+  /** For a page people send to each other: what its link shows in a chat. */
+  summary?: string
   body: Html
   status?: 200 | 400 | 403 | 404 | 500
   form?: true
@@ -80,12 +83,12 @@ const footerLink = (href: string, label: string, newTab?: boolean) =>
 
 export function page(
   c: Ctx,
-  { title, body, status = 200, form, script, pressOnce, once, style = '', top }: Page,
+  { title, summary, body, status = 200, form, script, pressOnce, once, style = '', top }: Page,
 ) {
   const nonce = newSecret()
   c.header(
     'Content-Security-Policy',
-    `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'; form-action ${form ? "'self'" : "'none'"}`,
+    `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action ${form ? "'self'" : "'none'"}`,
   )
   return c.html(
     html`<!doctype html>
@@ -94,7 +97,7 @@ export function page(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${title} · Tack</title>
+${raw(pageTags({ title, summary, site: originOf(c) }))}
 <style nonce="${nonce}">${raw(STYLE + style)}</style>
 </head>
 <body>

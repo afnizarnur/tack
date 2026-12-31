@@ -14,10 +14,17 @@ const COLORS = {
   yellow: '#ffbf00',
   white: '#f4f2ee',
 }
-const LYING = { lean: [0.42, 0.52, 0.74], shadow: true, size: 1100, type: 'image/webp' }
-const LOGO = { lean: [0.5, 0.72, 0.42], shadow: false, size: 160, type: 'image/webp' }
+const STUCK = { lean: [0.45, 0.56, 0.69], sunk: 0.2, size: 1100, type: 'image/webp' }
+const LOGO = { lean: [0.5, 0.72, 0.42], size: 160, type: 'image/webp' }
 
-type Drawing = { color: string; lean: number[]; shadow: boolean; size: number; type: string }
+type Drawing = {
+  color: string
+  lean: number[]
+  sunk?: number
+  only?: 'pin' | 'shadow'
+  size: number
+  type: string
+}
 declare global {
   interface Window {
     drawPin(drawing: Drawing): string
@@ -58,9 +65,10 @@ try {
   }
   mkdirSync(out, { recursive: true })
   for (const [name, color] of Object.entries(COLORS)) {
-    await draw(join(out, `${name}.webp`), { color, ...LYING })
+    await draw(join(out, `${name}.webp`), { color, ...STUCK, only: 'pin' })
     await draw(join(out, `${name}-logo.webp`), { color, ...LOGO })
   }
+  await draw(join(out, 'shadow.webp'), { color: COLORS.red, ...STUCK, only: 'shadow' })
   await draw(icon, { color: COLORS.red, ...LOGO, size: 256, type: 'image/png' })
   await browser.close()
   server.stop(true)

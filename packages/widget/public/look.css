@@ -200,12 +200,26 @@
   }
 }
 
+/* The flat logo, in the colour of the text next to it. */
+.logo-mark {
+  width: 22px;
+  height: 28px;
+  background: currentColor;
+  mask: url("/logo.svg") center / contain no-repeat;
+}
+
 .pin-logo {
   background: url("/pins/red-logo.webp") center / contain no-repeat;
 }
 
 .pin-large {
   background: url("/pins/red.webp") center / contain no-repeat;
+}
+
+/* The same shadow for every pin, in the page's own dark colour. */
+.pin-shadow {
+  background: color-mix(in srgb, var(--deep) 78%, transparent);
+  mask: url("/pins/shadow.webp") center / contain no-repeat;
 }
 
 [data-pin="black"] .pin-logo {
