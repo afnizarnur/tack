@@ -935,7 +935,8 @@ test('picking again while a draft is open moves it and keeps the text', async ({
   await bodyField(page).fill('Moving this')
   await commentButton(page).click()
   const coffee = await boxOf(page.locator('[data-testid=card-coffee]'))
-  await page.mouse.click(coffee.x + coffee.width / 2, coffee.y + coffee.height / 2)
+  // In the padding: what is in the middle of the card depends on the fonts of the computer.
+  await page.mouse.click(coffee.x + 8, coffee.y + 8)
   await expect(bodyField(page)).toBeFocused()
   await expect(bodyField(page)).toHaveValue('Moving this')
   const target = await boxOf(tack(page).locator('.target'))

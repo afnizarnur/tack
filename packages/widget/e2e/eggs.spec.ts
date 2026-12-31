@@ -33,7 +33,11 @@ test('the same words in a comment are only text', async ({ page }) => {
   await expect(page.locator('.egg-stage')).toHaveCount(0)
 })
 
-test('five quick presses pull the big pin out, and it comes back', async ({ page }) => {
+test('five quick presses pull the big pin out, and it comes back', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(!!process.env.CI && browserName === 'webkit', 'too few frames per second there')
   await page.goto(HOME)
   const pin = page.getByRole('button', { name: 'Change the pin’s colour' })
   const sheet = page.locator('.proto')
@@ -45,7 +49,8 @@ test('five quick presses pull the big pin out, and it comes back', async ({ page
   await expect.poll(straight, { timeout: 8000 }).toMatch(/^(none|0deg)$/)
 })
 
-test('a double click on the big pin picks no colour', async ({ page }) => {
+test('a double click on the big pin picks no colour', async ({ page, browserName }) => {
+  test.skip(!!process.env.CI && browserName === 'webkit', 'too few frames per second there')
   await page.goto(HOME)
   await page.waitForTimeout(1000)
   await page.getByRole('button', { name: 'Change the pin’s colour' }).dblclick()

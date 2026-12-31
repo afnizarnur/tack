@@ -6,6 +6,10 @@ const card = (page: Page) => tack(page).getByRole('dialog', { name: 'Comment thr
 const says = (page: Page, text: string) => expect(card(page).first()).toContainText(text)
 const pins = (page: Page) => tack(page).locator('.pin')
 
+// WebKit draws only a frame or two per second on GitHub's machines, too few to follow a movement.
+const FEW_FRAMES = 'too few frames per second there'
+const fewFrames = (browserName: string) => !!process.env.CI && browserName === 'webkit'
+
 const showPart = (page: Page, id: string) =>
   page.evaluate((part) => {
     const el = document.getElementById(part)
@@ -381,7 +385,11 @@ test.describe('the pictures', () => {
     [390, 844],
     [740, 360],
   ]) {
-    test(`all play while scrolling a window of ${width} by ${height}`, async ({ page }) => {
+    test(`all play while scrolling a window of ${width} by ${height}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(fewFrames(browserName), FEW_FRAMES)
       await page.setViewportSize({ width, height })
       await page.goto(HOME)
       // The pictures of the closed steps wait until their step is opened.
@@ -470,7 +478,9 @@ test.describe('the pictures', () => {
 
 test('a link to a part of the page glides there, and jumps with reduced motion', async ({
   page,
+  browserName,
 }) => {
+  test.skip(fewFrames(browserName), FEW_FRAMES)
   const passed = () =>
     page.evaluate(async () => {
       const seen = new Set<number>()

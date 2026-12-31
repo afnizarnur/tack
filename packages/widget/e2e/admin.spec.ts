@@ -157,7 +157,7 @@ test('pressing an invite or a token link twice still shows the token', async ({ 
   const token = page.locator('#token')
 
   await signIn(page, OWNER)
-  await page.getByText('Invite someone').click()
+  await page.getByRole('button', { name: 'Invite someone' }).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Google email').fill('ines@example.com')
   await page.getByRole('button', { name: 'Make invite link' }).click()
@@ -168,7 +168,7 @@ test('pressing an invite or a token link twice still shows the token', async ({ 
   expect(presses).toBe(1)
 
   await page.goto(`${API}/admin`)
-  await page.locator('summary', { hasText: name }).click()
+  await page.getByRole('button', { name: `Manage ${name}` }).click()
   await page.getByRole('button', { name: `New token link for ${name}` }).click()
   await page.goto((await page.locator('#link').textContent()) ?? '')
   await pressTwice(page, 'Get a new token')

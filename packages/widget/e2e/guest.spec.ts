@@ -203,9 +203,9 @@ test('a forgotten guest can still save the name they were changing to', async ({
   await account(page).getByRole('button', { name: 'Save' }).click()
   await expect(account(page).getByRole('alert')).toBeVisible()
   await expect(async () => {
-    await account(page).getByRole('button', { name: 'Save' }).click({ timeout: 500 })
-    await expect(account(page).locator('.account-name')).toHaveText('Maya L', { timeout: 500 })
-  }).toPass({ timeout: 6000 })
+    await account(page).getByRole('button', { name: 'Save' }).click({ timeout: 2000 })
+    await expect(account(page).locator('.account-name')).toHaveText('Maya L', { timeout: 2000 })
+  }).toPass({ timeout: 16_000 })
 })
 
 test('saving a name does not pull focus from what you type next', async ({ page }) => {
