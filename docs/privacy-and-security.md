@@ -18,6 +18,7 @@ A deleted comment disappears for everyone, but stays in the database until the h
 
 - Its name, its list of allowed addresses, its key and its review code.
 - The full address reviewers start on, if you or your assistant saved one. It keeps its path and query string. A review code or comment id is taken out first, and a hash is kept only when it is used for routing. Do not save an address that carries a token.
+- The address of a Slack channel, if you connected one. It is stored as it is, because Tack needs it to send, and it is never shown again. The host can read it in the database.
 
 ## Keep real data out
 
@@ -29,6 +30,7 @@ A deleted comment disappears for everyone, but stays in the database until the h
 - For each person who signs in: their Google name, email, the link to their photo and Google's id for them. Google's access keys are not kept.
 - For each guest, on a Tack where people type a name: that name, and no email. Nobody checks the name.
 - For each invite: the name and email it was made for, and when it was made, accepted or revoked.
+- If a project is connected to Slack, its new comments go to that channel with the writer's name. Deleting a comment in Tack does not delete it in Slack.
 - Tokens, invite links, admin links and sign-ins are stored only as hashes, so nobody can read them back from the database.
 - Photos of people who signed in with Google load from Google's servers in each reviewer's browser.
 

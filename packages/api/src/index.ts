@@ -14,6 +14,7 @@ import { privacyPage } from './routes/privacy'
 import { publicRoutes } from './routes/public'
 import { termsPage } from './routes/terms'
 import { createProject, listProjects, withSetup } from './services/projects'
+import { sendWaiting } from './services/slack'
 
 const NewProjectInput = z.object({
   name: z.string(),
@@ -92,4 +93,8 @@ app.onError((error, c) => {
   return c.json({ error: 'internal_error' }, 500)
 })
 
-export default app
+export default {
+  fetch: app.fetch,
+  /** Every minute, see "triggers" in wrangler.jsonc. */
+  scheduled: (_controller, env) => sendWaiting(env, Date.now()),
+} satisfies ExportedHandler<Env>

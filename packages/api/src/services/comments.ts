@@ -8,6 +8,7 @@ import { newId } from '../lib/ids'
 import { type Actor, canDelete, ensureAuthor } from './authors'
 import type { ProjectRow } from './projects'
 import { loadCommentReactions } from './reactions'
+import { markWaiting } from './slack'
 
 export async function liveComment(env: Env, projectId: string, commentId: string) {
   const rows = await db(env)
@@ -83,6 +84,7 @@ export async function addComment(
       createdAt: now,
     }),
     d.update(threads).set({ lastActivityAt: now }).where(eq(threads.id, threadId)),
+    ...markWaiting(env, project, actor, now),
   ])
   return toComment(row, author, author.id)
 }

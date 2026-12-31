@@ -25,6 +25,7 @@ const cases: ToolCase[] = [
   { tool: 'update_project', args: ({ projectId }) => ({ projectId, name: 'Taken' }) },
   { tool: 'update_project', args: ({ projectId }) => ({ projectId }) },
   { tool: 'update_project', args: ({ projectId }) => ({ projectId, rotateReviewCode: true }) },
+  { tool: 'connect_slack', args: ({ projectId }) => ({ projectId, webhookUrl: null }) },
   { tool: 'list_threads', args: ({ projectId }) => ({ projectId, status: 'all' }) },
   { tool: 'get_thread', args: ({ projectId, threadId }) => ({ projectId, threadId }) },
   { tool: 'reply', args: ({ projectId, threadId }) => ({ projectId, threadId, body: 'Hi' }) },
@@ -108,7 +109,7 @@ it('does not reach a foreign thread or comment through its own project', async (
   const untouched = await everything()
   const mixed = { ...target, projectId: guestProject.id }
   for (const { tool, args } of cases.filter(
-    (c) => !['update_project', 'list_threads'].includes(c.tool),
+    (c) => !['update_project', 'connect_slack', 'list_threads'].includes(c.tool),
   )) {
     expect(answerOf(await runTool(guest, tool, args(mixed)))).toEqual({ error: 'not_found' })
   }

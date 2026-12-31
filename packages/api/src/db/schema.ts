@@ -38,6 +38,13 @@ export const projects = sqliteTable('projects', {
   createdAt: integer('created_at').notNull(),
   // The page the review link opens. Allowed origins have no path, so they cannot say it.
   address: text('address'),
+  // Works like a password for one Slack channel. Never return it, see withSetup.
+  slackUrl: text('slack_url'),
+  // The newest comment that Slack has, or when it was connected.
+  slackSentAt: integer('slack_sent_at'),
+  // Since when a comment waits to be sent. Empty when nothing does.
+  slackWaitingSince: integer('slack_waiting_since'),
+  slackError: text('slack_error'),
 })
 
 export const tokens = sqliteTable('tokens', {

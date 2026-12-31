@@ -77,7 +77,7 @@ export function privacyPage(c: LegalContext) {
     path: '/privacy',
     title: 'Privacy',
     summary: SUMMARY,
-    updated: '25 December 2026',
+    updated: '31 December 2026',
     short: [
       words.short,
       'Your information is never sold or used for ads.',
@@ -100,7 +100,7 @@ export function privacyPage(c: LegalContext) {
         id: 'see',
         title: 'Who can see it',
         body: html`<p>${runBy(name)} ${words.host}</p>
-<p>${words.seen} The owner may use an AI assistant to read the comments and reply to them. Your information is never sold or used for ads.</p>`,
+<p>${words.seen} The owner may use an AI assistant to read the comments and reply to them, and may have new comments sent to a Slack channel, with the name of whoever wrote them. Your information is never sold or used for ads.</p>`,
       },
       {
         id: 'kept',
