@@ -73,6 +73,7 @@ p {
 
 /* Hero */
 .hero {
+  --pin: clamp(300px, 41vw, 540px);
   position: relative;
   padding-top: clamp(32px, 4.4vw, 72px);
 }
@@ -89,6 +90,13 @@ h1 {
   color: var(--on-field-2);
   font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
   line-height: 1.45;
+}
+
+/* The words end before the pin, which starts at two thirds of its size from the right. */
+@media (min-width: 701px) {
+  .lede {
+    max-width: min(30em, 100% - var(--pin) * 0.66 - 24px);
+  }
 }
 
 .actions {
@@ -148,7 +156,7 @@ h1 {
 }
 
 .big-pin {
-  --size: clamp(380px, 41vw, 540px);
+  --size: var(--pin);
   --reach: max(calc(var(--size) * 0.285), 92px);
   position: absolute;
   z-index: 1;

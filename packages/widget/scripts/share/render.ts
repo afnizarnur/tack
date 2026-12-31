@@ -1,5 +1,5 @@
 // Draws the picture a shared link shows, and the icons that cannot be an SVG: bun packages/widget/scripts/share/render.ts
-// Run it again after a change to the logo, the red pin or the headline.
+// Run it again after a change to the logo, the red pin, the paper or the headline.
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 
@@ -8,20 +8,27 @@ const file = async (path: string, type: string) =>
   `data:${type};base64,${Buffer.from(await Bun.file(join(pub, path)).arrayBuffer()).toString('base64')}`
 
 const icon = await Bun.file(join(import.meta.dir, '../../../../.github/icon.svg')).text()
-const [title, body, pin, shadow, logo, photo] = await Promise.all([
+const [title, body, pin, shadow, logo, photo, shade, light, holes] = await Promise.all([
   file('fonts/gabarito.woff2', 'font/woff2'),
   file('fonts/inter.woff2', 'font/woff2'),
   file('pins/red.webp', 'image/webp'),
   file('pins/shadow.webp', 'image/webp'),
   file('logo.svg', 'image/svg+xml'),
   file('people/elon-tusk.webp', 'image/webp'),
+  file('textures/paper-shade.webp', 'image/webp'),
+  file('textures/paper-light.webp', 'image/webp'),
+  file('textures/holes-shade.webp', 'image/webp'),
 ])
 
 const share = `<style>
 @font-face { font-family: Gabarito; src: url(${title}); font-weight: 400 900 }
 @font-face { font-family: Inter; src: url(${body}); font-weight: 100 900 }
 * { box-sizing: border-box; margin: 0 }
-body { position: relative; width: 1200px; height: 630px; overflow: hidden; padding: 64px 72px; background: #ffc4d2; color: #3d0a14 }
+body { position: relative; width: 1200px; height: 630px; overflow: hidden; padding: 64px 72px; background: #ffc4d2; color: #3d0a14; isolation: isolate }
+body::before, body::after { content: ""; position: absolute; z-index: -1; inset: 0 }
+body::before { background: rgb(61 10 20 / .36); mask: url(${shade}) 0 0 / 380px }
+body::after { background: rgb(255 255 255 / .5); mask: url(${light}) 0 0 / 380px }
+.holes { position: absolute; left: 540px; top: 14px; width: 300px; aspect-ratio: 480 / 260; background: rgb(61 10 20 / .42); mask: url(${holes}) center / contain }
 .logo { display: flex; align-items: center; gap: 14px; font: 800 46px/1 Gabarito; letter-spacing: -.03em }
 .logo i { height: 50px; aspect-ratio: 1; margin-left: -4px; background: currentColor; mask: url(${logo}) center / contain no-repeat }
 h1 { margin-top: 52px; font: 800 90px/.98 Gabarito; letter-spacing: -.035em }
@@ -36,6 +43,7 @@ h1 { margin-top: 52px; font: 800 90px/.98 Gabarito; letter-spacing: -.035em }
 .note { position: absolute; left: 640px; top: 506px; padding: 18px 26px 40px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 16px 40px -10px rgb(0 0 0 / .34); color: #22252b; font: 400 25px/1.4 Inter; letter-spacing: -.01em }
 .note b { display: block; font-weight: 600 }
 </style>
+<div class="holes"></div>
 <div class="logo"><i></i>Tack</div>
 <h1>Comment on the<br>prototype itself</h1>
 <div class="page"><div>Harbour Coffee <span>Checkout</span></div><p>Where should we send it?</p></div>

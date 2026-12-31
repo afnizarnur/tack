@@ -277,6 +277,27 @@ test.describe('the home page', () => {
   })
 })
 
+test('the big pin covers none of the words at the top', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(HOME)
+  for (const width of [701, 768, 820, 900, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1000 })
+    const gap = await page.evaluate(() => {
+      const pin = document.querySelector('.big-pin')?.getBoundingClientRect()
+      if (!pin) throw new Error('no pin')
+      // The lower disc is the part of the pin that is furthest to the left.
+      const disc = { left: pin.left + pin.width * 0.18, top: pin.top + pin.height * 0.3 }
+      const words = [...document.querySelectorAll('h1, .lede, .actions > *')].flatMap((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return [...range.getClientRects()]
+      })
+      return Math.min(...words.filter((w) => w.bottom > disc.top).map((w) => disc.left - w.right))
+    })
+    expect(gap, `${width} wide`).toBeGreaterThan(8)
+  }
+})
+
 function covered(): string[] {
   const found: string[] = []
   if (document.documentElement.scrollWidth > innerWidth) found.push('the page scrolls sideways')
