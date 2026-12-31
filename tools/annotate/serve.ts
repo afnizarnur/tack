@@ -1,0 +1,43 @@
+// Shows the local site with the Agentation toolbar, for marking up designs.
+// Run "bunx wrangler dev" in packages/api first. Nothing here reaches the build.
+const SITE = 'http://localhost:8787'
+const PORT = 8788
+const SCRIPT = '/__annotate.js'
+
+const built = await Bun.build({
+  entrypoints: [new URL('./toolbar.js', import.meta.url).pathname],
+  target: 'browser',
+  minify: true,
+  define: { 'process.env.NODE_ENV': '"development"' },
+})
+const toolbar = await built.outputs[0]?.text()
+if (!toolbar) throw new Error('The toolbar did not build')
+
+Bun.serve({
+  hostname: 'localhost',
+  port: PORT,
+  async fetch(request) {
+    const url = new URL(request.url)
+    if (url.pathname === SCRIPT) {
+      return new Response(toolbar, { headers: { 'Content-Type': 'text/javascript' } })
+    }
+    const page = await fetch(new Request(SITE + url.pathname + url.search, request), {
+      redirect: 'manual',
+    })
+    const headers = new Headers(page.headers)
+    headers.delete('Content-Encoding')
+    headers.delete('Content-Length')
+    if (!headers.get('Content-Type')?.includes('text/html') || url.pathname === '/theme-sample') {
+      return new Response(page.body, { status: page.status, headers })
+    }
+    // The site's policy blocks the toolbar's styles.
+    headers.delete('Content-Security-Policy')
+    const html = (await page.text()).replace(
+      '</body>',
+      `<script src="${SCRIPT}" defer></script></body>`,
+    )
+    return new Response(html, { status: page.status, headers })
+  },
+})
+
+console.log(`Mark up the site at http://localhost:${PORT}`)

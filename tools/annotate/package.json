@@ -1,0 +1,13 @@
+{
+  "name": "tack-annotate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun serve.ts"
+  },
+  "devDependencies": {
+    "agentation": "^3.1.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
