@@ -35,6 +35,8 @@ function run() {
   }
   const el = document.createElement('script')
   el.src = `${config.apiBase}/widget.js`
+  // A page without an encoding would read the signs in the widget wrong.
+  el.charset = 'utf-8'
   el.defer = true
   for (const [name, value] of Object.entries(script.dataset)) {
     if (name.startsWith('tack') && value !== undefined) el.dataset[name] = value
