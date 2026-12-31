@@ -40,7 +40,7 @@ The Themes page also gets a theme picker, from `packages/widget/scripts/theme-pi
 
 The landing page and the docs share `look.css` and `pin.js` in `packages/widget/public`. `pin.js` puts the chosen pin on the `html` element before the page is drawn, and `look.css` has the colours for each one, light and dark. A test checks their contrast.
 
-The 3D pins in `public/pins` come from a model. To draw them again, run `bun packages/widget/scripts/pins/render.ts`. The sharing picture, the phone icon and `favicon.png` come from `packages/widget/scripts/share/render.ts`; run it after a change to the logo, the red pin or the headline. The small flat icon, also in the README, is `.github/icon.svg`.
+The 3D pins in `public/pins` come from a model. To draw them again, run `bun packages/widget/scripts/pins/render.ts`. The sharing picture, the phone icon and `favicon.png` come from `packages/widget/scripts/share/render.ts`; run it after a change to the logo, the red pin or the headline. The small flat icon is `.github/icon.svg`. The README has the same pin on a pink square, `.github/app-icon.svg`.
 
 The pictures in the feature cards on the landing page are drawn in HTML and CSS, in `index.html`, `features.css` and `motion.css`. They copy the comment panel and the admin page by hand, so change them too when those change. The screenshot in the README is `.github/shot.png`.
 
