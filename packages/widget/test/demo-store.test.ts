@@ -68,6 +68,14 @@ describe('samples', () => {
     })
   })
 
+  test('shows a photo for the people who have one', () => {
+    const samples = [
+      { on: '#intro', by: 'Mira', text: 'Hi', replies: [{ by: 'Theo', text: 'Hello' }] },
+    ]
+    const [thread] = buildSamples({ samples, pictures: { Mira: '/mira.webp' } }, PAGE, NOW)
+    expect(thread.comments.map(({ author }) => author.picture)).toEqual(['/mira.webp', null])
+  })
+
   test('odd settings give no samples instead of an error', () => {
     expect(buildSamples({}, PAGE, NOW)).toEqual([])
     expect(buildSamples({ samples: 'x' as never }, PAGE, NOW)).toEqual([])

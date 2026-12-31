@@ -29,6 +29,7 @@
 | Setting      | What it does                                                                        |
 | ------------ | ----------------------------------------------------------------------------------- |
 | `agents`     | Names shown as assistants. Everyone else is a person.                               |
+| `pictures`   | Optional. Addresses of photos by name, such as `{ "Mira": "/mira.webp" }`.          |
 | `name`       | Optional. Lets the page open this thread, see below. Each name once.                |
 | `on`         | Selector of the element the pin sits on. If nothing matches, the sample is skipped. |
 | `at`         | Where on that element, in percent from the left and top. The middle if left out.    |

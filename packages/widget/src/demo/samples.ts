@@ -26,6 +26,8 @@ export type Sample = SampleComment & {
 export type DemoConfig = {
   /** Names in this list are shown as assistants. */
   agents?: string[]
+  /** Addresses of photos, by name. Everyone else gets their initials. */
+  pictures?: Record<string, string>
   samples?: Sample[]
 }
 
@@ -106,13 +108,14 @@ function toThread(
 }
 
 export function buildSamples(
-  { samples, agents }: DemoConfig,
+  { samples, agents, pictures }: DemoConfig,
   pageUrl: string,
   now: number,
 ): ThreadDetail[] {
   const person = (name: string): Person => {
     const isAgent = !!agents?.includes(name)
-    return { id: `demo:${name}`, name, isAgent, picture: null, signedIn: !isAgent, guest: false }
+    const picture = pictures?.[name] ?? null
+    return { id: `demo:${name}`, name, isAgent, picture, signedIn: !isAgent, guest: false }
   }
   if (!Array.isArray(samples)) return []
   return samples.flatMap((sample, index) => {
