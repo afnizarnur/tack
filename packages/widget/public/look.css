@@ -43,6 +43,7 @@
   --accent-text: #ffffff;
   --soft: #ffeaef;
   --deep: #3d0a14;
+  --select: #2cc9b5;
 }
 
 :root[data-pin="black"] {
@@ -56,6 +57,7 @@
   --accent-text: #ffffff;
   --soft: #fff3c9;
   --deep: #17181a;
+  --select: #6d8bff;
 }
 
 :root[data-pin="blue"] {
@@ -69,6 +71,7 @@
   --accent-text: #ffffff;
   --soft: #eaf2ff;
   --deep: #0b1a40;
+  --select: #ffa62b;
 }
 
 :root[data-pin="green"] {
@@ -82,6 +85,7 @@
   --accent-text: #ffffff;
   --soft: #e6f8ec;
   --deep: #04291a;
+  --select: #ff7fa8;
 }
 
 :root[data-pin="yellow"] {
@@ -95,6 +99,7 @@
   --accent-text: #1f1800;
   --soft: #e9edff;
   --deep: #12163a;
+  --select: #ffc81f;
 }
 
 :root[data-pin="white"] {
@@ -108,6 +113,7 @@
   --accent-text: #ffffff;
   --soft: #fdeae7;
   --deep: #33100b;
+  --select: #2cc9b5;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -216,27 +222,16 @@
   background: url("/pins/red-standing.webp") center / contain no-repeat;
 }
 
-/* Selected text has the colour of the buttons. On the coloured and the dark parts that can be the
-   background too, so there it swaps their own two colours. */
+/* Selected text keeps its colour and gets a light tint of the colour opposite the pin. More than
+   this and the quieter text is hard to read on it. */
 ::selection {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: color-mix(in srgb, var(--select) 20%, transparent);
 }
 
-.field ::selection {
-  background: var(--on-field);
-  color: var(--field);
-}
-
-:is(.block.deep, .code) ::selection {
-  background: var(--on-deep);
-  color: var(--deep);
-}
-
-/* White cards on the coloured part. */
-.field :is(.opening li, .proto) ::selection {
-  background: var(--accent);
-  color: var(--accent-text);
+@media (prefers-color-scheme: light) {
+  ::selection {
+    background: color-mix(in srgb, var(--select) 30%, transparent);
+  }
 }
 
 .pin-large {
