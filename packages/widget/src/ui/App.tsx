@@ -288,7 +288,7 @@ export function App({ state, config }: { state: State; config: Config }) {
         {!state.pinsHidden.value && (
           <Pins state={state} threads={threads} clusters={clusters} lostIds={lostIds} drag={drag} />
         )}
-        {draft && <Composer state={state} draft={draft} />}
+        {draft && <Composer state={state} draft={draft} tick={layout.tick} />}
         {listOpen && (
           <Sidebar
             state={state}

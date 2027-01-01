@@ -34,7 +34,7 @@ for (const scheme of SCHEMES) {
       const box = await page.locator('[data-testid="card-garden"] h2').boundingBox()
       if (!box) throw new Error('heading has no box')
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await expect(tack(page).locator('.label')).toBeVisible()
+      await expect(tack(page).locator('.pin.follow')).toBeVisible()
       await shot(page, '02-comment-mode', scheme)
     })
 

@@ -618,24 +618,6 @@ describe('moving a pin', () => {
     expect(state.threads.value[0].anchor).toMatchObject({ selector: '', text: '' })
     expect(state.threads.value[0].anchor.spot?.y).toBe(90)
   })
-
-  it('places a thread by picking, then opens it; leaving comment mode forgets it', async () => {
-    const move = vi.fn(async (_id: string, input: MoveThreadInput) =>
-      detail({ anchor: input.anchor }),
-    )
-    const { state } = setup({ move })
-    state.startPlacing('t1')
-    expect(state.mode.value).toBe('comment')
-    state.leaveMode()
-    expect(state.placing.value).toBeNull()
-    state.startPlacing('t1')
-    state.pick(target(), 25, 10)
-    expect(move).toHaveBeenCalledTimes(1)
-    expect(state.draft.value).toBeNull()
-    expect(state.mode.value).toBe('idle')
-    expect(state.placing.value).toBeNull()
-    expect(state.openThreadId.value).toBe('t1')
-  })
 })
 
 describe('what a slow answer may not undo', () => {
@@ -644,25 +626,25 @@ describe('what a slow answer may not undo', () => {
     return document.getElementById('new-home') as Element
   }
 
-  it('keeps a placed pin when the thread loads before the move is saved', async () => {
+  it('keeps a moved pin when the thread loads before the move is saved', async () => {
     const saving = deferred<ThreadDetail>()
     const { state } = setup({ move: vi.fn(() => saving.promise) })
-    state.startPlacing('t1')
-    state.pick(target(), 25, 10)
+    void state.movePin('t1', target(), 25, 10)
+    state.open('t1')
     await flush()
     expect(state.openDetail.value?.id).toBe('t1')
     expect(state.threads.value.find((t) => t.id === 't1')?.anchor.selector).toBe('#new-home')
     expect(state.openDetail.value?.anchor.selector).toBe('#new-home')
   })
 
-  it('keeps a placed pin when an older answer arrives after the move is saved', async () => {
+  it('keeps a moved pin when an older answer arrives after the move is saved', async () => {
     const loading = deferred<ThreadDetail>()
     const { state } = setup({
       getThread: vi.fn(() => loading.promise),
       move: vi.fn(async (_id: string, input: MoveThreadInput) => detail({ anchor: input.anchor })),
     })
-    state.startPlacing('t1')
-    state.pick(target(), 25, 10)
+    void state.movePin('t1', target(), 25, 10)
+    state.open('t1')
     await flush()
     loading.resolve(detail())
     await flush()

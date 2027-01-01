@@ -79,7 +79,7 @@ test.describe('the home page', () => {
   test('the button starts a comment, and it posts', async ({ page }) => {
     await page.goto(HOME)
     await page.getByRole('button', { name: 'Leave a comment' }).click()
-    await expect(tack(page).getByText('Click anything to comment')).toBeVisible()
+    await expect(tack(page).getByText('Click anywhere to comment')).toBeVisible()
     const box = await page.locator('.lede').boundingBox()
     if (!box) throw new Error('no lede')
     await page.mouse.click(box.x + 60, box.y + 12)

@@ -26,7 +26,7 @@ import { GuestName } from './NameField'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
 import { SignInError, SignInFoot } from './SignIn'
-import { revealAboveSheet, useSheetViewport } from './sheet'
+import { revealAboveSheet, revealPinAboveSheet, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
 type Point = { x: number; y: number }
@@ -193,7 +193,9 @@ export function ThreadCard({
 
   useLayoutEffect(() => {
     raiseHost()
-    if (sheet) revealAboveSheet(openId ? own : null, cardRef.current)
+    if (!sheet || !openId) return
+    if (own) revealAboveSheet(own, cardRef.current)
+    else if (target) revealPinAboveSheet(target.y, null, cardRef.current)
   }, [view])
 
   useLayoutEffect(() => {
@@ -506,11 +508,6 @@ export const ThreadView = memo(function ThreadView({
     void (resolved ? state.reopen() : state.resolve())
   }
 
-  function place() {
-    setMenuOpen(false)
-    state.startPlacing(threadId)
-  }
-
   function send() {
     if (busy || !validBody(reply)) return
     const missing = nameless ? !named && '.name-field' : !me && '.google'
@@ -619,11 +616,6 @@ export const ThreadView = memo(function ThreadView({
               </Tip>
               {menuOpen && (
                 <div class="menu" id={menuId}>
-                  {writable && (
-                    <button type="button" class="menu-item" onClick={place}>
-                      Place on page
-                    </button>
-                  )}
                   <button type="button" class="menu-item" onClick={() => void copyLink()}>
                     <span aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
                   </button>

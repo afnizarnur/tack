@@ -11,7 +11,7 @@ Someone sent you a link to a prototype with Tack on it. You can read the comment
 ## Write a comment
 
 1. Press `C` or the toolbar button.
-2. Click an element and write.
+2. Your pin follows the mouse. Click anywhere, also on empty space, and write. On a phone, tap.
 3. If there is a "Your name" field, fill it in and press Post. If there is a "Continue with Google" button, sign in first. Your text is kept while you do, and nothing is sent until you press Post.
 
 To reply, react, resolve or move a pin, you also need a name or a sign-in. To add your name without commenting, use the field at the bottom of the comments list.
@@ -40,7 +40,7 @@ To reply, react, resolve or move a pin, you also need a name or a sign-in. To ad
 
 ## Pins
 
-- Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone who can comment can move any pin.
+- Drag a pin to move it. Anyone who can comment can move any pin.
 - A pin follows the element it was dropped on. If that element is gone, the pin stays at its last spot, faded.
 - `Shift+C` hides and shows the pins.
 

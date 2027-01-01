@@ -58,7 +58,7 @@ Pages that enforce Trusted Types are not supported.
 
 A pin fades when Tack cannot find its element, and stays at the last spot. Usually the element was removed, or the layout around it changed. A part that your app removes for a while, such as a menu when it closes, also counts as gone until it is back.
 
-- Drag the pin to the right place, or choose "Place on page" in the thread's menu.
+- Drag the pin to the right place.
 - To prevent it, give elements that matter an `id` or a `data-tack-id`. Ids that look generated are not used.
 
 A comment under "Other states" was left on the same page with a different query string.

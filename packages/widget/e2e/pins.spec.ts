@@ -308,11 +308,11 @@ test('Escape and Cancel discard the draft and post nothing', async ({ page }) =>
     if (r.method() === 'POST') posts.push(r.url())
   })
   await pick(page, '[data-testid=card-coffee]')
-  await expect(tack(page).locator('.target')).toBeVisible()
+  await expect(tack(page).locator('.pin.draft')).toBeVisible()
   await bodyField(page).fill('Half written')
   await bodyField(page).press('Escape')
   await expect(composer(page)).toHaveCount(0)
-  await expect(tack(page).locator('.target')).toHaveCount(0)
+  await expect(tack(page).locator('.pin.draft')).toHaveCount(0)
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
 
   await pick(page, '[data-testid=card-coffee]')
@@ -682,10 +682,10 @@ test('in comment mode a pin does not block picking the element beneath it', asyn
   const p = await boxOf(pin)
   await page.mouse.click(p.x + p.width / 2, p.y + p.height / 2)
   await expect(composer(page)).toBeVisible()
-  const target = await boxOf(tack(page).locator('.target'))
-  const el = await boxOf(page.locator('#removable'))
-  expect(Math.abs(target.x - el.x)).toBeLessThan(2)
-  expect(Math.abs(target.width - el.width)).toBeLessThan(3)
+  await bodyField(page).fill('Under the pin')
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/v1/threads'))
+  await postButton(page).click()
+  expect((await sent).postDataJSON().anchor.selector).toBe('#removable')
 })
 
 test('the widget is idle on a static page with pins', async ({ page }) => {
@@ -885,9 +885,9 @@ test('Cancel, comment mode and picking are all off while a save is in flight', a
   const coffee = await boxOf(page.locator('[data-testid=card-coffee]'))
   await page.mouse.click(coffee.x + coffee.width / 2, coffee.y + coffee.height / 2)
   await expect(page.locator('#counter')).toHaveText('0')
-  const target = await boxOf(tack(page).locator('.target'))
-  expect(Math.abs(target.x - books.x)).toBeLessThan(2)
-  expect(Math.abs(target.y - books.y)).toBeLessThan(2)
+  const draft = await boxOf(tack(page).locator('.pin.draft'))
+  expect(Math.abs(draft.x - (books.x + books.width / 2))).toBeLessThan(2)
+  expect(Math.abs(draft.y + draft.height - (books.y + books.height / 2))).toBeLessThan(2)
   await expect(composer(page)).toHaveCount(0, { timeout: 5000 })
   const pin = await boxOf(pinBy(page, 'Rodrigo'))
   expect(pin.x).toBeGreaterThanOrEqual(books.x)
@@ -928,6 +928,21 @@ test('events from inside the widget never reach page listeners', async ({ page }
   expect(await seen()).toEqual([])
 })
 
+test('the pin of an unsent comment stays on its element when the page scrolls', async ({
+  page,
+}) => {
+  await openWithReview(page, 'basic.html')
+  await ready(page)
+  await pick(page, '[data-testid=card-books]')
+  const draft = tack(page).locator('.pin.draft')
+  await draft.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+  )
+  const before = await boxOf(draft)
+  await page.evaluate(() => window.scrollTo(0, 90))
+  await expect.poll(async () => Math.round((await boxOf(draft)).y - before.y)).toBe(-90)
+})
+
 test('picking again while a draft is open moves it and keeps the text', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await ready(page)
@@ -939,9 +954,9 @@ test('picking again while a draft is open moves it and keeps the text', async ({
   await page.mouse.click(coffee.x + 8, coffee.y + 8)
   await expect(bodyField(page)).toBeFocused()
   await expect(bodyField(page)).toHaveValue('Moving this')
-  const target = await boxOf(tack(page).locator('.target'))
-  expect(Math.abs(target.x - coffee.x)).toBeLessThan(2)
-  expect(Math.abs(target.y - coffee.y)).toBeLessThan(2)
+  const draft = await boxOf(tack(page).locator('.pin.draft'))
+  expect(Math.abs(draft.x - (coffee.x + 8))).toBeLessThan(2)
+  expect(Math.abs(draft.y + draft.height - (coffee.y + 8))).toBeLessThan(2)
 })
 
 function overlaps(a: Box, b: Box) {
@@ -1194,50 +1209,6 @@ test('switching state during a drag lets go of the pin', async ({ page }) => {
   await expect(tack(page).getByRole('link', { name: /^Nico,/ })).toBeVisible()
 })
 
-test('Place on page moves a lost thread with a click and opens it', async ({ page }) => {
-  const project = await openWithReview(page, 'basic.html')
-  await created(
-    createThread(page.request, project, {
-      path: '/basic.html',
-      selector: '[data-testid="never-there"]',
-      authorName: 'Nico',
-    }),
-  )
-  await page.reload()
-  await tack(page)
-    .getByRole('button', { name: /^Comments/ })
-    .click()
-  await tack(page)
-    .getByRole('button', { name: /^Nico,/ })
-    .click()
-  const list = tack(page).getByRole('dialog', { name: 'Comments' })
-  const place = async () => {
-    await list.getByRole('button', { name: 'More' }).click()
-    await expect(list.getByRole('button', { name: 'Delete thread' })).toHaveCount(0)
-    await list.getByRole('button', { name: 'Place on page' }).click()
-  }
-  await place()
-  await expect(tack(page).locator('.bar-hint')).toContainText('Click where this comment belongs')
-  await page.keyboard.press('Escape')
-  await expect(tack(page).locator('.bar-hint')).toHaveCount(0)
-  await expect(pins(page)).toHaveCount(0)
-
-  await tack(page)
-    .getByRole('button', { name: /^Comments/ })
-    .click()
-  await tack(page)
-    .getByRole('button', { name: /^Nico,/ })
-    .click()
-  await place()
-  const box = await boxOf(page.locator(BOOKS_CARD))
-  const saved = moveSaved(page)
-  await page.mouse.click(box.x + 30, box.y + 30)
-  await saved
-  await expect(threadCard(page)).toBeVisible()
-  await expect(pinBy(page, 'Nico')).toBeVisible()
-  await expect(composer(page)).toHaveCount(0)
-})
-
 test('hiding pins in the middle of a drag lets go of the pin', async ({ page }) => {
   await withPin(page)
   const before = await pinTip(page)
@@ -1257,16 +1228,4 @@ test('hiding pins in the middle of a drag lets go of the pin', async ({ page }) 
   const after = await pinTip(page)
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThanOrEqual(3)
   expect(moves).toBe(0)
-})
-
-test('Place on page also works on an empty part of the page', async ({ page }) => {
-  await withPin(page)
-  await pins(page).click()
-  await threadCard(page).getByRole('button', { name: 'More' }).click()
-  await threadCard(page).getByRole('button', { name: 'Place on page' }).click()
-  const saved = moveSaved(page)
-  await page.mouse.click(60, 420)
-  await saved
-  const at = await pinTip(page)
-  expect(Math.hypot(at.x - 60, at.y - 420)).toBeLessThanOrEqual(3)
 })

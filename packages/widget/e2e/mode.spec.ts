@@ -8,8 +8,25 @@ import {
   tack,
 } from './helpers'
 
-const outline = (page: Page) => tack(page).locator('.outline')
-const label = (page: Page) => tack(page).locator('.label')
+const follow = (page: Page) => tack(page).locator('.pin.follow')
+
+/** Where the point of a pin is: its bottom left corner. */
+async function pointOf(pin: Locator) {
+  const box = await boxOf(pin)
+  return { x: box.x, y: box.y + box.height }
+}
+
+type Sent = { anchor: { selector: string; spot?: { x: number; y: number } }; element: object }
+
+async function post(page: Page, body: string): Promise<Sent> {
+  const composer = tack(page).getByRole('dialog', { name: 'New comment' })
+  await composer.getByRole('textbox', { name: 'Comment', exact: true }).fill(body)
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/v1/threads'))
+  await composer.getByRole('button', { name: 'Post' }).click()
+  const request = await sent
+  expect((await request.response())?.status()).toBe(201)
+  return request.postDataJSON()
+}
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox()
@@ -136,68 +153,97 @@ test('picking an element leaves comment mode and the page sees no pointer events
   ).toEqual([])
 })
 
-test('hovering outlines the element and labels it with safe text', async ({ page }) => {
+test('your pin follows the mouse, its point where you click, and says nothing about the element', async ({
+  page,
+}) => {
   await openWithReview(page, 'basic.html')
   await expect(commentButton(page)).toBeVisible()
   await page.keyboard.press('c')
-  const card = await center(page, '[data-testid="card-garden"]')
-  await page.mouse.move(card.box.x + 6, card.box.y + card.box.height - 6)
-  await expect(outline(page)).toBeVisible()
-  await expect(label(page)).toHaveText('li  Garden kit Seeds and soi…')
-  const box = await boxOf(outline(page))
-  expect(Math.abs(box.x - card.box.x)).toBeLessThan(2)
-  expect(Math.abs(box.y - card.box.y)).toBeLessThan(2)
-  expect(Math.abs(box.width - card.box.width)).toBeLessThan(3)
-  expect(Math.abs(box.height - card.box.height)).toBeLessThan(3)
-
   const heading = await center(page, '[data-testid="card-garden"] h2')
+  const books = await center(page, '[data-testid="card-books"]')
+  for (const at of [heading, books, { x: 8, y: 300 }]) {
+    await page.mouse.move(at.x, at.y)
+    await expect(follow(page)).toBeVisible()
+    const point = await pointOf(follow(page))
+    expect(Math.abs(point.x - at.x)).toBeLessThan(1)
+    expect(Math.abs(point.y - at.y)).toBeLessThan(1)
+    await expect(follow(page)).toHaveText(/^\S{0,2}$/)
+  }
   await page.mouse.move(heading.x, heading.y)
-  await expect(label(page)).toHaveText('h2  Garden kit')
+  await page.mouse.click(heading.x, heading.y)
+  await expect(follow(page)).toHaveCount(0)
+  const draft = tack(page).locator('.pin.draft')
+  await draft.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+  )
+  const landed = await pointOf(draft)
+  expect(Math.abs(landed.x - heading.x)).toBeLessThan(1)
+  expect(Math.abs(landed.y - heading.y)).toBeLessThan(1)
+  await expect(tack(page).locator('.outline, .target, .label')).toHaveCount(0)
 })
 
-test('the label never shows text from an ignored area', async ({ page }) => {
+test('the mouse cursor is only gone while the pin is there, and comes back over the toolbar', async ({
+  page,
+}) => {
+  await openWithReview(page, 'basic.html')
+  const button = commentButton(page)
+  await expect(button).toBeVisible()
+  const cursor = () =>
+    tack(page)
+      .locator('.layer')
+      .evaluate((el) => getComputedStyle(el).cursor)
+  await page.keyboard.press('c')
+  if (await follow(page).isHidden()) expect(await cursor()).toBe('default')
+  await page.mouse.move(200, 300)
+  await expect(follow(page)).toBeVisible()
+  expect(await cursor()).toBe('none')
+  await button.hover()
+  await expect(follow(page)).toBeHidden()
+  expect(await cursor()).toBe('default')
+})
+
+test('comment mode never shows text from an ignored area', async ({ page }) => {
   await openWithReview(page, 'basic.html')
   await expect(commentButton(page)).toBeVisible()
   await page.keyboard.press('c')
   const secret = await center(page, '#secret')
   await page.mouse.move(secret.x, secret.y)
-  await expect(outline(page)).toBeVisible()
-  await expect(label(page)).toHaveText('p')
-  const card = await center(page, '[data-testid="card-private"]')
-  await page.mouse.move(card.box.x + 6, card.box.y + card.box.height - 6)
-  await expect(label(page)).toHaveText('li  Account')
+  await expect(follow(page)).toBeVisible()
   expect(await tack(page).evaluate((host) => host.shadowRoot?.innerHTML ?? '')).not.toMatch(
     /Secret|4242/,
   )
 })
 
-test('html and body are never outlined and clicking them does nothing', async ({ page }) => {
+test('a comment on empty space keeps its place on a scrolled page, with no element', async ({
+  page,
+}) => {
   await openWithReview(page, 'basic.html')
-  const button = commentButton(page)
-  await expect(button).toBeVisible()
+  await expect(commentButton(page)).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 200))
   await page.keyboard.press('c')
-  const heading = await center(page, 'h1')
-  await page.mouse.move(heading.x, heading.y)
-  await expect(outline(page)).toBeVisible()
-  await page.mouse.move(8, 300)
-  await expect(outline(page)).toHaveCount(0)
   await page.mouse.click(8, 300)
-  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  const sent = await post(page, 'More air here')
+  expect(sent.anchor).toMatchObject({ selector: '', spot: { y: 500 } })
+  expect(sent.element).toEqual({ text: '', values: {}, markup: '' })
+  await page.reload()
+  const pin = tack(page).getByRole('button', { name: /^Comment by Rodrigo/ })
+  await expect(pin).toBeVisible()
+  // A lost pin fades after a second. This one is not lost.
+  await page.waitForTimeout(1300)
+  await expect(tack(page).locator('.pin.faded')).toHaveCount(0)
+  const top = await page.evaluate(() => scrollY)
+  const point = await pointOf(tack(page).locator('.pin').first())
+  expect(Math.abs(point.x - 8)).toBeLessThan(2)
+  expect(Math.abs(point.y + top - 500)).toBeLessThan(2)
 })
 
-test('hovering inside a page shadow root outlines its host', async ({ page }) => {
+test('a comment inside a page shadow root is pinned to its host', async ({ page }) => {
   await openWithReview(page, 'shadow.html')
   await expect(commentButton(page)).toBeVisible()
   await page.keyboard.press('c')
   const inner = await center(page, '#inner')
-  const host = await boxOf(page.locator('#panel'))
-  await page.mouse.move(inner.x, inner.y)
-  await expect(outline(page)).toBeVisible()
-  await expect(label(page)).toHaveText('x-panel')
-  const box = await boxOf(outline(page))
-  expect(Math.abs(box.x - host.x)).toBeLessThan(2)
-  expect(Math.abs(box.width - host.width)).toBeLessThan(3)
-  expect(Math.abs(box.height - host.height)).toBeLessThan(3)
+  await page.mouse.click(inner.x, inner.y)
+  expect((await post(page, 'On the panel')).anchor.selector).toBe('#panel')
 })
 
 test('the wheel still scrolls the page in comment mode', async ({ page }) => {
@@ -270,7 +316,7 @@ test('the widget changes nothing in the page', async ({ page }) => {
   await page.keyboard.press('c')
   const card = await center(page, '[data-testid="card-coffee"]')
   await page.mouse.move(card.x, card.y)
-  await expect(outline(page)).toBeVisible()
+  await expect(follow(page)).toBeVisible()
   await page.mouse.click(card.x, card.y)
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'false')
   expect(await snapshot()).toBe(plain)
@@ -292,7 +338,7 @@ test('the page sees no errors during a full comment cycle', async ({ page }) => 
   await button.click()
   const card = await center(page, '[data-testid="card-books"]')
   await page.mouse.move(card.x, card.y)
-  await expect(outline(page)).toBeVisible()
+  await expect(follow(page)).toBeVisible()
   await page.mouse.click(card.x, card.y)
   await expect(button).toHaveAttribute('aria-pressed', 'false')
   await tack(page).getByRole('button', { name: 'Comments', exact: true }).click()
@@ -368,14 +414,12 @@ test('a manual page popover opened after mount is pickable and never clicked thr
   await page.keyboard.press('c')
   const item = await center(page, '#manual-rename')
   await page.mouse.move(item.x, item.y)
-  await expect(label(page)).toHaveText('button  Rename')
-  const box = await boxOf(outline(page))
-  expect(Math.abs(box.x - item.box.x)).toBeLessThan(2)
-  expect(Math.abs(box.y - item.box.y)).toBeLessThan(2)
+  await expect(follow(page)).toBeVisible()
   await page.mouse.click(item.x, item.y)
   await expect(button).toHaveAttribute('aria-pressed', 'false')
   expect(await page.evaluate(() => (window as unknown as PopoverPage).__clicks)).toEqual([])
   expect(await isOpen(page, 'manual-menu')).toBe(true)
+  expect((await post(page, 'Shorter word')).anchor.selector).toBe('#manual-rename')
 })
 
 test('an auto page popover is light-dismissed by a comment-mode click but its items never run', async ({
@@ -389,7 +433,7 @@ test('an auto page popover is light-dismissed by a comment-mode click but its it
   expect(await isOpen(page, 'auto-menu')).toBe(true)
   const item = await center(page, '#auto-rename')
   await page.mouse.move(item.x, item.y)
-  await expect(label(page)).toHaveText('button  Rename')
+  await expect(follow(page)).toBeVisible()
   await page.mouse.click(item.x, item.y)
   await expect(button).toHaveAttribute('aria-pressed', 'false')
   expect(await page.evaluate(() => (window as unknown as PopoverPage).__clicks)).toEqual([])

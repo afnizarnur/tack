@@ -47,7 +47,8 @@ import { mergeReaction, toggleReaction } from './thread'
 export type Mode = 'idle' | 'comment'
 
 export type Draft = {
-  el: Element
+  /** Null for a comment on empty space, which keeps its spot on the page. */
+  el: Element | null
   x: number
   y: number
   anchor: Anchor
@@ -60,6 +61,15 @@ export type Draft = {
 type ComposerText = { body: string }
 
 const EMPTY_COMPOSER: ComposerText = { body: '' }
+
+function anchorAt(target: Element | null, x: number, y: number): Anchor {
+  if (target) return buildAnchor(target, x, y)
+  return { selector: '', text: '', offsetX: 0, offsetY: 0, spot: spotAt(x, y) }
+}
+
+function recordOf(target: Element | null): ElementRecord {
+  return target ? buildRecord(target) : { text: '', values: {}, markup: '' }
+}
 
 export type FocusRequest =
   | { kind: 'launcher' }
@@ -259,7 +269,6 @@ export function createState() {
   const error = signal<string | null>(null)
   const noticeText = signal<string | null>(null)
   const cardFocus = signal(0)
-  const placing = signal<string | null>(null)
   const linked = signal<string | null>(null)
   const pinsHidden = signal(false)
   const moves = new Map<string, number>()
@@ -757,12 +766,10 @@ export function createState() {
     const before = threads.value.find((t) => t.id === id)
     if (!before || !api || stopped || !mayWrite()) return false
     const target = el && anchorTarget(el)
-    const anchor = target
-      ? buildAnchor(target, x, y)
-      : { selector: '', text: '', offsetX: 0, offsetY: 0, spot: spotAt(x, y) }
+    const anchor = anchorAt(target, x, y)
     const input: MoveThreadInput = {
       anchor: { ...anchor, spot: anchor.spot ?? spotAt(x, y) },
-      element: target ? buildRecord(target) : { text: '', values: {}, markup: '' },
+      element: recordOf(target),
       pageUrl: pageUrlFor(location.href),
       viewport: { width: innerWidth, height: innerHeight },
     }
@@ -984,28 +991,16 @@ export function createState() {
       }
       linked.value = id
     },
-    placing,
     dragCancel,
     movePin,
     pinsHidden,
     togglePins() {
       dragCancel.current?.()
       pinsHidden.value = !pinsHidden.value || mode.value === 'comment'
-      if (mode.value === 'comment') {
-        mode.value = 'idle'
-        placing.value = null
-      }
+      if (mode.value === 'comment') mode.value = 'idle'
       if (pinsHidden.value && !docked.value) reset(null)
     },
-    startPlacing(id: string) {
-      pinsHidden.value = false
-      reset(null)
-      closeList(false)
-      placing.value = id
-      mode.value = 'comment'
-    },
     toggleMode() {
-      placing.value = null
       if (saving.value && mode.value !== 'comment') return
       pinsHidden.value = false
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
@@ -1015,7 +1010,6 @@ export function createState() {
       }
     },
     leaveMode() {
-      placing.value = null
       mode.value = 'idle'
     },
     toggleList() {
@@ -1093,26 +1087,17 @@ export function createState() {
       return staleIds.has(id)
     },
     pick(el: Element | null, x: number, y: number) {
-      const moving = placing.value
-      if (moving) {
-        placing.value = null
-        mode.value = 'idle'
-        movePin(moving, el, x, y).catch(report)
-        openCluster.value = null
-        open(moving)
-        return
-      }
-      if (saving.value || !el) return
+      if (saving.value) return
       mode.value = 'idle'
-      const target = anchorTarget(el)
+      const target = el && anchorTarget(el)
       saveError.value = null
       if (!draft.value) composerText.value = EMPTY_COMPOSER
       draft.value = {
         el: target,
         x,
         y,
-        anchor: buildAnchor(target, x, y),
-        record: buildRecord(target),
+        anchor: anchorAt(target, x, y),
+        record: recordOf(target),
         pageUrl: pageUrlFor(location.href),
         viewport: { width: innerWidth, height: innerHeight },
         theme: prefersDark() ? 'dark' : 'light',

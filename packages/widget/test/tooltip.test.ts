@@ -179,7 +179,7 @@ describe('key hints', () => {
       state.mode.value = 'comment'
     })
     expect(kbds(root)).toEqual(['C', 'Esc'])
-    expect(root.textContent).toContain('Click anything to comment')
+    expect(root.textContent).toContain('Click anywhere to comment')
     act(() => render(h(Launcher, { state, shortcut: false }), root))
     expect(kbds(root)).toEqual(['Esc'])
     expect(root.querySelector('[aria-keyshortcuts]')).toBeNull()
@@ -305,7 +305,7 @@ describe('send hints match the keys that send', () => {
     })
   }
 
-  it('offers Resolve and Place on page only to someone who can use them', () => {
+  it('offers Resolve only to someone who can use them', () => {
     const shown = (person: typeof me | null) => {
       const state = createState()
       state.me.value = person
@@ -330,9 +330,9 @@ describe('send hints match the keys that send', () => {
         root.querySelectorAll('button'),
         (b) => b.getAttribute('aria-label') ?? b.textContent,
       )
-      return ['Resolve', 'Place on page', 'Copy link'].filter((name) => names.includes(name))
+      return ['Resolve', 'Copy link'].filter((name) => names.includes(name))
     }
-    expect(shown(me)).toEqual(['Resolve', 'Place on page', 'Copy link'])
+    expect(shown(me)).toEqual(['Resolve', 'Copy link'])
     expect(shown(null)).toEqual(['Copy link'])
     expect(shown({ ...me, isBlocked: true })).toEqual(['Copy link'])
   })

@@ -2,30 +2,30 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
 import { validName } from '../name'
-import { Avatar, personIndex } from '../people'
 import { cardOrigin, placeCard } from '../place'
+import { spotPoint } from '../spot'
 import { BLOCKED, type Draft, type State, validBody } from '../state'
 import { touchActive } from '../touch'
 import { pinPoint } from '../track'
 import { canFocus } from './focus'
 import { KeyHint, sendKeys } from './Keys'
-import { LABEL_ROOM } from './metrics'
+import { LooseBubble, pinColor } from './LoosePin'
 import { useLeave } from './motion'
 import { GuestName } from './NameField'
-import { labelText, targetAt, useTapPicking } from './Picker'
-import { PinShape } from './PinShape'
+import { targetAt, useTapPicking } from './Picker'
 import { pinTransform } from './Pins'
 import { SignInButton, SignInError } from './SignIn'
-import { revealAboveSheet, useSheetViewport } from './sheet'
+import { revealAboveSheet, revealPinAboveSheet, useSheetViewport } from './sheet'
 
-function livePoint(draft: Draft): { x: number; y: number; rect: DOMRect | null } {
+function livePoint({ el, anchor, x, y }: Draft): { x: number; y: number } {
+  if (!el) return anchor.spot ? spotPoint(anchor.spot) : { x, y }
   try {
-    if (draft.el.isConnected) {
-      const point = pinPoint(draft.anchor, draft.el)
-      if (point.visible) return { x: point.x, y: point.y, rect: draft.el.getBoundingClientRect() }
+    if (el.isConnected) {
+      const point = pinPoint(anchor, el)
+      if (point.visible) return { x: point.x, y: point.y }
     }
   } catch {}
-  return { x: draft.x, y: draft.y, rect: null }
+  return { x, y }
 }
 
 function place(card: HTMLElement, point: { x: number; y: number }) {
@@ -45,7 +45,15 @@ function composing(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229
 }
 
-export function Composer({ state, draft }: { state: State; draft: Draft }) {
+export function Composer({
+  state,
+  draft,
+}: {
+  state: State
+  draft: Draft
+  /** Changes when the page moved. Without it nothing here is new, and the pin would stay behind. */
+  tick?: number
+}) {
   const { body } = state.composerText.value
   const cardRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
@@ -66,7 +74,10 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
   useLayoutEffect(() => {
     raiseHost()
     bodyRef.current?.focus({ preventScroll: true })
-    if (sheet && revealAboveSheet(draft.el, cardRef.current)) setScrolled((n) => n + 1)
+    if (!sheet) return
+    const shown = revealAboveSheet(draft.el, cardRef.current)
+    const pinned = revealPinAboveSheet(livePoint(draft).y, draft.el, cardRef.current)
+    if (shown || pinned) setScrolled((n) => n + 1)
   }, [draft])
 
   const wasWritable = useRef(writable)
@@ -90,14 +101,7 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
 
   useSheetViewport(cardRef, sheet)
 
-  useTapPicking(
-    layerRef,
-    (x, y) => {
-      const el = targetAt(x, y)
-      if (el) state.pick(el, x, y)
-    },
-    touch && empty,
-  )
+  useTapPicking(layerRef, (x, y) => state.pick(targetAt(x, y), x, y), touch && empty)
 
   async function submit() {
     const missing = nameless ? !named && '.name-field' : !me && '.google'
@@ -119,48 +123,16 @@ export function Composer({ state, draft }: { state: State; draft: Draft }) {
     }
   }
 
-  const rect = point.rect
-  const label = touch && rect ? labelText(draft.el) : ''
   return (
     <>
       {touch && empty && <div class="layer" ref={layerRef} />}
-      {rect && (
-        <div
-          class="target"
-          style={{
-            left: `${rect.left}px`,
-            top: `${rect.top}px`,
-            width: `${rect.width}px`,
-            height: `${rect.height}px`,
-          }}
-        >
-          {touch && (
-            <div class={rect.top < LABEL_ROOM ? 'label inside' : 'label'}>
-              <span class="tag">{draft.el.localName}</span>
-              {label && '  '}
-              {label && <span class="text">{label}</span>}
-            </div>
-          )}
-        </div>
-      )}
       <span
         class="pin draft"
-        data-color={me ? personIndex(me.id) : undefined}
+        data-color={pinColor(me)}
         style={{ transform: pinTransform(point.x, point.y) }}
         aria-hidden="true"
       >
-        <span class="bubble">
-          <PinShape pin={state.theme.pin} />
-          {me ? (
-            <Avatar person={me} size={28} />
-          ) : (
-            <span class="avatar" data-size="28">
-              <svg class="plus" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M8 3.75v8.5M3.75 8h8.5" />
-              </svg>
-            </span>
-          )}
-        </span>
+        <LooseBubble person={me} pin={state.theme.pin} />
       </span>
       <div
         ref={cardRef}

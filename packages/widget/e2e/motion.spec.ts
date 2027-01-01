@@ -105,7 +105,7 @@ test('a pin from someone else lands, your own stays put after posting', async ({
   await page.mouse.click(box.x + 200, box.y + 60)
   const composer = tack(page).getByRole('dialog', { name: 'New comment' })
   await composer.getByRole('textbox').fill('Swap these?')
-  await expect.poll(() => moves(page)).toMatch(/tack-stab .*bubble|tack-stab bubble/)
+  await expect.poll(() => moves(page)).toMatch(/tack-press .*bubble|tack-press bubble/)
   await settle(page)
   await watch(page)
   await composer.getByRole('button', { name: 'Post' }).click()

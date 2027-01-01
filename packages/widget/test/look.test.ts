@@ -138,7 +138,6 @@ describe('the stylesheet', () => {
       LIST_WIDTH: '--tack-list-width',
       LIST_INSET: '--tack-list-inset',
       PIN_SIZE: '--tack-pin-size',
-      LABEL_ROOM: '--tack-label-room',
       HIT_SIZE: '--tack-hit',
     }
     const logicOnly = [
@@ -256,7 +255,7 @@ describe('the stylesheet', () => {
         expect(before, declaration).not.toContain('color-mix(')
       })
     }
-    expect(mixes).toBeGreaterThanOrEqual(4)
+    expect(mixes).toBeGreaterThanOrEqual(3)
   })
 
   it('draws an avatar with no person colour on the ink surface with its own text colour', () => {

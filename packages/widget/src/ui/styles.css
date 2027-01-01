@@ -206,79 +206,13 @@ kbd + kbd {
   position: absolute;
   inset: 0;
   pointer-events: auto;
-  cursor: crosshair;
+  cursor: default;
   background: transparent;
 }
 
-.outline,
-.target {
-  position: absolute;
-  pointer-events: none;
-}
-
-.outline::before,
-.target::before {
-  content: "";
-  position: absolute;
-  inset: calc(0px - var(--tack-pick-pad));
-  border: var(--tack-outline-width) solid var(--tack-me);
-  border-radius: var(--tack-radius-sm);
-  background: var(--tack-hover);
-  /* biome-ignore lint/suspicious/noDuplicateProperties: fallback for browsers without color-mix() */
-  background: color-mix(in srgb, var(--tack-me) var(--tack-pick-tint), transparent);
-}
-
-.label {
-  position: absolute;
-  left: calc(0px - var(--tack-pick-pad));
-  bottom: calc(100% + var(--tack-label-room) - var(--tack-label-height));
-  display: flex;
-  align-items: center;
-  gap: var(--tack-space-3);
-  max-width: var(--tack-label-max);
-  height: var(--tack-label-height);
-  padding: 0 var(--tack-space-3);
-  border-radius: var(--tack-radius-sm);
-  background: var(--tack-tool);
-  box-shadow: var(--tack-tool-shadow);
-  white-space: pre;
-  overflow: hidden;
-  font-size: var(--tack-text-xs);
-  font-weight: var(--tack-weight-medium);
-  line-height: var(--tack-line-xs);
-  letter-spacing: var(--tack-tracking-small);
-  color: var(--tack-tool-text-1);
-}
-
-.label::before {
-  content: "";
-  flex: none;
-  width: var(--tack-dot);
-  height: var(--tack-dot);
-  border-radius: var(--tack-radius-full);
-  background: var(--tack-me);
-  box-shadow: 0 0 0 1px var(--tack-tool-line);
-}
-
-.label.inside {
-  bottom: auto;
-  top: var(--tack-space-2);
-  left: var(--tack-space-2);
-}
-
-.label span {
-  white-space: nowrap;
-}
-
-.label .tag {
-  flex: none;
-  color: var(--tack-tool-text);
-}
-
-.label .text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Your own pin takes the place of the mouse cursor. */
+.layer.following {
+  cursor: none;
 }
 
 .bar,
@@ -497,8 +431,17 @@ kbd + kbd {
 }
 
 .pins.passive .pin,
-.pin.draft {
+.pin.draft,
+.pin.follow {
   pointer-events: none;
+}
+
+.pin.follow {
+  z-index: var(--tack-z-pop);
+}
+
+.pin.follow[hidden] {
+  display: none;
 }
 
 .avatar {
@@ -976,11 +919,15 @@ button.icon:disabled,
   background: none;
 }
 
-.pin.draft .bubble,
 .bubble.landed {
   animation:
     tack-fade 90ms ease backwards,
     tack-land var(--tack-land-time) var(--tack-land-ease) backwards;
+}
+
+/* It was already there, under the mouse, so it does not fade in. */
+.pin.draft .bubble {
+  animation: tack-land var(--tack-land-time) var(--tack-land-ease) backwards;
 }
 
 .ping {

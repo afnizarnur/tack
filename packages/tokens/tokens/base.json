@@ -302,20 +302,6 @@
         "unit": "px"
       }
     },
-    "outline-width": {
-      "$type": "dimension",
-      "$value": {
-        "value": 1.5,
-        "unit": "px"
-      }
-    },
-    "pick-pad": {
-      "$type": "dimension",
-      "$value": {
-        "value": 3,
-        "unit": "px"
-      }
-    },
     "badge-gap": {
       "$type": "dimension",
       "$value": {
@@ -362,20 +348,6 @@
       "$type": "dimension",
       "$value": {
         "value": 240,
-        "unit": "px"
-      }
-    },
-    "label-max": {
-      "$type": "dimension",
-      "$value": {
-        "value": 320,
-        "unit": "px"
-      }
-    },
-    "label-height": {
-      "$type": "dimension",
-      "$value": {
-        "value": 20,
         "unit": "px"
       }
     },
@@ -476,13 +448,6 @@
       "$type": "dimension",
       "$value": {
         "value": 2,
-        "unit": "px"
-      }
-    },
-    "label-room": {
-      "$type": "dimension",
-      "$value": {
-        "value": 28,
         "unit": "px"
       }
     },

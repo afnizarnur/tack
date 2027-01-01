@@ -112,12 +112,12 @@ test('tap to pick, the element stays in view above the composer sheet, the comme
   await openAs(page, project, person('Rodrigo'))
   await commentButton(page).tap()
   await expect(commentButton(page)).toHaveAttribute('aria-pressed', 'true')
-  await expect(tack(page).locator('.bar-hint')).toHaveText('Tap anything to comment')
+  await expect(tack(page).locator('.bar-hint')).toHaveText('Tap anywhere to comment')
   await tapCenter(page, page.locator(BOOKS))
   await expect(composer(page)).toBeVisible()
-  await expect(tack(page).locator('.target .label .tag')).toHaveText(/^(li|h2|p)$/)
+  await expect(tack(page).locator('.pin.follow, .label')).toHaveCount(0)
   const sheet = await isSheetAtBottom(page, composer(page))
-  const picked = await boxOf(tack(page).locator('.target'))
+  const picked = await boxOf(tack(page).locator('.pin.draft'))
   expect(picked.y).toBeGreaterThanOrEqual(0)
   expect(picked.y + picked.height).toBeLessThanOrEqual(sheet.y)
   await tack(page).getByRole('textbox', { name: 'Comment', exact: true }).tap()
@@ -138,6 +138,30 @@ test('tap to pick, the element stays in view above the composer sheet, the comme
   await expect(list(page).locator('.row-size')).toHaveText('phone')
 })
 
+async function draftIsOn(page: Page, selector: string) {
+  const pin = await boxOf(tack(page).locator('.pin.draft'))
+  const el = await boxOf(page.locator(selector))
+  const point = { x: pin.x, y: pin.y + pin.height }
+  return (
+    point.x >= el.x && point.x <= el.x + el.width && point.y >= el.y && point.y <= el.y + el.height
+  )
+}
+
+test('a tap on empty space low on the screen keeps the pin above the composer sheet', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await commentButton(page).tap()
+  const y = (page.viewportSize()?.height ?? 0) - 130
+  await page.touchscreen.tap(3, y)
+  await expect(composer(page)).toBeVisible()
+  const sheet = await isSheetAtBottom(page, composer(page))
+  const pin = await boxOf(tack(page).locator('.pin.draft'))
+  expect(pin.y).toBeGreaterThanOrEqual(0)
+  expect(pin.y + pin.height).toBeLessThanOrEqual(sheet.y)
+})
+
 test('a second tap moves an empty composer, and leaves one with text alone', async ({ page }) => {
   const project = await newProject(page.request)
   await openAs(page, project, person('Ann'))
@@ -146,7 +170,7 @@ test('a second tap moves an empty composer, and leaves one with text alone', asy
   await expect(composer(page)).toBeVisible()
   const counter = await page.locator('#counter').textContent()
   await tapCenter(page, page.locator('h1'))
-  await expect(tack(page).locator('.target .label .tag')).toHaveText('h1')
+  await expect.poll(() => draftIsOn(page, 'h1')).toBe(true)
   const field = tack(page).getByRole('textbox', { name: 'Comment', exact: true })
   await field.tap()
   await page.keyboard.type('Warmer title')
@@ -155,7 +179,7 @@ test('a second tap moves an empty composer, and leaves one with text alone', asy
   await tapCenter(page, button)
   await expect(composer(page)).toBeVisible()
   await expect(field).toHaveValue('Warmer title')
-  await expect(tack(page).locator('.target .label .tag')).toHaveText('h1')
+  await expect.poll(() => draftIsOn(page, 'h1')).toBe(true)
   expect(Number(await page.locator('#counter').textContent())).toBe(Number(counter) + 1)
 })
 
