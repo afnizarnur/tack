@@ -54,7 +54,7 @@ bun run setup
 
 The database has to be updated before the new version is deployed, because the new version expects the new tables. `bun run setup` does both in that order.
 
-To deploy again without the questions, run `bun run --cwd packages/api deploy`. It builds the site and the widget first and uses your `wrangler.deploy.jsonc`. It does not update the database, so after `git pull` do step 3 of [Do it by hand](self-hosting.md#do-it-by-hand) before it. Do not run a bare `wrangler deploy`: it reads `wrangler.jsonc`, which is only for local work, and the widget it serves could be out of date.
+To deploy again without the questions, run `bun run --cwd packages/api deploy`. It builds the site and the widget first and uses your `wrangler.deploy.jsonc`. It does not update the database, and it does not add new settings to that file, such as the job that sends comments to Slack. After `git pull`, use `bun run setup`, or do step 3 of [Do it by hand](self-hosting.md#do-it-by-hand) first and copy what is new in `wrangler.jsonc` yourself. Do not run a bare `wrangler deploy`: it reads `wrangler.jsonc`, which is only for local work, and the widget it serves could be out of date.
 
 ## Tokens
 

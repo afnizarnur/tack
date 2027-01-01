@@ -24,6 +24,7 @@ For a Tack where [people type a name](self-hosting.md#how-reviewers-comment).
 - State that is not in the URL cannot be told apart from a removed element, so those pins stay on screen, faded. Comments from before pins had a saved spot wait in "Not on screen" until their element is seen once.
 - A saved spot is a place on the page. In a page that scrolls inside its own container, a faded pin does not scroll with the content.
 - Dragging a pin to the edge does not scroll the page.
+- A comment without a pin on the page, such as one under "Not on screen", cannot be given a new place. You can still read, answer and resolve it in the list.
 - Hover-only states cannot be commented on.
 
 ## What Tack cannot see
@@ -64,6 +65,13 @@ For a Tack where [people type a name](self-hosting.md#how-reviewers-comment).
 - The admin page opens for the owner of the host's space, or for whoever has an admin link.
 - Revoking an invite or pausing a space does not remove the space, its comments or its owner.
 - A space has one owner, and there is no way to hand it over.
+
+## Slack
+
+- A project sends to one channel. You connect it through your assistant, and the admin page does not show it.
+- When Slack does not answer in time but did get the message, the same comments can come twice.
+- Editing or deleting a comment in Tack changes nothing in Slack.
+- Answers in Slack do not come back to Tack.
 
 ## Other
 
