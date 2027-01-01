@@ -554,6 +554,14 @@ describe('the deploy file', () => {
     expect(sameConfig(first, buildDeployConfig(base, first, settings))).toBe(true)
   })
 
+  it('gives a Tack from before Slack the schedule, and keeps one that was changed', () => {
+    const { triggers, ...older } = buildDeployConfig(base, null, settings)
+    expect(triggers).toEqual({ crons: ['* * * * *'] })
+    expect(buildDeployConfig(base, older, settings).triggers).toEqual(triggers)
+    const slower = { ...older, triggers: { crons: ['*/5 * * * *'] } }
+    expect(buildDeployConfig(base, slower, settings).triggers).toEqual(slower.triggers)
+  })
+
   it('moves between a domain and workers.dev', () => {
     const first = buildDeployConfig(base, null, settings)
     const moved = buildDeployConfig(base, first, { ...settings, domain: null })

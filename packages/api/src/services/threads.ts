@@ -31,6 +31,7 @@ import { newId } from '../lib/ids'
 import { type Actor, canDelete, ensureAuthor, personColumns, toPerson } from './authors'
 import type { ProjectRow } from './projects'
 import { groupReactions, loadThreadReactions } from './reactions'
+import { markWaiting } from './slack'
 
 const TEXT_CAP = 500
 const MARKUP_CAP = 4096
@@ -148,6 +149,7 @@ export async function createThread(
       type: 'created',
       createdAt: now,
     }),
+    ...markWaiting(env, project, actor, now),
   ])
 
   const detail = await getThread(env, project.id, threadId, { authorId: author.id })

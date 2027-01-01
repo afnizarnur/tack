@@ -91,6 +91,10 @@ export async function createProject(
     allowedOrigins,
     createdAt: Date.now(),
     address: input.address === undefined ? null : validAddress(input.address, allowedOrigins),
+    slackUrl: null,
+    slackSentAt: null,
+    slackWaitingSince: null,
+    slackError: null,
   }
   const made = await db(env).run(
     sql`insert into ${projects} (id, workspace_id, name, key, review_code, allowed_origins, created_at, address) select ${row.id}, ${workspaceId}, ${row.name}, ${row.key}, ${row.reviewCode}, ${JSON.stringify(row.allowedOrigins)}, ${row.createdAt}, ${row.address} where ${workspaceId} = ${HOST_WORKSPACE} or (select count(*) from ${projects} where workspace_id = ${workspaceId}) < ${PROJECT_LIMIT}`,
@@ -167,9 +171,12 @@ export function reviewLinkFor(
   return withReviewCode(url.href, project.reviewCode)
 }
 
-export function withSetup(project: ProjectRow, baseUrl: string) {
+/** What an assistant may see of a project. The Slack address stays out of it. */
+export function withSetup(row: ProjectRow, baseUrl: string) {
+  const { slackUrl, slackSentAt: _sent, slackWaitingSince: _waiting, slackError, ...project } = row
   return {
     ...project,
+    slack: slackUrl ? (slackError ? 'failing' : 'connected') : null,
     ...projectSetup(project, baseUrl),
     reviewLink: reviewLinkFor(project, project.address),
   }
