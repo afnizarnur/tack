@@ -346,7 +346,7 @@ ${extra?.head ?? ''}<script src="/frame.js" defer></script>
 <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>Tack</a>
 <nav aria-label="Main">
 <a href="/docs">Docs</a>
-<a class="square" href="${GITHUB}"><span class="icon github" aria-hidden="true"></span><span class="unseen">GitHub</span></a>
+<a class="star-us" href="${GITHUB}"><span class="icon github" aria-hidden="true"></span><span class="says">Star on GitHub</span><span class="stars"><span><span class="icon star" aria-hidden="true"></span><span class="count"></span></span></span></a>
 </nav>
 </header>
 ${

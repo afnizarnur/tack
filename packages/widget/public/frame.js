@@ -13,3 +13,30 @@ document.addEventListener('click', (event) => {
   addEventListener('scrollend', stop, { once: true })
   setTimeout(stop, 1500)
 })
+
+countTheStars()
+
+// The number comes from this server, which asks GitHub now and then. Browsers never do. The last one
+// is kept, so that the menu does not move on the next page.
+async function countTheStars() {
+  const KEY = 'tack-site-stars'
+  const button = document.querySelector('.star-us')
+  if (!button) return
+  const show = (stars) => {
+    if (!(stars > 0)) return
+    const unit = document.createElement('span')
+    unit.className = 'unseen'
+    unit.textContent = stars === 1 ? ' star' : ' stars'
+    const short = stars < 1000 ? stars : `${Math.floor(stars / 100) / 10}k`
+    button.querySelector('.count').replaceChildren(String(short), unit)
+    button.classList.add('counted')
+  }
+  try {
+    show(Number(localStorage.getItem(KEY)))
+  } catch {}
+  try {
+    const { stars } = await (await fetch('/stars')).json()
+    show(stars)
+    if (stars) localStorage.setItem(KEY, stars)
+  } catch {}
+}

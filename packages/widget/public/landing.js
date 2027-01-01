@@ -109,7 +109,8 @@
       picture.classList.add('plays')
       const typing = picture.querySelector('.typed')
       if (typing) type(typing, typingStarts(picture))
-      players.set(picture, makePlayer(picture, picture.matches('.vg')))
+      const other = typing?.dataset.next && (() => typeTheOther(typing, typingStarts(picture)))
+      players.set(picture, makePlayer(picture, picture.matches('.vg'), other))
       watch.observe(picture)
     }
     playPicture = (picture) => {
@@ -128,11 +129,16 @@
 
   // Every part of a picture gets the same start on the page's clock, also on the way back, so the
   // parts cannot drift apart.
-  function makePlayer(picture, again) {
-    const parts = picture
-      .getAnimations({ subtree: true })
-      .filter(({ effect }) => effect.getComputedTiming().iterations !== Infinity)
-    const length = Math.max(...parts.map(({ effect }) => effect.getComputedTiming().endTime))
+  function makePlayer(picture, again, other) {
+    let parts
+    let length
+    const collect = () => {
+      parts = picture
+        .getAnimations({ subtree: true })
+        .filter(({ effect }) => effect.getComputedTiming().iterations !== Infinity)
+      length = Math.max(...parts.map(({ effect }) => effect.getComputedTiming().endTime))
+    }
+    collect()
     let busy = false
     let latest = 0
     // The picture of a step that is not open.
@@ -166,6 +172,11 @@
           if (over()) return
           await wait(400)
           if (over()) return
+          // Everything is off the picture now, so the text can change without anyone seeing it.
+          if (other) {
+            other()
+            collect()
+          }
           await run(1, 0)
         }
         if (over()) return
@@ -173,6 +184,17 @@
       },
     }
     return player
+  }
+
+  // Two texts take turns: the one in the page, and the one in data-next.
+  function typeTheOther(typed, delay) {
+    const text = typed.querySelector('.text')
+    for (const part of [text, typed.querySelector('.run')])
+      for (const animation of part.getAnimations()) animation.cancel()
+    const next = typed.dataset.next
+    typed.dataset.next = text.textContent
+    text.textContent = next
+    type(typed, delay)
   }
 
   // Shows the text up to the caret, and stops the caret only between letters.
