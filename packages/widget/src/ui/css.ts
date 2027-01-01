@@ -25,13 +25,11 @@ import tack from './themes/tack.css?inline'
 import taxi from './themes/taxi.css?inline'
 import tide from './themes/tide.css?inline'
 import tomato from './themes/tomato.css?inline'
-import umia from './themes/umia.css?inline'
 
 const details = [
   arcade,
   aubergine,
   bubblegum,
-  umia,
   consoleTheme,
   darkroom,
   ember,

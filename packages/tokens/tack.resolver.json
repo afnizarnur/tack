@@ -162,11 +162,6 @@
           {
             "$ref": "./tokens/themes/arcade.json"
           }
-        ],
-        "umia": [
-          {
-            "$ref": "./tokens/themes/umia.json"
-          }
         ]
       },
       "default": "ink"
