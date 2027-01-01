@@ -11,6 +11,8 @@ There are two ways to open it:
 
 The top says how many comments are open. **Your prototypes** lists each project in your own space with its open comments and when the last one came in. Open takes you to the prototype with its review link, and the copy icon copies that link. If a row has no buttons, Tack does not know a page it can link to. That happens before the first comment, and when the allowed address has a `*` in it. Ask your assistant to [save its address](setup.md#the-address-reviewers-start-on).
 
+When a new version of Tack is out, a row at the top says so, with the command to [update](#update). It goes away once you have updated.
+
 **People** lists the people you invited. Press Manage to see someone's prototypes, make a new token link, pause their space or end their token. Cancel link stops a link that is still waiting, at once. To invite someone, press Invite someone at the top. The link is shown once, so copy it before you leave the page. These do the same as the assistant's tools, see [Invite people](#invite-people).
 
 **Who can open it.** Whoever has a link, and the owner of your Tack: the first person to sign in with the owner email, on a prototype or on the admin page. After that the Google account counts, not the email. People you invite cannot open it, and their assistants cannot make a link. The sign-in lasts 7 days and is separate from the one on your prototypes.

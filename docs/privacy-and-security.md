@@ -57,6 +57,7 @@ The host has a page at `/admin` on their Tack. Only the owner of the host's spac
 - An admin link opens the page for anyone who has it. It works once, for 15 minutes. Looking at the link does not use it up, pressing the button does.
 - Your assistant can make admin links, and so can anyone with a token of your own space. Revoking a token does not end a sign-in that was started from its link. That ends on "Sign out", or after 7 days.
 - The sign-in lasts 7 days, in a cookie that scripts cannot read and that only works on the Tack's own address. "Sign out" ends it on the server.
+- When you open it, your Tack asks GitHub for the newest release, to tell you when there is a new version. It sends nothing about you, your Tack or its comments, and it does not ask at any other time.
 - It is separate from sign-ins on prototypes. Neither works in place of the other.
 - If someone else signs in there, they are sent back and nothing about them is saved.
 

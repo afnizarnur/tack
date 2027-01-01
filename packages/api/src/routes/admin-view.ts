@@ -1,6 +1,7 @@
 import { html } from 'hono/html'
 import { block, day, type Html } from '../lib/page'
 import type { Host } from '../services/host'
+import { releasePage } from '../services/new-version'
 import type { Person, Prototype, WaitingLink } from '../services/overview'
 import { setupPrompt } from './invite'
 
@@ -37,6 +38,7 @@ section>h2{margin-bottom:14px;font-size:1.375rem}
 .list>*+*{border-top:1px solid var(--hair)}
 .grow{flex:1;min-width:0}
 h3{font-size:.9375rem;font-weight:600;line-height:1.45;letter-spacing:-.005em}
+.news h2{font:600 .9375rem/1.45 var(--sans);letter-spacing:-.005em}
 .acts{display:flex;flex:none;gap:8px}
 .btn,button[data-copy]{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 15px;border:0;border-radius:999px;background:var(--hover);color:var(--ink);font:600 .875rem/1 var(--sans);text-decoration:none;white-space:nowrap;transition:background-color .15s,scale .15s}
 .btn.main{min-height:42px;padding:0 20px;background:var(--accent);color:var(--accent-text)}
@@ -280,20 +282,26 @@ const peopleList = (people: Person[], waiting: WaitingLink[]) =>
       : html`<div class="sheet list">${people.map(personRow)}${waiting.map(waitingRow)}</div>`
   }</section>`
 
+const newVersionRow = (version: string) =>
+  html`<section class="sheet row news"><div class="grow"><h2>Tack ${version.slice(1)} is ready</h2><p class="sub">Run <code>bun run update</code> in your Tack folder.</p></div><a class="btn" href="${releasePage(version)}" target="_blank" rel="noopener noreferrer">What is new</a></section>`
+
 export function adminBody({
   prototypes,
   people,
   waiting,
+  newVersion,
   origin,
   forGuests,
 }: {
   prototypes: Prototype[]
   people: Person[]
   waiting: WaitingLink[]
+  newVersion: string | null
   origin: string
   forGuests: boolean
 }): Html {
   return html`<div class="hello"><div>${prototypes.length > 0 ? headline(prototypes) : html`<h1>Your prototypes</h1>`}</div><button type="button" class="btn main" popovertarget="invite">Invite someone</button></div>
+${newVersion ? newVersionRow(newVersion) : ''}
 ${prototypes.length > 0 ? prototypeList(prototypes) : firstPrototype(origin)}
 ${peopleList(people, waiting)}${people.map(personDialog)}${inviteForm(forGuests)}
 <p id="status" role="status" class="unseen"></p>`

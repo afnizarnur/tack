@@ -63,6 +63,8 @@ export async function startUpdate(deps: Deps): Promise<boolean> {
       `\nCould not get the newest Tack. The reason is above.\n\n${rerun(UPDATE)}`,
     )
   }
+  // For the version this Tack says it has. Without new tags it only says an older one.
+  await deps.run(['git', 'fetch', '--tags', 'origin'])
   const installed = await deps.run(['bun', 'install', '--frozen-lockfile'], { show: true })
   if (!installed.ok) {
     throw new SetupError(`\nThe install did not finish. The reason is above.\n\n${rerun(UPDATE)}`)

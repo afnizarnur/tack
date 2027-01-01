@@ -17,6 +17,7 @@ import { isOpenAdminLink } from '../services/admin-links'
 import { missingSettings } from '../services/google'
 import { findHost, signInWithLink } from '../services/host'
 import { createInvite, createTokenLink, pauseSpace, revokeInvite } from '../services/invites'
+import { findNewVersion } from '../services/new-version'
 import { getPeople, getPrototypes } from '../services/overview'
 import { endSession } from '../services/sessions'
 import { adminBody, app, smallBody } from './admin-view'
@@ -119,7 +120,11 @@ for (const path of ['/', '/open/:code', '/sign-out', '/invites', '/invites/:id/:
 adminRoutes.get('/', async (c) => {
   const host = await signedInHost(c)
   if (!host) return signInPage(c)
-  const [prototypes, others] = await Promise.all([getPrototypes(c.env), getPeople(c.env)])
+  const [prototypes, others, newVersion] = await Promise.all([
+    getPrototypes(c.env),
+    getPeople(c.env),
+    findNewVersion(c.env),
+  ])
   return page(c, {
     title: 'Your prototypes',
     form: true,
@@ -128,6 +133,7 @@ adminRoutes.get('/', async (c) => {
     body: html`${adminBody({
       prototypes,
       ...others,
+      newVersion,
       origin: originOf(c),
       forGuests: reviewerMode(c.env) === 'guests',
     })}${toast(c)}`,
