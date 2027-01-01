@@ -199,9 +199,20 @@ header nav .star-us {
   }
 }
 
+@media (max-width: 599px) {
+  header nav .star-us:not(.counted) {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+}
+
 @media (max-width: 359px) {
   header nav .star-us {
     margin-left: 0;
+  }
+
+  header nav .star-us.counted {
     padding-inline: 10px 12px;
   }
 

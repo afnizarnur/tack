@@ -43,15 +43,21 @@
   --shade: rgb(90 70 48 / 0.2);
 }
 
-/* Two parts that touch: the paper of the upper one ends where the lower one begins. */
-:is(.head, .board)::before,
-:is(.head, .board)::after {
+/* The menu of the landing page has the paper of the part under it. */
+.head::before,
+.head::after {
+  content: none;
+}
+
+/* The paper of the last part ends where the footer begins. */
+.board::before,
+.board::after {
   mask-position: 0 100%;
 }
 
 /* The holes stay clear of the words: above the big pin, and next to the last heading. */
 .field:has(.big-pin) {
-  --holes: calc(50% + min(470px, 33vw)) 14px;
+  --holes: calc(50% + min(470px, 33vw)) calc(var(--head) + 14px);
 }
 
 .board {
@@ -89,7 +95,7 @@
 
 @media (max-width: 700px) {
   .field:has(.big-pin) {
-    --holes: -14px 36px;
+    --holes: -14px calc(var(--head) + 36px);
   }
 
   .board {
