@@ -87,7 +87,8 @@ test('a press on a small pin makes its note swing while the pin stays, and it co
   await pin.click()
   await expect.poll(swing).not.toBe('')
   expect(Math.abs((await turned()) - still)).toBeLessThan(0.1)
-  await expect.poll(swing, { timeout: 8000 }).toBe('')
+  // GitHub's WebKit draws few frames per second, so the note takes longer to come to rest there.
+  await expect.poll(swing, { timeout: 20_000 }).toBe('')
 })
 
 test('with reduced motion a note does not swing', async ({ page }) => {
