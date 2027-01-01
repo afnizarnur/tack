@@ -46,15 +46,21 @@ Make a Tack invite for Sam, sam@example.com, and give me the link.
 
 ## Update
 
+In your Tack folder:
+
 ```sh
-git pull
-bun install
-bun run setup
+bun run update
 ```
 
-The database has to be updated before the new version is deployed, because the new version expects the new tables. `bun run setup` does both in that order.
+It gets the newest Tack, updates the database, builds and deploys. It keeps your settings, comments and tokens, and asks nothing unless you have to log in to Cloudflare. What changed is in the [releases](https://github.com/afnizarnur/tack/releases).
 
-To deploy again without the questions, run `bun run --cwd packages/api deploy`. It builds the site and the widget first and uses your `wrangler.deploy.jsonc`. It does not update the database, and it does not add new settings to that file, such as the job that sends comments to Slack. After `git pull`, use `bun run setup`, or do step 3 of [Do it by hand](self-hosting.md#do-it-by-hand) first and copy what is new in `wrangler.jsonc` yourself. Do not run a bare `wrangler deploy`: it reads `wrangler.jsonc`, which is only for local work, and the widget it serves could be out of date.
+- **If it stops halfway**, run it again. It also deploys when there is nothing new, so it finishes what an earlier run did not.
+- **If you edited Tack's own files**, it stops and changes nothing. Keep a copy of your edits somewhere else first.
+- **If it says there is no script called "update"**, your Tack is from before this command. Run `git pull` once, then try again.
+
+To change a setting, such as the address or [how reviewers comment](self-hosting.md#how-reviewers-comment), run `bun run setup`.
+
+To deploy by hand, run `bun run --cwd packages/api deploy`. It builds the site and the widget first and uses your `wrangler.deploy.jsonc`. It does not update the database, and it does not add new settings to that file, such as the job that sends comments to Slack. Do not run a bare `wrangler deploy`: it reads `wrangler.jsonc`, which is only for local work, and the widget it serves could be out of date.
 
 ## Tokens
 

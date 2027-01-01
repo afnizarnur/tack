@@ -118,11 +118,8 @@ function withNewLimits(base: Config, existing: Config | null) {
   return [...kept, ...added]
 }
 
-export function buildDeployConfig(
-  base: Config,
-  existing: Config | null,
-  settings: Settings,
-): Config {
+/** Adds what a new version of Tack brings, and keeps the settings that are there. */
+export function withNewSettings(base: Config, existing: Config | null): Config {
   const fromCode = Object.fromEntries(
     FROM_CODE.filter((key) => base[key] !== undefined).map((key) => [key, base[key]]),
   )
@@ -131,19 +128,32 @@ export function buildDeployConfig(
     ...base,
     ...existing,
     ...fromCode,
+    ...placement(existing, currentDomain(existing)),
+    d1_databases: [{ ...base.d1_databases?.[0], ...database }, ...otherDatabases],
+    ratelimits: withNewLimits(base, existing),
+  }
+}
+
+export function buildDeployConfig(
+  base: Config,
+  existing: Config | null,
+  settings: Settings,
+): Config {
+  const config = withNewSettings(base, existing)
+  const [database, ...otherDatabases] = config.d1_databases ?? []
+  return {
+    ...config,
     name: settings.name,
     account_id: settings.accountId ?? existing?.account_id,
     ...placement(existing, settings.domain),
     d1_databases: [
       {
-        ...base.d1_databases?.[0],
         ...database,
         database_name: settings.databaseName,
         database_id: settings.databaseId,
       },
       ...otherDatabases,
     ],
-    ratelimits: withNewLimits(base, existing),
     vars: {
       ...existing?.vars,
       HOST_NAME: settings.hostName,

@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { SetupError } from './setup-lib'
 
-const STOPPED = 'Stopped. You can run "bun run setup" again at any time.'
+const STOPPED = 'Stopped. You can run this again at any time.'
 
 const muted = () => new Writable({ write: (_chunk, _encoding, done) => done() })
 
