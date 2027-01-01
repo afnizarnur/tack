@@ -727,6 +727,17 @@ export const ThreadView = memo(function ThreadView({
           send()
         }}
       >
+        {nameless && (
+          <div class="signin-foot">
+            {prompt && (
+              <p class="signin-why" role="status">
+                {prompt}
+              </p>
+            )}
+            <GuestName state={state} />
+            <SignInError state={state} />
+          </div>
+        )}
         <div class="reply-box" ref={replyBoxRef}>
           <textarea
             ref={replyRef}
@@ -764,17 +775,6 @@ export const ThreadView = memo(function ThreadView({
             </div>
           )}
         </div>
-        {nameless && (
-          <div class="signin-foot">
-            {prompt && (
-              <p class="signin-why" role="status">
-                {prompt}
-              </p>
-            )}
-            <GuestName state={state} />
-            <SignInError state={state} />
-          </div>
-        )}
         {!me && !nameless && <SignInFoot state={state} why={prompt} />}
         {error && error !== BLOCKED && (
           <p class="card-error" role="alert">

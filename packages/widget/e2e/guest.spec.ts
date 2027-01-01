@@ -91,6 +91,53 @@ test('write, type a name and post, all at once', async ({ page }) => {
   expect(popups).toBe(0)
 })
 
+test('the name comes before the text, for a comment and for a reply', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seed(page, project)
+  await open(page, project)
+  const top = async (field: Locator) => (await field.boundingBox())?.y ?? Number.NaN
+  await tack(page)
+    .getByRole('button', { name: /^Comment by Ben/ })
+    .click()
+  const reply = card(page).getByRole('textbox', { name: 'Reply' })
+  await expect(reply).toBeVisible()
+  expect(await top(nameField(card(page)))).toBeLessThan(await top(reply))
+  await nameField(card(page)).press('Tab')
+  await expect(reply).toBeFocused()
+  await page.keyboard.press('Escape')
+
+  await pick(page, '[data-testid="card-coffee"]')
+  await expect(commentField(page)).toBeFocused()
+  expect(await top(nameField(composer(page)))).toBeLessThan(await top(commentField(page)))
+})
+
+test('the name lines up with the text below it', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seed(page, project)
+  await open(page, project)
+  const textStart = (field: Locator) =>
+    field.evaluate(
+      (el) => el.getBoundingClientRect().x + Number.parseFloat(getComputedStyle(el).paddingLeft),
+    )
+  await tack(page)
+    .getByRole('button', { name: /^Comment by Ben/ })
+    .click()
+  const reply = card(page).getByRole('textbox', { name: 'Reply' })
+  await expect(reply).toBeVisible()
+  await expect
+    .poll(async () => (await textStart(nameField(card(page)))) - (await textStart(reply)))
+    .toBeCloseTo(0, 1)
+  await page.keyboard.press('Escape')
+
+  await pick(page, '[data-testid="card-coffee"]')
+  await expect
+    .poll(
+      async () =>
+        (await textStart(nameField(composer(page)))) - (await textStart(commentField(page))),
+    )
+    .toBeCloseTo(0, 1)
+})
+
 test('is still known after a reload, and can edit the comment', async ({ page }) => {
   await open(page)
   await comment(page, 'Maya')

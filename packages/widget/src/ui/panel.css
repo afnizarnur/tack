@@ -135,6 +135,15 @@
   padding: 12px;
 }
 
+/* The name starts where the text below it starts. */
+:host([data-tack-theme="tack"]) .reply .name-field {
+  padding-inline: 14px;
+}
+
+:host([data-tack-theme="tack"]) .composer .name-field {
+  padding-inline: 12px;
+}
+
 :host([data-tack-theme="tack"]) .field.search {
   border-radius: 999px;
 }

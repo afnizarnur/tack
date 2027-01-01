@@ -148,6 +148,7 @@ export function Composer({
             submit()
           }}
         >
+          {nameless && <GuestName state={state} />}
           <textarea
             ref={bodyRef}
             class="field body"
@@ -159,7 +160,6 @@ export function Composer({
             value={body}
             onInput={(event) => state.setComposerText({ body: event.currentTarget.value })}
           />
-          {nameless && <GuestName state={state} />}
           {state.saveError.value && (
             <p class="composer-error" role="alert">
               {state.saveError.value}
