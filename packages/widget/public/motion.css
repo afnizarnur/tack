@@ -429,6 +429,164 @@
   }
 }
 
+/* The comments are pushed in, and each face drops into the message, which counts them. Across and down
+   have their own curve, so a face falls in an arc. --x and --y are the way back to its pin. */
+.plays.v-slack {
+  --first: 1.05s;
+  --second: 1.42s;
+  --third: 1.8s;
+}
+
+.v-slack .faces .one {
+  --x: 7.6em;
+  --y: -12.07em;
+  --leaves: var(--first);
+}
+
+.v-slack .faces .two {
+  --x: 17.4em;
+  --y: -16.77em;
+  --leaves: var(--second);
+}
+
+.v-slack .faces .three {
+  --x: 10.6em;
+  --y: -11.07em;
+  --leaves: var(--third);
+}
+
+.plays.v-slack .tack-pin {
+  transform-origin: 0 100%;
+  animation: pushed-in 0.5s 0.1s both;
+}
+
+.plays.v-slack .tack-pin.two {
+  animation-delay: 0.38s;
+}
+
+.plays.v-slack .tack-pin.three {
+  animation-delay: 0.56s;
+}
+
+.plays.v-slack .hero-part {
+  animation: from-below 0.6s cubic-bezier(0.32, 0.72, 0, 1) 0.85s both;
+}
+
+.plays.v-slack .faces > * {
+  animation: across 0.62s cubic-bezier(0.45, 0, 0.25, 1) var(--leaves) both;
+}
+
+.plays.v-slack .faces img {
+  animation: fall 0.62s cubic-bezier(0.5, -0.28, 0.35, 1) var(--leaves) both;
+}
+
+.plays.v-slack .count :nth-child(1) {
+  animation: count-out 0.18s ease-out calc(var(--second) + 0.48s) both;
+}
+
+.plays.v-slack .count :nth-child(2) {
+  animation: count-by 0.48s ease-out calc(var(--second) + 0.5s) both;
+}
+
+.plays.v-slack .count :nth-child(3) {
+  animation: count-in 0.24s var(--glide) calc(var(--third) + 0.5s) both;
+}
+
+.plays.v-slack .more {
+  animation: appear 0.18s ease-out calc(var(--second) + 0.5s) both;
+}
+
+@keyframes pushed-in {
+  0% {
+    opacity: 0;
+    transform: translate(0.9em, -2em) scale(1.25) rotate(8deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  38% {
+    transform: scale(0.93);
+  }
+
+  54% {
+    transform: rotate(-9deg);
+  }
+
+  70% {
+    transform: rotate(5deg);
+  }
+
+  85% {
+    transform: rotate(-2deg);
+  }
+}
+
+@keyframes from-below {
+  from {
+    transform: translateY(14.5em);
+  }
+}
+
+@keyframes across {
+  from {
+    transform: translateX(var(--x));
+  }
+}
+
+@keyframes fall {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--y)) scale(1.14);
+  }
+
+  1% {
+    opacity: 1;
+  }
+
+  82% {
+    transform: scale(1.03, 0.97);
+  }
+}
+
+@keyframes count-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-0.45em);
+  }
+}
+
+@keyframes count-by {
+  0% {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+
+  35%,
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-0.45em);
+  }
+}
+
+@keyframes count-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+}
+
 /* The notes at the end are pinned up one after the other. */
 .notes .paper {
   --turn: 0;

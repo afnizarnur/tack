@@ -264,7 +264,6 @@
   // The card about themes, with a menu that also changes the comments on this page.
   function showLook(theme) {
     const card = document.getElementById('look')
-    card.querySelector('[data-look-name]').textContent = theme
     card.querySelector('.themed').dataset.tackTheme = theme
     for (const row of card.querySelectorAll('[data-look]')) {
       row.setAttribute('aria-pressed', String(row.dataset.look === theme))
