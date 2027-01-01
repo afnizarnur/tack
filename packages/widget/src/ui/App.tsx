@@ -282,6 +282,7 @@ export function App({ state, config }: { state: State; config: Config }) {
     )
   }
   const me = state.me.value
+  const sheetOpen = isSheet(innerWidth) && (cardOpen || listOpen || !!draft)
   return (
     <MarkGuests.Provider value={state.signIn.value !== 'guest'}>
       <div class="app" ref={appRef} data-me={me ? personIndex(me.id) : undefined}>
@@ -308,11 +309,11 @@ export function App({ state, config }: { state: State; config: Config }) {
         )}
         {state.mode.value === 'comment' && <Picker state={state} />}
         {error && (
-          <div class="error notice" role="status">
+          <div class={sheetOpen ? 'error notice over-sheet' : 'error notice'} role="status">
             {error}
           </div>
         )}
-        <Launcher state={state} shortcut={config.shortcut} />
+        {!sheetOpen && <Launcher state={state} shortcut={config.shortcut} />}
         <div class="leaving-layer" />
       </div>
     </MarkGuests.Provider>

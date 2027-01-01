@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { raiseHost } from '../host'
 import { isSheet } from '../layout'
 import { validName } from '../name'
-import { cardOrigin, placeCard } from '../place'
+import { cardOrigin, placeClear, toolbarBy } from '../place'
 import { spotPoint } from '../spot'
 import { BLOCKED, type Draft, type State, validBody } from '../state'
 import { touchActive } from '../touch'
@@ -14,8 +14,9 @@ import { useLeave } from './motion'
 import { GuestName } from './NameField'
 import { targetAt, useTapPicking } from './Picker'
 import { pinTransform } from './Pins'
+import { SheetGrip } from './SheetGrip'
 import { SignInButton, SignInError } from './SignIn'
-import { revealAboveSheet, revealPinAboveSheet, useSheetViewport } from './sheet'
+import { revealAboveSheet, revealPinAboveSheet, useSheetDrag, useSheetViewport } from './sheet'
 
 function livePoint({ el, anchor, x, y }: Draft): { x: number; y: number } {
   if (!el) return anchor.spot ? spotPoint(anchor.spot) : { x, y }
@@ -29,10 +30,11 @@ function livePoint({ el, anchor, x, y }: Draft): { x: number; y: number } {
 }
 
 function place(card: HTMLElement, point: { x: number; y: number }) {
-  const placement = placeCard(
+  const placement = placeClear(
     point,
     { width: card.offsetWidth, height: card.offsetHeight },
     { width: innerWidth, height: innerHeight },
+    toolbarBy(card),
   )
   card.style.left = `${placement.x}px`
   card.style.top = `${placement.y}px`
@@ -100,6 +102,12 @@ export function Composer({
   })
 
   useSheetViewport(cardRef, sheet)
+  useSheetDrag(cardRef, {
+    active: sheet,
+    start: null,
+    mayClose: () => empty && !saving,
+    onClose: () => state.cancelDraft(),
+  })
 
   useTapPicking(layerRef, (x, y) => state.pick(targetAt(x, y), x, y), touch && empty)
 
@@ -141,6 +149,7 @@ export function Composer({
         aria-label="New comment"
         onKeyDown={onKeyDown}
       >
+        {sheet && <SheetGrip />}
         <form
           data-tack-scroll={sheet ? '' : undefined}
           onSubmit={(event) => {

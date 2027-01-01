@@ -32,6 +32,29 @@ export function placeCard(
   return { x, y: clamp(pin.y + GAP, MARGIN, maxY), side: 'below' }
 }
 
+/** Keeps a card off the toolbar, which would cover its buttons or the reply. */
+export function placeClear(
+  pin: { x: number; y: number },
+  card: { width: number; height: number },
+  viewport: { width: number; height: number },
+  bar: Rect | null,
+): Placement {
+  const placement = placeCard(pin, card, viewport)
+  const { x, y } = placement
+  const covered =
+    bar &&
+    x < bar.left + bar.width + MARGIN &&
+    bar.left < x + card.width + MARGIN &&
+    y < bar.top + bar.height &&
+    bar.top < y + card.height + MARGIN
+  return covered ? placeCard(pin, card, { ...viewport, height: bar.top }) : placement
+}
+
+export function toolbarBy(card: HTMLElement): Rect | null {
+  const bar = (card.getRootNode() as ParentNode).querySelector?.('.bar')
+  return bar?.getBoundingClientRect() ?? null
+}
+
 export function cardOrigin(placement: Placement, point: { x: number; y: number }): string {
   if (placement.side === 'left') return '100% 0'
   if (placement.side === 'above') return `${point.x - placement.x}px 100%`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scrollAboveSheet, sheetRoom } from '../src/layout'
+import { scrollAboveSheet, sheetRoom, sheetStops, sheetTarget } from '../src/layout'
 import { isTap, TAP_MS } from '../src/touch'
 import { TAP_SLOP } from '../src/ui/metrics'
 
@@ -78,5 +78,48 @@ describe('scrollAboveSheet', () => {
 
   it('aligns the top of an element taller than the room above the sheet', () => {
     expect(scrollAboveSheet({ top: 300, bottom: 1200 }, 500, 12)).toBe(288)
+  })
+})
+
+describe('sheetStops', () => {
+  it('leaves the page in view at half, and a bit of it when tall', () => {
+    expect(sheetStops(664, false)).toEqual({ half: 365, tall: 624 })
+  })
+
+  it('keeps room for a comment on a low screen', () => {
+    expect(sheetStops(540, false)).toEqual({ half: 320, tall: 500 })
+    expect(sheetStops(320, false)).toEqual({ half: 280, tall: 280 })
+  })
+
+  it('uses all the room above the keyboard at either height', () => {
+    expect(sheetStops(360, true)).toEqual({ half: 348, tall: 348 })
+  })
+})
+
+describe('sheetTarget', () => {
+  const at = (height: number, velocity = 0, low = 365) =>
+    sheetTarget({ height, velocity, low, tall: 624 })
+
+  it('goes to the nearest height when let go slowly', () => {
+    expect(at(600)).toBe('tall')
+    expect(at(400)).toBe('half')
+    expect(at(300)).toBe('half')
+    expect(at(100)).toBe('closed')
+  })
+
+  it('follows a flick', () => {
+    expect(at(400, -1)).toBe('tall')
+    expect(at(580, 1)).toBe('half')
+    expect(at(330, 1.5)).toBe('closed')
+  })
+
+  it('measures a short thread by its own height', () => {
+    expect(at(150, 0, 200)).toBe('half')
+    expect(at(90, 0, 200)).toBe('closed')
+  })
+
+  it('never goes tall with one height', () => {
+    expect(sheetTarget({ height: 200, velocity: -3, low: 200, tall: null })).toBe('half')
+    expect(sheetTarget({ height: 80, velocity: 0, low: 200, tall: null })).toBe('closed')
   })
 })

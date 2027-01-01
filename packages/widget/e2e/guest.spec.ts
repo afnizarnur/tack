@@ -335,6 +335,7 @@ test('a long name fits on a phone', async ({ page }) => {
   expect(await fits(card(page))).toEqual([])
   await page.keyboard.press('Escape')
   await openList(page)
+  await list(page).getByRole('button', { name: 'More' }).click()
   await expect(account(page).locator('.account-name')).toBeVisible()
   expect(await fits(list(page))).toEqual([])
 })
