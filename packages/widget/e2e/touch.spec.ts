@@ -289,9 +289,7 @@ test('the list is a sheet, rows are 44 px tall, and a row tap opens the thread',
   await expect(card(page).locator('article.comment')).toHaveText(/Needs a date/)
 })
 
-test('the Comments button swaps an open thread for the list, and keeps the reply', async ({
-  page,
-}) => {
+test('closing a thread and opening the list keeps the reply', async ({ page }) => {
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ben'))
   await openAs(page, project, person('Ann'))
@@ -299,10 +297,10 @@ test('the Comments button swaps an open thread for the list, and keeps the reply
   const reply = card(page).getByRole('textbox', { name: 'Reply' })
   await reply.fill('Half a thought')
 
+  await close(card(page)).tap()
   await commentsButton(page).tap()
   await expect(card(page)).toHaveCount(0)
   await isSheetAtBottom(page, list(page))
-  await expect(commentsButton(page)).toHaveAttribute('aria-expanded', 'true')
 
   await list(page).getByRole('button', { name: /^Ben,/ }).tap()
   await expect(list(page)).toHaveCount(0)
@@ -354,6 +352,8 @@ test('a faded cluster tapped with Resolved selected opens docked in the list she
   await openAs(page, project, person('Ann'))
   await commentsButton(page).tap()
   await list(page).getByRole('radio', { name: 'Resolved' }).tap()
+  await list(page).getByRole('button', { name: 'Make smaller' }).tap()
+  await settled(list(page))
   const cluster = tack(page).getByRole('button', { name: '2 comments' })
   await expect(cluster).toBeVisible()
   await page.evaluate(() => scrollTo(0, 0))
@@ -378,6 +378,8 @@ test('a faded pin tapped with Resolved selected opens docked in the list sheet',
   await openAs(page, project, person('Ann'))
   await commentsButton(page).tap()
   await list(page).getByRole('radio', { name: 'Resolved' }).tap()
+  await list(page).getByRole('button', { name: 'Make smaller' }).tap()
+  await settled(list(page))
   const faded = tack(page).locator('.pin.resolved')
   await expect(faded).toHaveCount(1)
   await page.evaluate(() => scrollTo(0, 0))
@@ -392,8 +394,12 @@ test('fields use a 16 px font and no tooltip appears on tap', async ({ page }) =
   const project = await newProject(page.request)
   await openAs(page, project, null)
   await commentsButton(page).tap()
+  await list(page).getByRole('button', { name: 'Search comments' }).tap()
   const search = list(page).getByRole('textbox', { name: 'Search comments' })
+  await expect(search).toBeFocused()
   await expect(search).toHaveCSS('font-size', '16px')
+  await list(page).getByRole('button', { name: 'Cancel' }).tap()
+  await close(list(page)).tap()
   await commentButton(page).tap()
   await expect(tack(page).getByRole('tooltip')).toHaveCount(0)
   await page.waitForTimeout(600)
@@ -497,4 +503,261 @@ test('a pin can be dragged with a finger', async ({ page }) => {
   const after = await boxOf(pin)
   expect(Math.abs(after.x + after.width / 2 - end.x)).toBeLessThanOrEqual(3)
   expect(Math.abs(after.y + after.height / 2 - end.y)).toBeLessThanOrEqual(3)
+})
+
+/** A slow drag with a finger, from the middle of the handle. */
+async function dragGrip(page: Page, sheet: Locator, by: number, steps = 12) {
+  await settled(sheet)
+  const box = await boxOf(sheet.locator('.sheet-grip'))
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: string, at?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type: type as 'touchStart',
+      touchPoints: at === undefined ? [] : [{ x, y: at }],
+    })
+  await touch('touchStart', y)
+  for (let i = 1; i <= steps; i++) {
+    await touch('touchMove', y + (by * i) / steps)
+    await page.waitForTimeout(16)
+  }
+  await page.waitForTimeout(120)
+  await touch('touchMove', y + by)
+  await touch('touchEnd')
+  await cdp.detach()
+}
+
+async function longThread(page: Page, project: Project, replies = 14) {
+  const ben = person('Ben')
+  const thread = await seedThread(page.request, project, ben)
+  for (let i = 1; i <= replies; i++) await reply(page, project, ben, thread.id, `Reply ${i}`)
+  return thread
+}
+
+async function reply(page: Page, project: Project, who: Person, id: string, body: string) {
+  const res = await apiClient(page.request, project, who).post(`/threads/${id}/comments`, { body })
+  expect(res.status()).toBe(201)
+}
+
+test('the handle makes a thread taller, smaller and closes it, and the reply stays', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await longThread(page, project, 5)
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Ben').tap()
+  const sheet = card(page)
+  await expect(sheet.locator('article.comment')).toHaveCount(6)
+  const half = await isSheetAtBottom(page, sheet)
+  expect(half.height).toBeLessThan(664 * 0.6)
+  await sheet.getByRole('textbox', { name: 'Reply' }).fill('Half a thought')
+
+  await dragGrip(page, sheet, -220)
+  await expect(sheet).toHaveAttribute('data-stop', 'tall')
+  const tall = await isSheetAtBottom(page, sheet)
+  expect(tall.height).toBe(664 - 40)
+  await dragGrip(page, sheet, 220)
+  await expect(sheet).toHaveAttribute('data-stop', 'half')
+  expect((await isSheetAtBottom(page, sheet)).height).toBe(half.height)
+  await dragGrip(page, sheet, 280)
+  await expect(sheet).toHaveCount(0)
+
+  await pinBy(page, 'Ben').tap()
+  await expect(sheet.getByRole('textbox', { name: 'Reply' })).toHaveValue('Half a thought')
+  await sheet.getByRole('button', { name: 'Make taller' }).tap()
+  await expect(sheet.getByRole('button', { name: 'Make smaller' })).toBeVisible()
+})
+
+test('a drag that starts on a header button moves the sheet and does not press it', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await longThread(page, project, 5)
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Ben').tap()
+  await settled(card(page))
+  const box = await boxOf(close(card(page)))
+  const cdp = await page.context().newCDPSession(page)
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: y - i * 22 }],
+    })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(card(page)).toHaveAttribute('data-stop', 'tall')
+})
+
+test('a very long thread opens tall, and a height you pick stays for the next one', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  await longThread(page, project)
+  await seedThread(page.request, project, person('Cat'), BOOKS, 'Needs a date')
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Cat').tap()
+  const next = card(page).getByRole('button', { name: 'Next comment' })
+  await expect(card(page)).toHaveAttribute('data-stop', 'half')
+  await next.tap()
+  await expect(card(page)).toHaveAttribute('data-stop', 'tall')
+  expect((await isSheetAtBottom(page, card(page))).height).toBe(664 - 40)
+  await next.tap()
+  await expect(card(page).locator('article.comment')).toHaveText(/Needs a date/)
+  await expect(card(page)).toHaveAttribute('data-stop', 'half')
+
+  await next.tap()
+  await card(page).getByRole('button', { name: 'Make smaller' }).tap()
+  await next.tap()
+  await next.tap()
+  await expect(card(page).locator('article.comment')).toHaveCount(15)
+  await expect(card(page)).toHaveAttribute('data-stop', 'half')
+})
+
+test('a new comment with text springs back from a swipe, an empty one closes', async ({ page }) => {
+  const project = await newProject(page.request)
+  await openAs(page, project, person('Ann'))
+  await commentButton(page).tap()
+  await tapCenter(page, page.locator(BOOKS))
+  const field = tack(page).getByRole('textbox', { name: 'Comment', exact: true })
+  await field.fill('Needs a date')
+  await dragGrip(page, composer(page), 160)
+  await isSheetAtBottom(page, composer(page))
+  await expect(field).toHaveValue('Needs a date')
+  await field.fill('')
+  await dragGrip(page, composer(page), 160)
+  await expect(composer(page)).toHaveCount(0)
+  await expect(commentButton(page)).toBeVisible()
+})
+
+test('no pin covers a sheet, and the toolbar is away while one is open', async ({ page }) => {
+  const project = await newProject(page.request)
+  await seedThread(page.request, project, person('Ben'))
+  await openAs(page, project, person('Ann'))
+  await pinBy(page, 'Ben').tap()
+  await settled(card(page))
+  await expect(commentButton(page)).toHaveCount(0)
+  await page.evaluate(() => {
+    document.body.style.paddingTop = '330px'
+    dispatchEvent(new Event('resize'))
+  })
+  const top = (await boxOf(card(page))).y
+  await expect.poll(async () => (await boxOf(tack(page).locator('.pin'))).y).toBeGreaterThan(top)
+  const pin = await boxOf(tack(page).locator('.pin'))
+  const hit = await card(page).evaluate(
+    (el, [x, y]) => el.contains((el.getRootNode() as ShadowRoot).elementFromPoint(x, y)),
+    [pin.x + pin.width / 2, pin.y + pin.height / 2],
+  )
+  expect(hit).toBe(true)
+  await close(card(page)).tap()
+  await expect(commentButton(page)).toBeVisible()
+})
+
+test('a long thread opens at the first comment, and only your own reply moves it', async ({
+  page,
+}) => {
+  const project = await newProject(page.request)
+  const thread = await longThread(page, project)
+  await openAs(page, project, person('Ann'))
+  const scroller = card(page).locator('.thread-scroll')
+  const top = () => scroller.evaluate((el) => el.scrollTop)
+  await pinBy(page, 'Ben').tap()
+  await expect(card(page).locator('article.comment')).toHaveCount(15)
+  await settled(card(page))
+  expect(await top()).toBe(0)
+  await close(card(page)).tap()
+
+  await reply(page, project, person('Cat'), thread.id, 'News')
+  await page.reload()
+  await pinBy(page, 'Ben').tap()
+  await expect(card(page).locator('article.comment')).toHaveCount(16)
+  await settled(card(page))
+  expect(await top()).toBe(0)
+  await expect(card(page).locator('article.comment').first()).toBeInViewport()
+  const fade = () => scroller.evaluate((el) => el.style.getPropertyValue('--tack-scroll-fade'))
+  expect(['', '0px']).toContain(await fade())
+  await scroller.evaluate((el) => {
+    el.scrollTop = 200
+  })
+  await expect.poll(fade).toBe('24px')
+  const fadeEnd = () =>
+    scroller.evaluate((el) => el.style.getPropertyValue('--tack-scroll-fade-end'))
+  expect(await fadeEnd()).toBe('24px')
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await expect.poll(fadeEnd).toBe('0px')
+
+  await card(page).getByRole('textbox', { name: 'Reply' }).fill('On it')
+  await card(page).getByRole('button', { name: 'Send' }).tap()
+  await expect(card(page).locator('article.comment', { hasText: 'On it' })).toBeInViewport()
+  expect(await top()).toBeGreaterThan(0)
+})
+
+test('Edit and Delete are behind a button, the smiley is not', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  const thread = await seedThread(page.request, project, ann)
+  await reply(page, project, person('Ben'), thread.id, 'Agreed')
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').tap()
+  const more = card(page).getByRole('button', { name: 'More for this comment' })
+  await expect(more).toHaveCount(1)
+  await settled(card(page))
+  await expect(card(page).getByRole('button', { name: 'Add reaction' })).toHaveCount(2)
+  expect((await hitTarget(more)).hits).toEqual([true, true, true, true])
+  await more.tap()
+  const edit = card(page).getByRole('button', { name: 'Edit', exact: true })
+  await expect(edit).toBeVisible()
+  await card(page).locator('.comment-body').last().tap()
+  await expect(edit).toHaveCount(0)
+  await more.tap()
+  await card(page).getByRole('button', { name: 'Edit', exact: true }).tap()
+  await card(page).getByRole('textbox', { name: 'Edit comment' }).fill('Much too tight')
+  await card(page).getByRole('button', { name: 'Save' }).tap()
+  await expect(card(page).locator('article.comment').first()).toContainText('Much too tight')
+  await more.tap()
+  await card(page).getByRole('button', { name: 'Delete', exact: true }).tap()
+  await expect(card(page).getByText('Delete this comment?')).toBeVisible()
+})
+
+test('the list keeps its search, Only mine and place while a thread is open', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  for (let i = 1; i <= 14; i++) {
+    await seedThread(page.request, project, ann, i % 2 ? BOOKS : GARDEN, `Note ${i} of many`)
+  }
+  await seedThread(page.request, project, person('Ben'), BOOKS, 'Someone else')
+  await openAs(page, project, ann)
+  await commentsButton(page).tap()
+  const rows = list(page).locator('.list-row')
+  await expect(rows).toHaveCount(15)
+  await list(page).getByRole('button', { name: 'More', exact: true }).tap()
+  await expect(list(page).getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await list(page).getByRole('switch', { name: 'Only mine' }).tap()
+  await expect(rows).toHaveCount(14)
+  await list(page).getByRole('button', { name: 'Search comments' }).tap()
+  await list(page).getByRole('textbox', { name: 'Search comments' }).fill('many')
+  const scroller = list(page).locator('.list-scroll')
+  await scroller.evaluate((el) => {
+    el.scrollTop = 200
+  })
+  await expect
+    .poll(() => scroller.evaluate((el) => el.style.getPropertyValue('--tack-scroll-fade')))
+    .toBe('24px')
+  await rows.nth(6).tap()
+  await expect(card(page)).toBeVisible()
+  await close(card(page)).tap()
+  await commentsButton(page).tap()
+  await expect(list(page).getByRole('textbox', { name: 'Search comments' })).toHaveValue('many')
+  await expect(rows).toHaveCount(14)
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(200)
+
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await commentsButton(page).tap()
+  await expect(rows).toHaveCount(15)
 })

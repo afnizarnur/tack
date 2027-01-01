@@ -10,7 +10,7 @@ import { commentLink, stateHref } from '../link'
 import { validName } from '../name'
 import { stepFrom } from '../order'
 import { Avatar, PersonName } from '../people'
-import { cardOrigin, placeCard } from '../place'
+import { cardOrigin, placeClear, toolbarBy } from '../place'
 import { BLOCKED, type State, validBody } from '../state'
 import { safe } from '../sync'
 import { bodyParts, excerpt, reactionNames, resolvedLine } from '../thread'
@@ -18,6 +18,7 @@ import { relativeTime } from '../time'
 import { touchActive } from '../touch'
 import { type Cluster, type PagePoint, pinPoint } from '../track'
 import { CloseButton } from './CloseButton'
+import { fadeEnds, fadeTop } from './fade'
 import { canFocus, inComment, useFocusKeeper } from './focus'
 import { ENTER_KEY, KeyHint, sendKeys } from './Keys'
 import { memo } from './memo'
@@ -25,8 +26,9 @@ import { useLeave } from './motion'
 import { GuestName } from './NameField'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
+import { SheetGrip } from './SheetGrip'
 import { SignInError, SignInFoot } from './SignIn'
-import { revealAboveSheet, revealPinAboveSheet, useSheetViewport } from './sheet'
+import { revealAboveSheet, revealPinAboveSheet, useSheetDrag, useSheetViewport } from './sheet'
 import { Tip } from './Tooltip'
 
 type Point = { x: number; y: number }
@@ -134,11 +136,11 @@ function pinOf(state: State, clusters: Cluster[], own: Element | null): Point | 
   return point.visible ? point : null
 }
 
-function useResized(ref: { current: HTMLElement | null }) {
+function useResized(ref: { current: HTMLElement | null }, active: boolean) {
   const [, setSize] = useState(0)
   useEffect(() => {
     const el = ref.current
-    if (!el || typeof ResizeObserver !== 'function') return
+    if (!el || !active || typeof ResizeObserver !== 'function') return
     let last = -1
     const observer = new ResizeObserver(
       safe(() => {
@@ -150,7 +152,7 @@ function useResized(ref: { current: HTMLElement | null }) {
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [active])
 }
 
 export function ThreadCard({
@@ -177,8 +179,13 @@ export function ThreadCard({
   if (target) last.current = target
   const view = openId ? `thread ${openId}` : `list ${cluster?.join(' ') ?? ''}`
   const sheet = isSheet(innerWidth)
-  useResized(cardRef)
+  useResized(cardRef, !sheet)
   useSheetViewport(cardRef, sheet)
+  const { stop, toggle, sizeFor } = useSheetDrag(cardRef, {
+    active: sheet,
+    start: 'half',
+    onClose: state.close,
+  })
   useLeave(cardRef, () => !state.openThreadId.value && !state.openCluster.value)
 
   useEffect(() => {
@@ -188,6 +195,14 @@ export function ThreadCard({
     )
     return () => clearInterval(timer)
   }, [])
+
+  const loaded = !!openId && state.openDetail.value?.id === openId
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const scroller = card?.querySelector('.thread-scroll')
+    if (!loaded || !card || !scroller) return
+    sizeFor(card.offsetHeight + scroller.scrollHeight - scroller.clientHeight)
+  }, [openId, loaded])
 
   const focusKey = state.cardFocus.value
 
@@ -212,10 +227,11 @@ export function ThreadCard({
       return
     }
     const pin = last.current ?? { x: innerWidth - 16, y: 16 }
-    const placement = placeCard(
+    const placement = placeClear(
       pin,
       { width: card.offsetWidth, height: card.offsetHeight },
       { width: widthBeside(card), height: innerHeight },
+      toolbarBy(card),
     )
     card.style.left = `${placement.x}px`
     card.style.top = `${placement.y}px`
@@ -251,11 +267,13 @@ export function ThreadCard({
     <div
       ref={cardRef}
       class={sheet ? 'card thread sheet' : 'card thread'}
+      data-stop={stop}
       role="dialog"
       aria-label="Comment thread"
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
+      {sheet && <SheetGrip stop={stop} onToggle={toggle} />}
       {openId ? (
         <ThreadView
           key={openId}
@@ -265,6 +283,7 @@ export function ThreadCard({
           focusCard={focusCard}
           cancelRef={cancelRef}
           onClose={state.close}
+          sheet={sheet}
           onStep={openId && stepFrom(points, openId, 1) ? step : undefined}
         />
       ) : (
@@ -277,6 +296,16 @@ export function ThreadCard({
         />
       )}
     </div>
+  )
+}
+
+function BackButton({ onBack }: { onBack: () => void }) {
+  return (
+    <Tip label="Back" side="bottom">
+      <button type="button" class="icon" aria-label="Back" onClick={onBack}>
+        <Icon>{ICONS.back}</Icon>
+      </button>
+    </Tip>
   )
 }
 
@@ -306,13 +335,7 @@ export const ListView = memo(function ListView({
   return (
     <>
       <div class="card-head">
-        {onBack && (
-          <Tip label="Back" side="bottom">
-            <button type="button" class="icon" aria-label="Back" onClick={onBack}>
-              <Icon>{ICONS.back}</Icon>
-            </button>
-          </Tip>
-        )}
+        {onBack && <BackButton onBack={onBack} />}
         <span class="title">
           {`${summaries.length} ${summaries.length === 1 ? 'comment' : 'comments'}`}
         </span>
@@ -320,7 +343,7 @@ export const ListView = memo(function ListView({
           <CloseButton onClose={onClose} />
         </span>
       </div>
-      <ul class="thread-list" ref={viewRef} data-tack-scroll>
+      <ul class="thread-list" ref={viewRef} data-tack-scroll onScroll={fadeTop}>
         {summaries.map((thread) => {
           const first = details[thread.id]?.comments[0]
           const failedHere = failed.includes(thread.id)
@@ -357,6 +380,7 @@ export const ListView = memo(function ListView({
 })
 
 const COPIED_MS = 1200
+const POPS = '.menu-wrap, .comment-tools, .comment-menu, .picker'
 
 function selectAll(field: HTMLInputElement | null) {
   if (!field) return
@@ -384,6 +408,7 @@ export const ThreadView = memo(function ThreadView({
   now,
   focusCard,
   cancelRef,
+  sheet = false,
   onBack,
   onClose,
   onStep,
@@ -394,6 +419,7 @@ export const ThreadView = memo(function ThreadView({
   now: number
   focusCard: () => void
   cancelRef: { current: (() => boolean) | null }
+  sheet?: boolean
   onBack?: () => void
   onClose: () => void
   onStep?: (by: 1 | -1) => void
@@ -419,6 +445,7 @@ export const ThreadView = memo(function ThreadView({
   const [copied, setCopied] = useState(false)
   const [shownLink, setShownLink] = useState<string | null>(null)
   const [rawPicker, setPickerFor] = useState<string | null>(null)
+  const [toolsFor, setToolsFor] = useState<string | null>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const replyBoxRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<HTMLDivElement>(null)
@@ -437,13 +464,20 @@ export const ThreadView = memo(function ThreadView({
   const onlyComment = ids.length === 1
   const lastId = ids[ids.length - 1] ?? null
 
+  const atEnd = useAtEnd(scrollRef, !!detail)
+
   useLayoutEffect(() => {
     if (!detail) return
     const before = shown.current
     shown.current = ids
     const appended = !before || (lastId !== null && !before.includes(lastId))
     const scroller = scrollRef.current
-    if (appended && scroller) scroller.scrollTop = scroller.scrollHeight
+    if (!appended || !scroller) return
+    // A thread opens at the first comment, which is where people start reading.
+    if (!before) return
+    // A reply by someone else does not pull you away from what you are reading.
+    if (!atEnd.current && !detail.comments.at(-1)?.mine) return
+    scroller.scrollTop = scroller.scrollHeight
   }, [lastId, !!detail])
 
   useLayoutEffect(() => {
@@ -455,6 +489,10 @@ export const ThreadView = memo(function ThreadView({
         scrollRef.current
           ?.querySelector<HTMLElement>(`[data-comment="${CSS.escape(pickerFor)}"] .add-reaction`)
           ?.focus({ preventScroll: true })
+        return true
+      } else if (toolsFor && ids.includes(toolsFor)) {
+        setToolsFor(null)
+        focusSoon((view) => inComment(view, toolsFor, '.comment-more'))
         return true
       } else if (menuOpen) {
         setMenuOpen(false)
@@ -482,6 +520,21 @@ export const ThreadView = memo(function ThreadView({
     )
     return () => clearTimeout(timer)
   }, [copied])
+
+  // On a phone a tap anywhere else in the sheet puts away what is open.
+  const popOpen = sheet && (menuOpen || !!toolsFor || !!pickerFor)
+  useEffect(() => {
+    const dialog = viewRef.current?.closest('[role="dialog"]')
+    if (!popOpen || !dialog) return
+    const onDown = safe((event: Event) => {
+      if ((event.target as Element).closest(POPS)) return
+      setMenuOpen(false)
+      setToolsFor(null)
+      setPickerFor(null)
+    })
+    dialog.addEventListener('pointerdown', onDown)
+    return () => dialog.removeEventListener('pointerdown', onDown)
+  }, [popOpen])
 
   async function copyLink() {
     if (!head) return
@@ -551,16 +604,7 @@ export const ThreadView = memo(function ThreadView({
     <div class="thread-view" ref={viewRef}>
       <div class="card-head">
         {(onBack || state.openCluster.value) && (
-          <Tip label="Back" side="bottom">
-            <button
-              type="button"
-              class="icon"
-              aria-label="Back"
-              onClick={() => (onBack ? onBack() : state.back())}
-            >
-              <Icon>{ICONS.back}</Icon>
-            </button>
-          </Tip>
+          <BackButton onBack={onBack ?? (() => state.back())} />
         )}
         {onStep && (
           <span class="head-steps">
@@ -683,7 +727,14 @@ export const ThreadView = memo(function ThreadView({
             locked={confirm !== null}
             pickerOpen={pickerFor === comment.id}
             readOnly={!writable}
+            compact={sheet}
+            toolsOpen={toolsFor === comment.id}
+            onToggleTools={() => {
+              setPickerFor(null)
+              setToolsFor(toolsFor === comment.id ? null : comment.id)
+            }}
             onEdit={() => {
+              setToolsFor(null)
               setConfirm(null)
               state.setEditing(threadId, { commentId: comment.id, text: comment.body })
             }}
@@ -691,30 +742,33 @@ export const ThreadView = memo(function ThreadView({
             onSave={async () => {
               if (!editing || !validBody(editing.text)) return
               if (mustSignIn(nameless ? FORGOTTEN : 'Sign in to save this edit.')) return
-              const editButton = (view: HTMLElement) =>
-                inComment(view, comment.id, '[aria-label="Edit"]')
+              const editButton = (view: HTMLElement) => toolButton(view, comment.id, 'Edit')
               focusSoon(editButton, true)
               if (!(await state.editComment(comment.id, editing.text))) dropFocus()
             }}
             onCancelEdit={() => {
               state.setEditing(threadId, null)
-              focusSoon((view) => inComment(view, comment.id, '[aria-label="Edit"]'))
+              focusSoon((view) => toolButton(view, comment.id, 'Edit'))
             }}
             onDelete={() => {
+              setToolsFor(null)
               state.setEditing(threadId, null)
               setConfirm({ kind: 'comment', id: comment.id })
               focusSoon((view) => inComment(view, comment.id, '.confirm .text'))
             }}
             onCancelDelete={() => {
               setConfirm(null)
-              focusSoon((view) => inComment(view, comment.id, '[aria-label="Delete"]'))
+              focusSoon((view) => toolButton(view, comment.id, 'Delete'))
             }}
             onConfirmDelete={async () => {
               focusSoon(replyField, true)
               if (await state.deleteComment(comment.id)) setConfirm(null)
               else dropFocus()
             }}
-            onTogglePicker={() => setPickerFor(pickerFor === comment.id ? null : comment.id)}
+            onTogglePicker={() => {
+              setToolsFor(null)
+              setPickerFor(pickerFor === comment.id ? null : comment.id)
+            }}
             onReact={(emoji, keyboard) => react(comment, emoji, keyboard)}
           />
         ))}
@@ -831,6 +885,44 @@ function Body({ text }: { text: string }) {
   )
 }
 
+/** Edit and Delete are behind the More button on a phone. */
+function toolButton(view: HTMLElement, id: string, label: string): HTMLElement | null {
+  return inComment(view, id, `[aria-label="${label}"]`) ?? inComment(view, id, '.comment-more')
+}
+
+const END_SLACK = 24
+
+/** Follows the scrolling of a thread: whether it is at the end. */
+function useAtEnd(ref: { current: HTMLElement | null }, loaded: boolean) {
+  const atEnd = useRef(false)
+  useLayoutEffect(() => {
+    const scroller = ref.current
+    if (!scroller || !loaded) return
+    const look = safe(() => {
+      fadeEnds(scroller)
+      const { scrollTop, scrollHeight, clientHeight } = scroller
+      atEnd.current = scrollTop > 0 && scrollHeight - clientHeight - scrollTop < END_SLACK
+    })
+    const resized = safe(() => {
+      // The keyboard or a drag made it lower or taller: who was at the end stays there.
+      if (atEnd.current) scroller.scrollTop = scroller.scrollHeight
+      look()
+    })
+    scroller.addEventListener('scroll', look, { passive: true })
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resized) : null
+    observer?.observe(scroller)
+    return () => {
+      scroller.removeEventListener('scroll', look)
+      observer?.disconnect()
+    }
+  }, [loaded])
+  // A new reply, an edit or an open menu changes how much is left below.
+  useLayoutEffect(() => {
+    if (ref.current && loaded) fadeEnds(ref.current)
+  })
+  return atEnd
+}
+
 type CommentRowProps = {
   comment: Comment
   arrived?: boolean
@@ -843,6 +935,10 @@ type CommentRowProps = {
   pickerOpen?: boolean
   readOnly?: boolean
   canDelete?: boolean
+  /** Edit and Delete behind one button, for a phone. */
+  compact?: boolean
+  toolsOpen?: boolean
+  onToggleTools?: () => void
   onEdit?: () => void
   onEditText?: (text: string) => void
   onSave?: () => void
@@ -868,6 +964,9 @@ export function CommentRow({
   pickerOpen = false,
   readOnly = false,
   canDelete = comment.mine,
+  compact = false,
+  toolsOpen = false,
+  onToggleTools = noop,
   onEdit = noop,
   onEditText = noop,
   onSave = noop,
@@ -964,14 +1063,25 @@ export function CommentRow({
               <Icon>{ICONS.smile}</Icon>
             </button>
           </Tip>
-          {free && comment.mine && (
+          {compact && free && (comment.mine || canDelete) && (
+            <button
+              type="button"
+              class="tool-btn comment-more"
+              aria-label="More for this comment"
+              aria-expanded={toolsOpen}
+              onClick={onToggleTools}
+            >
+              <Icon>{ICONS.more}</Icon>
+            </button>
+          )}
+          {!compact && free && comment.mine && (
             <Tip label="Edit">
               <button type="button" class="tool-btn" aria-label="Edit" onClick={onEdit}>
                 <Icon>{ICONS.pencil}</Icon>
               </button>
             </Tip>
           )}
-          {free && canDelete && (
+          {!compact && free && canDelete && (
             <Tip label="Delete">
               <button type="button" class="tool-btn" aria-label="Delete" onClick={onDelete}>
                 <Icon>{ICONS.trash}</Icon>
@@ -980,9 +1090,29 @@ export function CommentRow({
           )}
         </div>
       )}
+      {compact && toolsOpen && !readOnly && free && (
+        <div class="comment-menu" ref={showTools}>
+          {comment.mine && (
+            <button type="button" class="menu-item" aria-label="Edit" onClick={onEdit}>
+              <Icon>{ICONS.pencil}</Icon>
+              Edit
+            </button>
+          )}
+          {canDelete && (
+            <button type="button" class="menu-item danger" aria-label="Delete" onClick={onDelete}>
+              <Icon>{ICONS.trash}</Icon>
+              Delete
+            </button>
+          )}
+        </div>
+      )}
       {pickerOpen && <EmojiPicker focusFirst={pickedByKeyboard.current} onReact={onReact} />}
     </article>
   )
+}
+
+function showTools(menu: HTMLElement | null) {
+  if (menu) revealPicker(menu)
 }
 
 function revealPicker(picker: HTMLElement) {

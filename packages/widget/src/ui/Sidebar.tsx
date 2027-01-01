@@ -15,10 +15,12 @@ import type { AnchorStatus } from '../track'
 import { isUnread } from '../unread'
 import { AccountRow } from './AccountRow'
 import { CloseButton } from './CloseButton'
+import { fadeTop } from './fade'
 import { useLeave } from './motion'
 import type { AnchorCache } from './Pins'
 import { revealPin } from './reveal'
-import { useSheetViewport } from './sheet'
+import { SheetGrip } from './SheetGrip'
+import { useSheetDrag, useSheetViewport } from './sheet'
 import { composing, ListView, ThreadView, TICK_MS } from './ThreadCard'
 
 export const MAX_ROWS = 200
@@ -330,6 +332,157 @@ function Group({ title, children }: { title?: string; children: ComponentChildre
   )
 }
 
+function SearchField({
+  query,
+  setQuery,
+  inputRef,
+}: {
+  query: string
+  setQuery: (query: string) => void
+  inputRef?: { current: HTMLInputElement | null }
+}) {
+  return (
+    <div class="search-wrap">
+      <SearchIcon />
+      <input
+        ref={inputRef}
+        class="field search"
+        type="text"
+        aria-label="Search comments"
+        placeholder="Search comments"
+        autocomplete="off"
+        value={query}
+        onInput={(event) => setQuery(event.currentTarget.value)}
+      />
+    </div>
+  )
+}
+
+function OnlyMine({ on, setOn }: { on: boolean; setOn: (on: boolean) => void }) {
+  return (
+    <button type="button" class="switch" role="switch" aria-checked={on} onClick={() => setOn(!on)}>
+      Only mine
+      <span class="track" aria-hidden="true">
+        <span class="thumb" />
+      </span>
+    </button>
+  )
+}
+
+/** One row on a phone, so that the comments get the room. */
+function PhoneHead({
+  state,
+  counts,
+  query,
+  setQuery,
+  onlyMine,
+  setOnlyMine,
+  onClose,
+  menuCancel,
+}: {
+  state: State
+  counts: Record<ListStatus, number>
+  query: string
+  setQuery: (query: string) => void
+  onlyMine: boolean
+  setOnlyMine: (on: boolean) => void
+  onClose: () => void
+  menuCancel: { current: (() => boolean) | null }
+}) {
+  const [searching, setSearching] = useState(query !== '')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const headRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const searchRef = useRef<HTMLButtonElement>(null)
+
+  // Shown by hand before the next render: iOS only opens the keyboard for a focus inside the tap.
+  function show(search: boolean) {
+    headRef.current?.toggleAttribute('data-searching', search)
+    setSearching(search)
+  }
+
+  function openSearch() {
+    setMenuOpen(false)
+    show(true)
+    inputRef.current?.focus({ preventScroll: true })
+  }
+
+  function closeSearch() {
+    setQuery('')
+    show(false)
+    searchRef.current?.focus({ preventScroll: true })
+  }
+
+  useLayoutEffect(() => {
+    const cancel = () => {
+      if (menuOpen) {
+        setMenuOpen(false)
+        moreRef.current?.focus({ preventScroll: true })
+      } else if (searching) closeSearch()
+      else return false
+      return true
+    }
+    menuCancel.current = cancel
+    return () => {
+      if (menuCancel.current === cancel) menuCancel.current = null
+    }
+  })
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const root = headRef.current?.closest('.list')
+    const onDown = safe((event: Event) => {
+      if (!(event.target as Element).closest('.menu-wrap')) setMenuOpen(false)
+    })
+    root?.addEventListener('pointerdown', onDown)
+    return () => root?.removeEventListener('pointerdown', onDown)
+  }, [menuOpen])
+
+  return (
+    <div class="list-head phone" ref={headRef} data-searching={searching ? '' : undefined}>
+      <SearchField query={query} setQuery={setQuery} inputRef={inputRef} />
+      <button type="button" class="text search-cancel" onClick={closeSearch}>
+        Cancel
+      </button>
+      <StatusControl state={state} counts={counts} />
+      <span class="head-actions">
+        <button
+          ref={searchRef}
+          type="button"
+          class="icon"
+          aria-label="Search comments"
+          onClick={openSearch}
+        >
+          <SearchIcon />
+        </button>
+        <span class="menu-wrap">
+          <button
+            ref={moreRef}
+            type="button"
+            class="icon"
+            aria-label={onlyMine ? 'More, only mine is on' : 'More'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.75 8v.01M8 8v.01M12.25 8v.01" stroke-width="2" />
+            </svg>
+            {onlyMine && <span class="dot" aria-hidden="true" />}
+          </button>
+          {menuOpen && (
+            <div class="menu list-menu">
+              <OnlyMine on={onlyMine} setOn={setOnlyMine} />
+              <AccountRow state={state} />
+            </div>
+          )}
+        </span>
+        <CloseButton onClose={onClose} />
+      </span>
+    </div>
+  )
+}
+
 export function Sidebar({
   state,
   cache,
@@ -339,13 +492,14 @@ export function Sidebar({
   cache: AnchorCache
   places: string
 }) {
-  const [query, setQuery] = useState('')
-  const [onlyMine, setOnlyMine] = useState(false)
+  const [kept] = useState(() => state.takeList())
+  const [query, setQuery] = useState(kept?.query ?? '')
+  const [onlyMine, setOnlyMine] = useState(kept?.onlyMine ?? false)
   const [now, setNow] = useState(() => Date.now())
   const [waiting, setWaiting] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const savedScroll = useRef(0)
+  const savedScroll = useRef(kept?.scroll ?? 0)
   const cancelRef = useRef<(() => boolean) | null>(null)
   const status = state.listStatus.value
   const docked = state.docked.value
@@ -357,6 +511,11 @@ export function Sidebar({
   const openId = state.openThreadId.value
   const sheet = isSheet(innerWidth)
   useSheetViewport(listRef, sheet)
+  const { stop, toggle } = useSheetDrag(listRef, {
+    active: sheet,
+    start: 'tall',
+    onClose: () => state.closeList(true),
+  })
   useLeave(listRef, () => !state.listOpen.value)
 
   useEffect(() => {
@@ -385,7 +544,10 @@ export function Sidebar({
 
   function openOnPage(id: string) {
     setWaiting(null)
-    if (isSheet(innerWidth)) state.closeList(false)
+    if (isSheet(innerWidth)) {
+      state.keepList({ query, onlyMine, scroll: savedScroll.current })
+      state.closeList(false)
+    }
     state.openFromList(id, 'page')
   }
 
@@ -427,7 +589,7 @@ export function Sidebar({
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.defaultPrevented || composing(event)) return
-    if (detailId && cancelRef.current?.()) {
+    if (cancelRef.current?.()) {
       event.preventDefault()
       return
     }
@@ -510,9 +672,11 @@ export function Sidebar({
       class={sheet ? 'list sheet' : 'list'}
       role="dialog"
       aria-label="Comments"
+      data-stop={stop}
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
+      {sheet && <SheetGrip stop={stop} onToggle={toggle} />}
       {detailId ? (
         <ThreadView
           key={detailId}
@@ -523,6 +687,7 @@ export function Sidebar({
           cancelRef={cancelRef}
           onBack={() => state.backToList()}
           onClose={closeList}
+          sheet={sheet}
           lead={
             docked === 'hidden' ? (
               <p class="meta note">This element is hidden right now.</p>
@@ -541,45 +706,36 @@ export function Sidebar({
         />
       ) : (
         <>
-          <div class="list-head">
-            <div class="list-title-row">
-              <span class="list-title">Comments</span>
+          {sheet ? (
+            <PhoneHead
+              state={state}
+              counts={counts}
+              query={query}
+              setQuery={setQuery}
+              onlyMine={onlyMine}
+              setOnlyMine={setOnlyMine}
+              onClose={closeList}
+              menuCancel={cancelRef}
+            />
+          ) : (
+            <div class="list-head">
+              <div class="list-title-row">
+                <span class="list-title">Comments</span>
+              </div>
+              <SearchField query={query} setQuery={setQuery} />
+              <div class="list-controls">
+                <StatusControl state={state} counts={counts} />
+                <OnlyMine on={onlyMine} setOn={setOnlyMine} />
+              </div>
+              <span class="list-close">
+                <CloseButton onClose={closeList} />
+              </span>
             </div>
-            <div class="search-wrap">
-              <SearchIcon />
-              <input
-                class="field search"
-                type="text"
-                aria-label="Search comments"
-                placeholder="Search comments"
-                autocomplete="off"
-                value={query}
-                onInput={(event) => setQuery(event.currentTarget.value)}
-              />
-            </div>
-            <div class="list-controls">
-              <StatusControl state={state} counts={counts} />
-              <button
-                type="button"
-                class="switch"
-                role="switch"
-                aria-checked={onlyMine}
-                onClick={() => setOnlyMine(!onlyMine)}
-              >
-                Only mine
-                <span class="track" aria-hidden="true">
-                  <span class="thumb" />
-                </span>
-              </button>
-            </div>
-            <span class="list-close">
-              <CloseButton onClose={closeList} />
-            </span>
-          </div>
-          <div class="list-scroll" ref={scrollRef} data-tack-scroll>
+          )}
+          <div class="list-scroll" ref={scrollRef} data-tack-scroll onScroll={fadeTop}>
             {body}
           </div>
-          <AccountRow state={state} />
+          {!sheet && <AccountRow state={state} />}
         </>
       )}
     </div>

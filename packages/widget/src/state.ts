@@ -80,6 +80,7 @@ export type FocusRequest =
   | null
 
 export type ListStatus = 'open' | 'resolved'
+export type ListView = { query: string; onlyMine: boolean; scroll: number }
 export type Docked = 'hidden' | 'missing' | 'sheet' | null
 
 export type ThreadApi = Pick<
@@ -270,6 +271,8 @@ export function createState() {
   const error = signal<string | null>(null)
   const noticeText = signal<string | null>(null)
   const cardFocus = signal(0)
+  // What the list showed when a thread took its place on a phone, for the next time it opens.
+  let listKept: ListView | null = null
   const linked = signal<string | null>(null)
   const pinsHidden = signal(false)
   const moves = new Map<string, number>()
@@ -1023,6 +1026,14 @@ export function createState() {
       // Only one sheet fits on a narrow screen, so the list takes the card's place.
       if (isSheet(innerWidth)) reset(null)
       listOpen.value = true
+    },
+    keepList(view: ListView) {
+      listKept = view
+    },
+    takeList(): ListView | null {
+      const kept = listKept
+      listKept = null
+      return kept
     },
     closeList(returnFocus = true) {
       closeList(returnFocus)

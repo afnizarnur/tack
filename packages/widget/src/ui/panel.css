@@ -69,8 +69,15 @@
 }
 
 :host([data-tack-panel="round"]) .bar button[data-launcher="comment"][aria-pressed="false"] {
-  padding: 0 18px 0 13px;
+  padding: 0 14px;
   font-weight: 600;
+}
+
+/* With the word next to the icon, the round end needs a bit more on the right. */
+@media (min-width: 480px) {
+  :host([data-tack-panel="round"]) .bar button[data-launcher="comment"][aria-pressed="false"] {
+    padding: 0 18px 0 13px;
+  }
 }
 
 :host([data-tack-panel="round"]) .bar button[data-launcher="comment"][aria-pressed="true"] {
@@ -128,7 +135,16 @@
   padding: 8px;
 }
 
-/* On a phone the sheet keeps room for the toolbar in its own padding. */
+:host([data-tack-panel="round"]) .sheet .reply-box {
+  padding: 7px 7px 7px 14px;
+}
+
+:host([data-tack-panel="round"]) .sheet .reply-box textarea.reply-field {
+  min-height: 30px;
+  padding-block: 4.5px;
+}
+
+/* On a phone the sheet is as wide as the screen. */
 :host([data-tack-panel="round"]) .card.composer:not(.sheet) {
   padding: 4px;
 }

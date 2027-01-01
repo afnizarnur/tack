@@ -14,13 +14,13 @@ Someone sent you a link to a prototype with Tack on it. You can read the comment
 2. Your pin follows the mouse. Click anywhere, also on empty space, and write. On a phone, tap.
 3. If there is a "Your name" field, fill it in and press Post. If there is a "Continue with Google" button, sign in first. Your text is kept while you do, and nothing is sent until you press Post.
 
-To reply, react, resolve or move a pin, you also need a name or a sign-in. To add your name without commenting, use the field at the bottom of the comments list.
+To reply, react, resolve or move a pin, you also need a name or a sign-in. To add your name without commenting, use the field at the bottom of the comments list. On a phone it is in the "⋯" menu on top of the list.
 
 ### With a name
 
 - Tack remembers you in that browser, for that project and address. On another prototype at the same address your name is filled in already.
 - Everyone with the review link can see your name. Nobody checks it, and Tack does not ask for your email.
-- "Change name" at the bottom of the comments list also changes it on your earlier comments in that project.
+- "Change name", in the same place, also changes it on your earlier comments in that project.
 - Only you can edit your comments, and only in that browser. You can delete them there too, and so can whoever runs the prototype. If you clear its data, use a private window or do not come back for a year, Tack no longer knows they are yours.
 - On a shared computer, the next person continues as you.
 
@@ -34,7 +34,7 @@ To reply, react, resolve or move a pin, you also need a name or a sign-in. To ad
 ## Answer, change and delete
 
 - Click a pin to open its thread. Write in the Reply field and press Enter.
-- Point at a comment to see its buttons. The smiley adds a reaction. On your own comments, the pencil edits and the bin deletes. On a phone the buttons are always there.
+- Point at a comment to see its buttons. The smiley adds a reaction. On your own comments, the pencil edits and the bin deletes. On a phone the smiley is always there, and "⋯" next to it has Edit and Delete.
 - Deleting asks first, right under the comment. When it is the only comment, the whole thread goes.
 - "Mark as unread" in the thread's menu closes the thread and shows it as unread until you open it again. Only you see this, and only in that browser.
 - The tick at the top of a thread resolves it. Resolved threads are in the comments list, where you can open them again.

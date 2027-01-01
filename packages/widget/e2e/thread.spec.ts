@@ -523,7 +523,7 @@ test('a long unbroken word wraps inside the card', async ({ page }) => {
   expect(across).toBeLessThanOrEqual(0)
 })
 
-test('many comments scroll inside the card, opening at the newest', async ({ page }) => {
+test('many comments scroll inside the card, opening at the first', async ({ page }) => {
   test.setTimeout(60_000)
   const project = await newProject(page.request)
   const ann = person('Ann')
@@ -536,12 +536,40 @@ test('many comments scroll inside the card, opening at the newest', async ({ pag
   const box = await boxOf(card(page))
   expect(box.height).toBeLessThanOrEqual(800 * 0.7 + 1)
   const scroller = card(page).locator('.thread-scroll')
-  await expect
-    .poll(() => scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
-    .toBeLessThanOrEqual(1)
   expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0)
+  await expect(comments(page).first()).toBeInViewport()
+  await expect(comments(page).last()).not.toBeInViewport()
+
+  await replyField(page).fill('Comment 41')
+  await sendButton(page).click()
+  await expect(comments(page)).toHaveCount(41)
   await expect(comments(page).last()).toBeInViewport()
-  await expect(comments(page).first()).not.toBeInViewport()
+})
+
+test('the toolbar does not cover the reply box of a long thread in a low window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 600 })
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  const thread = await seedThread(page.request, project, ann, {
+    selector: '[data-testid="card-books"]',
+  })
+  for (let i = 2; i <= 14; i++)
+    await seedReply(page.request, project, ann, thread.id, `Comment ${i}`)
+  await openAs(page, project, ann)
+  await pinBy(page, 'Ann').click()
+  await expect(comments(page)).toHaveCount(14)
+  const bar = await boxOf(tack(page).getByRole('toolbar', { name: 'Tack' }))
+  await expect
+    .poll(async () => {
+      const box = await boxOf(card(page))
+      const beside = box.x >= bar.x + bar.width || box.x + box.width <= bar.x
+      return beside || box.y + box.height <= bar.y
+    })
+    .toBe(true)
+  expect((await boxOf(card(page))).y).toBeGreaterThanOrEqual(0)
 })
 
 test('a reply to a thread deleted elsewhere closes the card and removes the pin', async ({
@@ -834,7 +862,8 @@ test('the comment actions show for keyboard focus and are always shown on touch'
     await expect(comments(phone)).toHaveCount(1)
     const touchTools = comments(phone).first().locator('.comment-tools')
     await expect(touchTools).toHaveCSS('opacity', '1')
-    await touchTools.getByRole('button', { name: 'Delete' }).tap()
+    await touchTools.getByRole('button', { name: 'More for this comment' }).tap()
+    await comments(phone).first().getByRole('button', { name: 'Delete' }).tap()
     await expect(card(phone).getByText('Delete this thread?')).toBeVisible()
   } finally {
     await context.close()

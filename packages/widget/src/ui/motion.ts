@@ -26,7 +26,7 @@ export function still(el: HTMLElement | null): void {
 }
 
 export function leave(el: HTMLElement | null, layer: Element | null, always = false): void {
-  if (!el || !layer || (byKey && !always)) return
+  if (!el || !layer || 'gone' in el.dataset || (byKey && !always)) return
   const copy = el.cloneNode(true) as HTMLElement
   for (const name of ['role', 'aria-label', 'tabindex', 'data-still']) copy.removeAttribute(name)
   copy.setAttribute('aria-hidden', 'true')

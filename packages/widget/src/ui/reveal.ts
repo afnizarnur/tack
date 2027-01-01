@@ -3,7 +3,7 @@ import { spotPoint } from '../spot'
 import { pinPoint } from '../track'
 import type { AnchorCache } from './Pins'
 
-function prefersReducedMotion(): boolean {
+export function reducedMotion(): boolean {
   try {
     return matchMedia('(prefers-reduced-motion: reduce)').matches
   } catch {
@@ -34,7 +34,7 @@ function within(delta: number, position: number, max: number): number {
 }
 
 export function revealPin(cache: AnchorCache, thread: ThreadSummary, jump = false): void {
-  const behavior = jump ? 'instant' : prefersReducedMotion() ? 'auto' : 'smooth'
+  const behavior = jump ? 'instant' : reducedMotion() ? 'auto' : 'smooth'
   const el = cache.element(thread.id)
   const start = el
     ? pinPoint(thread.anchor, el)

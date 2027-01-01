@@ -607,11 +607,12 @@
 }
 
 .v-name .write {
+  margin-bottom: 0.9em;
   padding-bottom: 2em;
 }
 
 .v-name .write.on {
-  margin: 0.7em 0 0.9em;
+  margin: 0 0 0.7em;
   padding-bottom: 0.7em;
 }
 

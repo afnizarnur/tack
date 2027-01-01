@@ -38,3 +38,36 @@ export function scrollAboveSheet(
   if (element.top < margin) return element.top - margin
   return element.bottom - (sheetTop - margin)
 }
+
+/** A thread opens at half so the page stays in view, and the list opens tall. */
+export type SheetStop = 'half' | 'tall'
+
+const HALF = 0.55
+const PAGE_LEFT = 40
+/** Less than this leaves no room for a comment between the header and the reply. */
+const HALF_MIN = 320
+const KEYBOARD_LEFT = 12
+
+export function sheetStops(room: number, keyboard: boolean): Record<SheetStop, number> {
+  if (keyboard) return { half: room - KEYBOARD_LEFT, tall: room - KEYBOARD_LEFT }
+  const tall = room - PAGE_LEFT
+  return { half: Math.min(tall, Math.max(HALF_MIN, Math.round(room * HALF))), tall }
+}
+
+/** How far a flick carries on, in ms of its speed at the end. */
+const CARRY_MS = 160
+
+export function sheetTarget(drag: {
+  /** What is left of the sheet on screen, in px. */
+  height: number
+  /** Speed at the end in px per ms, down is positive. */
+  velocity: number
+  /** The lower height. Less than half the screen for a short thread. */
+  low: number
+  /** Null for a sheet with one height. */
+  tall: number | null
+}): SheetStop | 'closed' {
+  const end = drag.height - drag.velocity * CARRY_MS
+  if (drag.tall !== null && end > (drag.low + drag.tall) / 2) return 'tall'
+  return end < drag.low / 2 ? 'closed' : 'half'
+}

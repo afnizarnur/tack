@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardOrigin, placeCard } from '../src/place'
+import { cardOrigin, placeCard, placeClear } from '../src/place'
 
 const card = { width: 300, height: 160 }
 const viewport = { width: 1280, height: 800 }
@@ -50,5 +50,27 @@ describe('cardOrigin', () => {
     expect(cardOrigin({ x: 100, y: 340, side: 'left' }, point)).toBe('100% 0')
     expect(cardOrigin({ x: 400, y: 400, side: 'below' }, point)).toBe('50px 0')
     expect(cardOrigin({ x: 400, y: 100, side: 'above' }, point)).toBe('50px 100%')
+  })
+})
+
+describe('placeClear', () => {
+  const bar = { left: 540, top: 744, width: 200, height: 40 }
+  const tall = { width: 300, height: 500 }
+
+  it('moves a card up when the toolbar would cover it', () => {
+    const at = placeClear({ x: 450, y: 600 }, tall, viewport, bar)
+    expect(at).toEqual({ x: 490, y: 744 - 8 - 500, side: 'right' })
+  })
+
+  it('leaves a card alone that is beside the toolbar or above it', () => {
+    const beside = { x: 900, y: 600 }
+    expect(placeClear(beside, tall, viewport, bar)).toEqual(placeCard(beside, tall, viewport))
+    const over = { x: 450, y: 200 }
+    expect(placeClear(over, tall, viewport, bar)).toEqual(placeCard(over, tall, viewport))
+  })
+
+  it('works without a toolbar', () => {
+    const pin = { x: 450, y: 600 }
+    expect(placeClear(pin, tall, viewport, null)).toEqual(placeCard(pin, tall, viewport))
   })
 })

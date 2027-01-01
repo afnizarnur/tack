@@ -12,7 +12,7 @@
 }
 
 :host([data-tack-theme="tack"]) .bar button[data-launcher="comment"][aria-pressed="false"] {
-  padding: 0 var(--tack-space-6) 0 var(--tack-space-5);
+  padding: 0 var(--tack-space-5);
 }
 
 :host([data-tack-theme="tack"]) .bar button[data-launcher="comment"][aria-pressed="true"] {
