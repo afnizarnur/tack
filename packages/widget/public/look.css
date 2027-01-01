@@ -216,6 +216,29 @@
   background: url("/pins/red-standing.webp") center / contain no-repeat;
 }
 
+/* Selected text has the colour of the buttons. On the coloured and the dark parts that can be the
+   background too, so there it swaps their own two colours. */
+::selection {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.field ::selection {
+  background: var(--on-field);
+  color: var(--field);
+}
+
+:is(.block.deep, .code) ::selection {
+  background: var(--on-deep);
+  color: var(--deep);
+}
+
+/* White cards on the coloured part. */
+.field :is(.opening li, .proto) ::selection {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
 .pin-large {
   background: url("/pins/red.webp") center / contain no-repeat;
 }

@@ -215,10 +215,54 @@ test('a press on the pin of the first page shakes it, and the card under it stil
   await page.goto(`${API}/docs`)
   await page.waitForTimeout(1000)
   const lean = () =>
-    page.locator('.choices').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--lean'))
+    page.locator('.top-pin').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--lean'))
   await page.locator('.pin-head').click()
   await expect.poll(lean).not.toBe('')
-  await expect.poll(lean, { timeout: 5000 }).toBe('')
+  await expect.poll(lean, { timeout: 5000 }).toBe('0.000deg')
   await page.locator('.choices li:last-child a').click()
   await expect(page).not.toHaveURL(/\/docs$/)
+})
+
+test('the pin of the first page can be put somewhere else, and its card hangs until it is back', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`${API}/docs`)
+  await page.waitForTimeout(1000)
+  const head = page.locator('.pin-head')
+  const middle = async () => {
+    const box = await head.boundingBox()
+    if (!box) throw new Error('the pin has no box')
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const drag = async (x: number, y: number) => {
+    const from = await middle()
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + x, from.y + y, { steps: 10 })
+    await page.mouse.up()
+  }
+  const turned = () =>
+    page
+      .locator('.choices li:last-child')
+      .evaluate((el) => Number.parseFloat((el as HTMLElement).style.rotate))
+  const home = await middle()
+
+  await drag(-500, -20)
+  await expect.poll(turned, { timeout: 8000 }).toBe(3.4)
+  expect(Math.abs((await middle()).x - (home.x - 500))).toBeLessThan(3)
+  await expect(page).toHaveURL(/\/docs$/)
+
+  await drag(500, 20)
+  await expect.poll(turned, { timeout: 8000 }).toBe(0)
+
+  // However far it is pulled, it stays in the coloured part and off the menu.
+  await drag(-3000, -3000)
+  await page.waitForTimeout(600)
+  const [field, menu, pin] = await Promise.all(
+    ['.field', 'header', '.pin-head'].map((part) => page.locator(part).first().boundingBox()),
+  )
+  if (!field || !menu || !pin) throw new Error('a part is missing')
+  expect(pin.x + pin.width).toBeGreaterThan(field.x)
+  expect(pin.y).toBeGreaterThan(menu.y + menu.height)
 })

@@ -18,17 +18,12 @@ const HOME = {
 }
 
 const PICTURES = Object.fromEntries(
-  [
-    'Afnizar Nur Ghifari',
-    'Elon Tusk',
-    'Gordon Ramsheep',
-    'Katy Purry',
-    'Saul Goodboy',
-    'Tim Cookie',
-  ].map((name) => {
-    const file = name.startsWith('Afnizar') ? 'afnizar' : name.toLowerCase().replaceAll(' ', '-')
-    return [name, `/people/${file}.webp`]
-  }),
+  ['Afnizar', 'Elon Tusk', 'Gordon Ramsheep', 'Katy Purry', 'Saul Goodboy', 'Tim Cookie'].map(
+    (name) => {
+      const file = name.toLowerCase().replaceAll(' ', '-')
+      return [name, `/people/${file}.webp`]
+    },
+  ),
 )
 
 try {
@@ -47,7 +42,7 @@ try {
             comments: [
               { by: 'Katy Purry', ago: '3h', text: 'How much of this is me? I have no thumbs.' },
               {
-                by: 'Afnizar Nur Ghifari',
+                by: 'Afnizar',
                 ago: '3h',
                 text: 'You copy and paste. Your assistant adds the script tag.',
               },
@@ -87,7 +82,7 @@ try {
                 text: 'People can read but not post. I did not touch anything. Why?',
               },
               {
-                by: 'Afnizar Nur Ghifari',
+                by: 'Afnizar',
                 ago: '2d',
                 text: 'The address is not on the list. Ask your assistant to add it.',
               },
@@ -107,7 +102,7 @@ try {
                 text: 'Google will not let me in from our chat app. I am who I say I am.',
               },
               {
-                by: 'Afnizar Nur Ghifari',
+                by: 'Afnizar',
                 ago: '1d',
                 text: 'Open the link in your normal browser.',
               },
@@ -127,7 +122,7 @@ try {
                 text: 'I closed the window. With my paw. Can I see the token again?',
               },
               {
-                by: 'Afnizar Nur Ghifari',
+                by: 'Afnizar',
                 ago: '4h',
                 text: 'No, it is shown once. Run setup again and let it make another. Use fewer paws.',
               },

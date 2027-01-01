@@ -187,7 +187,7 @@ function threadCard({ comments }: Thread, pictures: Record<string, string> = {})
     pictures[name] ? `<img class="${cls}" src="${escapeHtml(pictures[name])}" alt="">` : ''
   const says = comments.map(
     ({ by, ago, text }) =>
-      `<p>${face(by, 'face')}<b>${escapeHtml(by)}</b> <small>${escapeHtml(ago)}</small><br>${escapeHtml(text)}</p>`,
+      `<div class="said">${face(by, 'face')}<p><b>${escapeHtml(by)}</b> <small>${escapeHtml(ago)} ago</small></p><p>${escapeHtml(text)}</p></div>`,
   )
   return `<aside class="thread" aria-label="${escapeHtml(first.text)}">
 ${face(first.by, 'marker') || `<span class="marker" aria-hidden="true">${escapeHtml(initials(first.by))}</span>`}
