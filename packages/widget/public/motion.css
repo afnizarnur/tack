@@ -429,12 +429,13 @@
   }
 }
 
-/* The comments are pushed in, and each face drops into the message, which counts them. Across and down
+/* The comments are pushed in, the first one opens into the message, and each face drops into it. The
+   message counts them, and gives a little under each. Across and down
    have their own curve, so a face falls in an arc. --x and --y are the way back to its pin. */
 .plays.v-slack {
-  --first: 1.05s;
-  --second: 1.42s;
-  --third: 1.8s;
+  --first: 1.2s;
+  --second: 1.58s;
+  --third: 1.94s;
 }
 
 .v-slack .faces .one {
@@ -461,15 +462,48 @@
 }
 
 .plays.v-slack .tack-pin.two {
-  animation-delay: 0.38s;
+  animation-delay: 0.32s;
 }
 
 .plays.v-slack .tack-pin.three {
-  animation-delay: 0.56s;
+  animation-delay: 0.48s;
 }
 
 .plays.v-slack .hero-part {
-  animation: from-below 0.6s cubic-bezier(0.32, 0.72, 0, 1) 0.85s both;
+  /* The tip of the first pin. */
+  transform-origin: 8.9em -3.2em;
+  animation:
+    grow 0.46s
+    linear(
+      0,
+      0.0942,
+      0.2989,
+      0.5275,
+      0.73,
+      0.8839,
+      0.9858,
+      1.0425,
+      1.0655,
+      1.0666,
+      1.0558,
+      1.0405,
+      1.0255,
+      1.0131,
+      1.0043,
+      0.9989,
+      0.9962,
+      1
+    )
+    1.08s both,
+    appear 0.1s linear 1.08s both,
+    caught 0.28s ease-out calc(var(--first) + 0.54s),
+    caught 0.28s ease-out calc(var(--second) + 0.54s),
+    caught 0.28s ease-out calc(var(--third) + 0.54s);
+}
+
+/* Slack's logo is never see-through, so it waits until the message is solid. */
+.plays.v-slack .slack-logo {
+  animation: be-there 0.01s linear 1.19s both;
 }
 
 .plays.v-slack .faces > * {
@@ -524,9 +558,25 @@
   }
 }
 
-@keyframes from-below {
+@keyframes grow {
   from {
-    transform: translateY(14.5em);
+    transform: scale(0.25);
+  }
+}
+
+@keyframes be-there {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes caught {
+  35% {
+    translate: 0 0.28em;
   }
 }
 

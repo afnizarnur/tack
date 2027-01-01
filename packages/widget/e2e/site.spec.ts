@@ -521,7 +521,7 @@ test.describe('the pictures', () => {
     const seen = await picture.evaluate((el) => {
       const parts = el.getAnimations({ subtree: true })
       const box = (query: string) => (el.querySelector(query) as Element).getBoundingClientRect()
-      return [1, 1.75, 2.15, 3].map((seconds) => {
+      return [1.1, 1.9, 2.3, 3].map((seconds) => {
         for (const part of parts) {
           part.pause()
           part.currentTime = seconds * 1000
