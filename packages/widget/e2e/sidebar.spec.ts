@@ -461,6 +461,35 @@ test('a reply marks the pin, the toolbar and the row, and opening clears all thr
   await expect(tack(page).locator('.pin.unread')).toHaveCount(0)
 })
 
+test('a thread marked as unread stays unread until it is opened again', async ({ page }) => {
+  const project = await newProject(page.request)
+  const ann = person('Ann')
+  await seedThread(page.request, project, ann, { selector: COFFEE })
+  await openAs(page, project, ann)
+  const unreadPin = tack(page).getByRole('button', { name: 'Comment by Ann, unread', exact: true })
+  const markUnread = async () => {
+    await card(page).getByRole('button', { name: 'More' }).click()
+    await card(page).getByRole('button', { name: 'Mark as unread' }).click()
+    await expect(card(page)).toHaveCount(0)
+  }
+  await pinBy(page, 'Ann').click()
+  await markUnread()
+  await expect(unreadPin).toHaveClass(/unread/)
+  await page.reload()
+  await expect(unreadPin).toHaveClass(/unread/)
+
+  await openList(page)
+  const row = rowBy(page, 'Ann')
+  await expect(row.locator('.dot')).toBeVisible()
+  await row.click()
+  await expect(card(page).locator('article.comment')).toHaveCount(1)
+  await expect(row.locator('.dot')).toHaveCount(0)
+  await markUnread()
+  await expect(list(page)).toBeVisible()
+  await expect(row.locator('.dot')).toBeVisible()
+  await expect(tack(page).getByRole('button', { name: 'Comments, 1 open, 1 unread' })).toBeVisible()
+})
+
 test('Escape closes the thread card first and the list second', async ({ page }) => {
   const project = await newProject(page.request)
   await seedThread(page.request, project, person('Ben'), { selector: COFFEE })

@@ -36,6 +36,12 @@ describe('isUnread', () => {
     expect(isUnread(thread(from(ben, 100), 900), { t1: 100 }, 'a1', null)).toBe(false)
   })
 
+  it('is unread when marked by hand, also when the newest comment is my own', () => {
+    expect(isUnread(thread(from(ben, 100)), { t1: 0 }, 'a1', null)).toBe(true)
+    expect(isUnread(thread(from(ann, 100)), { t1: 0 }, 'a1', null)).toBe(true)
+    expect(isUnread(thread(from(ann, 100)), { t1: 0 }, 'a1', 't1')).toBe(false)
+  })
+
   it('is read when there is no comment to read', () => {
     expect(isUnread(thread(null), {}, 'a1', null)).toBe(false)
   })

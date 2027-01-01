@@ -43,6 +43,7 @@ import {
 import { mergeThreads, pathOf, report, safe } from './sync'
 import { readTheme } from './theme'
 import { mergeReaction, toggleReaction } from './thread'
+import { MARKED_UNREAD } from './unread'
 
 export type Mode = 'idle' | 'comment'
 
@@ -362,6 +363,8 @@ export function createState() {
 
   function seen(id: string, lastActivityAt: number) {
     if (stopped) return
+    // A save that ends after the thread was marked as unread and closed must not undo the mark.
+    if (seenMap.value[id] === MARKED_UNREAD && openThreadId.value !== id) return
     if (projectKey) markSeen(projectKey, id, lastActivityAt)
     seenMap.value = { ...seenMap.value, [id]: lastActivityAt }
   }
@@ -1124,6 +1127,12 @@ export function createState() {
       peeks.value++
       showThread(id)
       return true
+    },
+    markUnread() {
+      const id = openThreadId.value
+      if (!id) return
+      seen(id, MARKED_UNREAD)
+      close()
     },
     usePeeked() {
       const id = peeked
