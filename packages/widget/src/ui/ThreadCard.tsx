@@ -616,6 +616,9 @@ export const ThreadView = memo(function ThreadView({
               </Tip>
               {menuOpen && (
                 <div class="menu" id={menuId}>
+                  <button type="button" class="menu-item" onClick={() => state.markUnread()}>
+                    Mark as unread
+                  </button>
                   <button type="button" class="menu-item" onClick={() => void copyLink()}>
                     <span aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
                   </button>

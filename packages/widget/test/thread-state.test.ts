@@ -109,6 +109,31 @@ describe('opening and closing', () => {
     expect(seen('pk_test')).toEqual({ t1: 10 })
   })
 
+  it('marks the open thread as unread, closes it, and reads it again on the next open', async () => {
+    const { state } = setup()
+    state.pinClick(['t1'])
+    await flush()
+    state.markUnread()
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.focusRequest.value).toEqual({ kind: 'pin', id: 't1' })
+    expect(seen('pk_test')).toEqual({ t1: 0 })
+    expect(state.seenMap.value).toEqual({ t1: 0 })
+    state.pinClick(['t1'])
+    await flush()
+    expect(seen('pk_test')).toEqual({ t1: 10 })
+  })
+
+  it('closes the whole card when a thread from a group is marked as unread', async () => {
+    const { state } = setup()
+    state.pinClick(['t1', 't2'])
+    state.open('t1')
+    await flush()
+    state.markUnread()
+    expect(state.openThreadId.value).toBeNull()
+    expect(state.openCluster.value).toBeNull()
+    expect(seen('pk_test').t1).toBe(0)
+  })
+
   it('closes on a second click of the same pin and returns focus to it', async () => {
     const { state } = setup()
     state.pinClick(['t1'])
@@ -254,6 +279,20 @@ describe('actions', () => {
     expect(state.openDetail.value?.id).toBe('t2')
     expect(state.openDetail.value?.comments).toHaveLength(1)
     expect(state.threads.value.find((t) => t.id === 't1')?.commentCount).toBe(2)
+  })
+
+  it('keeps a thread unread when a reply finishes after it was marked', async () => {
+    const slow = deferred<Comment>()
+    const { state, api } = setup()
+    api.reply.mockImplementationOnce(() => slow.promise)
+    state.pinClick(['t1'])
+    await flush()
+    const pending = state.reply('One')
+    state.markUnread()
+    slow.resolve(comment({ id: 'c2', author: ben, body: 'One', createdAt: 40 }))
+    expect(await pending).toBe(true)
+    expect(seen('pk_test').t1).toBe(0)
+    expect(state.seenMap.value.t1).toBe(0)
   })
 
   it('resolving closes the card and marks the summary resolved', async () => {

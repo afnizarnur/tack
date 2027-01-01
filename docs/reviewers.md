@@ -36,6 +36,7 @@ To reply, react, resolve or move a pin, you also need a name or a sign-in. To ad
 - Click a pin to open its thread. Write in the Reply field and press Enter.
 - Point at a comment to see its buttons. The smiley adds a reaction. On your own comments, the pencil edits and the bin deletes. On a phone the buttons are always there.
 - Deleting asks first, right under the comment. When it is the only comment, the whole thread goes.
+- "Mark as unread" in the thread's menu closes the thread and shows it as unread until you open it again. Only you see this, and only in that browser.
 - The tick at the top of a thread resolves it. Resolved threads are in the comments list, where you can open them again.
 
 ## Pins
