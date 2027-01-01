@@ -16,7 +16,7 @@ const CLONE: Call = [
 ]
 const INSTALL: Call = ['bun', ['install', '--frozen-lockfile'], 'tack']
 const SETUP: Call = ['bun', ['run', 'setup'], 'tack']
-const USAGE = 'bunx @afnizarnur/tack [--dry-run]'
+const USAGE = 'bunx tackit [--dry-run]'
 
 /** Runs with fake commands. `codes` has the exit code of a command line that should not be 0. */
 function start(
