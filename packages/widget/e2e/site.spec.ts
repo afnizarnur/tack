@@ -53,7 +53,7 @@ test.describe('the home page', () => {
       'Pin it to yours',
       'Before you start',
     ])
-    await expect(page.locator('.feature h3')).toHaveCount(9)
+    await expect(page.locator('.feature h3')).toHaveCount(10)
     const hrefs = await page
       .locator('a')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
@@ -226,12 +226,11 @@ test.describe('the home page', () => {
     const midnight = page.getByRole('button', { name: 'Midnight' })
     await midnight.click()
     await expect(midnight).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByText('data-tack-theme="midnight"')).toBeVisible()
     await expect(host).toHaveAttribute('data-tack-theme', 'midnight')
 
     await page.getByRole('button', { name: 'Change the pin’s colour' }).click()
     await page.getByRole('radio', { name: 'Blue' }).click()
-    await expect(page.getByText('data-tack-theme="tack"')).toBeVisible()
+    await expect(page.locator('[data-look="tack"]')).toHaveAttribute('aria-pressed', 'true')
     await expect(host).toHaveAttribute('data-tack-theme', 'tack')
   })
 
@@ -487,6 +486,65 @@ test.describe('the pictures', () => {
     await page.locator('#host').evaluate((el) => el.scrollIntoView())
     await page.waitForTimeout(500)
     await says(page, 'I blinked and the total jumped')
+  })
+
+  test('the rows of the admin page keep their words on one line, clear of the buttons', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(HOME)
+    for (const width of [360, 390, 660, 768, 940, 1100, 1280, 1680, 2342]) {
+      await page.setViewportSize({ width, height: 900 })
+      const rows = await page.locator('.v-admin .hero-part .line').evaluateAll((lines) =>
+        lines.map((line) => {
+          const words = line.querySelector('small') as Element
+          const tools = line.querySelector('.tools') as Element
+          const range = document.createRange()
+          range.selectNodeContents(words)
+          return {
+            lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+            gap: tools.getBoundingClientRect().left - range.getBoundingClientRect().right,
+          }
+        }),
+      )
+      for (const row of rows) {
+        expect(row.lines, `${width}`).toBe(1)
+        expect(row.gap, `${width}`).toBeGreaterThan(2)
+      }
+    }
+  })
+
+  test('the Slack message counts the comments that drop into it', async ({ page }) => {
+    await page.goto(HOME)
+    const picture = page.locator('.v-slack')
+    await expect(picture).toHaveClass(/plays/)
+    const seen = await picture.evaluate((el) => {
+      const parts = el.getAnimations({ subtree: true })
+      const box = (query: string) => (el.querySelector(query) as Element).getBoundingClientRect()
+      return [1, 1.75, 2.15, 3].map((seconds) => {
+        for (const part of parts) {
+          part.pause()
+          part.currentTime = seconds * 1000
+        }
+        const message = box('.hero-part')
+        return {
+          count: [...el.querySelectorAll('.count i')]
+            .filter((i) => Number(getComputedStyle(i).opacity) > 0.9)
+            .map((i) => i.textContent)
+            .join(),
+          landed: ['one', 'two', 'three'].filter((name) => {
+            const face = box(`.faces .${name} img`)
+            const shown = getComputedStyle(el.querySelector(`.faces .${name} img`) as Element)
+            return (
+              Number(shown.opacity) > 0 && face.bottom < message.bottom && face.top > message.top
+            )
+          }).length,
+        }
+      })
+    })
+    expect(seen.map((moment) => moment.count)).toEqual(['1', '1', '2', '3'])
+    expect(seen[0].landed).toBe(0)
+    expect(seen[3].landed).toBe(3)
   })
 
   test('stay still with reduced motion', async ({ page }) => {
