@@ -1,5 +1,5 @@
 {
-  "name": "@afnizarnur/tack",
+  "name": "tackit",
   "version": "0.1.0",
   "description": "Set up your own Tack: comments pinned to your live prototype, on your Cloudflare account.",
   "type": "module",
@@ -11,7 +11,7 @@
     "directory": "packages/cli"
   },
   "bin": {
-    "tack": "bin/tack.js"
+    "tackit": "bin/tack.js"
   },
   "files": [
     "bin",

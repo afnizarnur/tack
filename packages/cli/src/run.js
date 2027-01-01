@@ -3,7 +3,7 @@ const FOLDER = 'tack'
 
 const HELP = `Sets up your own Tack on Cloudflare.
 
-Usage: bunx @afnizarnur/tack [--dry-run]
+Usage: bunx tackit [--dry-run]
 
 It downloads Tack into ./${FOLDER}, installs it and starts the setup, which asks before it
 changes anything on Cloudflare. With --dry-run it still downloads Tack, and setup only

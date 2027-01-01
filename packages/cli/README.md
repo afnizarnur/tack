@@ -7,7 +7,7 @@ This sets up your own Tack on Cloudflare. To add Tack to a prototype, use the [s
 ## Set it up
 
 ```sh
-bunx @afnizarnur/tack
+bunx tackit
 ```
 
 You need [Bun](https://bun.sh), [Git](https://git-scm.com) and a Cloudflare account; a free one is enough to start.

@@ -6,7 +6,7 @@
 - `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) that serves the built widget files, the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, the `/privacy`, `/terms` and `/invite` pages, the host's page at `/admin`, and scripts to set up, deploy and manage tokens.
 - `packages/tokens`: Tack's design tokens, one JSON file per theme, built into CSS with [Terrazzo](https://terrazzo.app/).
 - `packages/shared`: the Zod schemas and types shared by the API and the widget, plus origin matching, review link, page path and viewport size helpers.
-- `packages/cli`: the setup command, `@afnizarnur/tack` on npm. It downloads this repository and runs `bun run setup`. It is the only package that is published.
+- `packages/cli`: the setup command, `tackit` on npm. It downloads this repository and runs `bun run setup`. It is the only package that is published.
 
 ## Install and test
 
