@@ -54,13 +54,14 @@ describe('theme details', () => {
     expect(wrong).toEqual([])
   })
 
-  it('the layout of the default panel stays out of every other theme', () => {
+  it('the round panel stays out of the themes that did not ask for it', () => {
     const css = readFileSync(join(DIR, '..', 'panel.css'), 'utf8').replace(
       /@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*\s*\}/g,
       '',
     )
     const selectors = rulesIn(css.replace(/@media[^{]+\{/g, '')).flatMap((rule) => rule.selectors)
     expect(selectors.length).toBeGreaterThan(30)
-    expect(selectors.filter((s) => !s.startsWith(':host([data-tack-theme="tack"]'))).toEqual([])
+    const own = [':host([data-tack-panel="round"]', ':host([data-tack-theme="tack"]']
+    expect(selectors.filter((s) => !own.some((start) => s.startsWith(start)))).toEqual([])
   })
 })

@@ -32,7 +32,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-:host([data-tack-theme="tack"]) .app,
+:host([data-tack-panel="round"]) .app,
 :host([data-tack-theme="ink"]) .app {
   --tack-mine: var(--tack-me);
 }
@@ -318,7 +318,7 @@ kbd + kbd {
 }
 
 @media (min-width: 480px) {
-  :host([data-tack-theme="tack"]) .bar [aria-pressed="false"] .word {
+  :host([data-tack-panel="round"]) .bar [aria-pressed="false"] .word {
     display: inline;
   }
 }

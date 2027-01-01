@@ -163,9 +163,9 @@
             "$ref": "./tokens/themes/arcade.json"
           }
         ],
-        "clover": [
+        "umia": [
           {
-            "$ref": "./tokens/themes/clover.json"
+            "$ref": "./tokens/themes/umia.json"
           }
         ]
       },
