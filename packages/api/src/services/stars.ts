@@ -6,7 +6,8 @@ const KEEP_S = 30 * 24 * 60 * 60
 
 type Kept = { stars: number | null; askAgainAt: number }
 
-async function askGitHub(): Promise<number | null> {
+/** Also used by the deploy, which saves the answer as the number to start with. */
+export async function askGitHub(): Promise<number | null> {
   try {
     const answer = await fetch(REPO, {
       // GitHub refuses requests without a name.
@@ -23,13 +24,19 @@ async function askGitHub(): Promise<number | null> {
 
 /**
  * How many stars Tack has on GitHub, for the button on its site. Asks at most once an hour in each
- * place the site is served from. When GitHub does not say, the last known number stays.
+ * place the site is served from. When GitHub does not say, the last known number stays, or the one from
+ * the deploy: GitHub limits requests by address, and Workers share theirs with many others.
  */
-export async function countStars(origin: string, now = Date.now()): Promise<number | null> {
+export async function countStars(
+  origin: string,
+  atDeploy?: string,
+  now = Date.now(),
+): Promise<number | null> {
   const cache = await caches.open('stars')
   const key = `${origin}/stars/kept`
   const kept = (await (await cache.match(key))?.json()) as Kept | undefined
-  if (kept && kept.askAgainAt > now) return kept.stars
+  const first = /^\d+$/.test(atDeploy ?? '') ? Number(atDeploy) : null
+  if (kept && kept.askAgainAt > now) return kept.stars ?? first
   const asked = await askGitHub()
   const stars = asked ?? kept?.stars ?? null
   const next: Kept = { stars, askAgainAt: now + (asked === null ? RETRY_MS : FRESH_MS) }
@@ -37,5 +44,5 @@ export async function countStars(origin: string, now = Date.now()): Promise<numb
     key,
     Response.json(next, { headers: { 'Cache-Control': `public, max-age=${KEEP_S}` } }),
   )
-  return stars
+  return stars ?? first
 }
