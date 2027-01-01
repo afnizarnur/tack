@@ -11,19 +11,16 @@ You add one script tag to a prototype. People open a review link, click the thin
 
 ## Install
 
-Tack runs on your own Cloudflare account. You need [Bun](https://bun.sh); a free Cloudflare account is enough to start.
+Tack runs on your own Cloudflare account. You need [Bun](https://bun.sh) and [Git](https://git-scm.com); a free Cloudflare account is enough to start.
 
 > [!IMPORTANT]
-> `bun run setup` creates a Worker and a database on your Cloudflare account. It lists what it will do and asks first. Add `--dry-run` to only see the steps.
+> This creates a Worker and a database on your Cloudflare account. It lists what it will do and asks first. Add `--dry-run` to only see the steps.
 
 ```bash
-git clone https://github.com/afnizarnur/tack.git
-cd tack
-bun install
-bun run setup
+bunx tackit
 ```
 
-It asks how people comment: with just a name, or with Google sign-in. It ends with the command that connects your assistant. [Run your own Tack](docs/self-hosting.md) has the details.
+It downloads Tack into a `tack` folder, which you keep for updates. Then it asks how people comment: with just a name, or with Google sign-in. It ends with the command that connects your assistant. [Run your own Tack](docs/self-hosting.md) has the details.
 
 **Have an invite?** Then there is nothing to install. Open the link and accept. You get a private space on that person's Tack, a token and the command to run.
 
