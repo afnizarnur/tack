@@ -22,7 +22,9 @@ p a:focus-visible {
 .menu-list button,
 .setup-steps button.step,
 :is(header nav, .links) a,
-:is(.menu, .side, .aside, .contents, .opening, .pager) a,
+:is(.menu, .side, .aside, .contents, .opening, .pager, .pages) a,
+.bar button,
+.shut,
 summary {
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -60,6 +62,11 @@ header nav a,
 .btn:active kbd {
   box-shadow: 0 0 0 transparent;
   translate: 0 1.5px;
+}
+
+.shut:active,
+.pages a:active:not([aria-current="page"]) {
+  background: var(--tint-2);
 }
 
 /* Copy buttons answer with a tick in the same place. */
@@ -154,7 +161,8 @@ header nav a,
     box-shadow: 0 0 0 2px var(--ink);
   }
 
-  :is(.menu, .side, .aside, .contents) a:hover:not([aria-current]) {
+  .shut:hover,
+  :is(.menu, .side, .aside, .contents, .pages) a:hover:not([aria-current]) {
     background: var(--tint);
     color: var(--text);
   }
@@ -170,6 +178,7 @@ header nav a,
   }
 
   .copy-btn:active,
+  .shut:active,
   :is(header nav, .links) a:active {
     scale: 0.96;
   }
@@ -183,6 +192,10 @@ header nav a,
   .copy-btn:not([data-said="Copied"]) .tick,
   .copy-btn[data-said="Copied"] .copy {
     scale: 0.6;
+  }
+
+  .bar button:active {
+    scale: 0.98;
   }
 
   .pins label:active::before {

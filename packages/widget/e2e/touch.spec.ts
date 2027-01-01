@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { HIT_SIZE } from '../src/ui/metrics'
 import {
+  API,
   apiClient,
   commentButton,
   FIXTURES,
@@ -760,4 +761,35 @@ test('the list keeps its search, Only mine and place while a thread is open', as
   await page.keyboard.press('Escape')
   await commentsButton(page).tap()
   await expect(rows).toHaveCount(15)
+})
+
+test('the docs menu follows the finger and closes with a swipe', async ({ page }) => {
+  await page.goto(`${API}/docs/setup`)
+  await page.getByRole('button', { name: /^Docs menu:/ }).tap()
+  const sheet = page.getByRole('dialog', { name: 'Docs' })
+  await settled(sheet)
+  const open = await boxOf(sheet)
+  const cdp = await page.context().newCDPSession(page)
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: 100, y }],
+    })
+  const pull = async (by: number) => {
+    await finger('touchStart', open.y + 30)
+    for (let step = 1; step <= 5; step++) {
+      await finger('touchMove', open.y + 30 + (by * step) / 5)
+      await page.waitForTimeout(50)
+    }
+  }
+
+  // A short pull goes back.
+  await pull(60)
+  expect((await boxOf(sheet)).y).toBeGreaterThan(open.y + 40)
+  await finger('touchEnd')
+  await expect.poll(async () => (await boxOf(sheet)).y).toBe(open.y)
+
+  await pull(220)
+  await finger('touchEnd')
+  await expect(sheet).toBeHidden()
 })
