@@ -338,6 +338,7 @@ ${pageTags({ title: page.title, summary: page.summary, site, path: urlOf(page.sl
 <link rel="stylesheet" href="/states.css">
 ${extra?.head ?? ''}<script src="/frame.js" defer></script>
 <script src="/docs.js" defer></script>
+<script src="/docs-menu.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -354,6 +355,11 @@ ${
     ? openingPart(opening, urlTo)
     : `<div class="wrap top">\n<h1>${title}</h1>\n<p class="lede">${escapeHtml(page.summary)}</p>\n</div>\n`
 }</div>
+<div class="bar">
+<div class="wrap">
+<button type="button" aria-haspopup="dialog"><span class="lines" aria-hidden="true"></span><span class="unseen">Docs menu:</span> <span class="where"><span class="page"><span>All docs</span></span> <span class="part"><span></span></span></span></button>
+</div>
+</div>
 <details class="menu wrap">
 <summary>All docs</summary>
 <nav aria-label="Docs">${list}</nav>

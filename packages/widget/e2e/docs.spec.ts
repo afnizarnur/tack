@@ -69,7 +69,74 @@ test('the docs work without scripts', async ({ browser }) => {
   await page.goto(`${API}/docs/setup`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copy code' })).toHaveCount(0)
+  // A phone gets plain lists instead of the menu that needs scripts.
+  await page.setViewportSize({ width: 390, height: 740 })
+  await expect(page.locator('.bar')).toBeHidden()
+  await page.getByText('All docs').locator('visible=true').click()
+  await expect(page.getByRole('link', { name: 'Known limits' })).toBeVisible()
   await context.close()
+})
+
+test.describe('the menu on a phone', () => {
+  const button = (page: Page) => page.getByRole('button', { name: /^Docs menu:/ })
+  const sheet = (page: Page) => page.getByRole('dialog', { name: 'Docs' })
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 })
+    await page.goto(`${API}/docs/setup`)
+  })
+
+  test('the bar stays at the top and says where you are', async ({ page }) => {
+    await expect(button(page)).toHaveAccessibleName('Docs menu: All docs')
+    await page.locator('#options').evaluate((el) => el.scrollIntoView())
+    await expect(button(page)).toHaveAccessibleName('Docs menu: Add Tack to your project Options')
+    expect((await page.locator('.bar').boundingBox())?.y).toBe(0)
+    await page.evaluate(() => scrollTo(0, 0))
+    await expect(button(page)).toHaveAccessibleName('Docs menu: All docs')
+  })
+
+  test('the sheet leads to a part of this page and to other pages', async ({ page }) => {
+    await button(page).click()
+    await expect(sheet(page).getByRole('link', { name: 'Add Tack to your project' })).toBeVisible()
+    await sheet(page).getByRole('link', { name: 'Allow the addresses' }).click()
+    await expect(sheet(page)).toBeHidden()
+    const heading = page.getByRole('heading', { name: 'Allow the addresses' })
+    await expect(heading).toBeFocused()
+    await expect(button(page)).toHaveAccessibleName(/Allow the addresses$/)
+    // It stops below the bar.
+    await expect.poll(async () => Math.round((await heading.boundingBox())?.y ?? 0)).toBe(84)
+
+    await button(page).click()
+    await expect(sheet(page).locator('[aria-current="true"]')).toHaveText('Allow the addresses')
+    await sheet(page).getByRole('link', { name: 'Themes' }).click()
+    await expect(page).toHaveURL(`${API}/docs/themes`)
+    await page.goBack()
+    await expect(sheet(page)).toBeHidden()
+  })
+
+  test('Close, Escape, the page behind it and a wide window close the sheet', async ({ page }) => {
+    const ways = [
+      () => sheet(page).getByRole('button', { name: 'Close' }).click(),
+      () => page.keyboard.press('Escape'),
+      () => page.mouse.click(195, 20),
+    ]
+    for (const way of ways) {
+      await button(page).click()
+      await expect(sheet(page)).toBeVisible()
+      await way()
+      await expect(sheet(page)).toBeHidden()
+      await expect(button(page)).toBeFocused()
+    }
+    await button(page).click()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(sheet(page)).toBeHidden()
+    await expect(button(page)).toBeHidden()
+    await page
+      .getByRole('navigation', { name: 'Docs' })
+      .getByRole('link', { name: 'Themes' })
+      .click()
+    await expect(page).toHaveURL(`${API}/docs/themes`)
+  })
 })
 
 test('each page has a Markdown copy, and pages allow only their own files', async ({ request }) => {
