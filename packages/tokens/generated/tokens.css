@@ -2329,7 +2329,7 @@
   --tack-accent-hover: #262629;
   --tack-accent-text: #fff;
   --tack-backdrop: none;
-  --tack-body-size: 13px;
+  --tack-body-size: var(--tack-text-md);
   --tack-card-fill: var(--tack-surface);
   --tack-danger: #c0262c;
   --tack-edge: #0000000f;
@@ -2388,8 +2388,8 @@
   --tack-text-2: #515351;
   --tack-text-3: #6d6f6d;
   --tack-tool: #fff;
-  --tack-tool-on: #0a0a0d;
-  --tack-tool-on-text: #fff;
+  --tack-tool-on: #ebeeec;
+  --tack-tool-on-text: #262629;
   --tack-tool-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 12px 32px -8px rgba(11, 18, 13, 0.2), 0 1px 3px rgba(0, 0, 0, 0.05);
   --tack-tool-text: #515351;
   --tack-tool-text-1: #262629;

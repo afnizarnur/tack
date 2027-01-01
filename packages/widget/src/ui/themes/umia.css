@@ -9,10 +9,6 @@
   border-radius: 999px;
 }
 
-:host([data-tack-theme="umia"]) .list-title {
-  font-size: 15px;
-}
-
 :host([data-tack-theme="umia"]) .list-row[aria-current="true"] {
   background: #f3f6f4;
 }

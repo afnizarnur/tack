@@ -157,18 +157,18 @@
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
-        "components": [0.0392, 0.0392, 0.051],
+        "components": [0.9216, 0.9333, 0.9255],
         "alpha": 1,
-        "hex": "#0a0a0d"
+        "hex": "#ebeeec"
       }
     },
     "tool-on-text": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
-        "components": [1, 1, 1],
+        "components": [0.149, 0.149, 0.1608],
         "alpha": 1,
-        "hex": "#ffffff"
+        "hex": "#262629"
       }
     },
     "tool-shadow": {
@@ -308,10 +308,12 @@
       }
     },
     "body-size": {
-      "$type": "dimension",
-      "$value": {
-        "value": 13,
-        "unit": "px"
+      "$type": "string",
+      "$value": "var(--tack-text-md)",
+      "$extensions": {
+        "com.afnizarnur.tack": {
+          "css": "var(--tack-text-md)"
+        }
       }
     },
     "person-0": {

@@ -28,7 +28,7 @@ export const THEMES = {
   oracle: choices('tag', 'round', 'docked', 'ruled', 'crisp'),
   office: choices('speech', 'round', 'docked', 'ruled', 'crisp'),
   iris: choices('teardrop', 'round', 'floating', 'plain'),
-  umia: choices('teardrop', 'round', 'floating', 'plain'),
+  umia: choices('teardrop', 'round', 'floating', 'plain', 'springy'),
   console: choices('tag', 'square', 'docked', 'plain', 'crisp'),
   midnight: choices('tile', 'square', 'floating', 'plain'),
   darkroom: choices('teardrop', 'round', 'floating', 'plain', 'crisp'),
@@ -52,6 +52,8 @@ export type ThemeSetup = { id: ThemeId; mode: Mode | null; accent: string | null
 const IDS = Object.keys(THEMES) as ThemeId[]
 const MODES: Mode[] = ['light', 'dark']
 const FOLLOW_SYSTEM: ThemeId[] = ['tack', 'ink']
+/** These share the layout and motion in panel.css. */
+const ROUND_PANEL: ThemeId[] = ['tack', 'umia']
 
 export function readTheme(
   data: DOMStringMap,
@@ -89,6 +91,8 @@ export function readTheme(
 
 export function applyTheme(host: HTMLElement, setup: ThemeSetup): void {
   host.dataset.tackTheme = setup.id
+  if (ROUND_PANEL.includes(setup.id)) host.dataset.tackPanel = 'round'
+  else delete host.dataset.tackPanel
   if (setup.mode) host.dataset.tackMode = setup.mode
   host.dataset.tackPin = setup.pin
   host.dataset.tackAvatar = setup.avatar
