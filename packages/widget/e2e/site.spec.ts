@@ -351,7 +351,7 @@ test('the home page runs only its own files, and no page can be framed', async (
   const policy = async (path: string) =>
     (await request.get(`${API}${path}`)).headers()['content-security-policy']
   expect(await policy('/')).toBe(
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   )
   expect(await policy('/privacy')).toContain("default-src 'none'")
   expect(await policy('/privacy')).toContain("frame-ancestors 'none'")

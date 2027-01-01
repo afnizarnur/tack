@@ -132,6 +132,11 @@ header nav a,
     background: var(--tint);
   }
 
+  header nav a.star-us:hover:not(:active) {
+    background: var(--on-field);
+    color: var(--field);
+  }
+
   .setup-steps button.step:hover {
     color: var(--on-deep);
   }

@@ -266,3 +266,19 @@ test('the pin of the first page can be put somewhere else, and its card hangs un
   expect(pin.x + pin.width).toBeGreaterThan(field.x)
   expect(pin.y).toBeGreaterThan(menu.y + menu.height)
 })
+
+for (const path of ['/', '/docs']) {
+  test(`${path} says how many stars there are, and is fine without a number`, async ({ page }) => {
+    let stars: number | null = 1240
+    await page.route('**/stars', (route) => route.fulfill({ json: { stars } }))
+    await page.goto(`${API}${path}`)
+    await expect(page.getByRole('link', { name: 'Star on GitHub 1.2k stars' })).toBeVisible()
+    // The last number stays when there is no new one.
+    stars = null
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Star on GitHub 1.2k stars' })).toBeVisible()
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Star on GitHub', exact: true })).toBeVisible()
+  })
+}

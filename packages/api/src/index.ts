@@ -15,6 +15,7 @@ import { publicRoutes } from './routes/public'
 import { termsPage } from './routes/terms'
 import { createProject, listProjects, withSetup } from './services/projects'
 import { sendWaiting } from './services/slack'
+import { countStars } from './services/stars'
 
 const NewProjectInput = z.object({
   name: z.string(),
@@ -25,6 +26,11 @@ const NewProjectInput = z.object({
 const app = new Hono<{ Bindings: Env; Variables: TokenVariables }>()
 
 app.get('/health', (c) => c.json({ ok: true }))
+app.get('/stars', async (c) => {
+  const stars = await countStars(new URL(c.req.url).origin)
+  c.header('Cache-Control', `public, max-age=${stars === null ? 300 : 3600}`)
+  return c.json({ stars })
+})
 app.get('/privacy', privacyPage)
 app.get('/terms', termsPage)
 
