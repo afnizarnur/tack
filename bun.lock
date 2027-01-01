@@ -31,6 +31,13 @@
         "wrangler": "^4.176.0",
       },
     },
+    "packages/cli": {
+      "name": "@afnizarnur/tack",
+      "version": "0.1.0",
+      "bin": {
+        "tack": "bin/tack.js",
+      },
+    },
     "packages/shared": {
       "name": "@tack/shared",
       "version": "0.0.0",
@@ -70,6 +77,8 @@
     },
   },
   "packages": {
+    "@afnizarnur/tack": ["@afnizarnur/tack@workspace:packages/cli"],
+
     "@babel/code-frame": ["@babel/code-frame@7.29.20", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.20", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA=="],
 
     "@babel/compat-data": ["@babel/compat-data@7.29.17", "", {}, "sha512-pC/HCNB1loXYCLB9S7FDieWKJiXH8LJTUGFvVAm+7hWUKBjL07EcvVITNH9KlXdS/TTSbChZHZCYx/yag6LbRw=="],

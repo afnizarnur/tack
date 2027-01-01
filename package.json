@@ -10,8 +10,8 @@
     "setup": "bun run --cwd packages/api setup",
     "admin-link": "bun run --cwd packages/api admin-link",
     "build": "bun run --cwd packages/widget build",
-    "test": "bun run --cwd packages/shared test && bun run --cwd packages/tokens test && bun run --cwd packages/api test && bun run --cwd packages/widget test",
-    "typecheck": "bun run --cwd packages/shared typecheck && bun run --cwd packages/tokens typecheck && bun run --cwd packages/api typecheck && bun run --cwd packages/widget typecheck",
+    "test": "bun run --cwd packages/shared test && bun run --cwd packages/tokens test && bun run --cwd packages/api test && bun run --cwd packages/widget test && bun run --cwd packages/cli test",
+    "typecheck": "bun run --cwd packages/shared typecheck && bun run --cwd packages/tokens typecheck && bun run --cwd packages/api typecheck && bun run --cwd packages/widget typecheck && bun run --cwd packages/cli typecheck",
     "lint": "biome check packages",
     "test:e2e": "bun run --cwd packages/widget test:e2e"
   },
