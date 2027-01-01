@@ -696,6 +696,10 @@
       visibility 0s;
   }
 
+  .ready .setup-steps::after {
+    transition: height var(--slide);
+  }
+
   .ready .setup-steps li.closed .more {
     transition:
       grid-template-rows var(--slide),

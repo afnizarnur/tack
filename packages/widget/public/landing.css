@@ -615,6 +615,22 @@ pre {
   overflow-wrap: anywhere;
 }
 
+/* The setup command is one line. The room it does not use goes below the steps. */
+#setup pre {
+  min-height: 0;
+}
+
+.setup-steps:has(.closed)::after {
+  content: "";
+  display: block;
+  height: 0;
+  font-size: 0.8125rem;
+}
+
+.setup-steps:has(.closed):not(:has(.closed #setup))::after {
+  height: calc(3 * 1.7em);
+}
+
 /* The first line leaves room for the Copy button. */
 pre::before {
   content: "";

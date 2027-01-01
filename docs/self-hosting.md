@@ -1,17 +1,16 @@
 # Run your own Tack
 
-Tack runs as one Cloudflare Worker with a D1 database. You need [Bun](https://bun.sh) and a Cloudflare account; a free one is enough to start. A domain is optional. A Google Cloud account is only needed if you want people to sign in with Google.
+Tack runs as one Cloudflare Worker with a D1 database. You need [Bun](https://bun.sh), [Git](https://git-scm.com) and a Cloudflare account; a free one is enough to start. A domain is optional. A Google Cloud account is only needed if you want people to sign in with Google.
 
 ## Set it up
 
 ```sh
-git clone https://github.com/afnizarnur/tack.git
-cd tack
-bun install
-bun run setup
+bunx tackit
 ```
 
-It asks where Tack should live, your name and a contact email. Your name and email appear on your Tack's privacy and terms pages, which anyone can open. It also asks [how reviewers comment](#how-reviewers-comment). Then it checks your Cloudflare login, lists what it will do, and asks before it changes anything:
+It downloads Tack into a `tack` folder, installs it and starts the setup. Keep the folder: it holds your settings, and you [update Tack](look-after.md#update) from it.
+
+Setup asks where Tack should live, your name and a contact email. Your name and email appear on your Tack's privacy and terms pages, which anyone can open. It also asks [how reviewers comment](#how-reviewers-comment). Then it checks your Cloudflare login, lists what it will do, and asks before it changes anything:
 
 1. Creates the database, or uses the one you have.
 2. Saves your settings in `packages/api/wrangler.deploy.jsonc`. Git ignores this file, so keep your own copy.
@@ -22,11 +21,20 @@ It asks where Tack should live, your name and a contact email. Your name and ema
 
 It ends with the address of [your admin page](look-after.md#your-admin-page), or with a link that opens it once.
 
-To see the steps without changing anything, run `bun run setup --dry-run`.
+To see the steps first, run `bunx tackit --dry-run`. It still downloads Tack, and changes nothing on Cloudflare.
+
+**Without the command**, these steps do the same:
+
+```sh
+git clone https://github.com/afnizarnur/tack.git
+cd tack
+bun install
+bun run setup
+```
 
 **The address.** A domain must already be on the same Cloudflare account. Without one, press Enter and Tack gets a free `workers.dev` address. If your account has never used `workers.dev`, Cloudflare asks you to choose a name during the deploy.
 
-**If it stops halfway**, run it again. It keeps your answers, the database and the sign-in settings, and asks before making another token.
+**If it stops halfway**, run `bun run setup` in the `tack` folder. It keeps your answers, the database and the sign-in settings, and asks before making another token.
 
 Next, [add Tack to a prototype](setup.md). To let other people use your Tack for their own prototypes, [invite them](look-after.md#invite-people).
 

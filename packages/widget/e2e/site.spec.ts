@@ -137,7 +137,7 @@ test.describe('the home page', () => {
     const step = (name: string) => page.getByRole('button', { name, exact: true })
     const picture = (name: RegExp) => page.getByRole('img', { name })
     await expect(step('Set it up')).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByText('bun run setup').first()).toBeVisible()
+    await expect(page.locator('#clone')).toHaveText('bunx tackit')
     await expect(page.locator('#connect')).toBeHidden()
     await expect(picture(/^Setup lists what it will do/)).toBeVisible()
 

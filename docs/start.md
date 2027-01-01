@@ -6,13 +6,10 @@ The script stays out of the way for everyone else. It shows nothing until someon
 
 ## From nothing to a first comment
 
-1. **Set up your Tack.** You need [Bun](https://bun.sh) and a Cloudflare account; a free one is enough to start. Setup lists what it will do and asks before it changes anything.
+1. **Set up your Tack.** You need [Bun](https://bun.sh), [Git](https://git-scm.com) and a Cloudflare account; a free one is enough to start. Setup lists what it will do and asks before it changes anything.
 
    ```sh
-   git clone https://github.com/afnizarnur/tack.git
-   cd tack
-   bun install
-   bun run setup
+   bunx tackit
    ```
 
    Have an invite? Open it, accept, and go on with step 2.

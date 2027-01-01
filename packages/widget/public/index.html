@@ -347,14 +347,11 @@
               <h3>Set it up</h3>
               <div class="more"><div>
                 <p>
-                  You need <span class="brand"><img src="/icons/bun.svg" alt="" />Bun</span> and a free <span class="brand"><img src="/icons/cloudflare.svg" alt="" />Cloudflare</span> account. <a href="/docs/self-hosting">Setup asks first</a>, then does the rest.
+                  You need <span class="brand"><img src="/icons/bun.svg" alt="" />Bun</span>, Git and a free <span class="brand"><img src="/icons/cloudflare.svg" alt="" />Cloudflare</span> account. <a href="/docs/self-hosting">Setup asks first</a>, then does the rest.
                 </p>
                 <div class="cmd" id="setup">
-                  <pre><code id="clone">git clone https://github.com/afnizarnur/tack.git
-cd tack
-bun install
-bun run setup</code></pre>
-                  <button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup commands" hidden></button>
+                  <pre><code id="clone">bunx tackit</code></pre>
+                  <button class="copy-btn" type="button" data-copy="clone" aria-label="Copy the setup command" hidden></button>
                 </div>
               </div></div>
             </li>
@@ -389,7 +386,7 @@ bun run setup</code></pre>
         <div class="setup-pictures">
           <div class="vg v-run on" role="img" aria-label="Setup lists what it will do: create the database, create the tables, deploy Tack and make your token. Then it asks: Go ahead?">
             <div class="vg-scene">
-              <div class="far line r0 mono"><span class="command">bun run setup</span></div>
+              <div class="far line r0 mono"><span class="command">bunx tackit</span></div>
               <div class="far line r9"><b>Tack is running</b><small>workers.dev</small></div>
               <div class="hero-part">
                 <b>Setup will</b>
