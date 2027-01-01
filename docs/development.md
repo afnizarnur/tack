@@ -6,6 +6,7 @@
 - `packages/api`: a Cloudflare Worker (Hono, Drizzle, D1) that serves the built widget files, the public `/v1` routes the widget calls, an `/mcp` endpoint for the assistant, the `/privacy`, `/terms` and `/invite` pages, the host's page at `/admin`, and scripts to set up, deploy and manage tokens.
 - `packages/tokens`: Tack's design tokens, one JSON file per theme, built into CSS with [Terrazzo](https://terrazzo.app/).
 - `packages/shared`: the Zod schemas and types shared by the API and the widget, plus origin matching, review link, page path and viewport size helpers.
+- `packages/cli`: the setup command, `@afnizarnur/tack` on npm. It downloads this repository and runs `bun run setup`. It is the only package that is published.
 
 ## Install and test
 
@@ -21,6 +22,10 @@ bun run test:e2e
 `bun run test` runs the shared tests with `bun test`, the API tests with Vitest inside the Workers runtime, and the widget unit tests with Vitest and happy-dom. `bun run build` builds `loader.js`, `widget.js` and the docs pages into `packages/widget/dist`. `bun run test:e2e` runs the widget's Playwright tests against two local Workers, a fake Google and a fixture server; ports 8787, 8788, 4180 and 4173 must be free. The first time, get the browsers with `bunx playwright install chromium firefox webkit` in `packages/widget`.
 
 To run Tack on your own computer, see [Local work](self-hosting.md#local-work).
+
+## Publish the setup command
+
+The command always downloads the current `main`, so a new version of Tack needs no new version of the package. Publish only when something in `packages/cli` changed: raise the version in its `package.json`, merge that, then run `npm publish` in that folder.
 
 ## Docs
 

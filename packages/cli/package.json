@@ -1,0 +1,30 @@
+{
+  "name": "@afnizarnur/tack",
+  "version": "0.1.0",
+  "description": "Set up your own Tack: comments pinned to your live prototype, on your Cloudflare account.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://tack.afnizarnur.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/afnizarnur/tack.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "tack": "bin/tack.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
