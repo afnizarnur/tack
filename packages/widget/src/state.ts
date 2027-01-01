@@ -269,7 +269,6 @@ export function createState() {
   const error = signal<string | null>(null)
   const noticeText = signal<string | null>(null)
   const cardFocus = signal(0)
-  const placing = signal<string | null>(null)
   const linked = signal<string | null>(null)
   const pinsHidden = signal(false)
   const moves = new Map<string, number>()
@@ -992,28 +991,16 @@ export function createState() {
       }
       linked.value = id
     },
-    placing,
     dragCancel,
     movePin,
     pinsHidden,
     togglePins() {
       dragCancel.current?.()
       pinsHidden.value = !pinsHidden.value || mode.value === 'comment'
-      if (mode.value === 'comment') {
-        mode.value = 'idle'
-        placing.value = null
-      }
+      if (mode.value === 'comment') mode.value = 'idle'
       if (pinsHidden.value && !docked.value) reset(null)
     },
-    startPlacing(id: string) {
-      pinsHidden.value = false
-      reset(null)
-      closeList(false)
-      placing.value = id
-      mode.value = 'comment'
-    },
     toggleMode() {
-      placing.value = null
       if (saving.value && mode.value !== 'comment') return
       pinsHidden.value = false
       mode.value = mode.value === 'comment' ? 'idle' : 'comment'
@@ -1023,7 +1010,6 @@ export function createState() {
       }
     },
     leaveMode() {
-      placing.value = null
       mode.value = 'idle'
     },
     toggleList() {
@@ -1101,15 +1087,6 @@ export function createState() {
       return staleIds.has(id)
     },
     pick(el: Element | null, x: number, y: number) {
-      const moving = placing.value
-      if (moving) {
-        placing.value = null
-        mode.value = 'idle'
-        movePin(moving, el, x, y).catch(report)
-        openCluster.value = null
-        open(moving)
-        return
-      }
       if (saving.value) return
       mode.value = 'idle'
       const target = el && anchorTarget(el)

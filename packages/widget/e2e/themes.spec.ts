@@ -192,22 +192,15 @@ test('a docked sidebar never covers the toolbar', async ({ page }) => {
   await comments.evaluate((el: HTMLElement) => el.click())
   await expect(list(page)).toBeVisible()
   const covered: string[] = []
-  for (const hint of ['Click anywhere to comment', 'Click where this comment belongs']) {
-    await tack(page).evaluate((host, text) => {
-      const node = host.shadowRoot?.querySelector('.bar-hint')?.firstChild
-      if (node) node.nodeValue = text
-    }, hint)
-    for (const theme of ['console', 'oracle', 'office', 'aubergine']) {
-      await tack(page).evaluate((host, id) => {
-        host.dataset.tackTheme = id
-      }, theme)
-      for (let width = 980; width <= 1240; width += 20) {
-        await page.setViewportSize({ width, height: 500 })
-        const bar = await settledBox(toolbar(page))
-        const side = await settledBox(list(page))
-        if (side.left < bar.right && side.bottom > bar.top)
-          covered.push(`${theme} ${hint} ${width}`)
-      }
+  for (const theme of ['console', 'oracle', 'office', 'aubergine']) {
+    await tack(page).evaluate((host, id) => {
+      host.dataset.tackTheme = id
+    }, theme)
+    for (let width = 980; width <= 1240; width += 20) {
+      await page.setViewportSize({ width, height: 500 })
+      const bar = await settledBox(toolbar(page))
+      const side = await settledBox(list(page))
+      if (side.left < bar.right && side.bottom > bar.top) covered.push(`${theme} ${width}`)
     }
   }
   expect(covered).toEqual([])

@@ -96,10 +96,7 @@ export function useTapPicking(
 export function Picker({ state }: { state: State }) {
   const layerRef = useRef<HTMLDivElement>(null)
   const pinRef = useRef<HTMLSpanElement>(null)
-  const placing = state.placing.value
-  const moving = placing ? state.threads.value.find((t) => t.id === placing) : null
-  const person = moving ? moving.createdBy : state.me.value
-  const agent = !!moving?.createdBy.isAgent
+  const me = state.me.value
 
   useTapPicking(layerRef, (x, y) => state.pick(targetAt(x, y), x, y))
 
@@ -140,14 +137,8 @@ export function Picker({ state }: { state: State }) {
   return (
     <>
       <div class="layer" ref={layerRef} />
-      <span
-        ref={pinRef}
-        class={agent ? 'pin follow agent' : 'pin follow'}
-        data-color={pinColor(person)}
-        aria-hidden="true"
-        hidden
-      >
-        <LooseBubble person={person} pin={state.theme.pin} />
+      <span ref={pinRef} class="pin follow" data-color={pinColor(me)} aria-hidden="true" hidden>
+        <LooseBubble person={me} pin={state.theme.pin} />
       </span>
     </>
   )

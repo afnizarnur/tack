@@ -52,7 +52,6 @@ function commentsLabel(open: number, unread: number): string {
 
 export function Launcher({ state, shortcut }: { state: State; shortcut: boolean }) {
   const hidden = state.pinsHidden.value
-  const placing = state.placing.value !== null
   const commenting = state.mode.value === 'comment'
   const openThreads = state.threads.value.filter((t) => t.status === 'open')
   const open = openThreads.length
@@ -115,12 +114,10 @@ export function Launcher({ state, shortcut }: { state: State; shortcut: boolean 
       )}
       {commenting &&
         (touchActive.value ? (
-          <span class="bar-hint">
-            {placing ? 'Tap where this comment belongs' : 'Tap anywhere to comment'}
-          </span>
+          <span class="bar-hint">Tap anywhere to comment</span>
         ) : (
           <span class="bar-hint">
-            {placing ? 'Click where this comment belongs' : 'Click anywhere to comment'}
+            Click anywhere to comment
             <Keys keys={[ESCAPE_KEY]} />
           </span>
         ))}

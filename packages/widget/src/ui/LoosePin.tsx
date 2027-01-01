@@ -2,9 +2,9 @@ import { Avatar, personIndex } from '../people'
 import type { Pin } from '../theme'
 import { PinShape } from './PinShape'
 
-type Face = Parameters<typeof Avatar>[0]['person'] & { isAgent?: boolean }
+type Face = Parameters<typeof Avatar>[0]['person']
 
-/** What is on a pin that has no thread yet, or is on its way to a new place. */
+/** What is on your own pin while it has no thread yet. */
 export function LooseBubble({ person, pin }: { person: Face | null; pin: Pin }) {
   return (
     <span class="bubble">
@@ -23,5 +23,5 @@ export function LooseBubble({ person, pin }: { person: Face | null; pin: Pin }) 
 }
 
 export function pinColor(person: Face | null): number | undefined {
-  return person && !person.isAgent ? personIndex(person.id) : undefined
+  return person ? personIndex(person.id) : undefined
 }

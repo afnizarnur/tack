@@ -40,7 +40,7 @@ To reply, react, resolve or move a pin, you also need a name or a sign-in. To ad
 
 ## Pins
 
-- Drag a pin to move it, or choose "Place on page" in the thread's menu. Anyone who can comment can move any pin.
+- Drag a pin to move it. Anyone who can comment can move any pin.
 - A pin follows the element it was dropped on. If that element is gone, the pin stays at its last spot, faded.
 - `Shift+C` hides and shows the pins.
 

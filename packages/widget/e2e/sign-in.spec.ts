@@ -191,7 +191,6 @@ test('signed out, you can read, and only what you can start is offered', async (
   await expect(google(card(page))).toHaveCount(1)
   await card(page).getByRole('button', { name: 'More' }).click()
   await expect(card(page).getByRole('button', { name: 'Copy link' })).toBeVisible()
-  await expect(card(page).getByRole('button', { name: 'Place on page' })).toHaveCount(0)
   expect(writes).toEqual([])
   const after = await (await apiClient(page.request, project).get(`/threads/${thread.id}`)).json()
   expect(after.anchor.selector).toBe(GARDEN)

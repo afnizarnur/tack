@@ -1209,50 +1209,6 @@ test('switching state during a drag lets go of the pin', async ({ page }) => {
   await expect(tack(page).getByRole('link', { name: /^Nico,/ })).toBeVisible()
 })
 
-test('Place on page moves a lost thread with a click and opens it', async ({ page }) => {
-  const project = await openWithReview(page, 'basic.html')
-  await created(
-    createThread(page.request, project, {
-      path: '/basic.html',
-      selector: '[data-testid="never-there"]',
-      authorName: 'Nico',
-    }),
-  )
-  await page.reload()
-  await tack(page)
-    .getByRole('button', { name: /^Comments/ })
-    .click()
-  await tack(page)
-    .getByRole('button', { name: /^Nico,/ })
-    .click()
-  const list = tack(page).getByRole('dialog', { name: 'Comments' })
-  const place = async () => {
-    await list.getByRole('button', { name: 'More' }).click()
-    await expect(list.getByRole('button', { name: 'Delete thread' })).toHaveCount(0)
-    await list.getByRole('button', { name: 'Place on page' }).click()
-  }
-  await place()
-  await expect(tack(page).locator('.bar-hint')).toContainText('Click where this comment belongs')
-  await page.keyboard.press('Escape')
-  await expect(tack(page).locator('.bar-hint')).toHaveCount(0)
-  await expect(pins(page)).toHaveCount(0)
-
-  await tack(page)
-    .getByRole('button', { name: /^Comments/ })
-    .click()
-  await tack(page)
-    .getByRole('button', { name: /^Nico,/ })
-    .click()
-  await place()
-  const box = await boxOf(page.locator(BOOKS_CARD))
-  const saved = moveSaved(page)
-  await page.mouse.click(box.x + 30, box.y + 30)
-  await saved
-  await expect(threadCard(page)).toBeVisible()
-  await expect(pinBy(page, 'Nico')).toBeVisible()
-  await expect(composer(page)).toHaveCount(0)
-})
-
 test('hiding pins in the middle of a drag lets go of the pin', async ({ page }) => {
   await withPin(page)
   const before = await pinTip(page)
@@ -1272,16 +1228,4 @@ test('hiding pins in the middle of a drag lets go of the pin', async ({ page }) 
   const after = await pinTip(page)
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThanOrEqual(3)
   expect(moves).toBe(0)
-})
-
-test('Place on page also works on an empty part of the page', async ({ page }) => {
-  await withPin(page)
-  await pins(page).click()
-  await threadCard(page).getByRole('button', { name: 'More' }).click()
-  await threadCard(page).getByRole('button', { name: 'Place on page' }).click()
-  const saved = moveSaved(page)
-  await page.mouse.click(60, 420)
-  await saved
-  const at = await pinTip(page)
-  expect(Math.hypot(at.x - 60, at.y - 420)).toBeLessThanOrEqual(3)
 })
