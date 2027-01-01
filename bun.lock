@@ -33,7 +33,7 @@
     },
     "packages/cli": {
       "name": "tackit",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bin": {
         "tackit": "bin/tack.js",
       },

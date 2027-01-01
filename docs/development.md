@@ -25,7 +25,7 @@ To run Tack on your own computer, see [Local work](self-hosting.md#local-work).
 
 ## Publish the setup command
 
-The command always downloads the current `main`, so a new version of Tack needs no new version of the package. Publish only when something in `packages/cli` changed: raise the version in its `package.json`, merge that, then run `npm publish` in that folder.
+The command always downloads the current `main`, so a new version of Tack needs no new version of the package. Publish only when something in `packages/cli` changed: raise the version in its `package.json`, merge that, then run `npm publish` in that folder. Its `README.md` is the page people see on npm, which only changes with a new version. Images there need their full address.
 
 ## Docs
 
