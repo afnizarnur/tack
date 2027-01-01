@@ -191,7 +191,8 @@ describe('parts the site adds', () => {
     const files = build({}, { setup: { threads: [thread('allow-the-addresses')] } })
     const card = parsed(files['docs/setup.html']).querySelector('h2 + aside.thread')
     expect(card?.querySelector('.marker')?.textContent).toBe('TR')
-    expect(card?.querySelector('p')?.textContent).toBe('Tomás Rey 2dWhy <not>?')
+    const said = [...(card?.querySelectorAll('.said p') ?? [])].map((p) => p.textContent)
+    expect(said).toEqual(['Tomás Rey 2d ago', 'Why <not>?', 'Dimas 1d ago', 'Add it.'])
     expect(files['docs/setup.md']).not.toContain('Why')
   })
 

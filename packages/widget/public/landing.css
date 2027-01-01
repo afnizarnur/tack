@@ -158,6 +158,8 @@ h1 {
 .big-pin {
   --size: var(--pin);
   --reach: max(calc(var(--size) * 0.285), 92px);
+  /* The middle of the head as you see it, a little left of the middle in the picture's numbers. */
+  --ring-x: 46.4%;
   position: absolute;
   z-index: 1;
   top: calc(var(--size) * -0.6);
@@ -190,7 +192,7 @@ h1 {
   content: "";
   position: absolute;
   top: calc(26.3% - var(--reach) - 38px);
-  left: calc(47.4% - var(--reach) - 38px);
+  left: calc(var(--ring-x) - var(--reach) - 38px);
   width: calc(2 * var(--reach) + 76px);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -207,7 +209,7 @@ h1 {
 .pins {
   position: absolute;
   top: 26.3%;
-  left: 47.4%;
+  left: var(--ring-x);
   width: 0;
   height: 0;
   min-width: 0;
