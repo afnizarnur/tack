@@ -28,7 +28,6 @@ export const THEMES = {
   oracle: choices('tag', 'round', 'docked', 'ruled', 'crisp'),
   office: choices('speech', 'round', 'docked', 'ruled', 'crisp'),
   iris: choices('teardrop', 'round', 'floating', 'plain'),
-  umia: choices('teardrop', 'round', 'floating', 'plain', 'springy'),
   console: choices('tag', 'square', 'docked', 'plain', 'crisp'),
   midnight: choices('tile', 'square', 'floating', 'plain'),
   darkroom: choices('teardrop', 'round', 'floating', 'plain', 'crisp'),
@@ -52,8 +51,8 @@ export type ThemeSetup = { id: ThemeId; mode: Mode | null; accent: string | null
 const IDS = Object.keys(THEMES) as ThemeId[]
 const MODES: Mode[] = ['light', 'dark']
 const FOLLOW_SYSTEM: ThemeId[] = ['tack', 'ink']
-/** These share the layout and motion in panel.css. */
-const ROUND_PANEL: ThemeId[] = ['tack', 'umia']
+/** These use the layout and motion in panel.css. */
+const ROUND_PANEL: ThemeId[] = ['tack']
 
 export function readTheme(
   data: DOMStringMap,
@@ -67,9 +66,7 @@ export function readTheme(
     if (!found) unknown.push(`${name} "${raw?.trim()}"`)
     return found ?? null
   }
-  // "clover" is the old name of "umia". Pages that were shared before the change still use it.
-  const named = data.tackTheme?.trim().toLowerCase() === 'clover' ? 'umia' : data.tackTheme
-  const id = pick('theme', named, IDS) ?? 'tack'
+  const id = pick('theme', data.tackTheme, IDS) ?? 'tack'
   const mode = pick('mode', data.tackMode, MODES)
   const own = THEMES[id]
   const rawAccent = data.tackAccent?.trim()

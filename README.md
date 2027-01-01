@@ -47,7 +47,7 @@ To add it by hand, or to use Next.js or Vite, see [Add Tack to your project](doc
 | :-- | :-- |
 | [Work with your assistant](docs/assistant.md) | What to ask it, and what each tool does |
 | [Look after your Tack](docs/look-after.md) | Your admin page, inviting people, updating and tokens |
-| [Themes](docs/themes.md) | 22 themes, a button colour, and how to make your own |
+| [Themes](docs/themes.md) | 21 themes, a button colour, and how to make your own |
 | [If something is wrong](docs/troubleshooting.md) | Causes and fixes, sorted by what you see |
 
 ## Develop
