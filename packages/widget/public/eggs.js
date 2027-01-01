@@ -65,7 +65,22 @@
       // Closes the ring of colours, once this press is over.
       setTimeout(() => holder.classList.contains('open') && button.click())
       const stay = { fill: 'forwards' }
-      const falls = pin.animate(
+      // It falls past the end of the coloured part, to the bottom of the window.
+      const box = stage()
+      const at = pin.parentElement.getBoundingClientRect()
+      const loosePin = pin.cloneNode()
+      Object.assign(loosePin.style, {
+        position: 'absolute',
+        left: `${at.left}px`,
+        top: `${at.top}px`,
+        width: `${at.width}px`,
+        height: `${at.height}px`,
+        transformOrigin: '18.6% 62.2%',
+      })
+      box.append(loosePin)
+      const down = Math.max(1.2, (innerHeight - at.top) / at.height + 0.5) * 100
+      const gone = pin.animate({ opacity: [0, 0] }, { duration: 1, ...stay })
+      loosePin.animate(
         [
           { translate: '0 0', rotate: '0deg', easing: 'cubic-bezier(0.3, 0, 0.7, 0.4)' },
           {
@@ -74,7 +89,7 @@
             offset: 0.22,
             easing: 'cubic-bezier(0.5, 0, 1, 0.6)',
           },
-          { translate: '26% 230%', rotate: '210deg' },
+          { translate: `26% ${down}%`, rotate: '210deg' },
         ],
         { duration: 1000, ...stay },
       )
@@ -85,11 +100,12 @@
         { duration: 1500, delay: 220, easing: 'ease-in-out', ...stay },
       )
       await wait(2600)
+      box.remove()
       const straight = { duration: 420, easing: 'cubic-bezier(0.2, 1.2, 0.4, 1)' }
       sheet.animate({ rotate: ['2.4deg', '0deg'] }, straight)
       hangs.cancel()
       await wait(260)
-      falls.cancel()
+      gone.cancel()
       fades.cancel()
       pin.animate(
         [

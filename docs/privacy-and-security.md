@@ -63,7 +63,7 @@ The host has a page at `/admin` on their Tack. Only the owner of the host's spac
 
 ## The site
 
-- The landing page and the docs show how many stars Tack has on GitHub. Your Tack asks GitHub for that number, about once an hour while people visit, and sends nothing about them. Their browsers do not contact GitHub.
+- The landing page and the docs show how many stars Tack has on GitHub. Your Tack asks GitHub for that number, about once an hour while people visit and when you deploy, and sends nothing about them. Their browsers do not contact GitHub.
 
 ## Review links
 

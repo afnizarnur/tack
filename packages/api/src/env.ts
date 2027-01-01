@@ -13,4 +13,6 @@ export type Env = {
   REVIEWERS?: string
   /** Such as v0.6.0. The deploy sets it, see scripts/version.ts */
   TACK_VERSION?: string
+  /** How many stars Tack had on GitHub at the deploy. */
+  TACK_STARS?: string
 }

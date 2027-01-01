@@ -27,7 +27,7 @@ const app = new Hono<{ Bindings: Env; Variables: TokenVariables }>()
 
 app.get('/health', (c) => c.json({ ok: true }))
 app.get('/stars', async (c) => {
-  const stars = await countStars(new URL(c.req.url).origin)
+  const stars = await countStars(new URL(c.req.url).origin, c.env.TACK_STARS)
   c.header('Cache-Control', `public, max-age=${stars === null ? 300 : 3600}`)
   return c.json({ stars })
 })

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { askGitHub } from '../src/services/stars'
 import { type Config, currentDomain, DEPLOY_FILE } from './setup-config'
 import { DESCRIBE, versionArgs } from './version'
 
@@ -33,4 +34,14 @@ run('bun', ['run', '--cwd', '../widget', 'build'], {
   ...(domain && { TACK_SITE: `https://${domain}` }),
 })
 const described = spawnSync('git', DESCRIBE, { cwd: api, encoding: 'utf8' }).stdout ?? ''
-run('bunx', ['wrangler', 'deploy', '-c', DEPLOY_FILE, ...versionArgs(described), ...args])
+const stars = await askGitHub()
+const starArgs = stars === null ? [] : ['--var', `TACK_STARS:${stars}`]
+run('bunx', [
+  'wrangler',
+  'deploy',
+  '-c',
+  DEPLOY_FILE,
+  ...versionArgs(described),
+  ...starArgs,
+  ...args,
+])
