@@ -38,17 +38,21 @@ type Answers = {
 }
 type Target = { name: string; databaseName: string; databaseId: string | null }
 type NewTarget = Target & { isRunning: boolean }
-type Cloud = { deps: Deps; env: Record<string, string> }
+/** `command` is what the person ran, to say what to run again. */
+export type Cloud = { deps: Deps; env: Record<string, string>; command: string }
 type D1Row = { uuid: string; name: string }
 
 export class SetupError extends Error {}
+
+const SETUP = 'bun run setup'
+export const rerun = (command: string) =>
+  `It is safe to run "${command}" again. It keeps what is already done.`
 
 const DEFAULT_NAME = 'tack'
 export const DEPLOY_LOG = '.wrangler/setup-deploy.ndjson'
 const SIGN_IN_SECRETS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const
 const SECRETS = [...SIGN_IN_SECRETS, 'OWNER_EMAIL'] as const
 const GOOGLE_CONSOLE = 'https://console.cloud.google.com/auth/overview'
-const RERUN = 'It is safe to run "bun run setup" again. It keeps what is already done.'
 const COUNT_TOKENS =
   "SELECT count(*) AS active FROM tokens WHERE workspace_id = 'default' AND revoked_at IS NULL"
 
@@ -82,7 +86,7 @@ function confirm(deps: Deps, question: string, fallback: boolean): Promise<boole
   )
 }
 
-function readConfig(deps: Deps, file: string): Config | null {
+export function readConfig(deps: Deps, file: string): Config | null {
   const text = deps.readFile(file)
   if (text === null) return null
   try {
@@ -130,24 +134,31 @@ function wrangler(cloud: Cloud, args: string[], options: RunOptions = {}): Promi
   return cloud.deps.run(['bunx', 'wrangler', ...args], { ...options, env: cloud.env })
 }
 
-function failure(doing: string, result: RunResult, secret?: string): SetupError {
+function failure(cloud: Cloud, doing: string, result: RunResult, secret?: string): SetupError {
   const said = result.stderr.trim() || result.stdout.trim() || 'It gave no reason.'
   const shown = secret ? said.replaceAll(secret, '[hidden]') : said
-  return new SetupError(`Could not ${doing}. Wrangler said:\n\n${shown}\n\n${RERUN}`)
+  return new SetupError(`Could not ${doing}. Wrangler said:\n\n${shown}\n\n${rerun(cloud.command)}`)
 }
 
-async function must(cloud: Cloud, doing: string, args: string[], input?: string): Promise<string> {
+export async function must(
+  cloud: Cloud,
+  doing: string,
+  args: string[],
+  input?: string,
+): Promise<string> {
   const result = await wrangler(cloud, args, { input })
-  if (!result.ok) throw failure(doing, result, input)
+  if (!result.ok) throw failure(cloud, doing, result, input)
   return result.stdout
 }
 
-function parseList<T>(doing: string, output: string): T[] {
+function parseList<T>(cloud: Cloud, doing: string, output: string): T[] {
   try {
     const list = JSON.parse(output.slice(Math.max(output.search(/^\[/m), 0)))
     if (Array.isArray(list)) return list
   } catch {}
-  throw new SetupError(`Could not ${doing}: Wrangler's answer was not readable.\n\n${RERUN}`)
+  throw new SetupError(
+    `Could not ${doing}: Wrangler's answer was not readable.\n\n${rerun(cloud.command)}`,
+  )
 }
 
 async function findAccounts(deps: Deps): Promise<{ id: string; name: string }[] | null> {
@@ -161,7 +172,7 @@ async function findAccounts(deps: Deps): Promise<{ id: string; name: string }[] 
   }
 }
 
-async function logIn(deps: Deps) {
+export async function logIn(deps: Deps, command = SETUP) {
   const accounts = await findAccounts(deps)
   if (accounts) return accounts
   deps.say('\nYou are not logged in to Cloudflare. A free account is enough.')
@@ -171,11 +182,14 @@ async function logIn(deps: Deps) {
     if (found) return found
   }
   throw new SetupError(
-    'You are not logged in to Cloudflare, so nothing was changed.\nRun "bunx wrangler login" in packages/api, then "bun run setup" again.',
+    `You are not logged in to Cloudflare, so nothing was changed there.\nRun "bunx wrangler login" in packages/api, then "${command}" again.`,
   )
 }
 
-async function chooseAccount(deps: Deps, existing: Config | null): Promise<string | undefined> {
+export async function chooseAccount(
+  deps: Deps,
+  existing: Config | null,
+): Promise<string | undefined> {
   const accounts = await logIn(deps)
   if (accounts.length < 2) return accounts[0]?.id ?? existing?.account_id
   deps.say('\nYour login can use more than one Cloudflare account:')
@@ -193,19 +207,19 @@ async function chooseAccount(deps: Deps, existing: Config | null): Promise<strin
   )
 }
 
-async function listDatabases(cloud: Cloud): Promise<D1Row[]> {
+export async function listDatabases(cloud: Cloud): Promise<D1Row[]> {
   const doing = 'list your databases'
-  return parseList(doing, await must(cloud, doing, ['d1', 'list', '--json']))
+  return parseList(cloud, doing, await must(cloud, doing, ['d1', 'list', '--json']))
 }
 
 async function workerExists(cloud: Cloud, name: string): Promise<boolean> {
   const result = await wrangler(cloud, ['secret', 'list', '--name', name])
   if (result.ok) return true
   if (/not found/i.test(result.stderr + result.stdout)) return false
-  throw failure(`check for a Worker called "${name}"`, result)
+  throw failure(cloud, `check for a Worker called "${name}"`, result)
 }
 
-function knownTarget(existing: Config, databases: D1Row[]): Target {
+export function knownTarget(existing: Config, databases: D1Row[]): Target {
   const bound = existing.d1_databases?.[0]
   const databaseName = bound?.database_name ?? DEFAULT_NAME
   const name = existing.name ?? DEFAULT_NAME
@@ -256,12 +270,13 @@ async function createDatabase(cloud: Cloud, name: string): Promise<string> {
   const output = await must(cloud, doing, ['d1', 'create', name, '--update-config=false'])
   const id = /"database_id":\s*"([0-9a-f-]{36})"/.exec(output)?.[1]
   const found = id ?? (await listDatabases(cloud)).find((d) => d.name === name)?.uuid
-  if (!found) throw new SetupError(`Could not find the new database "${name}".\n\n${RERUN}`)
+  if (!found)
+    throw new SetupError(`Could not find the new database "${name}".\n\n${rerun(cloud.command)}`)
   cloud.deps.say(`Created the database "${name}".`)
   return found
 }
 
-function saveConfig(deps: Deps, existing: Config | null, config: Config) {
+export function saveConfig(deps: Deps, existing: Config | null, config: Config) {
   if (sameConfig(existing, config)) return deps.say(`${DEPLOY_FILE} is already up to date.`)
   deps.writeFile(DEPLOY_FILE, `${JSON.stringify(config, null, 2)}\n`)
   deps.say(`Saved packages/api/${DEPLOY_FILE}.`)
@@ -290,7 +305,14 @@ function validateWorkersDev(input: string): string {
   return `https://${host}`
 }
 
-async function deploy(cloud: Cloud, domain: string | null): Promise<string> {
+export async function updateTables(cloud: Cloud) {
+  const args = ['d1', 'migrations', 'apply', 'DB', '--remote', '-c', DEPLOY_FILE]
+  await must(cloud, 'update the tables', args)
+  cloud.deps.say('The tables are up to date.')
+}
+
+/** Returns the address, or null when Wrangler did not say which one it used. */
+export async function deploy(cloud: Cloud, domain: string | null): Promise<string | null> {
   const { deps } = cloud
   deps.say('\nDeploying. Wrangler may ask you something here.\n')
   const result = await deps.run(['bun', 'run', 'deploy'], {
@@ -301,13 +323,12 @@ async function deploy(cloud: Cloud, domain: string | null): Promise<string> {
     const hint = domain
       ? `\nIf it could not find the zone, ${domain} is not on this Cloudflare account. Add the domain\nthere first, or run setup again and type workers.dev as the address.`
       : ''
-    throw new SetupError(`The deploy did not finish. The reason is above.${hint}\n\n${RERUN}`)
+    throw new SetupError(
+      `The deploy did not finish. The reason is above.${hint}\n\n${rerun(cloud.command)}`,
+    )
   }
   if (domain) return `https://${domain}`
-  return (
-    workersDevAddress(deps.readFile(DEPLOY_LOG) ?? '') ??
-    askFor(deps, 'Paste the workers.dev address shown above', validateWorkersDev)
-  )
+  return workersDevAddress(deps.readFile(DEPLOY_LOG) ?? '')
 }
 
 function googleSteps(address: string): string {
@@ -338,7 +359,7 @@ async function setUpGoogle(
   const { deps } = cloud
   const doing = 'list the saved settings'
   const listed = await must(cloud, doing, ['secret', 'list', '-c', DEPLOY_FILE])
-  const saved = parseList<{ name: string }>(doing, listed).map((secret) => secret.name)
+  const saved = parseList<{ name: string }>(cloud, doing, listed).map((secret) => secret.name)
   const isDone = SECRETS.every((name) => saved.includes(name))
 
   deps.say('\nGoogle sign-in lets people post. Reading comments works without it.')
@@ -378,7 +399,11 @@ async function setUpGoogle(
 
 async function runSql(cloud: Cloud, doing: string, sql: string) {
   const args = ['d1', 'execute', 'DB', '--remote', '-c', DEPLOY_FILE, '--json', '--command', sql]
-  return parseList<{ results?: { active?: number }[] }>(doing, await must(cloud, doing, args))
+  return parseList<{ results?: { active?: number }[] }>(
+    cloud,
+    doing,
+    await must(cloud, doing, args),
+  )
 }
 
 function tokenOwner(hostName: string): string {
@@ -460,7 +485,11 @@ export async function runSetup(deps: Deps, options: { dryRun: boolean }): Promis
   if (options.dryRun) return dryRun(deps, existing, answers)
 
   const accountId = await chooseAccount(deps, existing)
-  const cloud: Cloud = { deps, env: accountId ? { CLOUDFLARE_ACCOUNT_ID: accountId } : {} }
+  const cloud: Cloud = {
+    deps,
+    env: accountId ? { CLOUDFLARE_ACCOUNT_ID: accountId } : {},
+    command: SETUP,
+  }
   const databases = await listDatabases(cloud)
   const target: NewTarget = existing
     ? { ...knownTarget(existing, databases), isRunning: false }
@@ -482,10 +511,10 @@ can comment on it. How should reviewers comment?`)
     existing,
     buildDeployConfig(base, existing, { ...answers, ...target, databaseId, accountId }),
   )
-  const migrate = ['d1', 'migrations', 'apply', 'DB', '--remote', '-c', DEPLOY_FILE]
-  await must(cloud, 'update the tables', migrate)
-  deps.say('The tables are up to date.')
-  const address = await deploy(cloud, answers.domain)
+  await updateTables(cloud)
+  const address =
+    (await deploy(cloud, answers.domain)) ??
+    (await askFor(deps, 'Paste the workers.dev address shown above', validateWorkersDev))
   const forGuests = answers.reviewers === 'guests'
   const google = forGuests ? null : await setUpGoogle(cloud, address, answers.contactEmail)
   // Before the token, because a failure after it would lose the only time the token is shown.

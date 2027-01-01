@@ -9,6 +9,7 @@
     "token": "bun scripts/token.ts",
     "admin-link": "bun scripts/admin-link.ts",
     "setup": "bun scripts/setup.ts",
+    "update": "bun scripts/update.ts",
     "deploy": "bun scripts/deploy.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scripts.json"
   },
