@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEPLOY_FILE } from '../scripts/setup-config'
+import { versionArgs } from '../scripts/version'
 import { changes, cloudflare, commands, parse } from './setup-fake'
 
 const GUESTS = ['tack.example.com', 'Ana', 'ana@example.com', '1', 'y']
@@ -32,6 +33,7 @@ describe('update', () => {
       'git rev-parse --abbrev-ref HEAD',
       'git status --porcelain --untracked-files=no',
       'git pull --ff-only origin main',
+      'git fetch --tags origin',
       'bun install --frozen-lockfile',
       'bun scripts/update.ts --finish',
       `bunx wrangler d1 migrations apply DB --remote -c ${DEPLOY_FILE}`,
@@ -80,6 +82,25 @@ describe('update', () => {
     cf.world.loggedIn = false
     await cf.update(['y'])
     expect(commands(cf.calls)).toContain('bun run deploy')
+  })
+})
+
+describe('the version a deploy writes down', () => {
+  it('is the newest release tag', () => {
+    expect(versionArgs('v0.6.0\n')).toEqual(['--var', 'TACK_VERSION:v0.6.0'])
+  })
+
+  it('is left out without one', () => {
+    for (const odd of ['', 'fatal: no names found', 'nightly', 'v1.2']) {
+      expect(versionArgs(odd)).toEqual([])
+    }
+  })
+
+  it('does not stop an update when the tags cannot be read', async () => {
+    const cf = await running()
+    cf.world.failOn = 'git fetch'
+    await cf.update()
+    expect(cf.output()).toContain('live at')
   })
 })
 

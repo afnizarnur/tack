@@ -49,6 +49,7 @@ export function cloudflare(state: { loggedIn?: boolean; files?: Record<string, s
     }
     if (command.startsWith('git rev-parse')) return ok(`${world.branch}\n`)
     if (command.startsWith('git status')) return ok(world.changed)
+    if (command.startsWith('git fetch')) return ok()
     if (command.startsWith('git pull') || command.startsWith('bun install')) return ok()
     if (command.startsWith('bun scripts/update.ts')) return ok()
     const args = command.replace('bunx wrangler ', '').split(' ')

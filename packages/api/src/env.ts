@@ -11,4 +11,6 @@ export type Env = {
   CONTACT_EMAIL?: string
   /** "guests" or "google", see lib/reviewers.ts */
   REVIEWERS?: string
+  /** Such as v0.6.0. The deploy sets it, see scripts/version.ts */
+  TACK_VERSION?: string
 }
