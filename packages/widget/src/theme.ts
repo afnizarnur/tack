@@ -28,7 +28,7 @@ export const THEMES = {
   oracle: choices('tag', 'round', 'docked', 'ruled', 'crisp'),
   office: choices('speech', 'round', 'docked', 'ruled', 'crisp'),
   iris: choices('teardrop', 'round', 'floating', 'plain'),
-  clover: choices('teardrop', 'round', 'floating', 'plain'),
+  umia: choices('teardrop', 'round', 'floating', 'plain'),
   console: choices('tag', 'square', 'docked', 'plain', 'crisp'),
   midnight: choices('tile', 'square', 'floating', 'plain'),
   darkroom: choices('teardrop', 'round', 'floating', 'plain', 'crisp'),
@@ -65,7 +65,9 @@ export function readTheme(
     if (!found) unknown.push(`${name} "${raw?.trim()}"`)
     return found ?? null
   }
-  const id = pick('theme', data.tackTheme, IDS) ?? 'tack'
+  // "clover" is the old name of "umia". Pages that were shared before the change still use it.
+  const named = data.tackTheme?.trim().toLowerCase() === 'clover' ? 'umia' : data.tackTheme
+  const id = pick('theme', named, IDS) ?? 'tack'
   const mode = pick('mode', data.tackMode, MODES)
   const own = THEMES[id]
   const rawAccent = data.tackAccent?.trim()

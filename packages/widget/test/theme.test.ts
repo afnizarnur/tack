@@ -5,6 +5,14 @@ const warn = vi.fn()
 beforeEach(() => warn.mockClear())
 
 describe('readTheme', () => {
+  it('still takes clover, the old name of umia, without a warning', () => {
+    expect(readTheme({ tackTheme: ' Clover ' }, warn)).toEqual(
+      readTheme({ tackTheme: 'umia' }, warn),
+    )
+    expect(readTheme({ tackTheme: 'clover' }, warn).id).toBe('umia')
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('uses Tack when nothing is set', () => {
     expect(readTheme({}, warn)).toEqual({
       id: 'tack',
